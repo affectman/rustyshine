@@ -1,0 +1,70 @@
+---
+title: Rustyshine
+description: Un host para Moonlight y Rustylight. El escritorio, los juegos y el sonido de un equipo con Windows, macOS o Linux en tu portátil, tableta o televisor.
+template: splash
+hero:
+  title: Tu equipo en cualquier pantalla
+  tagline: Rustyshine transmite el escritorio, los juegos y el sonido del sistema a Moonlight y Rustylight. Instálalo en el equipo donde se ejecutan tus aplicaciones y úsalas desde un portátil, una tableta o un televisor.
+  image:
+    file: ../../../assets/screenshots/en/home.png
+    alt: Página de inicio del panel de Rustyshine — el equipo está listo para conectarse
+  actions:
+    - text: Instalar
+      link: /es/start/install/
+      variant: primary
+      icon: right-arrow
+    - text: Qué es
+      link: /es/start/overview/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import HowItWorks from '~/components/HowItWorks.astro';
+
+## Por dónde empezar
+
+<div class="rs-paths">
+	<LinkCard title="Jugar" description="El juego se ejecuta en un PC potente y tú juegas en un MacBook o un televisor. Catálogo de juegos, mandos, HDR y 120 Hz." href="/es/start/first-connection/" />
+	<LinkCard title="Trabajar en un PC remoto" description="Un escritorio de Windows con texto nítido, inicio de sesión tras cerrar RDP y ventanas de administrador." href="/es/guides/sharp-text/" />
+	<LinkCard title="Ajustarlo todo a mano" description="Cada ajuste del codificador y de la red: dónde está en el panel, qué cambia y cuándo se aplica." href="/es/reference/settings/" />
+</div>
+
+## Cómo funciona
+
+<HowItWorks />
+
+El cliente elige la resolución, la frecuencia de fotogramas y el códec. El host decide qué codifica, qué pantalla mostrar y cuántos paquetes de recuperación añadir contra las pérdidas. Más en la [descripción general](/es/start/overview/).
+
+## Qué hace
+
+<CardGrid>
+	<Card title="Conoce tu equipo" icon="magnifier">
+		Una ficha de la GPU, las pantallas y la red, una prueba breve del codificador y un preajuste elegido a partir de sus resultados.
+	</Card>
+	<Card title="Pantalla virtual" icon="desktop">
+		Mientras dura la transmisión, Windows recibe una pantalla en el modo del cliente, por ejemplo 3024 × 1964 a 120 Hz para un MacBook. Después, la disposición de pantallas vuelve a ser la de antes.
+	</Card>
+	<Card title="Mandos propios" icon="puzzle">
+		Xbox Series y DualShock 4 a través del controlador propio de Rustyshine: vibración, sensores de movimiento, panel táctil y color de la barra de luz. Sin necesidad de ViGEmBus.
+	</Card>
+	<Card title="Antes del escritorio" icon="padlock">
+		El servicio de Windows muestra la pantalla de inicio de sesión, así que puedes conectarte tras un reinicio o después de cerrar RDP.
+	</Card>
+	<Card title="HDR10 y 4:4:4" icon="star">
+		HEVC Main10 con metadatos de pantalla y HEVC 4:4:4 para un texto nítido, en GPU NVIDIA compatibles.
+	</Card>
+	<Card title="Un solo panel para todo" icon="setting">
+		Emparejamiento con PIN, preajustes por dispositivo, catálogo de juegos y diagnóstico de la sesión. Modo Simple para todos, modo Manual para quien quiera ajustar.
+	</Card>
+</CardGrid>
+
+## Dónde funciona
+
+| | Windows 11 x64 | macOS 13+ en Apple Silicon | Ubuntu 24.04, GNOME Wayland |
+|---|---|---|---|
+| Escritorio, sonido, teclado y ratón | Sí | Sí | Sí |
+| Codificación | NVIDIA NVENC, AMD AMF, Intel Quick Sync | VideoToolbox | VA-API, NVENC u OpenH264 |
+| Códecs | H.264, HEVC, AV1, HDR10, 4:4:4 | H.264 | H.264 |
+| Catálogo de juegos, mandos, pantalla virtual | Sí | — | — |
+
+La tabla completa está en [Compatibilidad](/es/start/requirements/).

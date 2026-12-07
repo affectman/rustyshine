@@ -1,0 +1,39 @@
+---
+title: Variables de entorno
+description: Las variables que el host lee en tiempo de ejecución y las variables de compilación.
+sidebar:
+  order: 6
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## En tiempo de ejecución
+
+Estas variables activan [experimentos](/es/reference/experiments/) sin pasar por el panel, para las pruebas de banco. Para el uso diario el panel es más práctico: su ajuste llega tanto al servicio de red como al proceso de captura, mientras que en modo servicio una variable de entorno no les llega.
+
+| Variable | Qué hace |
+|---|---|
+| `RUSTYSHINE_NVENC_RFI=1` | Activa la invalidación de fotogramas de referencia (RFI) |
+| `RUSTYSHINE_VIDEO_PACING=1` | Activa el ritmo de envío del vídeo |
+| `RUSTYSHINE_VIDEO_SEGMENTED=1` | Activa el envío de vídeo por lotes |
+| `RUSTYSHINE_NV12_FUSED_CURSOR=1` | Activa el cursor en el sombreador NV12 |
+| `RUSTYSHINE_REALTIME_THREADS=1` | Activa la prioridad de los hilos de la transmisión |
+| `RUSTYSHINE_PRESENT_PHASE=1` | Activa la captura al componer la pantalla |
+| `RUSTYSHINE_NVENC_GPU_PRIORITY=N` | Prioridad de GPU de la captura de −7 a 7. Sustituye el valor de los ajustes |
+| `RUST_LOG` | Filtro del registro, `info` por defecto. Por ejemplo, `RUST_LOG=debug` |
+
+<Aside type="caution">
+Las variables con `=1` solo **activan**. No pueden desactivar algo que está activado por defecto o en los ajustes.
+</Aside>
+
+## Compilación
+
+| Variable | Qué hace |
+|---|---|
+| `LIBCLANG_PATH` | La carpeta de `libclang.dll`, si LLVM está instalado fuera del PATH |
+| `RUSTYSHINE_FXC` | La ruta al compilador HLSL `fxc.exe`, si no está en el PATH ni en el Windows SDK |
+| `RUSTYSHINE_BUILD_LABEL` | Una etiqueta de compilación en lugar del hash corto del commit. Una compilación local de un árbol sin confirmar la necesita para no hacerse pasar por la versión compilada desde el mismo commit |
+| `RUSTYSHINE_BUILD_SERIAL` | Un número de compilación en lugar de la hora del commit. El servicio lo usa para decidir si una actualización es más nueva: rechaza una más antigua |
+| `RUSTYSHINE_WDK_ROOT` | La carpeta `c` del NuGet del WDK descomprimido, para compilar los controladores |
+
+Consulta [Compilar desde el código fuente](/es/dev/build/).

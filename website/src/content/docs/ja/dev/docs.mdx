@@ -1,0 +1,117 @@
+---
+title: ドキュメントと翻訳
+description: このサイトがどう作られているか、どう動かすか、ページ、設定、新しい言語をどう追加するか。
+sidebar:
+  order: 7
+---
+
+import { Steps, Aside, FileTree } from '@astrojs/starlight/components';
+
+このサイトは [Astro Starlight](https://starlight.astro.build/) で作られ、`website/` フォルダーにあります。英語が原文の言語です。ロシア語、中国語（簡体字）、日本語、スペイン語、ドイツ語はその翻訳です。
+
+## 動かす
+
+```bash
+cd website
+npm ci
+npm run dev       # http://localhost:4321、編集すると再読み込み
+npm run check     # コードとの照合、翻訳の確認、完全なビルド
+npm run preview   # ビルドしたサイトを見る
+```
+
+`npm run check` が失敗するのは次の場合です：
+
+- コードにリファレンスにない設定が増えたか、パネルのラベルが変わった（`scripts/check-reference.mjs`）；
+- ある言語にインターフェースの文字列が足りない（`scripts/i18n-status.mjs --strict`）；
+- サイトに壊れたリンクやアンカーがある。ビルドの間に `starlight-links-validator` が確認します。
+
+## どこに何があるか
+
+<FileTree>
+- website/
+  - astro.config.mjs
+  - src/
+    - locales.mjs 言語の一覧
+    - sidebar.mjs サイドバーのグループ
+    - i18n-strings.mjs rs.* インターフェース文字列の名前
+    - content/
+      - docs/
+        - en/ 原文のページ
+        - ru/ zh/ ja/ es/ de/ 翻訳
+      - i18n/
+        - en.json インターフェースの文字列とサイドバーのグループ名
+        - ru.json zh.json ja.json es.json de.json
+    - data/
+      - settings.mjs 各設定についての事実
+    - components/ Setting、Screenshot、Platforms、Hero、HowItWorks
+    - lib/base-links.mjs ページのリンクの前に付けるサイトのフォルダー
+    - assets/screenshots/ 言語ごとのパネルのスクリーンショット
+  - scripts/
+    - check-reference.mjs
+    - i18n-status.mjs
+    - screenshots.py
+</FileTree>
+
+## ページを追加する
+
+`src/content/docs/en/<グループ>/` の適切なグループに `.mdx` ファイルを作ります。frontmatter の `sidebar.order` でメニューでの位置が決まります。リンクは言語のルートから書きます：`/en/guides/hdr/`。そのあと、同じファイル名の翻訳を `src/content/docs/<言語>/…` に追加し、リンクはそれぞれの言語のルートから書きます（`/ja/guides/hdr/`）。
+
+## 設定を説明する
+
+<Steps>
+
+1. `src/data/settings.mjs` に項目を追加します：ファイルと JSON のパス、既定値、取りうる値、OS、パネルのモード、反映のタイミング、セクション、そして**パネルの元の文字列とまったく同じ**ラベル（パネルの文字列はコードではロシア語で書かれています）。
+2. リファレンスのページに見出しとカードを置きます：
+
+	```mdx
+	### Video redundancy (FEC), %
+
+	<Setting id="stream.fec_percent">
+	What the setting does and when to change it.
+	</Setting>
+	```
+
+3. すべての言語で繰り返します。カードは事実をデータから取るので、訳すのは説明だけです。
+
+</Steps>
+
+カードは英語のラベルを `ui/src/shared/i18n/en.json` から取ります。パネルが使っているのと同じ辞書です。そのため、サイトのラベルはいつもユーザーが見ているものと一致します。
+
+## 言語を追加する
+
+<Steps>
+
+1. `src/locales.mjs` に 1 行追加します。たとえば `fr: { label: 'Français', lang: 'fr' }`。キーはブラウザーの言語タグの最初の部分と照合されるので、中国語は `zh` に `lang: 'zh-CN'` を付けています。
+2. `src/content/i18n/en.json` を `fr.json` にコピーし、文字列を訳します。
+3. `src/content/docs/en/` のページを、同じファイル名で `src/content/docs/fr/` に訳します。順番も量も自由です。
+
+</Steps>
+
+ページが訳されるまでは、まだ翻訳がないという注記付きで英語の本文を表示します。Starlight の組み込みのインターフェース（検索、メニュー、ボタン）は、すでに 30 ほどの言語に訳されています。独自の `src/assets/screenshots/fr/` フォルダーがなければ、その言語は英語のスクリーンショットを使います。
+
+パネル自体はまだロシア語と英語しか話しません。そのため、ほかのすべての言語のページでは、パネルのラベルは英語で表示されます。その言語のブラウザーを使うユーザーに見えるのと同じです。
+
+中国語、日本語、スペイン語、ドイツ語への翻訳は AI を使って作られ、各ページの上部にその旨が書かれています。修正は pull request で歓迎します。
+
+## 翻訳を最新に保つ
+
+```bash
+node scripts/i18n-status.mjs
+```
+
+スクリプトは言語ごとに、未翻訳のページと**古くなった**翻訳（翻訳の後で英語のページが git で変わったもの）を表示します。リリースの前に古くなったものを追いつかせてください。
+
+## スクリーンショット
+
+パネルのスクリーンショットは、本物のホストなしで、テスト用のフィクスチャ `ui/tests/panel_fixture.py` から作ります：
+
+```bash
+npm --prefix ui run build
+python website/scripts/screenshots.py
+```
+
+スクリプトはパネルの各言語で各シーンを撮影し、PNG を `src/assets/screenshots/<言語>/` に置きます。測定値のあるシーン（実行中のストリーム）は撮影しません。架空の数字が写ってしまうためです。
+
+<Aside type="note" title="公開">
+サイトは静的です。`npm run build` で `dist/` フォルダーができ、どの静的ホスティングでも配信できます。`.github/workflows/pages.yml` がそれを GitHub Pages の https://affectman.github.io/rustyshine/ に公開します。`DOCS_SITE` でオリジンを、`DOCS_BASE` でフォルダーを指定します。たとえば `DOCS_SITE=https://affectman.github.io DOCS_BASE=/rustyshine/ npm run build`。指定しなければ、サイトはドメインのルート向けにビルドされます。
+</Aside>

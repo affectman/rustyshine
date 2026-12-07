@@ -1,0 +1,40 @@
+---
+title: HDR10
+description: How to get HDR10 in Moonlight from a Windows host — on a physical display and on a virtual one.
+sidebar:
+  order: 2
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+
+<Platforms os="windows" />
+
+Rustyshine sends HDR10 as HEVC Main10: 10-bit video with BT.2020/PQ and the display's metadata. It needs an NVIDIA or AMD GPU whose encoder (NVENC or AMF) encodes HEVC Main10. The passport on the [Quality](/en/panel/quality/) tab shows this with an **HDR10** badge.
+
+## On a physical display
+
+<Steps>
+
+1. Turn on HDR in Windows for that display: **Settings → System → Display → Use HDR**.
+2. In Rustyshine, choose that display: **Settings → Display and audio → Physical display**, or in the device profile.
+3. In Moonlight, turn on HDR and choose HEVC.
+
+</Steps>
+
+The host checks Main10 on the chosen GPU before agreeing to HDR. On the owner's normal desktop it captures the output in FP16 through DXGI. If DXGI does not support the current display mode, Windows Graphics Capture is used — Windows then draws its own capture indicator around the screen.
+
+## On a virtual display
+
+Turn on the [virtual display](/en/guides/virtual-display/) in the device profile. If the client asks for HDR, the host turns HDR on for the virtual display by itself. This needs Windows 11 22H2 or later. After the session the display is removed together with that setting.
+
+<Aside type="tip">
+To reduce banding on smooth gradients, the host applies adaptive luminance dithering in HDR10. There is nothing to turn on.
+</Aside>
+
+## If HDR does not turn on
+
+- The client asked for HDR, but the codec is not HEVC: HDR goes only in HEVC Main10.
+- The passport has no **HDR10**: the GPU or driver does not encode Main10.
+- On a physical display, HDR is off in Windows or a different display is chosen.
+- The host runs on macOS or Linux: HDR is not supported there.

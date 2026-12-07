@@ -1,0 +1,49 @@
+# Building Rustyshine for macOS and Linux locally
+
+These scripts produce artifacts on disk. They need installed tools and local inputs. Run the commands in PowerShell 7 from the repository root or by absolute path.
+
+## Windows → macOS arm64
+
+Prepare the Rust target `aarch64-apple-darwin`, Python 3, CMake, Ninja, a full Zig 0.14.1 kit and a local macOS SDK. The tested kit uses MacOSX14.5.sdk and LLVM Clang with `ld64.lld.exe` from Visual Studio. Cargo may also build the panel, which needs Node.js and npm.
+
+```powershell
+$root = 'C:/build-tools'   # wherever the tools are unpacked
+$tools = @{
+    Sdk = "$root/MacOSX14.5.sdk"
+    Zig = "$root/zig/zig.exe"
+    Clang = "$root/llvm/bin/clang.exe"
+    CMake = "$root/cmake/bin/cmake.exe"
+    Ninja = "$root/ninja/ninja.exe"
+}
+./scripts/release/build-macos.ps1 @tools
+```
+
+C and C++ are compiled with Zig. Rust hands Mach-O linking to Clang and LLD. The target is Apple Silicon with macOS 13 as the minimum. The binary lands in `target/cross-macos/aarch64-apple-darwin/release/rustyshine`. `-TargetDirectory` picks another artifact folder, `-Offline` keeps Cargo away from the registry, `-CheckOnly` checks that the inputs exist.
+
+For a local ZIP, add `-Package` to the same call and pass the paths to Bash from Git for Windows and to `rcodesign.exe`.
+
+```powershell
+./scripts/release/build-macos.ps1 @tools -Package `
+    -Bash 'C:/Program Files/Git/bin/bash.exe' `
+    -Rcodesign "$root/apple-codesign/rcodesign.exe"
+```
+
+The packager creates `package/Rustyshine-macos-arm64.zip` in the target folder and signs the app ad hoc. The SDK, tool binaries and keys stay outside the repository. For a full check, run the app on Apple Silicon with macOS 13 or later.
+
+## Linux x86-64 in a container
+
+The build machine needs Git, Node.js with npm, and Docker with access to a local Linux container engine. Prepare a local `linux/amd64` image with Rust and a C/C++ toolchain, CMake, Git, Python 3, Bash and tar, for example your own Debian bookworm image with these tools. The Rust in the image must match `rust-toolchain.toml` of the commit being built.
+
+```powershell
+./scripts/release/build-linux.ps1 -Image rustyshine-builder:local -OutputDirectory target/release-linux
+```
+
+The script builds exactly `HEAD`, including the commit SHA and date for the embedded version. On the host it builds the panel from a separate copy of the same commit, then hands the bundle and the panel to a new container with the inputs mounted read-only. The container uses the existing image and is removed afterwards. The `Rustyshine-linux-x64.tar.gz` archive is copied to the output folder. Building the dependencies needs registry caches or access to the registries. `-CheckOnly` checks the commands and the output path without starting Docker.
+
+The wrapper tests run with `python scripts/release/test_release.py`.
+
+## Windows signing in CI
+
+Check the public half of a separate Ed25519 key before adding it to `src/platform/windows/setup/release-keys.txt`. That line gives the key the right to sign updates the broker installs with SYSTEM rights. Brokers of earlier versions get the updated trust list from a release signed with an earlier key, or from an installation an administrator confirms.
+
+Allow only trusted release users to create `preview-*` tags. In the Actions environment `release-signing`, allow only `preview-*` tags from reviewed code and add the environment secret `RUSTYSHINE_CI_SIGNING_KEY` with the Ed25519 PKCS#8 DER key in hex. After adding the public key and the secret, set `RUSTYSHINE_CI_SIGN_PREVIEWS=1` in the repository variables. A separate runner signs with the system OpenSSL and `sign-windows.ps1`. The downloaded installer is handled as data, and the secret is available only to that step. Only a verified installer goes into the `preview-Windows` artifact. Local signing with DPAPI keeps working through `scripts/package.ps1`.

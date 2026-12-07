@@ -1,0 +1,60 @@
+---
+title: 在外使用
+description: 通过 VPN 连接，借助端口转发或 UPnP 从互联网直接串流，IPv6 和网络唤醒。
+sidebar:
+  order: 9
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+在家中，Moonlight 会通过 mDNS 自动找到主机。在家庭网络之外有两种方式：VPN（更简单、更安全）或从互联网直接串流。
+
+## 通过 VPN
+
+<Steps>
+
+1. 把主机和客户端连接到同一个 VPN，例如 WireGuard 或 Tailscale。
+2. 在主机面板中打开 **Settings → Network**（Manual 模式），在 **VPN address** 中选择 VPN 接口的地址。保存并重启主机。
+3. 在 Moonlight 中按这个地址添加电脑。
+
+</Steps>
+
+这种方式在没有公网 IPv4 地址的网络中也能用。
+
+<Setting id="network.vpn">
+WireGuard 或 Tailscale 在这台电脑上的本地 IPv4 地址。在 Moonlight 中填写同一个地址。当主机监听所有 IPv4 接口或正好监听这个地址时有效。
+</Setting>
+
+## 从互联网直接串流
+
+<Steps>
+
+1. **先配对设备**——在家庭网络中或通过 VPN。
+2. 在面板中开启 **Direct internet streaming**，保存并重启主机。
+3. 面板会列出当前范围内的 TCP 和 UDP 端口。在路由器上手动转发它们，或者开启 **Automatic port forwarding (UPnP)**。
+4. 在 Moonlight 中按公网地址添加电脑。
+
+</Steps>
+
+客户端必须加密 RTSP、视频和音频：在这种模式下，不支持加密的旧客户端无法连接。
+
+<Setting id="network.direct">
+允许已配对且使用加密的客户端从互联网连接。
+</Setting>
+
+<Setting id="network.upnp">
+主机运行期间会请求路由器打开端口，并在正常关闭时删除这些规则。需要开启直接串流并有 IPv4 地址。
+</Setting>
+
+<Aside type="caution">
+直接串流会把电脑的端口暴露到互联网上。如果可以，请使用 VPN。
+</Aside>
+
+## 手动添加与 IPv6
+
+在 Moonlight 中手动添加电脑时，请填写地址和端口，例如 `192.168.1.50:47989` 或 `[fd00::50]:47989`。主机默认监听 IPv4。要使用 IPv6，请在 **IP address** 中选择一个具体地址或 **All IPv6 interfaces**。回环地址、ULA 和全局地址都可以。端口列表见[参考](/zh/reference/network-ports/)。
+
+## 网络唤醒
+
+配对后，客户端会获得主机网卡的 MAC 地址，可以用网络唤醒（Wake-on-LAN）唤醒它。网卡（通常还有 BIOS）必须支持唤醒，并且唤醒数据包必须能到达电脑——通过互联网时通常需要额外配置路由器或 VPN。

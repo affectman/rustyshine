@@ -1,0 +1,40 @@
+---
+title: HDR10
+description: Wie du HDR10 in Moonlight von einem Windows-Host bekommst — auf einem physischen und auf einem virtuellen Monitor.
+sidebar:
+  order: 2
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+
+<Platforms os="windows" />
+
+Rustyshine sendet HDR10 als HEVC Main10: 10-Bit-Video mit BT.2020/PQ und den Metadaten des Bildschirms. Dafür braucht es eine NVIDIA- oder AMD-GPU, deren Encoder (NVENC oder AMF) HEVC Main10 kodiert. Der Steckbrief auf dem Tab [Quality](/de/panel/quality/) zeigt das mit dem Abzeichen **HDR10**.
+
+## Auf einem physischen Monitor
+
+<Steps>
+
+1. Schalte in Windows HDR für diesen Monitor ein: **Einstellungen → System → Bildschirm → HDR verwenden**.
+2. Wähle diesen Monitor in Rustyshine: **Settings → Display and audio → Physical display** oder im Geräteprofil.
+3. Schalte in Moonlight HDR ein und wähle HEVC.
+
+</Steps>
+
+Bevor der Host HDR zustimmt, prüft er Main10 auf der gewählten GPU. Auf dem normalen Desktop des Besitzers nimmt er die Ausgabe in FP16 über DXGI auf. Unterstützt DXGI den aktuellen Bildschirmmodus nicht, wird Windows Graphics Capture genutzt — Windows zeichnet dann seinen eigenen Aufnahmerahmen um den Bildschirm.
+
+## Auf einem virtuellen Monitor
+
+Schalte im Geräteprofil den [virtuellen Monitor](/de/guides/virtual-display/) ein. Verlangt der Client HDR, schaltet der Host HDR für den virtuellen Monitor von selbst ein. Das braucht Windows 11 22H2 oder neuer. Nach der Sitzung wird der Monitor samt dieser Einstellung entfernt.
+
+<Aside type="tip">
+Gegen Streifenbildung in weichen Verläufen wendet der Host in HDR10 ein adaptives Helligkeits-Dithering an. Einzuschalten ist nichts.
+</Aside>
+
+## Wenn HDR nicht angeht
+
+- Der Client hat HDR verlangt, aber der Codec ist nicht HEVC: HDR geht nur in HEVC Main10.
+- Der Steckbrief zeigt kein **HDR10**: GPU oder Treiber kodieren kein Main10.
+- Auf einem physischen Monitor ist HDR in Windows aus, oder ein anderer Monitor ist gewählt.
+- Der Host läuft unter macOS oder Linux: Dort wird HDR nicht unterstützt.

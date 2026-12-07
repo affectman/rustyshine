@@ -1,0 +1,41 @@
+---
+title: Netzwerk und Ports
+description: Welche Ports der Host öffnet, wie sie vom Basisport aus gezählt werden und was du in der Firewall erlauben musst.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Jeder Port wird vom **Basisport** aus gezählt. Der Standard ist `47989`; erlaubt ist der Bereich 1029–65514. Der Basisport wird unter **Settings → Network** oder mit dem Argument `--port` geändert.
+
+| Zweck | Transport | Formel | Bei Basis 47989 |
+|---|---|---|---|
+| GameStream HTTPS | TCP | Basis − 5 | 47984 |
+| GameStream HTTP | TCP | Basis | 47989 |
+| Stream-Aushandlung (RTSP) | TCP | Basis + 21 | 48010 |
+| Video | UDP | Basis + 9 | 47998 |
+| Steuerung | UDP | Basis + 10 | 47999 |
+| Audio | UDP | Basis + 11 | 48000 |
+| Lokales Panel des Besitzers | HTTP nur auf Loopback | Basis + 1 | 47990 |
+| Entferntes Panel (wenn an) | HTTPS auf der gewählten Adresse | Basis + 1 | 47990 |
+
+## Was du in der Firewall öffnen musst
+
+- **Im Heimnetz**: die sechs Stream-Ports, TCP 47984, 47989, 48010 und UDP 47998–48000. Windows fragt beim ersten Start meist nach der Erlaubnis.
+- **Für das entfernte Panel**: zusätzlich TCP 47990 auf der gewählten Adresse. Moonlight braucht diesen Port nicht.
+- **Für direktes Streaming aus dem Internet**: dieselben Stream-Ports am Router. Das Panel listet sie für den aktuellen Bereich auf, und UPnP kann sie selbst weiterleiten. Siehe [Unterwegs](/de/guides/outside-home/).
+
+Sind deine Firewall-Regeln an ein Programm gebunden, richte sie für den Dienstmodus auf `%ProgramFiles%\Rustyshine\rustyshine.exe`.
+
+## Erkennung
+
+Moonlight findet den Host im lokalen Netz über mDNS. Taucht der Host nicht auf, füge ihn von Hand hinzu: `192.168.1.50:47989` oder `[fd00::50]:47989` für IPv6.
+
+## Schnittstelle
+
+Standardmäßig lauscht der Host auf allen IPv4-Schnittstellen (`0.0.0.0`). Um nur Verbindungen aus einem Netz anzunehmen, wähle dessen Adresse unter **IP address**. Für IPv6 wähle eine bestimmte Adresse oder **All IPv6 interfaces** (`::`).
+
+<Aside type="note" title="Wann es wirkt">
+Im Panel gespeicherte Netzwerkeinstellungen wirken nach einem Neustart des Hosts. Ist der neue Bereich belegt oder funktioniert nicht, kehrt der Host zum vorigen bestätigten zurück. Die Argumente `--bind` und `--port` haben Vorrang vor gespeicherten Werten. Siehe [Neben Sunshine](/de/guides/next-to-sunshine/#wie-der-host-seine-ports-wählt).
+</Aside>

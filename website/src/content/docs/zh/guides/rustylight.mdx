@@ -1,0 +1,94 @@
+---
+title: Rustylight 的功能
+description: 剪贴板、文件传输、会话转移、屏幕选择、麦克风、延迟测量和自适应码率——Rustyshine 为 Rustylight 客户端提供的功能。
+sidebar:
+  order: 11
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+[Rustylight](https://github.com/affectman/rustylight) 是与 Rustyshine 同一系列的客户端。配合 Windows 主机时，它能获得 GameStream 之外的功能。Moonlight 和 Sunshine 看不到这些功能：主机只向已配对的客户端公布它们，客户端也只启用双方都允许的功能。
+
+所有这些功能都在 **Settings → Rustylight features**（Manual 模式）中设置，从下一次连接开始生效。自适应码率、剪贴板和麦克风可以为单个设备单独覆盖设置。
+
+### 自适应码率
+
+<Setting id="extensions.adaptive_bitrate">
+出现丢包或延迟增加时，主机会把码率降到设备上限以下，暂时把 FEC 加倍，并在 5 秒无丢包后平滑地恢复码率。NVIDIA NVENC 改变码率时不需要关键帧。AMD 和 Intel 会保持原来的码率。
+</Setting>
+
+### 共享剪贴板
+
+<Setting id="extensions.clipboard">
+在一端复制的不超过 256 KiB 的文本和不超过 32 MiB 的 PNG 图片会出现在另一端。默认关闭：剪贴板里可能有密码。Windows 登录界面不参与交换。
+</Setting>
+
+### 延迟测量
+
+<Setting id="extensions.latency_probe">
+客户端测量从按下按键到第一帧发生变化的时间。
+</Setting>
+
+### 在设备之间转移会话
+
+<Setting id="extensions.session_takeover">
+另一台已配对的设备可以接着运行中的游戏继续，而无需重新启动游戏。第一台设备会收到通知，并且不会尝试重新连接。
+</Setting>
+
+### 从客户端选择显示器
+
+<Setting id="extensions.display_select">
+客户端可以在串流过程中，在主机的活动显示器之间切换捕获。显示器布局不会改变。
+</Setting>
+
+### 从客户端重启电脑
+
+<Setting id="extensions.remote_restart">
+已配对的设备可以通过 Rustylight 的命令重启电脑。当无法进入桌面、RDP 也连接不上时，这就是出路：这种情况下 Rustyshine 服务通常仍在运行。Windows 会强制关闭程序，未保存的数据会丢失。如果 Windows 两分钟内没有重启，服务会在不结束会话的情况下重启它。设备不会获得新的权限：登录界面本来就向任何能看到它的人提供重启选项。
+</Setting>
+
+### 客户端麦克风
+
+<Setting id="extensions.microphone_output">
+主机上播放客户端声音的输出设备。值为空时关闭麦克风。麦克风不会在锁屏界面上打开。
+</Setting>
+
+要让程序把这个声音当作麦克风，需要一条虚拟音频线：播放到其输入端的声音会从它的麦克风端出来。Rustyshine 无法安装自己的声音驱动，因为 Windows 只加载带有 Microsoft 签名的此类驱动。因此主机会安装 VB-Audio 的 [VB-CABLE](https://vb-cable.com)。
+
+<Steps>
+
+1. 在从 Windows 托盘打开的本地面板中，点击 **Install the virtual microphone** 并确认 Windows 的提示。
+2. Rustyshine 会从 vb-audio.com 下载经过检查的软件包版本，比对其 SHA-256，然后运行 VB-CABLE 安装程序。如果 Windows 把默认声音切换到了这条线上，主机会把之前的设备换回来。
+3. 这条线的设备被命名为 **Rustyshine Microphone Input** 和 **Rustyshine Microphone**（俄语 Windows 中为「Вход микрофона Rustyshine」和「Микрофон Rustyshine」）。客户端麦克风会立即接入其输入端。
+4. 在 Discord 和其他程序中，把 **Rustyshine Microphone** 选为麦克风。
+
+</Steps>
+
+主机不会重命名已经安装好的 VB-CABLE：请通过 **Use the virtual microphone** 选择它。这条线可以像任何程序一样卸载：**设置 → 应用 → VBCABLE, The Virtual Audio Cable**。VB-CABLE 是捐赠软件：如果觉得有用，请在 vb-cable.com 上支持作者。
+
+如果 Windows 把默认声音播放到这条线上，面板会发出警告：客户端的声音会和游戏声音混在一起。请在 Windows 声音设置中选择其他扬声器。
+
+## 文件传输
+
+已配对的客户端和 Windows 可以互相传递不超过 256 MiB 的文件。接收方选择保存位置并确认。如果客户端支持，传输在所有者打开的桌面上进行；在设备配置中关闭剪贴板时，它也会一并关闭。
+
+- **主机到客户端。** 在主机键盘上按 **Ctrl+Alt+Shift+F**，选择文件，然后在确认窗口中再按一次该快捷键。
+- **客户端到主机。** 主机上会出现通知。激活它，按同一个快捷键，选择保存位置并确认显示的路径。
+
+传输需要用到主机的键盘。Windows 会把收到的文件标记为从互联网下载。锁定桌面或结束会话会取消当前的传输。
+
+## 虚拟显示器上的 HDR
+
+如果 Rustylight 请求了 HDR，并且设备配置使用[虚拟显示器](/zh/guides/virtual-display/)，主机会为该显示器开启 HDR。这需要 Windows 11 22H2 或更高版本，以及支持 HEVC Main10 的编码器。
+
+## 用于配对的二维码
+
+开启[远程面板](/zh/panel/remote-panel/)后，Rustylight 会在 PIN 旁边显示一个二维码。它会在手机上打开已填好 PIN 的面板。
+
+<Aside type="note">
+目前 Rustylight 的功能只适用于 Windows 主机。在 macOS 和 Linux 上，主机不会公布这些功能。
+</Aside>

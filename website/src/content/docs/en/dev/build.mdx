@@ -1,0 +1,78 @@
+---
+title: Building from source
+description: What to install and which command builds Rustyshine on Windows, macOS and Linux.
+sidebar:
+  order: 1
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+You need stable Rust (the version is pinned in `rust-toolchain.toml`), CMake, Python 3, Node.js 22.12+ and npm. Cargo builds the React panel from `ui/` itself and embeds it in the executable, so a finished package does not need Node.js.
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+**Tools:** Visual Studio Build Tools with C++ and the Windows SDK, LLVM with `libclang.dll`, the Rust target `x86_64-pc-windows-msvc`.
+
+```powershell
+# in Developer PowerShell, from the repository root
+.\scripts\package.ps1
+```
+
+The script puts `Rustyshine-windows-x64.zip` and `Rustyshine-Setup.exe` in `target/package/`.
+
+- The cursor, the D3D11 conversion, the NVENC, AMF and Quick Sync adapters and the service are written in Rust. Bindings to the GPU drivers are generated from SDK headers kept in the repository.
+- If LLVM is outside PATH, set `LIBCLANG_PATH` to the folder of `libclang.dll`.
+- HLSL is compiled with `fxc.exe` from PATH or the installed Windows SDK. `RUSTYSHINE_FXC` sets another path.
+- The installer is signed with the release key — see [Release and signing](/en/dev/release/). Without the key it still builds, but it will update the service only with a UAC confirmation.
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+**Tools:** Xcode Command Line Tools on Apple Silicon.
+
+```bash
+bash scripts/package-macos.sh
+```
+
+The script checks the architecture, signs the app locally and puts `Rustyshine-macos-arm64.zip` in `target/package/`.
+
+You can also build the macOS version on Windows — a cross build through Zig and the macOS SDK. See [Release and signing](/en/dev/release/#macos-from-windows).
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+**Tools:** C and C++ compilers.
+
+```bash
+bash scripts/package-linux.sh
+```
+
+`Rustyshine-linux-x64.tar.gz` appears in `target/package/`. For a reproducible build of exactly `HEAD` in a container there is `scripts/release/build-linux.ps1` — see [Release and signing](/en/dev/release/#linux-in-a-container).
+
+</TabItem>
+</Tabs>
+
+## The panel only
+
+For work on the interface:
+
+```bash
+cd ui
+npm ci
+npm run build
+```
+
+The command type-checks TypeScript and makes a production Vite build. The panel sources are split into the `app`, `pages`, `widgets`, `features`, `entities` and `shared` layers. See [Code layout](/en/dev/architecture/#panel).
+
+## The host only
+
+```powershell
+cargo build --release --locked
+.\target\release\rustyshine.exe displays
+.\target\release\rustyshine.exe probe hevc 1440p120
+```
+
+<Aside type="note">
+The virtual display and gamepad drivers build separately, with the WDK. See [Drivers](/en/dev/drivers/#build).
+</Aside>

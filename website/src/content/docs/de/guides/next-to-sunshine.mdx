@@ -1,0 +1,33 @@
+---
+title: Neben Sunshine
+description: Wie du Rustyshine auf demselben Computer wie Sunshine oder einen anderen GameStream-Host betreibst.
+sidebar:
+  order: 10
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Sunshine und Rustyshine lauschen standardmäßig auf denselben Ports. Um beide gleichzeitig laufen zu lassen, gib Rustyshine einen anderen Bereich: Jeder Stream- und Panel-Port wird vom **Basisport** aus gezählt und wandert mit ihm.
+
+## Beispiel
+
+```powershell
+.\rustyshine.exe --port 48989
+```
+
+- Füge den Computer in Moonlight als `pc-adresse:48989` hinzu.
+- Der Link zum lokalen Panel zeigt auf Port `48990`.
+- Die übrigen Ports verschieben sich um denselben Betrag — siehe die [Port-Tabelle](/de/reference/network-ports/).
+
+Um den Basisport dauerhaft zu ändern, nutze **Settings → Network → Base port** (Manual-Modus); er wirkt nach dem Speichern und einem Neustart des Hosts.
+
+## Wie der Host seine Ports wählt
+
+- `--bind` und `--port` gelten nur für diesen Start und haben Vorrang vor dem im Panel Gespeicherten.
+- Setzt ein Argument eine andere Adresse oder einen anderen Port, warten im Panel gemachte Änderungen auf eine Prüfung. Beim nächsten Start ohne Argumente testet der Host die gespeicherten Einstellungen und bestätigt entweder den neuen Bereich oder kehrt zum vorigen zurück.
+- Ist der im Panel gewählte Bereich beim Neustart belegt, versucht der Host die vorige bestätigte Konfiguration.
+- Im Dienstmodus behält das Panel den bei der Installation gewählten Port. Du kannst ihn gleich setzen: `Rustyshine-Setup.exe setup install --port 48989`.
+
+<Aside type="note">
+Die Kopplungen von Sunshine und Rustyshine sind unabhängig. Ein mit Sunshine gekoppeltes Gerät muss sich separat mit Rustyshine koppeln.
+</Aside>

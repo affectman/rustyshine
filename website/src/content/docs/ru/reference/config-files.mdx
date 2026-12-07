@@ -1,0 +1,108 @@
+---
+title: Файлы настроек
+description: Форматы settings.json, devices.json и network.json, обязательные поля и правила ручной правки.
+sidebar:
+  order: 8
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Панель записывает все настройки сама, и обычно открывать эти файлы не нужно. Ручная правка полезна, чтобы перенести настройки на другой компьютер или задать параметр, которого нет в панели вашей ОС. Файлы лежат в [каталоге профиля](/ru/reference/files/#каталог-профиля).
+
+<Aside type="caution" title="Перед правкой">
+Завершите хост: он читает файлы при запуске, а панель перезаписывает их при сохранении. Сохраните копию файла. Значения по умолчанию можно не писать — хост подставит их сам.
+</Aside>
+
+## settings.json
+
+Общие настройки хоста. Описание каждого поля — в [справочнике настроек](/ru/reference/settings/).
+
+```json
+{
+  "display": "",
+  "games": [
+    {
+      "name": "World of Warcraft",
+      "executable": "C:\\Games\\World of Warcraft\\_retail_\\Wow.exe",
+      "args": [],
+      "working_directory": null
+    }
+  ],
+  "audio_output": "",
+  "stream": {
+    "bitrate_limit_mbps": 0,
+    "fec_percent": 20,
+    "keyboard": true,
+    "mouse": true,
+    "gamepad": true,
+    "linux_encoder": "auto",
+    "windows_encoder": "auto",
+    "nvenc": { "preset": null, "passes": "auto", "spatial_aq": null, "vbv_increase": 0 }
+  },
+  "nvenc_input": "bgra",
+  "extensions": { "clipboard": true },
+  "experiments": { "realtime_threads": true }
+}
+```
+
+- **Обязательные поля** — `display` и `games`, даже пустые. Без них файл не загрузится.
+- `stream`, `extensions`, `experiments` и `nvenc` не принимают неизвестных полей: опечатка в имени — ошибка загрузки. Пропущенные поля берут значения по умолчанию.
+- `nvenc_input`, `nvenc_nv12`, `extensions` и `experiments` хост не записывает, пока они равны значениям по умолчанию.
+- Если эксперимент задан вне допустимого диапазона, хост при загрузке сбрасывает **все** эксперименты к значениям по умолчанию и пишет об этом в журнал, но запускается.
+- Игра: `executable` — абсолютный путь к существующему EXE, `args` — массив строк, `working_directory` — абсолютный путь или `null`. Игра, добавленная вручную, всё равно требует [подтверждения в локальной панели](/ru/panel/games/#зачем-подтверждение).
+
+## devices.json
+
+Профили сопряжённых устройств. Ключ — идентификатор устройства, значение — профиль. Описание полей — в [справочнике профиля](/ru/reference/device-profile/).
+
+```json
+{
+  "3f9c…e1": {
+    "display": "",
+    "name": "MacBook",
+    "virtual_monitor": true,
+    "exclusive": false,
+    "match_mode": false,
+    "force_xbox": false,
+    "desktop_idle": true,
+    "audio_output": null,
+    "keyboard": null,
+    "mouse": null,
+    "gamepad": null,
+    "bitrate_limit_mbps": null,
+    "fec_percent": null,
+    "nvenc_input": "bgra"
+  }
+}
+```
+
+- `null` — наследовать настройку хоста.
+- Поля от `audio_output` до `fec_percent` хост записывает и со значением `null`. Поля после них (`windows_encoder`, `nvenc`, `nvenc_input`, `nvenc_nv12`, `adaptive_bitrate`, `clipboard`, `microphone_output`) он записывает, только когда они заданы.
+- `nvenc` в профиле заменяет общие параметры NVENC целиком.
+- Неизвестные поля в профиле игнорируются. Устаревшее `virtual_monitor_backend` хост отбрасывает.
+- **Ошибка в одном профиле** не мешает остальным: хост сохраняет неразобранную запись как есть, не пускает это устройство и показывает причину в панели. См. [Устройства и профили](/ru/panel/devices/#если-профиль-повреждён).
+
+## network.json
+
+Сетевые настройки в двух вариантах: подтверждённом и ожидающем проверки.
+
+```json
+{
+  "confirmed": {
+    "bind": "0.0.0.0",
+    "base": 47989,
+    "vpn": null,
+    "direct": false,
+    "upnp": false
+  },
+  "pending": null
+}
+```
+
+- `confirmed` — диапазон, с которым хост уже успешно запускался.
+- `pending` — изменения, сохранённые в панели. При следующем запуске хост их проверит: если всё работает, они станут `confirmed`, если нет — хост вернётся к `confirmed`.
+- `base` — от 1029 до 65514. `upnp` действует только с `direct` и адресом IPv4.
+
+## Прочие файлы
+
+`panel-access.json`, `trust.toml`, ключи и сертификаты руками не правят. Их назначение — на странице [Файлы и каталоги](/ru/reference/files/).

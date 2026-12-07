@@ -1,0 +1,39 @@
+---
+title: Registro de cambios
+description: Qué hay de nuevo en cada versión de Rustyshine y qué importa al actualizar.
+sidebar:
+  order: 2
+tableOfContents:
+  maxHeadingLevel: 3
+---
+
+Los archivos de las versiones están en [GitHub Releases](https://github.com/affectman/rustyshine/releases). El cliente correspondiente es [Rustylight](https://github.com/affectman/rustylight/releases).
+
+## 1.5.0 — primera versión pública
+
+Rustyshine es ahora de código abierto bajo la licencia GPL-3.0-only, y también lo es el cliente Rustylight. Esta es la primera versión del repositorio público; su historia empieza aquí. El cliente correspondiente es Rustylight 1.5.0.
+
+### Qué hace
+
+**Transmisión.**
+- El escritorio, los juegos y el sonido del sistema de un equipo con Windows 11, macOS 13+ (Apple Silicon) o Ubuntu 24.04 (GNOME Wayland), hacia Moonlight y Rustylight.
+- Windows codifica con NVIDIA NVENC (H.264, HEVC, HEVC Main10, HEVC 4:4:4, AV1), AMD AMF (H.264, HEVC, HDR10 y AV1 como experimento) e Intel Quick Sync. macOS usa VideoToolbox; Linux, VA-API, NVENC u OpenH264.
+- Corrección de errores hacia delante calculada con AVX2 o NEON, envío por lotes y una tasa de bits adaptativa que distingue la congestión de las pérdidas aleatorias de Wi-Fi o VPN.
+
+**Windows.**
+- Pantalla virtual propia mientras dura la transmisión, en el modo del cliente, con HDR10 y un cursor por hardware que el cliente puede dibujar por sí mismo.
+- Controlador de mandos propio: Xbox a través del `xinputhid` de Windows y un DualShock 4 con sensores de movimiento, panel táctil, barra de luz y vibración.
+- Inicio de sesión a través de la transmisión tras un reinicio o después de cerrar RDP, catálogo de juegos y un micrófono virtual para la voz del cliente.
+- Un menú de bandeja con **Collect diagnostics…**: un único archivo con los registros, los ajustes y la ficha del hardware para informar de un problema.
+
+**Panel de control.** Emparejamiento con PIN, preajustes con una recomendación basada en una prueba del codificador, perfiles por dispositivo, un panel remoto por HTTPS y los datos de la sesión en directo.
+
+### Qué cambió en esta versión
+
+- La licencia: GPL-3.0-only. Los archivos incluyen `LICENSE` y `THIRD-PARTY.md`.
+- El menú de la bandeja en Windows y el menú de la barra de menús en macOS siguen el idioma del sistema: ruso en un sistema en ruso, inglés en todos los demás.
+- La documentación se escribe primero en inglés y se traduce al ruso, chino, japonés, español y alemán.
+
+### Antes de actualizar
+
+Las compilaciones anteriores a 1.5.0 no se publicaron abiertamente. Rustyshine 1.5.0 se instala sobre ellas como una actualización normal, firmada con la misma clave de versiones, y conserva los ajustes y los dispositivos emparejados.

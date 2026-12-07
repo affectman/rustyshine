@@ -1,0 +1,51 @@
+---
+title: Catálogo de juegos
+description: Cómo añadir un juego para Moonlight en Windows, aprobar su inicio en el PC y darle una portada.
+sidebar:
+  order: 5
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Screenshot from '~/components/Screenshot.astro';
+
+<Platforms os="windows" />
+
+Moonlight muestra **Desktop**, el escritorio entero, y los juegos del catálogo del host. Cuando eliges un juego, el host lo inicia y transmite la pantalla donde está.
+
+<Screenshot name="games" alt="La pestaña Games: Desktop y un juego, el botón Add game" example />
+
+## Añadir un juego
+
+<Steps>
+
+1. En la pestaña **Games**, pulsa **Add game**.
+2. Introduce el nombre, la ruta completa al EXE, la carpeta de trabajo y los argumentos. Cada argumento va en su propia línea. Por defecto, la carpeta de trabajo es la del EXE.
+3. Guarda.
+4. **Aprueba el inicio en este PC.** Abre el panel local en el propio equipo, pulsa **Approve launch**, revisa el nombre, la ruta, los argumentos y la carpeta de trabajo, y pulsa **Allow launch**.
+
+</Steps>
+
+Ahora el juego se puede abrir desde Moonlight. El catálogo admite hasta 100 juegos; un nombre puede tener hasta 128 caracteres.
+
+## Por qué hace falta aprobación
+
+Iniciar un programa por la red es un permiso peligroso. Por eso las entradas nuevas y modificadas, incluidas las añadidas desde el [panel remoto](/es/panel/remote-panel/), necesitan aprobación en el panel local del propietario. Hasta que el juego se aprueba, Moonlight recibe el error «Игра не подтверждена на этом ПК» (El juego no está aprobado en este PC).
+
+En modo servicio, el host solo inicia los juegos guardados en el panel **en este PC**. El servicio de red se ejecuta con una cuenta aparte y no puede sustituir el programa que se inicia.
+
+<Aside type="caution" title="Tras una actualización">
+Al actualizar desde una versión que no tenía el paso de aprobación, vuelve a permitir una vez cada juego que necesites.
+</Aside>
+
+## Qué permisos recibe el juego
+
+El juego se inicia con los permisos normales del propietario del equipo, aunque la entrada remota pueda controlar [ventanas de administrador](/es/guides/admin-windows/). A partir de ahí, Windows gestiona el proceso del juego como cualquier otro programa.
+
+## Un corte breve de la conexión
+
+Si la conexión se corta un momento, el host suelta los botones pulsados y reserva el juego y la pantalla para el mismo cliente durante 60 segundos. Para volver, elige reanudar el juego actual en Moonlight. Cuando la sesión termina, se retira el acceso o pasan los 60 segundos, el host restaura las pantallas.
+
+## Portadas
+
+Cada juego del catálogo muestra el nombre de su archivo de portada, `covers/<ID>.png`. Guarda un PNG de hasta 512 KiB en esa ruta dentro del [perfil de Rustyshine](/es/reference/files/) y los clientes emparejados mostrarán la portada. Sin archivo, el panel dibuja una tarjeta con la primera letra.

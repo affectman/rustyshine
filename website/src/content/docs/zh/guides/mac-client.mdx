@@ -1,0 +1,43 @@
+---
+title: Mac 上的客户端
+description: 用 Mac 控制 Windows 主机时，如何使用 Command 键、系统快捷键和鼠标指针。
+sidebar:
+  order: 8
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+本指南介绍的是用 Mac 上的 Moonlight 控制运行 Rustyshine 的 Windows 电脑。Mac 作为主机时不需要这些。
+
+## 把 Command 当作 Windows 键
+
+<Steps>
+
+1. 在 Mac 上的 Moonlight 中打开 **Settings → Input settings**。
+2. 开启 **Capture system keyboard shortcuts** 并选择 **always**，这样在窗口模式下也有效。
+
+</Steps>
+
+现在，在处于活动状态的串流窗口中：
+
+- 按下并松开 **⌘** 会打开开始菜单；
+- **⌘D** 会显示 Windows 桌面——如果光标卡在[管理员窗口](/zh/guides/admin-windows/)上，这很方便。
+
+## 随时切换
+
+要在会话中临时检查一下，可以按 **Control+Option+Shift+K**——它会切换系统按键的捕获。再按一次即可切换回来。
+
+## 鼠标指针
+
+Rustylight 有两种鼠标模式：**Settings → Mouse mode**。
+
+- **Desktop mouse。** Windows 指针会变成 Mac 自己的光标：形状相同（箭头、文本光标、手形），但它以 Mac 屏幕的刷新率移动，没有网络延迟。在这种模式下，主机不会把指针画进视频，所以只有一个光标。在 Windows 登录界面上指针仍在视频中：主机无法在那里把它交给客户端。
+- **Gaming mouse。** 窗口会捕获鼠标，主机在视频中绘制指针。Rustylight 会把 macOS 报告的不足一个点的移动量也发送出去，因此缓慢的移动不会丢失。
+
+**Control+Option+Shift+C** 会隐藏 Mac 的光标；此时主机会重新在视频中绘制指针。
+
+如果打字时指针消失，那是 Windows 的行为：在**控制面板 → 鼠标 → 指针选项**中取消勾选**打字时隐藏指针**。在更改之前启动的程序可能会记住旧的值。例如 Windows Terminal 只在启动时读取一次，所以请重启它。
+
+## Retina 上的清晰文字
+
+MacBook 的屏幕（例如 3024 × 1964）很少与电脑的显示器一致。要保持文字清晰，请为 MacBook 使用[虚拟显示器](/zh/guides/virtual-display/)：串流期间，Windows 会得到一块分辨率和刷新率完全一致的显示器。

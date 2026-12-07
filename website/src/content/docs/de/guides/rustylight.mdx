@@ -1,0 +1,94 @@
+---
+title: Funktionen von Rustylight
+description: Zwischenablage, Dateiübertragung, Sitzungsübergabe, Bildschirmwahl, Mikrofon, Latenzmessung und adaptive Bitrate — was Rustyshine dem Client Rustylight bietet.
+sidebar:
+  order: 11
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+[Rustylight](https://github.com/affectman/rustylight) ist der Client aus derselben Familie wie Rustyshine. Mit einem Windows-Host bekommt er Funktionen über GameStream hinaus. Moonlight und Sunshine sehen sie nicht: Der Host kündigt sie nur gekoppelten Clients an, und der Client schaltet nur ein, was beide Seiten erlauben.
+
+Alle werden unter **Settings → Rustylight features** (Manual-Modus) eingestellt und wirken ab der nächsten Verbindung. Adaptive Bitrate, Zwischenablage und Mikrofon lassen sich für ein einzelnes Gerät abweichend setzen.
+
+### Adaptive Bitrate
+
+<Setting id="extensions.adaptive_bitrate">
+Bei Paketverlust oder wachsender Latenz senkt der Host die Bitrate unter die Grenze des Geräts, verdoppelt FEC vorübergehend und bringt die Bitrate nach 5 Sekunden ohne Verlust sanft zurück. NVIDIA NVENC ändert die Bitrate ohne Keyframe. AMD und Intel behalten die ursprüngliche Bitrate.
+</Setting>
+
+### Gemeinsame Zwischenablage
+
+<Setting id="extensions.clipboard">
+Text bis 256 KiB und PNG-Bilder bis 32 MiB, die auf einer Seite kopiert werden, erscheinen auf der anderen. Standardmäßig aus: In Zwischenablagen stecken Passwörter. Der Windows-Anmeldebildschirm nimmt am Austausch nicht teil.
+</Setting>
+
+### Latenzmessung
+
+<Setting id="extensions.latency_probe">
+Der Client misst die Zeit von einem Tastendruck bis zum ersten veränderten Bild.
+</Setting>
+
+### Sitzungen zwischen Geräten verschieben
+
+<Setting id="extensions.session_takeover">
+Ein anderes gekoppeltes Gerät setzt das laufende Spiel fort, ohne es neu zu starten. Das erste Gerät bekommt einen Hinweis und versucht keine erneute Verbindung.
+</Setting>
+
+### Bildschirmwahl vom Client aus
+
+<Setting id="extensions.display_select">
+Der Client schaltet die Aufnahme mitten im Stream zwischen den aktiven Monitoren des Hosts um. Die Bildschirmanordnung ändert sich nicht.
+</Setting>
+
+### Den PC vom Client aus neu starten
+
+<Setting id="extensions.remote_restart">
+Ein gekoppeltes Gerät startet den PC mit einem Befehl aus Rustylight neu. Das ist der Ausweg, wenn der Desktop nicht erreichbar ist und RDP keine Verbindung bekommt: Die Rustyshine-Dienste laufen dann meist noch. Windows schließt Programme erzwungen, ungespeicherte Daten gehen verloren. Hat Windows nach zwei Minuten nicht neu gestartet, startet der Dienst es neu, ohne die Sitzungen zu beenden. Das Gerät bekommt keine neuen Rechte: Der Anmeldebildschirm bietet jedem, der ihn sieht, einen Neustart an.
+</Setting>
+
+### Client-Mikrofon
+
+<Setting id="extensions.microphone_output">
+Das Ausgabegerät auf dem Host, auf dem die Stimme des Clients spielt. Ein leerer Wert schaltet das Mikrofon ab. Das Mikrofon öffnet sich nicht auf dem Sperrbildschirm.
+</Setting>
+
+Damit Programme die Stimme als Mikrofon sehen, braucht es ein virtuelles Kabel: Was in seinen Eingang spielt, kommt aus seinem Mikrofon. Rustyshine kann keinen eigenen Audiotreiber installieren, weil Windows einen solchen Treiber nur mit Microsofts Signatur lädt. Deshalb installiert der Host [VB-CABLE](https://vb-cable.com) von VB-Audio.
+
+<Steps>
+
+1. Klicke im lokalen Panel, geöffnet über den Windows-Infobereich, auf **Install the virtual microphone** und bestätige die Windows-Abfrage.
+2. Rustyshine lädt eine geprüfte Version des Pakets von vb-audio.com herunter, vergleicht ihr SHA-256 und startet das VB-CABLE-Setup. Hat Windows den Standardton auf das Kabel umgestellt, setzt der Host die vorigen Geräte zurück.
+3. Die Geräte des Kabels heißen **Rustyshine Microphone Input** und **Rustyshine Microphone** (in einem russischen Windows «Вход микрофона Rustyshine» und «Микрофон Rustyshine»). Das Client-Mikrofon geht sofort in den Eingang.
+4. Wähle in Discord und anderen Programmen **Rustyshine Microphone** als Mikrofon.
+
+</Steps>
+
+Ein bereits installiertes VB-CABLE benennt der Host nicht um: Wähle es mit **Use the virtual microphone**. Das Kabel deinstallierst du wie jedes Programm: **Einstellungen → Apps → VBCABLE, The Virtual Audio Cable**. VB-CABLE ist Donationware: Wenn es dir nützt, unterstütze seinen Autor auf vb-cable.com.
+
+Spielt Windows seinen Standardton in das Kabel, warnt dich das Panel: Die Stimme des Clients würde sich mit dem Spiel mischen. Wähle in den Windows-Soundeinstellungen andere Lautsprecher.
+
+## Dateiübertragung
+
+Ein gekoppelter Client und Windows können sich eine Datei bis 256 MiB übergeben. Der Empfänger wählt, wo sie gespeichert wird, und bestätigt. Die Übertragung funktioniert auf dem offenen Desktop des Besitzers, wenn der Client sie unterstützt, und wird zusammen mit der Zwischenablage im Geräteprofil abgeschaltet.
+
+- **Vom Host zum Client.** Drücke auf der Tastatur des Hosts **Ctrl+Alt+Shift+F**, wähle eine Datei und drücke das Tastenkürzel im Bestätigungsfenster erneut.
+- **Vom Client zum Host.** Auf dem Host erscheint eine Benachrichtigung. Aktiviere sie, drücke dasselbe Tastenkürzel, wähle den Speicherort und bestätige den angezeigten Pfad.
+
+Die Übertragung braucht die Tastatur des Hosts. Windows markiert eine empfangene Datei als aus dem Internet heruntergeladen. Sperren des Desktops oder Beenden der Sitzung bricht die laufende Übertragung ab.
+
+## HDR auf einem virtuellen Monitor
+
+Hat Rustylight HDR verlangt und nutzt das Geräteprofil einen [virtuellen Monitor](/de/guides/virtual-display/), schaltet der Host HDR für diesen Monitor ein. Das braucht Windows 11 22H2 oder neuer und einen Encoder mit HEVC Main10.
+
+## QR-Code für die Kopplung
+
+Ist das [entfernte Panel](/de/panel/remote-panel/) eingeschaltet, zeigt Rustylight neben der PIN einen QR-Code. Er öffnet das Panel auf einem Smartphone mit bereits ausgefüllter PIN.
+
+<Aside type="note">
+Die Funktionen von Rustylight funktionieren vorerst nur mit einem Windows-Host. Unter macOS und Linux kündigt der Host sie nicht an.
+</Aside>

@@ -1,0 +1,46 @@
+---
+title: Home
+description: 面板主页显示什么——等待、配对、正在进行的串流——以及如何管理设备。
+sidebar:
+  order: 2
+---
+
+import Screenshot from '~/components/Screenshot.astro';
+
+Home 回答的是“主机此刻在做什么”。上半部分随状态变化；已配对的设备始终在下方。
+
+<Screenshot name="home" alt="没有串流时的 Home：Ready to connect、电脑地址和显卡" example />
+
+## 三种状态
+
+**没有串流。** 显示要在 Moonlight 或 Rustylight 中输入的地址、显卡及其支持的编解码器，以及打开配对步骤的 **Connect a device…** 按钮。
+
+**配对请求。** 四个输入框，用于输入客户端屏幕上的 PIN，以及 **Confirm PIN** 和 **Decline** 按钮。来自 Rustylight 二维码的 PIN（`#/pair?pin=1234`）会自动填入。拒绝一次请求后，主机会稍等片刻才接受下一个请求。
+
+**串流期间。** 显示连接的是哪台设备、打开了什么、模式（分辨率、帧率、编解码器、码率），以及编码器此刻在用什么：NVENC、预设、帧准备方式、FEC。右侧有三个仪表：
+
+- **Sending**：主机实际每秒发送多少帧，相对于客户端请求的帧数；
+- **Capture to network, p95**：95% 的情况下，一帧从捕获到 UDP 发送需要多少毫秒；
+- **Video with FEC**：测得的视频码率，包括 FEC 数据包，按约一秒的窗口从 UDP 负载计算。
+
+在静止的桌面上画面很少变化，所以更新率低是正常的。
+
+## 会话详情
+
+在 Manual 模式下，详情分组显示在设备下方：
+
+- **视频和编码器**：协商的码率、实际的 NVENC 输入（`NV12`、`NV12-shader` 或 `BGRA`）、FEC 设置；
+- **主机延迟**：帧准备和等待、队列、发送第一个和最后一个数据包；
+- **网络和 FEC**：已发送的数据包和纠错包数量、跳过和发送错误；
+- **音频**：**Discarded audio** 和 **Inserted silence** 计数器，单位为毫秒。前者在队列溢出时增加，后者在数据不足时增加。
+
+画面卡顿时如何解读这些数字，见[故障排除](/zh/troubleshooting/#画面卡顿)。
+
+## 设备
+
+每个已配对的设备都是 **Devices** 一行中的一个磁贴。磁贴上显示该设备的预设和屏幕。
+
+- 在 Simple 模式下，点击磁贴会打开简短的选项：预设、屏幕（电脑的显示器或虚拟显示器）、名称、**Revoke access**。
+- 在 Manual 模式下会打开完整的设备配置。参见[设备与配置](/zh/panel/devices/)。
+
+**+** 磁贴用于开始配对新设备。

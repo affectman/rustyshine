@@ -1,0 +1,51 @@
+---
+title: 游戏目录
+description: 如何在 Windows 上为 Moonlight 添加游戏、在电脑上批准启动，以及为它设置封面。
+sidebar:
+  order: 5
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Screenshot from '~/components/Screenshot.astro';
+
+<Platforms os="windows" />
+
+Moonlight 会显示 **Desktop**（整个桌面）以及主机目录中的游戏。当你选择某个游戏时，主机会启动它，并串流它所在的屏幕。
+
+<Screenshot name="games" alt="Games 选项卡：Desktop 和一个游戏，以及 Add game 按钮" example />
+
+## 添加游戏
+
+<Steps>
+
+1. 在 **Games** 选项卡上点击 **Add game**。
+2. 输入名称、EXE 的完整路径、工作文件夹和参数。每个参数单独占一行。默认工作文件夹就是 EXE 所在的文件夹。
+3. 保存。
+4. **在这台电脑上批准启动。** 在这台电脑本机上打开本地面板，点击 **Approve launch**，核对名称、路径、参数和工作文件夹，然后点击 **Allow launch**。
+
+</Steps>
+
+现在就可以从 Moonlight 打开这个游戏了。目录最多可容纳 100 个游戏；名称最长 128 个字符。
+
+## 为什么需要批准
+
+通过网络启动程序是一项危险的权限。因此新增和修改的条目——包括通过[远程面板](/zh/panel/remote-panel/)添加的——都需要在所有者的本地面板中批准。在游戏获批之前，Moonlight 会收到错误「Игра не подтверждена на этом ПК」（该游戏未在这台电脑上获批）。
+
+在服务模式下，主机只启动**在这台电脑上**的面板中保存的游戏。网络服务以单独的账户运行，无法替换要启动的程序。
+
+<Aside type="caution" title="更新之后">
+从没有批准步骤的版本更新后，请把你需要的每个游戏再允许一次。
+</Aside>
+
+## 游戏获得什么权限
+
+游戏以电脑所有者的普通权限启动，即使远程输入可以控制[管理员窗口](/zh/guides/admin-windows/)也是如此。之后 Windows 会像管理任何其他程序一样管理游戏进程。
+
+## 短暂断线
+
+如果连接短暂中断，主机会松开被按下的按键，并在 60 秒内为同一个客户端保留游戏和屏幕。要回到游戏，请在 Moonlight 中选择恢复当前游戏。当会话结束、访问被撤销或 60 秒用完时，主机会恢复显示器。
+
+## 封面
+
+目录中的每个游戏都会显示其封面文件名 `covers/<ID>.png`。把不超过 512 KiB 的 PNG 保存到 [Rustyshine 配置文件夹](/zh/reference/files/)中的这个路径，已配对的客户端就会显示该封面。没有文件时，面板会绘制一个带首字母的磁贴。

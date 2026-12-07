@@ -1,0 +1,48 @@
+---
+title: Windows sign-in and RDP
+description: How to reach the Windows sign-in screen through Moonlight — after a reboot or after closing RDP — and what happens on lock.
+sidebar:
+  order: 6
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+
+<Platforms os="windows" />
+
+An ordinary program sees only the signed-in user's desktop. For Moonlight to show the sign-in screen, Rustyshine has to run as a Windows service. `Rustyshine-Setup.exe` installs it.
+
+## After closing RDP
+
+A common case: you worked on the PC over RDP and now want to carry on in Moonlight with the same windows.
+
+<Steps>
+
+1. Install the service with `Rustyshine-Setup.exe` and do the first pairing while the owner's desktop is open. In service mode the tray is available in the owner's unlocked RDP session too.
+2. Close the RDP window without signing out: the Windows session must stay.
+3. On the paired device, open **Desktop** in Moonlight.
+4. On the standard sign-in screen, press Enter and type your Windows password. Your windows come back.
+
+</Steps>
+
+If you sign in over RDP again during a stream, the host releases the physical console and the stream stops. To get back to Moonlight, close RDP and open **Desktop** again.
+
+## After a reboot
+
+The services start with Windows. Open **Desktop** in Moonlight and type the password on the sign-in screen — the desktop opens in the same stream.
+
+The [virtual display](/en/guides/virtual-display/) is connected already on the sign-in screen after a reboot and after closing RDP: you type the password at the client's resolution and the desktop opens on the same display. After you type the password Windows moves the console to your session, and the host does not connect or remove displays during that move.
+
+The setting ["Stream display on the sign-in screen"](/en/reference/experiments/) turns this off: the sign-in screen is then streamed at the resolution Windows shows it in, and the display is connected a few seconds after sign-in.
+
+## Lock and another account
+
+- Locking during a stream, **Win+L** included, does not interrupt it: the host shows the lock screen and, once you type the password, the desktop again. The virtual display stays the same one.
+- If the stream starts on the lock screen of your own session, the virtual display is connected already for typing the password, when the screen is a single display at a lower resolution.
+- In exclusive mode the physical displays stay dark on the lock screen too, until the stream ends.
+- An HDR stream does not show the lock screen: Windows does not let it be captured in HDR. Unlock the computer or connect again.
+- Signing in to **another** account ends the stream before Windows shows that account's desktop.
+
+<Aside type="note" title="Where the service profile lives">
+In service mode, settings and pairings are in `%ProgramFiles%\Rustyshine\profile`, not in `%LOCALAPPDATA%`. Service logs are in `%ProgramData%\Rustyshine\service-logs`. See [Logs](/en/troubleshooting/logs/).
+</Aside>

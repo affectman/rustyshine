@@ -1,0 +1,59 @@
+---
+title: So funktioniert das Panel
+description: Wo du das Panel öffnest, wie sich die Modi Simple und Manual unterscheiden und wie du jede Einstellung findest.
+sidebar:
+  order: 1
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+Das Panel ist eine Webseite, die der Host selbst ausliefert. Es sieht aus und funktioniert wie der Client Rustylight. Zusätzlich installieren musst du nichts.
+
+## So öffnest du es
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+Rustyshine-Symbol im Infobereich → **Open panel**. Im Dienstmodus läuft der Infobereich in der Sitzung des Besitzers, auch in einer entsperrten RDP-Sitzung.
+</TabItem>
+<TabItem label="macOS" icon="apple">
+Rustyshine-Symbol in der Menüleiste → **Open Rustyshine Panel**.
+</TabItem>
+<TabItem label="Linux" icon="linux">
+Der Link steht in der Datei `panel-url` im Profilordner: `$XDG_DATA_HOME/Rustyshine/panel-url` oder `~/.local/share/Rustyshine/panel-url`. Mit `--data-dir` wird der Pfad zur Datei in der Konsole ausgegeben.
+</TabItem>
+</Tabs>
+
+Der lokale Link sieht so aus: `http://127.0.0.1:47990/#access=…`. Er funktioniert nur auf diesem Computer und enthält einen privaten Schlüssel, den der Host bei jedem Start wechselt. Gib ihn nicht weiter. Um den Host vom Smartphone oder einem anderen Computer aus zu verwalten, schalte das [entfernte Panel](/de/panel/remote-panel/) ein.
+
+## Tabs
+
+| Tab | Was dort ist |
+|---|---|
+| **Home** | Was der Host gerade tut: warten, eine PIN-Anfrage oder ein laufender Stream. Darunter die gekoppelten Geräte. [Mehr](/de/panel/home/) |
+| **Quality** | Der Steckbrief des Computers, der Encoder-Test und die Voreinstellungen. [Mehr](/de/panel/quality/) |
+| **Games** | Der Spielekatalog für Moonlight, nur unter Windows. [Mehr](/de/panel/games/) |
+| **Settings** | Alle Host-Einstellungen nach Abschnitten, mit Suche. [Referenz](/de/reference/settings/) |
+
+## Simple und Manual
+
+Der Schalter **Simple | Manual** steht oben rechts. Der Browser merkt sich deine Wahl.
+
+- **Simple** ist für alle, die es installieren und einfach nutzen wollen. Du siehst die Voreinstellungen, den Steckbrief des Computers und die Grundabschnitte „Display and audio“, „Input and rights“ und „Network“ (nur lesbar).
+- **Manual** zeigt alle Einstellungen zu Encoder, Verbindungsqualität, Rustylight und Fernverwaltung, die Experimente und die Diagnose. Sitzungsdetails erscheinen auf Home unter den Geräten, und ein Geräteprofil öffnet sich vollständig.
+
+<Screenshot name="settings-simple" alt="Einstellungen im Simple-Modus: drei Abschnitte links und die Suche" example />
+
+## Einstellungen suchen
+
+**Settings** hat links eine Suche. Sie findet eine Einstellung auch in einem Abschnitt, der im Simple-Modus verborgen ist, und bietet den Wechsel zu Manual an.
+
+Jeder Abschnitt hat eine eigene Adresse: `#settings/display`, `#settings/input`, `#settings/encoding`, `#settings/connection`, `#settings/rustylight`, `#settings/network`, `#settings/remote`, `#settings/experiments`, `#settings/diagnostics`. Du kannst sie als Lesezeichen speichern.
+
+## Sprache
+
+Neben dem Modusschalter wählst du die Sprache: Russisch oder Englisch. Standardmäßig folgt das Panel dem Browser: Russisch für einen russischen Browser, Englisch für alle anderen. Der Browser merkt sich deine Wahl.
+
+<Aside type="note" title="Wann Änderungen wirken">
+Fast alles, was du änderst, wirkt ab der nächsten Verbindung des Clients. Ausnahmen: Die Audioquelle unter Windows wechselt sofort, Netzwerkeinstellungen nach einem Neustart des Hosts. Jede Einstellung sagt das in der [Referenz](/de/reference/settings/).
+</Aside>

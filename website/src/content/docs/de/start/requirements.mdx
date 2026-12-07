@@ -1,0 +1,50 @@
+---
+title: Kompatibilität
+description: Was Rustyshine unter Windows, macOS und Linux kann und welche GPU, Treiber und welchen Client es braucht.
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Die Spalten beziehen sich auf den Computer, auf dem **Rustyshine** läuft. Ein Mac mit Moonlight, der sich mit einem Windows-PC verbindet, bekommt die Windows-Spalte.
+
+| Host-Funktion | Windows 11 x64 | macOS 13+ auf Apple Silicon | Ubuntu 24.04 x86-64, GNOME Wayland |
+|---|---|---|---|
+| Desktop-Aufnahme | DXGI Desktop Duplication, GDI als Ausweichlösung | ScreenCaptureKit | GNOME-Portal und PipeWire |
+| H.264-Kodierung | NVIDIA NVENC, AMD AMF, Intel Quick Sync | Apple VideoToolbox | VA-API, NVIDIA NVENC oder OpenH264 in Software |
+| HEVC | NVIDIA NVENC, AMD AMF | — | — |
+| HEVC 4:4:4 SDR | NVIDIA NVENC, BGRA-Eingabe und Preset P3, wenn die Aufnahme nicht skaliert wird | — | — |
+| AV1 Main 8-bit SDR | NVIDIA NVENC auf einer kompatiblen GPU; AMD AMF auf Radeon RX 7000 und neuer als experimentelle Einstellung | — | — |
+| HDR10 (HEVC Main10) | HDR10-Ausgabe in Windows eingeschaltet, DXGI oder Windows Graphics Capture und ein kompatibler NVENC oder AMF | — | — |
+| Systemton, Tastatur und Maus | Ja | Ja, mit macOS-Berechtigungen | Ja, mit Portal-Berechtigungen |
+| Bildschirmwahl | Physischer Monitor oder der virtuelle Rustyshine Virtual Display | Physischer Monitor | Der im GNOME-Dialog gewählte Monitor |
+| Spiele im Moonlight-Katalog | Eine EXE mit Argumenten starten | Nur Desktop | Nur Desktop |
+| Virtuelles Gamepad | Xbox Series oder DualShock 4 über den Treiber Rustyshine Virtual Gamepads | — | — |
+| Anmeldung vor dem Entsperren des Desktops | Im Dienstmodus | — | — |
+| Rustylight-Erweiterungen | Ja | — | — |
+| 5.1- und 7.1-Ton | Ja | Stereo | Stereo |
+
+## GPU und Treiber
+
+Der Steckbrief auf dem Tab [Quality](/de/panel/quality/) und **Settings → Diagnostics** zeigen, welche Encoder der Host auf diesem Computer gefunden hat.
+
+- **NVIDIA NVENC** ist der Hauptweg für einen Windows-Host. Nur NVENC liefert 4:4:4. Halte den NVIDIA-Treiber aktuell.
+- **AMD AMF** kodiert H.264, HEVC und HDR10 (HEVC Main10) und auf Radeon RX 7000 und neuer AV1, wenn die [experimentelle Einstellung](/de/reference/settings/#av1-experimentell) eingeschaltet ist. Er hat eigene Einstellungen (Encoder-Modus und adaptive Quantisierung), die Presets Games und Quality, den Encoder-Test im Panel und die Bitrate-Anpassung im laufenden Betrieb. Halte AMD Software: Adrenalin Edition aktuell. Schließe den Monitor an die dedizierte Karte an, nicht an das Mainboard: Ein Bildschirm wird von der Karte kodiert, an der er hängt.
+- **Intel Quick Sync** kodiert H.264. Er braucht einen kompatiblen Intel-Treiber und den oneVPL-Dispatcher (`libvpl.dll`).
+- **Linux.** VA-API braucht eine kompatible GPU und das GStreamer-Element `vah264lpenc` oder `vah264enc`; NVIDIA braucht `nvh264enc`. Das Software-Element `openh264enc` funktioniert auf jedem Computer, belastet aber die CPU.
+- **macOS** kodiert mit VideoToolbox; eigene Treiber sind nicht nötig.
+
+## Client
+
+- **Moonlight**: Verwende eine aktuelle Version. Der Host bindet die UDP-Streams mit den Erweiterungen `X-SS-Ping-Payload` und `X-SS-Connect-Data` an die Sitzung. Ein älterer Client ohne sie funktioniert weiterhin, aber der Host protokolliert, dass er «не поддерживает привязку UDP к сеансу» (UDP nicht an die Sitzung binden kann), und der Stream läuft ohne diesen Schutz.
+- **[Rustylight](https://github.com/affectman/rustylight)**: der Client aus derselben Familie. Mit einem Windows-Host bekommt er [zusätzliche Funktionen](/de/guides/rustylight/).
+- Für direktes Streaming aus dem Internet muss der Client RTSP, Video und Audio verschlüsseln. Siehe [Unterwegs](/de/guides/outside-home/).
+
+## 1440p120 und mehr
+
+Für eine hohe Bildrate prüfe drei Dinge zugleich: die Bildwiederholrate des Client-Bildschirms, was sein Decoder kann, und die Bildwiederholrate des aufgenommenen Host-Bildschirms. Läuft der physische Monitor des Hosts mit 60 Hz und der Client verlangt 120 Hz, gib diesem Gerät einen [virtuellen Monitor](/de/guides/virtual-display/) oder die Anpassung des Bildschirmmodus.
+
+<Aside type="tip" title="Scharfe Schrift und HDR">
+HEVC 4:4:4 und HDR10 haben Bedingungen: BGRA-Eingabe, Preset P3, ein Bildschirmmodus ohne Skalierung oder HDR in Windows eingeschaltet. Schritt für Schritt in [Scharfe Schrift](/de/guides/sharp-text/) und [HDR10](/de/guides/hdr/).
+</Aside>

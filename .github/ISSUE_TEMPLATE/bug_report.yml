@@ -1,0 +1,76 @@
+name: Bug report
+description: Something does not work as the documentation says.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please write in English if you can; another language is fine too. Check [Troubleshooting](https://affectman.github.io/rustyshine/en/troubleshooting/) first.
+        Do not attach `host-key.pem`, `panel-access.json`, `trust.toml` or `panel-url`: they give access to your host.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Rustyshine version
+      description: The first line of any log, or the panel's Settings → Diagnostics.
+      placeholder: Rustyshine 1.5.0+abc1234
+    validations:
+      required: true
+  - type: dropdown
+    id: host-os
+    attributes:
+      label: Host system
+      options:
+        - Windows 11, service installed
+        - Windows 11, without installation
+        - macOS on Apple Silicon
+        - Ubuntu 24.04, GNOME Wayland
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU and driver version
+      placeholder: NVIDIA GeForce RTX 3080 Ti, driver 581.57
+  - type: input
+    id: client
+    attributes:
+      label: Client and device
+      placeholder: Moonlight Qt 6.1 on macOS 15, or Rustylight 1.5.0 on Android TV
+    validations:
+      required: true
+  - type: input
+    id: stream
+    attributes:
+      label: What the client asked for
+      description: Resolution, frame rate, codec, HDR.
+      placeholder: 2560×1440 at 120 FPS, HEVC, SDR
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Pair Moonlight
+        2. Open Desktop
+        3. ...
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics and logs
+      description: On Windows attach the archive from the tray → Collect diagnostics…. On macOS and Linux paste the log from the time of the problem.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched the existing issues.
+          required: true
+        - label: The attachments contain no keys or panel links.
+          required: true

@@ -1,0 +1,81 @@
+---
+title: Virtual display
+description: A display in the client's mode for the length of the stream — such as 3024 × 1964 at 120 Hz for a MacBook — and the display layout back afterwards.
+sidebar:
+  order: 1
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+The host's physical display rarely matches the client's screen: the PC has 2560 × 1440 at 144 Hz, the MacBook 3024 × 1964 at 120 Hz. Streamed as is, the picture gets scaled and text loses its sharpness. A virtual display fixes that: for the length of the stream Windows gets one more display in exactly the mode the client asked for.
+
+## Turning it on
+
+<Steps>
+
+1. Install Rustyshine with `Rustyshine-Setup.exe` — it installs the Rustyshine Virtual Display driver.
+2. On **Home**, open the device and turn on **Use a virtual display**.
+3. Connect again.
+
+</Steps>
+
+## What happens during the stream
+
+- A display appears at the client's resolution and refresh rate. Fractional rates are exact too: the driver builds the timing so that Windows shows exactly the requested rate.
+- The display becomes the primary one and runs on the GPU that encodes the stream.
+- After the stream, a dropped connection or a host failure the display disappears, and the previous display layout comes back.
+- If the client asked for HDR, the host turns HDR on for this display. That needs Windows 11 22H2 or later and an encoder with HEVC Main10. After the session the display is removed together with that setting.
+
+## Profile settings
+
+### Use a virtual display
+
+<Setting id="device.virtual_monitor">
+A Rustyshine display in the client's mode for the length of this device's stream.
+</Setting>
+
+### Turn off physical displays
+
+<Setting id="device.exclusive">
+Leaves only the virtual display for the session; the physical displays turn off. Useful when nobody sits at the PC and windows should not scatter across displays. Works only together with the virtual display.
+</Setting>
+
+### Match Moonlight resolution and refresh rate
+
+<Setting id="device.match_mode">
+The alternative without a virtual display: the host switches the **physical** display to the mode the client asked for. If the display does not support that mode, the panel says why.
+</Setting>
+
+## Without the installer
+
+The portable host from the ZIP uses the virtual display if the driver is already installed and the host runs as administrator. It is simpler to install Rustyshine with Setup once.
+
+## Sign-in screen
+
+A stream has one virtual display. It stays when the computer locks and unlocks, and is removed when the client disconnects.
+
+If the stream starts on the lock screen of your session and the screen is a single display at a lower resolution, the display is connected already for typing the password. If the driver is unavailable or several physical displays are active, the current primary screen is used.
+
+The display is connected already on the sign-in screen after a reboot and after closing RDP. After you type the password Windows moves the console to your session, and a display that appears or disappears at that moment can leave the computer without a working screen until a reboot. So the display is not touched while the console moves, and the desktop opens on the same display. With ["Stream display on the sign-in screen"](/en/reference/experiments/) turned off, the sign-in screen is streamed at the current Windows resolution and the display is connected a few seconds after sign-in. See [Windows sign-in](/en/guides/windows-login/).
+
+## If the display layout did not come back
+
+In **Settings → Display and audio**, click **Restore my displays**. The button ends the current stream. If the physical console is unavailable (an RDP session is open, for example), the restore continues after you leave RDP. Without a running host, the same command does it:
+
+```powershell
+.\rustyshine.exe restore-displays --wait
+```
+
+## Driver certificate and SudoVDA
+
+The installer adds the `CN=Rustyshine Driver Publisher` publisher certificate to the Windows **Root** and **TrustedPublisher** stores. This certificate signs only Rustyshine's drivers — the virtual display and the virtual gamepads. Uninstalling Rustyshine removes both drivers and the certificate.
+
+SudoVDA installed by earlier Rustyshine versions is removed by the installer once the new driver works. SudoVDA from Apollo or installed by hand stays — Rustyshine does not use it. Remove it with `rustyshine.exe setup remove-sudovda`.
+
+<Aside type="note" title="Driver limits">
+Up to four virtual displays at once. Modes from 64 × 64 to 7680 × 4320, up to 240 Hz, even sides. How the driver works is in [Drivers](/en/dev/drivers/).
+</Aside>

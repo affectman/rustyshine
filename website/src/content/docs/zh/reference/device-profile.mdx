@@ -1,0 +1,155 @@
+---
+title: 设备配置
+description: 已配对设备配置中的每一项设置——屏幕、行为、声音、输入、质量、编码和扩展。
+sidebar:
+  order: 2
+tableOfContents:
+  maxHeadingLevel: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+配置以设备 ID 为键保存在 `devices.json` 中，在 **Home** 上点击设备磁贴即可打开。字段中的 `null` 表示“与主机相同”：设备继承共享的[主机设置](/zh/reference/settings/)。继承的工作方式见[设备与配置](/zh/panel/devices/#继承)。
+
+## 屏幕
+
+### 设备名称
+
+<Setting id="device.name">
+显示在磁贴和通知中的易记名称。最多 64 个字符，不能包含控制字符。
+</Setting>
+
+### 使用虚拟显示器
+
+<Setting id="device.virtual_monitor">
+串流期间提供一块符合客户端模式的 Rustyshine Virtual Display。需要 Setup 安装的驱动。参见[虚拟显示器](/zh/guides/virtual-display/)。
+</Setting>
+
+### 该设备的物理显示器
+
+<Setting id="device.display">
+该设备使用的主机屏幕。值为空表示使用共享的 **Physical display** 设置。
+</Setting>
+
+### 关闭物理显示器
+
+<Setting id="device.exclusive">
+会话期间只保留虚拟显示器。需要与虚拟显示器一起使用。
+</Setting>
+
+### 匹配 Moonlight 的分辨率和刷新率
+
+<Setting id="device.match_mode">
+把物理显示器切换到客户端请求的模式。会话结束后模式会恢复。如果显示器不支持该请求，面板会说明原因。
+</Setting>
+
+## 行为
+
+### 在 Desktop 或游戏空闲时节省带宽和显卡功耗
+
+<Setting id="device.desktop_idle">
+桌面静止 250 毫秒后、目录中的游戏静止 3 秒后，主机会降到每秒约 5 帧。画面的任何变化、输入或关键帧请求都会恢复正常帧率。参见[睡眠、空闲与通知](/zh/guides/sleep-and-notifications/#空闲节省)。
+</Setting>
+
+### 对 XInput 游戏始终模拟 Xbox
+
+<Setting id="device.force_xbox">
+客户端的任何手柄都会变成 Xbox Wireless Controller，而不是 DualShock 4。适用于只认 XInput 的游戏。参见[手柄](/zh/guides/gamepads/)。
+</Setting>
+
+## 设备的音频、输入和网络
+
+### 音频来源
+
+<Setting id="device.audio_output">
+该设备自己的音频输出。`null` 表示与主机相同，`""` 表示系统默认输出。在服务模式下，5.1 和 7.1 需要明确指定输出设备。
+</Setting>
+
+### 键盘
+
+<Setting id="device.keyboard">
+允许或禁止该设备的键盘。
+</Setting>
+
+### 鼠标
+
+<Setting id="device.mouse">
+允许或禁止该设备的鼠标、笔和触摸。
+</Setting>
+
+### 手柄
+
+<Setting id="device.gamepad">
+允许或禁止该设备的手柄。
+</Setting>
+
+### 视频码率上限，Mbps
+
+<Setting id="device.bitrate_limit_mbps">
+该设备的码率上限。0 表示取消限制。例如，可以限制使用 Wi‑Fi 的设备，而让有线连接的电脑保持自己的码率。
+</Setting>
+
+### 视频冗余（FEC），%
+
+<Setting id="device.fec_percent">
+该设备的纠错数据包比例。
+</Setting>
+
+## 编码
+
+### 编码器
+
+<Setting id="device.windows_encoder">
+该设备自己的 Windows 编码器。
+</Setting>
+
+### 覆盖 NVENC 选项
+
+<Setting id="device.nvenc">
+开启后，设备会有自己的一组设置：性能预设、编码遍数、Spatial AQ 和 VBV 增量。这组设置整体替换共享的 NVENC 设置，而不是逐个字段替换。
+</Setting>
+
+### NVENC 输入格式
+
+<Setting id="device.nvenc_input">
+该设备使用 NV12 还是 BGRA。参见[清晰文字](/zh/guides/sharp-text/)。
+</Setting>
+
+### NV12 准备方式
+
+<Setting id="device.nvenc_nv12">
+该设备使用视频处理器、异步视频处理器还是着色器。
+</Setting>
+
+### 覆盖 AMD AMF 选项
+
+<Setting id="device.amf">
+开启后，设备会有自己的一组 AMD 编码器设置：编码器模式和自适应量化。这组设置整体替换共享的 AMF 设置，而不是逐个字段替换。该区块只在装有 AMD 显卡的电脑上显示。
+</Setting>
+
+## 扩展
+
+这些只适用于 Rustylight 客户端。参见 [Rustylight 的功能](/zh/guides/rustylight/)。
+
+### 自适应码率
+
+<Setting id="device.adaptive_bitrate">
+为该设备开启或关闭自适应码率。
+</Setting>
+
+### 共享剪贴板
+
+<Setting id="device.clipboard">
+为该设备开启或关闭剪贴板。明确关闭（`false`）时，文件传输也会一并关闭。
+</Setting>
+
+### 客户端麦克风
+
+<Setting id="device.microphone_output">
+该客户端声音专用的输出设备。`""` 会为它关闭麦克风。
+</Setting>
+
+<Aside type="tip" title="设备预设">
+在 [Quality](/zh/panel/quality/#按设备的预设) 选项卡上可以为设备设置预设。它会一次写入六个字段：码率上限、FEC、自适应码率、NVENC 选项、输入格式和 NV12 准备方式。
+</Aside>

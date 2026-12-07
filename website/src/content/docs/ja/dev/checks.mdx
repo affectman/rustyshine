@@ -1,0 +1,66 @@
+---
+title: チェックとテスト
+description: CI と同じチェックはどれか、そして自分の GPU で、Rustylight を相手に、Moonlight Qt を相手にテストを実行する方法。
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## 基本のチェック
+
+```shell
+cargo fmt --all -- --check
+cargo test --workspace --locked
+cargo clippy --workspace --locked --all-targets -- -D warnings
+```
+
+150 行を超える関数は Clippy で失敗します。しきい値は `clippy.toml` で設定しています。
+
+`unsafe` ブロックにはすべて、なぜ安全なのかを `// SAFETY:` コメントで書きます。書かなければ Clippy が拒否します（`undocumented_unsafe_blocks`）。このルールより前に書かれたモジュールには `#![expect(clippy::undocumented_unsafe_blocks)]` が付いています。モジュールにコメントのないブロックがなくなると、この期待は満たされなくなり、Clippy が削除を求めます。関数の長さの制限と同じく、ルールはモジュールごとに厳しくなっていきます。
+
+Cargo のビルドはパネルの型もチェックします。`ui/` が変わるたびに、`build.rs` が `npm run build`（`tsc --noEmit && vite build`）を実行します。
+
+## check.ps1
+
+```powershell
+pwsh -File scripts/check.ps1
+```
+
+CI のチェックを繰り返します：ワークスペースの rustfmt と Clippy、テスト、両方のドライバーの rustfmt とテスト、Python スクリプトのテスト、ドキュメントサイト（`npm run check`：設定のリファレンスとコードの照合、翻訳、ビルド）。Windows ではさらに、リリースのテストと、Chromium でのパネルのブラウザーテスト（Playwright）も行います。
+
+| スイッチ | 追加されるもの |
+|---|---|
+| `-Hardware` | この PC の GPU でのオフスクリーンのエンコーダーテスト：NVENC、AMF |
+| `-SkipWebsite` | サイトのチェックを省きます |
+| `-Interop <Rustylight のフォルダー>` | プロトコルのクレートを相手にした Rustylight クライアント |
+| `-Moonlight <Moonlight.exe>` | ループバックでの公式の Moonlight Qt |
+
+## Moonlight での端から端までの確認
+
+```powershell
+python scripts/verify-moonlight.py target/release/rustyshine.exe C:\Tools\Moonlight\Moonlight.exe
+```
+
+スクリプトは一時的なプロファイルを使い、ペアリング、ゲームの起動、再接続、アクセスの取り消しを確認します。H.264 1080p60 と HEVC 1440p120 の合格の基準は、Moonlight の統計情報のどのブロックでも、表示とデコードがネゴシエートしたレートの 90 % を下回らないことです。モードごとの結果は別々の `summary.json` になり、パスは起動時に表示されます。
+
+`--displays` を付けると、2 つのクライアント証明書、物理ディスプレイの 1080p60 への切り替え、1920 × 800 の仮想モード、接続の切断、配置の復元も確認します。この間、物理ディスプレイはしばらくオフになります。テスト用アプリのための .NET Framework 4.x のコンパイラーと、HEVC の 360 フレームを独立してデコードするための PyAV、NumPy、pywin32 が必要です。
+
+インストール済みのホストのタスクトレイは、所有者のアクティブな RDP セッションから確認します：`.\scripts\verify-rdp-tray.ps1`。
+
+## エンコードの測定
+
+```powershell
+.\target\release\rustyshine.exe probe hevc 1440p120 --virtual-only
+.\target\release\rustyshine.exe probe h264 1080p60 --encoder AMF --amf-query-ms 4
+```
+
+[`probe`](/ja/reference/cli/#probe) をご覧ください。
+
+## ファジング
+
+プロトコルのパーサーは cargo-fuzz で確認します。ターゲットとクラッシュの扱い方は `fuzz/README.md` にあります。CI では、ファジングは Linux で実行します。
+
+<Aside type="note" title="CI">
+GitHub Actions は、すべての pull request と `main` へのすべての push で、Windows、macOS、Linux で同じチェックを実行します。手動でも起動できます（`workflow_dispatch`）。`preview-*` タグで起動すると、ジョブはパッケージもビルドしてアーティファクトとしてアップロードします。別のジョブが、コミットメッセージと pull request のタイトルが英語かどうかを確認します。
+</Aside>

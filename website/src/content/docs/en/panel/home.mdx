@@ -1,0 +1,46 @@
+---
+title: Home
+description: What the panel's home page shows — waiting, pairing, a running stream — and how to work with devices.
+sidebar:
+  order: 2
+---
+
+import Screenshot from '~/components/Screenshot.astro';
+
+Home answers "what is the host doing right now". The top part changes with the state; the paired devices are always below.
+
+<Screenshot name="home" alt="Home without a stream: Ready to connect, the computer's address and GPU" example />
+
+## Three states
+
+**No stream.** The address to enter in Moonlight or Rustylight, the GPU with its codecs, and the **Connect a device…** button, which opens the pairing steps.
+
+**Pairing request.** Four fields for the PIN from the client's screen, and **Confirm PIN** and **Decline** buttons. A PIN from Rustylight's QR code (`#/pair?pin=1234`) fills in by itself. After a declined request the host waits a moment before accepting the next one.
+
+**During a stream.** Which device is connected and what is open, the mode (resolution, frame rate, codec, bitrate) and what the encoder is using right now: NVENC, preset, frame preparation, FEC. On the right, three gauges:
+
+- **Sending**: how many frames per second the host actually sends, out of what the client asked for;
+- **Capture to network, p95**: how many milliseconds a frame takes from capture to the UDP send in 95 % of cases;
+- **Video with FEC**: the measured video bitrate including FEC packets, from the UDP payload over a window of about a second.
+
+On a still desktop the picture rarely changes, so a low update rate is normal.
+
+## Session details
+
+In Manual mode the details are grouped under the devices:
+
+- **video and encoder**: the negotiated bitrate, the actual NVENC input (`NV12`, `NV12-shader` or `BGRA`), the FEC setting;
+- **host latencies**: frame preparation and wait, the queue, sending the first and last packet;
+- **network and FEC**: the number of data and correction packets sent, skips and send errors;
+- **audio**: the **Discarded audio** and **Inserted silence** counters in milliseconds. The first grows when the queue overflows, the second when data runs short.
+
+How to read these numbers when the picture stutters is in [troubleshooting](/en/troubleshooting/#the-picture-stutters).
+
+## Devices
+
+Each paired device is a tile in the **Devices** row. The tile shows the device's preset and screen.
+
+- In Simple mode, clicking a tile opens a short choice: preset, screen (the computer's display or a virtual one), name, **Revoke access**.
+- In Manual mode the whole device profile opens. See [Devices and profiles](/en/panel/devices/).
+
+The **+** tile starts pairing a new device.

@@ -1,0 +1,43 @@
+---
+title: What Rustyshine is
+description: A host for Moonlight and Rustylight — what it does, who decides what, and how it differs from plain screen sharing.
+sidebar:
+  order: 1
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+import HowItWorks from '~/components/HowItWorks.astro';
+
+Rustyshine is a **host**: a program on the computer that runs your apps and games. It captures the screen and sound, encodes them on the GPU and sends them over the network. On another device a **client** shows the picture: [Moonlight](https://moonlight-stream.org/) or [Rustylight](https://github.com/affectman/rustylight), Rustyshine's sibling client. The client's keyboard, mouse and gamepad control the computer as if they were plugged into it.
+
+A typical setup: the game runs on a Windows PC with a powerful GPU, and you play on a MacBook in another room. Later you sit down at the PC itself, and the same windows are open there.
+
+<HowItWorks />
+
+## Host and client
+
+Everything this documentation says about features applies to **the computer running Rustyshine**. When a Mac connects to a Windows PC, the Windows features apply: HEVC, HDR, gamepads, the virtual display. The Mac is only the client here, and Moonlight is all it needs.
+
+| Who | Chooses |
+|---|---|
+| Client (Moonlight, Rustylight) | Resolution, frame rate, codec, requested bitrate, HDR and 5.1/7.1 sound |
+| Host (Rustyshine) | What encodes, encoder settings, the share of loss-recovery packets (FEC), the bitrate ceiling, adaptive bitrate, which screen to show, input permissions, the audio source, the network and the game catalog |
+
+Host settings are changed in the [control panel](/en/panel/overview/), a web page the host itself serves. Most changes take effect from the client's next connection.
+
+## What Moonlight gets, and what Rustylight gets
+
+Rustyshine speaks the GameStream protocol, so plain Moonlight works with it on any platform. The Rustylight client gets a few extra features from a Windows host: a shared clipboard, file transfer, moving a session between devices, switching screens during a stream, a microphone and latency measurement. Moonlight does not see them: the host offers them only to paired Rustylight clients. See the [Rustylight guide](/en/guides/rustylight/).
+
+## Good to know up front
+
+- **PIN pairing.** A new device is approved once with four digits in the host's panel. After that the host recognises it by its certificate, even if the client's IP address changes.
+- **Stream protection.** Like Sunshine, the host binds the UDP streams to the session with the `X-SS-Ping-Payload` and `X-SS-Connect-Data` extensions. Another device on the network cannot hijack the video or cut the stream with forged packets. An old Moonlight without these extensions still connects, but without that protection.
+- **Only the owner sees the panel.** The local panel link carries a private key and opens on the computer itself. The remote panel is enabled separately, over HTTPS with a password. See [Security](/en/about/security/).
+
+## Next
+
+<CardGrid>
+	<LinkCard title="Compatibility" description="What is supported on Windows, macOS and Linux." href="/en/start/requirements/" />
+	<LinkCard title="Install" description="Which file to download and how to start the host." href="/en/start/install/" />
+</CardGrid>

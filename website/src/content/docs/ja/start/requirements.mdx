@@ -1,0 +1,50 @@
+---
+title: 互換性
+description: Rustyshine が Windows、macOS、Linux で何をするか、そしてどんな GPU、ドライバー、クライアントが必要か。
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+各列は **Rustyshine** を実行しているコンピューターを指します。Windows PC に Moonlight で接続した Mac には、Windows の列が当てはまります。
+
+| ホストの機能 | Windows 11 x64 | Apple Silicon の macOS 13+ | Ubuntu 24.04 x86-64、GNOME Wayland |
+|---|---|---|---|
+| デスクトップのキャプチャ | DXGI Desktop Duplication、予備として GDI | ScreenCaptureKit | GNOME ポータルと PipeWire |
+| H.264 エンコード | NVIDIA NVENC、AMD AMF、Intel Quick Sync | Apple VideoToolbox | VA-API、NVIDIA NVENC またはソフトウェアの OpenH264 |
+| HEVC | NVIDIA NVENC、AMD AMF | — | — |
+| HEVC 4:4:4 SDR | NVIDIA NVENC、キャプチャを拡大縮小しない場合は BGRA 入力とプリセット P3 | — | — |
+| AV1 Main 8-bit SDR | 対応 GPU の NVIDIA NVENC、Radeon RX 7000 以降の AMD AMF（実験的な設定） | — | — |
+| HDR10（HEVC Main10） | Windows で HDR10 出力をオン、DXGI または Windows Graphics Capture、対応する NVENC または AMF | — | — |
+| システムサウンド、キーボード、マウス | はい | はい（macOS の許可が必要） | はい（ポータルの許可が必要） |
+| 画面の選択 | 物理ディスプレイ、または仮想の Rustyshine Virtual Display | 物理ディスプレイ | GNOME のダイアログで選んだディスプレイ |
+| Moonlight カタログのゲーム | 引数付きで EXE を起動 | デスクトップのみ | デスクトップのみ |
+| 仮想ゲームパッド | Rustyshine Virtual Gamepads ドライバーによる Xbox Series または DualShock 4 | — | — |
+| デスクトップのロック解除前のサインイン | サービスモードで | — | — |
+| Rustylight の拡張機能 | はい | — | — |
+| 5.1 と 7.1 サラウンド | はい | ステレオ | ステレオ |
+
+## GPU とドライバー
+
+[Quality](/ja/panel/quality/) タブのハードウェア情報と **Settings → Diagnostics** に、ホストがこのコンピューターで見つけたエンコーダーが表示されます。
+
+- **NVIDIA NVENC** は Windows ホストの主な経路です。4:4:4 は NVENC でしか使えません。NVIDIA ドライバーは最新に保ってください。
+- **AMD AMF** は H.264、HEVC、HDR10（HEVC Main10）をエンコードし、[実験的な設定](/ja/reference/settings/#av1実験的)をオンにすれば Radeon RX 7000 以降で AV1 もエンコードします。独自の設定（エンコーダーモードと適応量子化）、Games と Quality のプリセット、パネルのエンコーダーテスト、ビットレートのリアルタイム調整に対応しています。AMD Software: Adrenalin Edition は最新に保ってください。ディスプレイはマザーボードではなくディスクリート GPU に接続します。画面は、それが接続されている GPU でエンコードされます。
+- **Intel Quick Sync** は H.264 をエンコードします。対応する Intel ドライバーと oneVPL ディスパッチャー（`libvpl.dll`）が必要です。
+- **Linux。** VA-API には対応する GPU と GStreamer 要素 `vah264lpenc` または `vah264enc` が必要です。NVIDIA には `nvh264enc` が必要です。ソフトウェアの `openh264enc` はどのコンピューターでも動きますが、CPU に負荷がかかります。
+- **macOS** は VideoToolbox でエンコードします。別途ドライバーは要りません。
+
+## クライアント
+
+- **Moonlight**：最新版を使ってください。ホストは `X-SS-Ping-Payload` と `X-SS-Connect-Data` 拡張で UDP ストリームをセッションに結び付けます。これらのない古いクライアントも動きますが、ホストはログに「не поддерживает привязку UDP к сеансу」（UDP をセッションに結び付けることに対応していない）と記録し、ストリームはその保護なしで流れます。
+- **[Rustylight](https://github.com/affectman/rustylight)**：同じファミリーのクライアントです。Windows ホストと組み合わせると[追加機能](/ja/guides/rustylight/)が使えます。
+- インターネットから直接ストリーミングするには、クライアントが RTSP、映像、音声を暗号化する必要があります。[外出先から](/ja/guides/outside-home/)をご覧ください。
+
+## 1440p120 以上
+
+高いフレームレートでは、3 つを同時に確認します：クライアントのディスプレイのリフレッシュレート、そのデコーダーの性能、キャプチャするホスト画面のリフレッシュレート。ホストの物理ディスプレイが 60 Hz で動いていてクライアントが 120 Hz を求める場合は、そのデバイスに[仮想ディスプレイ](/ja/guides/virtual-display/)かディスプレイモードの一致を設定してください。
+
+<Aside type="tip" title="くっきりした文字と HDR">
+HEVC 4:4:4 と HDR10 には条件があります：BGRA 入力、プリセット P3、拡大縮小のない画面モード、または Windows で HDR をオン。手順は[くっきりした文字](/ja/guides/sharp-text/)と [HDR10](/ja/guides/hdr/) にあります。
+</Aside>

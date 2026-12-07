@@ -1,0 +1,43 @@
+---
+title: Rustyshine とは
+description: Moonlight と Rustylight のためのホスト — 何をするのか、誰が何を決めるのか、ふつうの画面共有とどう違うのか。
+sidebar:
+  order: 1
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+import HowItWorks from '~/components/HowItWorks.astro';
+
+Rustyshine は**ホスト**です。アプリやゲームを動かしているコンピューター上のプログラムで、画面と音声をキャプチャし、GPU でエンコードしてネットワークに送ります。別のデバイスでは**クライアント**が映像を表示します。[Moonlight](https://moonlight-stream.org/) か、Rustyshine の兄弟クライアントである [Rustylight](https://github.com/affectman/rustylight) です。クライアントのキーボード、マウス、ゲームパッドは、コンピューターに直接つないだかのように操作できます。
+
+よくある使い方：ゲームは強力な GPU を積んだ Windows PC で動き、あなたは別の部屋の MacBook で遊びます。あとで PC の前に座れば、同じウィンドウがそのまま開いています。
+
+<HowItWorks />
+
+## ホストとクライアント
+
+このドキュメントで機能について書かれていることは、すべて **Rustyshine を実行しているコンピューター**に当てはまります。Mac から Windows PC に接続するときに使えるのは Windows の機能です：HEVC、HDR、ゲームパッド、仮想ディスプレイ。このとき Mac はクライアントにすぎず、必要なのは Moonlight だけです。
+
+| 誰が | 決めること |
+|---|---|
+| クライアント（Moonlight、Rustylight） | 解像度、フレームレート、コーデック、要求ビットレート、HDR、5.1/7.1 サラウンド |
+| ホスト（Rustyshine） | 何でエンコードするか、エンコーダーの設定、損失回復用パケットの割合（FEC）、ビットレートの上限、アダプティブビットレート、どの画面を映すか、入力の許可、音声ソース、ネットワーク、ゲームカタログ |
+
+ホストの設定は[コントロールパネル](/ja/panel/overview/)で変更します。ホスト自身が提供する Web ページです。ほとんどの変更はクライアントの次の接続から反映されます。
+
+## Moonlight で使えるもの、Rustylight で使えるもの
+
+Rustyshine は GameStream プロトコルを話すので、どのプラットフォームのふつうの Moonlight でも使えます。Rustylight クライアントは Windows ホストからいくつかの追加機能を受け取ります：共有クリップボード、ファイル転送、デバイス間でのセッションの移動、ストリーム中の画面切り替え、マイク、遅延の測定。Moonlight からはこれらは見えません。ホストはペアリング済みの Rustylight クライアントにだけ提供します。[Rustylight ガイド](/ja/guides/rustylight/)をご覧ください。
+
+## 最初に知っておきたいこと
+
+- **PIN によるペアリング。** 新しいデバイスは、ホストのパネルで 4 桁の数字を使って一度だけ承認します。以降、ホストは証明書でそのデバイスを認識します。クライアントの IP アドレスが変わっても同じです。
+- **ストリームの保護。** Sunshine と同様に、ホストは `X-SS-Ping-Payload` と `X-SS-Connect-Data` 拡張で UDP ストリームをセッションに結び付けます。ネットワーク上の別のデバイスが、偽のパケットで映像を乗っ取ったりストリームを切ったりすることはできません。これらの拡張のない古い Moonlight も接続はできますが、この保護はありません。
+- **パネルを見られるのは所有者だけ。** ローカルパネルのリンクには秘密の鍵が含まれ、そのコンピューター上でしか開きません。リモートパネルは別途有効にし、HTTPS とパスワードで使います。[セキュリティ](/ja/about/security/)をご覧ください。
+
+## 次へ
+
+<CardGrid>
+	<LinkCard title="互換性" description="Windows、macOS、Linux で何に対応しているか。" href="/ja/start/requirements/" />
+	<LinkCard title="インストール" description="どのファイルをダウンロードし、ホストをどう起動するか。" href="/ja/start/install/" />
+</CardGrid>

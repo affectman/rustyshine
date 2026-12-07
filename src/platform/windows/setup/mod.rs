@@ -1,0 +1,688 @@
+//! `Rustyshine-Setup.exe` and `rustyshine.exe setup`: install the Windows services,
+//! update them in place with a rollback, and uninstall. This replaces
+//! `Startup.ps1 Service`, `ConsoleService.ps1` and the SudoVDA install script.
+//!
+//! The setup executable is `rustyshine.exe` with the package appended (see `payload`).
+//! Double-clicking it asks once, elevates through UAC and runs `setup install --gui`.
+mod acl;
+mod driver;
+mod files;
+mod install;
+mod layout;
+mod options;
+mod payload;
+pub(super) mod profile;
+mod readiness;
+mod receipt;
+mod uninstall;
+mod update;
+mod upgrade;
+mod win;
+use acl::*;
+use anyhow::{Context, Result, bail, ensure};
+use files::*;
+use install::*;
+pub(crate) use layout::*;
+use options::*;
+use readiness::*;
+use receipt::*;
+use serde_json::{Value, json};
+use std::{
+    fs,
+    io::{Read, Write},
+    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream},
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
+use uninstall::*;
+use upgrade::*;
+use win::{SERVICE_RUNNING, ServiceSpec};
+// What the diagnostics archive shares with Setup.
+pub(super) use win::{Elevation, Initiator, elevate, service_state, tell};
+pub(super) const CONSOLE: &str = "RustyshineConsole";
+pub(super) const NETWORK: &str = "RustyshineNetwork";
+const ACCOUNT: &str = r"NT SERVICE\RustyshineNetwork";
+/// Scripts for the portable modes stay in the ZIP. The service install does not need them.
+const NOT_INSTALLED: [&str; 2] = ["ConsoleService.ps1", "Startup.ps1"];
+const UNINSTALL_KEY: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Rustyshine";
+const EVENT_SOURCE: &str = r"SYSTEM\CurrentControlSet\Services\EventLog\Application\Rustyshine";
+const TITLE: &str = "Установка Rustyshine";
+pub const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "+", env!("RUSTYSHINE_COMMIT"));
+/// A setup executable started without arguments, for example by a double click.
+pub fn launched_as_installer(args: &[String]) -> Option<Result<()>> {
+    if !args.is_empty() {
+        return None;
+    }
+    let exe = std::env::current_exe().ok()?;
+    payload::present(&exe).then(|| {
+        let layout = Layout::new()?;
+        if let Some(installed) = broker_update_possible(&layout, &exe) {
+            if !win::ask(
+                TITLE,
+                &format!(
+                    "Обновить Rustyshine {installed} до {VERSION}?\n\n\
+                     Пакет подписан ключом выпуска, поэтому служба Rustyshine установит его \
+                     сама, без запроса прав администратора. Сопряжения и настройки сохранятся, \
+                     во время трансляции Moonlight обновление не начнётся."
+                ),
+            ) {
+                return Ok(());
+            }
+            match update::request(&layout.install, &mut |l| log(l)) {
+                Ok(receipt) => return report_receipt(&layout, &receipt),
+                Err(e) if e.is::<update::NoBroker>() => {
+                    if !win::ask(
+                        TITLE,
+                        &format!("{e}.\n\nОбновить с правами администратора? Это нужно один раз."),
+                    ) {
+                        return Ok(());
+                    }
+                    return elevate_then("setup install --gui");
+                }
+                Err(e) => {
+                    win::tell(TITLE, &format!("Обновление не выполнено.\n\n{e:#}"), true);
+                    return Err(e);
+                }
+            }
+        }
+        if !win::ask(
+            TITLE,
+            &format!(
+                "Установить Rustyshine {VERSION} как службу Windows?\n\n\
+                 Хост будет запускаться вместе с Windows и принимать Moonlight до входа в систему. \
+                 Если Rustyshine уже установлен, он будет обновлён с сохранением сопряжений и настроек.\n\n\
+                 Windows попросит подтвердить права администратора."
+            ),
+        ) {
+            return Ok(());
+        }
+        elevate_then("setup install --gui")
+    })
+}
+/// The installed version, when this signed package can update it through the broker
+/// on behalf of this user.
+fn broker_update_possible(layout: &Layout, exe: &Path) -> Option<String> {
+    let (me, elevated) = current_user().ok()?;
+    let owner = fs::read_to_string(layout.install.join("owner.sid")).ok()?;
+    let package = payload::read(exe).ok()?;
+    (!elevated
+        && owner.trim() == me
+        && package.signed
+        && update::available()
+        && win::service_state(CONSOLE).ok()??.0 == SERVICE_RUNNING)
+        .then(|| installed_version(layout))
+}
+fn installed_version(layout: &Layout) -> String {
+    std::process::Command::new(layout.exe())
+        .args(["setup", "version"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| "текущей версии".into())
+}
+/// Run by the broker: accept signed updates from the owner until the service stops.
+pub fn serve_updates(owner: &str) {
+    match Layout::new() {
+        Ok(layout) => update::serve(owner, &layout.install, super::service::native::stopping),
+        Err(e) => tracing::warn!("Канал обновления: {e:#}"),
+    }
+}
+fn elevate_then(args: &str) -> Result<()> {
+    if current_user()?.1 {
+        return run(&args
+            .split(' ')
+            .skip(1)
+            .map(str::to_owned)
+            .collect::<Vec<_>>());
+    }
+    match win::run_elevated(args) {
+        Ok(0) => Ok(()),
+        Ok(code) => std::process::exit(code as i32),
+        Err(e) => {
+            win::tell(TITLE, &format!("{e:#}"), true);
+            Err(e)
+        }
+    }
+}
+/// The driver files a release must carry, and the versions their INFs declare.
+fn verify_driver_package(package: &payload::Package) -> Result<String> {
+    let mut versions = Vec::new();
+    for spec in [&driver::DISPLAY, &driver::GAMEPAD] {
+        let entry = |file: &str| {
+            let path = format!("{}/{file}", spec.package_dir);
+            package
+                .entries
+                .iter()
+                .find(|e| e.path == path)
+                .with_context(|| format!("В пакете нет {path}"))
+        };
+        for file in spec.files {
+            entry(file)?;
+        }
+        let inf = std::str::from_utf8(&entry(spec.inf)?.data)?;
+        let version = driver::package_version(inf)?.map(|part| part.to_string());
+        versions.push(format!("{} {}", spec.receipt, version.join(".")));
+    }
+    Ok(versions.join(", "))
+}
+/// The Rustyshine Virtual Display adapter, for the hardware passport.
+pub(crate) fn display_driver_status() -> driver::Status {
+    driver::status(&driver::DISPLAY)
+}
+/// Called by the broker regularly: finish driver updates that the installer
+/// deferred because a stream used the device.
+pub(crate) fn apply_pending_drivers() -> Result<()> {
+    let layout = Layout::new()?;
+    for spec in [&driver::DISPLAY, &driver::GAMEPAD] {
+        if let Some(outcome) = driver::apply_pending(spec, &layout.install)? {
+            tracing::info!("{} {}: {}", spec.name, outcome.version, outcome.state);
+        }
+    }
+    Ok(())
+}
+/// `rustyshine.exe setup install|uninstall [--gui] [--bind IPv4] [--port N] [--no-virtual-display]`
+pub fn run(args: &[String]) -> Result<()> {
+    let (args, caller) = match args {
+        [rest @ .., flag, pid] if flag == "--caller-pid" => (rest, Some(pid.parse::<u32>()?)),
+        _ => (args, None),
+    };
+    let gui = args.iter().any(|a| a == "--gui");
+    let result = match args.first().map(String::as_str) {
+        Some("install") => {
+            let options = Options::parse(&args[1..])?;
+            if !current_user()?.1 {
+                ensure!(gui, "Запустите установку от имени администратора");
+                return elevate_then(&format!("setup {}", args.join(" ")));
+            }
+            install(&options, &win::Initiator::resolve(caller)?)
+        }
+        Some("uninstall") => {
+            if !current_user()?.1 {
+                if gui && !win::ask(TITLE, "Удалить службы Rustyshine с этого ПК?")
+                {
+                    return Ok(());
+                }
+                return elevate_then("setup uninstall --gui --confirmed");
+            }
+            if gui
+                && !args.iter().any(|a| a == "--confirmed")
+                && !win::ask(TITLE, "Удалить службы Rustyshine с этого ПК?")
+            {
+                return Ok(());
+            }
+            uninstall(&win::Initiator::resolve(caller)?.sid).map(|()| {
+                "Службы Rustyshine удалены. Сопряжения и настройки сохранены в профиле: \
+                 обычный запуск Rustyshine подхватит их."
+                    .to_owned()
+            })
+        }
+        Some("verify") => {
+            let package = payload::read(&std::env::current_exe()?)?;
+            ensure!(
+                package.entries.iter().any(|e| e.path == "rustyshine.exe"),
+                "В пакете нет rustyshine.exe"
+            );
+            let driver = verify_driver_package(&package)?;
+            Ok(format!(
+                "Rustyshine {}: пакет проверен, файлов: {}, сборка {}, драйвер {driver}, {}",
+                package.manifest.version,
+                package.entries.len(),
+                package.manifest.serial,
+                if package.signed {
+                    "подписан ключом выпуска"
+                } else {
+                    "без подписи: обновление только с правами администратора"
+                }
+            ))
+        }
+        Some("remove-sudovda") => {
+            if !current_user()?.1 {
+                ensure!(gui, "Запустите команду от имени администратора");
+                return elevate_then("setup remove-sudovda --gui");
+            }
+            driver::remove_sudovda()?;
+            Ok("SudoVDA удалён: устройство, пакет драйвера и сертификат издателя.".to_owned())
+        }
+        Some("protect-lifecycle") => {
+            ensure!(current_user()?.1, "Administrator required");
+            let layout = Layout::new()?;
+            update::prepare_lifecycle(&layout.install)?;
+            if args.get(1).is_some_and(|flag| flag == "--install") {
+                win::check_reboot_queue(&layout.exe())?;
+                for file in [layout.exe(), layout.install.join("owner.sid")] {
+                    if file.try_exists()? {
+                        win::verify_entry(&file)?;
+                    }
+                }
+            }
+            Ok(String::new())
+        }
+        Some("protect-service-data") => {
+            ensure!(current_user()?.1, "Administrator required");
+            let layout = Layout::new()?;
+            let service = win::account_sid(ACCOUNT)?;
+            protect_profile(&layout.store, &service)?;
+            register_logs(&layout, &service)?;
+            Ok(String::new())
+        }
+        Some("interactive-owner") => Ok(win::Initiator::resolve(caller)?.sid),
+        Some("import-profile") => legacy_import(),
+        Some("version") => Ok(VERSION.to_owned()),
+        Some("apply") => apply(&args[1..]),
+        Some("pack") => pack(&args[1..]),
+        Some("keygen") => {
+            let path = args.get(1).context("rustyshine setup keygen <файл>")?;
+            let public = update::keygen(Path::new(path))?;
+            Ok(format!(
+                "Ключ выпуска сохранён под DPAPI в {path}.\n\
+                 Добавьте открытый ключ в src/platform/windows/setup/release-keys.txt:\n{public}"
+            ))
+        }
+        _ => bail!(
+            "rustyshine setup install [--bind IPv4] [--port 47989] [--no-virtual-display]\n\
+             rustyshine setup uninstall\n\
+             rustyshine setup verify\n\
+             rustyshine setup pack --payload <файл> --out <setup.exe> [--key <ключ>]\n\
+             rustyshine setup keygen <файл>"
+        ),
+    };
+    match &result {
+        Ok(message) => {
+            println!("{message}");
+            if gui {
+                win::tell(TITLE, message, false);
+            }
+        }
+        Err(e) => {
+            eprintln!("{e:#}");
+            if gui {
+                win::tell(TITLE, &format!("Установка не выполнена.\n\n{e:#}"), true);
+            }
+        }
+    }
+    result.map(|_| ())
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_layout(dir: &Path) -> Layout {
+        Layout {
+            install: dir.into(),
+            store: dir.join("profile"),
+            owner: dir.join("owner"),
+            logs_root: dir.join("logs"),
+        }
+    }
+
+    #[test]
+    fn busy_portable_profile_can_retry_under_the_reserved_owner() -> Result<()> {
+        let install = tempfile::tempdir()?;
+        let portable = tempfile::tempdir()?;
+        let active = portable_lock(portable.path())?;
+        reserve_owner(install.path(), "owner-a", false)?;
+        fs::create_dir(install.path().join("profile"))?;
+        assert!(portable_lock(portable.path()).is_err());
+        fs::write(install.path().join("release-1.json"), b"failed")?;
+        drop(active);
+        assert!(reserve_owner(install.path(), "owner-b", false).is_err());
+        reserve_owner(install.path(), "owner-a", false)?;
+        let _retry = portable_lock(portable.path())?;
+        Ok(())
+    }
+
+    #[test]
+    fn legacy_update_keeps_driver_opt_out_and_treats_missing_choice_as_disabled() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        assert!(!display_enabled(true, None, dir.path(), true)?);
+        assert!(display_enabled(true, None, dir.path(), false)?);
+        let legacy = |id: &str, driver: Option<&str>| -> Result<()> {
+            let mut value =
+                json!({"id":id,"status":"installed","mode":"install","finished":"unix:1"});
+            if let Some(driver) = driver {
+                value["virtual_display"] = json!(driver);
+            }
+            fs::write(
+                dir.path().join(format!("release-{id}.json")),
+                serde_json::to_vec(&value)?,
+            )?;
+            Ok(())
+        };
+        legacy("1", Some("ready"))?;
+        assert!(display_enabled(true, None, dir.path(), true)?);
+        legacy("2", None)?;
+        fs::write(dir.path().join("release-3.json"), br#"{"id":"3","status":"installed","mode":"update-without-uac","finished":"unix:3","virtual_display":"ready"}"#)?;
+        assert!(!display_enabled(true, None, dir.path(), true)?);
+        assert!(!display_enabled(false, Some(true), dir.path(), true)?);
+        assert!(!display_enabled(true, Some(false), dir.path(), true)?);
+        Ok(())
+    }
+
+    #[test]
+    fn rollback_covers_partial_stop_and_final_verification() -> Result<()> {
+        for before_writes in [true, false] {
+            let dir = tempfile::tempdir()?;
+            let layout = test_layout(dir.path());
+            fs::create_dir(&layout.store)?;
+            let backup = dir.path().join("backup");
+            fs::create_dir(&backup)?;
+            fs::write(layout.exe(), b"old")?;
+            fs::write(backup.join("rustyshine.exe"), b"old")?;
+            let old_id = uuid::Uuid::new_v4();
+            fs::write(
+                layout.store.join("trust.toml"),
+                format!("unique_id = '{old_id}'"),
+            )?;
+            let entries = ["rustyshine.exe", "extra.txt"].map(|path| payload::Entry {
+                path: path.into(),
+                data: b"new".to_vec(),
+                sha256: payload::sha256(b"new"),
+            });
+            let mut receipt = Receipt {
+                path: dir.path().join("receipt"),
+                data: Default::default(),
+            };
+            let active = std::cell::Cell::new([true, true]);
+            let result = transaction(
+                &mut receipt,
+                |saved, _| {
+                    active.set([true, false]);
+                    ensure!(!before_writes, "Second service stop failed");
+                    let (_, replaced) =
+                        saved.insert((profile::RestartState::read(&layout.store)?, Vec::new()));
+                    write_files(&layout, &entries, replaced, Duration::ZERO)?;
+                    fs::write(layout.store.join("trust.toml"), b"changed")?;
+                    bail!("Final SCM verification failed")
+                },
+                |saved| {
+                    assert_eq!(saved.is_none(), before_writes);
+                    if let Some((saved, replaced)) = saved {
+                        restore_files(&layout, &backup, &replaced, &["rustyshine.exe".into()])?;
+                        saved.restore(&layout.store)?;
+                    }
+                    active.set([true, true]);
+                    Ok(())
+                },
+            );
+            assert!(result.is_err());
+            assert_eq!(active.get(), [true, true]);
+            assert_eq!(fs::read(layout.exe())?, b"old");
+            assert!(!dir.path().join("extra.txt").exists());
+            assert_eq!(host_uuid(&layout.store)?, old_id.to_string());
+            assert!(receipt.data.contains_key("rollback"));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn rollback_skips_the_locked_path_that_failed_before_replacement() -> Result<()> {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows_sys::Win32::Storage::FileSystem::FILE_SHARE_READ;
+
+        let temp = tempfile::tempdir()?;
+        let layout = test_layout(temp.path());
+        let backup = temp.path().join("backup");
+        fs::create_dir(&backup)?;
+        let entries = ["rustyshine.exe", "locked.txt"].map(|path| payload::Entry {
+            path: path.into(),
+            data: b"new".to_vec(),
+            sha256: payload::sha256(b"new"),
+        });
+        for entry in &entries {
+            fs::write(layout.install.join(&entry.path), b"old")?;
+            fs::write(backup.join(&entry.path), b"old")?;
+        }
+        let _locked = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(layout.install.join("locked.txt"))?;
+        let mut replaced = Vec::new();
+        assert!(write_files(&layout, &entries, &mut replaced, Duration::ZERO).is_err());
+        assert_eq!(replaced.len(), 1);
+        assert_eq!(fs::read(layout.exe())?, b"new");
+        restore_files(
+            &layout,
+            &backup,
+            &replaced,
+            &["rustyshine.exe".into(), "locked.txt".into()],
+        )?;
+        assert_eq!(fs::read(layout.exe())?, b"old");
+        assert_eq!(fs::read(layout.install.join("locked.txt"))?, b"old");
+        Ok(())
+    }
+
+    #[test]
+    fn pending_and_confirmed_listeners_and_unknown_session() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        fs::write(dir.path().join("network.json"), br#"{"pending":{"bind":"::","base":50001},"confirmed":{"bind":"0.0.0.0","base":50002}}"#)?;
+        assert_eq!(
+            listen_addresses(dir.path(), "x", false)?,
+            ["127.0.0.1:50002".parse()?]
+        );
+        assert_eq!(
+            listen_addresses(dir.path(), "x", true)?,
+            ["127.0.0.1:50002".parse()?, "[::1]:50001".parse()?]
+        );
+        assert_eq!(
+            listen_addresses(dir.path(), "x --bind 127.0.0.1", true)?,
+            ["127.0.0.1:50002".parse()?, "127.0.0.1:50001".parse()?]
+        );
+        fs::write(dir.path().join("network.json"), br#"{"pending":{"bind":"fe80::ffff:ffee:ccdd:aa99","base":50001},"confirmed":{"bind":"127.0.0.1","base":50002}}"#)?;
+        assert_eq!(
+            listen_addresses(dir.path(), "x", true)?,
+            ["127.0.0.1:50002".parse()?]
+        );
+        assert!(listen_addresses(dir.path(), "x --bind 192.0.2.27", true).is_err());
+        assert!(require_idle(Err(anyhow::anyhow!("listener unavailable"))).is_err());
+        assert!(
+            require_idle(Ok(ServerInfo {
+                uniqueid: "id".into(),
+                state: "RUSTYSHINE_SERVER_BUSY".into()
+            }))
+            .is_err()
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn reinstall_survives_scheduled_removal_of_the_old_image() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let exe = dir.path().join("rustyshine.exe");
+        fs::write(&exe, b"old")?;
+        let mut pending = None;
+        retire_executable(
+            &exe,
+            |_| Err(std::io::Error::from_raw_os_error(32)),
+            |path| {
+                pending = Some(path.to_owned());
+                Ok(())
+            },
+        )?;
+        let old = pending.unwrap();
+        assert_ne!(old, exe);
+        fs::write(&exe, b"new")?;
+        fs::remove_file(old)?;
+        assert_eq!(fs::read(exe)?, b"new");
+        Ok(())
+    }
+
+    #[test]
+    fn receipts_are_fallible_and_only_owned_previous_backups_are_pruned() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let layout = test_layout(dir.path());
+        let mut receipt = Receipt {
+            path: layout.install.clone(),
+            data: Default::default(),
+        };
+        assert!(receipt.save().is_err());
+        for id in ["1", "2", "3"] {
+            let backup = layout.install.join(format!("rollback-{id}"));
+            fs::create_dir(&backup)?;
+            fs::write(backup.join("rustyshine.exe"), b"old")?;
+            receipt.path = layout.install.join(format!("release-{id}.json"));
+            receipt.set("id", id);
+            receipt.set("backup_dir", backup.to_str().unwrap());
+            receipt.set("backup_files", json!(["rustyshine.exe"]));
+            receipt.set("status", "installed");
+            receipt.save()?;
+        }
+        fs::write(layout.install.join("rollback-2/user-note"), b"keep")?;
+        prune_rollbacks(&layout, "3")?;
+        assert!(!layout.install.join("rollback-1").exists());
+        assert!(layout.install.join("rollback-2/rustyshine.exe").is_file());
+        assert!(layout.install.join("rollback-3/rustyshine.exe").is_file());
+        Ok(())
+    }
+
+    #[test]
+    fn listen_address_prefers_service_arguments_then_saved_settings() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        assert_eq!(
+            listen_addresses(dir.path(), "x --network-service", false)?[0],
+            "127.0.0.1:47989".parse()?
+        );
+        fs::write(
+            dir.path().join("network.json"),
+            br#"{"confirmed":{"bind":"127.0.0.2","base":48000}}"#,
+        )?;
+        assert_eq!(
+            listen_addresses(dir.path(), "x --network-service --data-dir y", false)?[0],
+            "127.0.0.2:48000".parse()?
+        );
+        assert_eq!(
+            listen_addresses(
+                dir.path(),
+                "x --network-service --bind 0.0.0.0 --port 50000",
+                false
+            )?[0],
+            "127.0.0.1:50000".parse()?
+        );
+        assert_eq!(
+            listen_addresses(
+                dir.path(),
+                "x --network-service --bind :: --port 50000",
+                false
+            )?[0],
+            "[::1]:50000".parse()?
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn listening_process_is_verified_on_ipv4_and_ipv6() -> Result<()> {
+        use std::net::TcpListener;
+        for interface in ["127.0.0.1", "::1"] {
+            let listener = TcpListener::bind((interface, 0))?;
+            let address = listener.local_addr()?;
+            let client = TcpStream::connect(address)?;
+            let (_server, client_address) = listener.accept()?;
+            let pid = std::process::id();
+            win::verify_tcp_peer(address, client_address, pid)?;
+            assert!(win::verify_tcp_peer(address, client_address, pid.wrapping_add(1)).is_err());
+            drop(client);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn server_info_query_has_one_deadline() -> Result<()> {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0")?;
+        let address = listener.local_addr()?;
+        std::thread::scope(|scope| {
+            let worker = scope.spawn(move || -> Result<()> {
+                let (mut stream, _) = listener.accept()?;
+                // Reply framing is incomplete even though the socket has readable bytes.
+                let mut request = [0; 128];
+                stream.read_exact(&mut request[..4])?;
+                stream.write_all(b"HTTP/1.1 200 OK\r\n")?;
+                // A read returns when the client deadline closes its socket.
+                stream.set_read_timeout(Some(Duration::from_secs(1)))?;
+                while stream.read(&mut request)? != 0 {}
+                Ok(())
+            });
+            let result = server_info(
+                address,
+                std::process::id(),
+                Instant::now() + Duration::from_millis(150),
+            );
+            assert!(result.is_err());
+            worker.join().expect("test GameStream listener")?;
+            Ok(())
+        })
+    }
+
+    #[test]
+    #[ignore = "requires a disposable Windows lab with an installed Rustyshine network service"]
+    fn installed_lab_readiness_uses_the_scm_process() -> Result<()> {
+        let path = PathBuf::from(
+            std::env::var_os("RUSTYSHINE_LAB_PROFILE")
+                .context("RUSTYSHINE_LAB_PROFILE is required")?,
+        );
+        let expected = host_uuid(&path)?;
+        let command = win::service_command(NETWORK)?.context("No test network service")?;
+        let addresses = listen_addresses(&path, &command, false)?;
+        let deadline = Instant::now() + Duration::from_secs(5);
+        require_idle(probe(&addresses, Some(&expected), deadline))
+    }
+
+    #[test]
+    fn server_info_requires_a_rustyshine_reply() {
+        let ok = "HTTP/1.1 200 OK\r\n\r\n<root><uniqueid>abc</uniqueid><state>RUSTYSHINE_SERVER_FREE</state></root>";
+        let loopback = Ipv4Addr::LOCALHOST.into();
+        assert_eq!(
+            parse_server_info(ok, loopback).unwrap(),
+            ServerInfo {
+                uniqueid: "abc".into(),
+                state: "RUSTYSHINE_SERVER_FREE".into()
+            }
+        );
+        assert!(
+            parse_server_info(
+                "HTTP/1.1 200 OK\r\n\r\n<state>SUNSHINE_SERVER_FREE</state>",
+                loopback
+            )
+            .is_err()
+        );
+        assert!(parse_server_info("HTTP/1.1 404 Not Found\r\n\r\n", loopback).is_err());
+        let public = "192.0.2.111".parse().unwrap();
+        assert!(
+            parse_server_info(ok, public).is_err(),
+            "the old service hides public state"
+        );
+        let busy = ok.replace(
+            "</root>",
+            "<RustyshineLocalBusy>1</RustyshineLocalBusy></root>",
+        );
+        assert_eq!(
+            parse_server_info(&busy, public).unwrap().state,
+            "RUSTYSHINE_SERVER_BUSY"
+        );
+        assert!(require_idle(parse_server_info(&busy, public)).is_err());
+    }
+
+    #[test]
+    fn protected_dacl_lists_each_grant_with_inheritance() {
+        assert_eq!(
+            dacl(Some("BA"), &[("SY", FULL), ("S-1-5-80-1", MODIFY)]),
+            "O:BAD:P(A;OICI;FA;;;SY)(A;OICI;0x1301bf;;;S-1-5-80-1)"
+        );
+    }
+
+    #[test]
+    fn options_accept_the_startup_script_parameters() -> Result<()> {
+        let o = Options::parse(&[
+            "--gui".into(),
+            "--bind".into(),
+            "192.0.2.1".into(),
+            "--port".into(),
+            "48000".into(),
+            "--no-virtual-display".into(),
+        ])?;
+        assert_eq!(o.network_args(), " --bind 192.0.2.1 --port 48000");
+        assert!(!o.virtual_display);
+        assert!(Options::parse(&["--port".into(), "80".into()]).is_err());
+        Ok(())
+    }
+}

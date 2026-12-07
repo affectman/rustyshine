@@ -1,0 +1,52 @@
+---
+title: サウンド
+description: 音声ソース、クライアントだけで鳴らす方法、5.1 と 7.1、クライアントのマイク、音が途切れるときの対処。
+sidebar:
+  order: 5
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+Rustyshine はホストのシステムサウンドをキャプチャし、Opus でクライアントに送ります。Windows では、デバイスの選択、クライアントだけで鳴らすこと、マルチチャンネルのサウンドが使えます。macOS と Linux では、ホストはステレオを送ります。
+
+## 音声ソース
+
+<Setting id="audio_output">
+アプリケーションが実際に音を出している出力を選びます。**System default** は Windows の既定の出力に従います。Windows では選択がすぐに反映されます。セッションの途中でも同じです。
+</Setting>
+
+デバイスは[プロファイル](/ja/reference/device-profile/#音声ソース)で独自のソースを持てます。
+
+## クライアントだけで鳴らす
+
+Moonlight で **Mute host PC speakers while streaming** をオンにします。ホストはキャプチャしている Windows の出力をミュートしますが、クライアントへは音を送り続けます。クライアントが切断したりデバイスが変わったりすると、出力を以前の状態（ミュートされていた場合も含む）に戻します。Windows が独自の出力に振り分けているアプリケーションは、その振り分けのままです。
+
+## 5.1 と 7.1
+
+<Steps>
+
+1. Windows で、5.1 か 7.1 のスピーカー構成を設定した出力を選びます。
+2. サービスモードでは、その出力を Rustyshine の設定かデバイスプロファイルで明示的に指定します。ここでは「System default」は使えません。
+3. クライアントで 5.1 か 7.1 を要求します。
+
+</Steps>
+
+ホストはマルチチャンネルのストリームに同意する前に、選んだ出力の構成を確認します。
+
+## クライアントのマイク
+
+Windows ホストでの Rustylight だけの機能です。クライアントの声は、**Settings → Rustylight features → Client microphone** で選んだ出力デバイスで再生されます。ホストのプログラムがその声をマイクとして聞くには、仮想ケーブルが必要です。同じセクションの **Install the virtual microphone** ボタンでインストールできます。そのあと Discord などのプログラムでマイクに **Rustyshine Microphone** を選びます。マイクはロック画面では開きません。[Rustylight の機能](/ja/guides/rustylight/#クライアントのマイク)をご覧ください。
+
+## 音が途切れるとき
+
+音が鳴り続けている間に Manual モードで Home を開き、2 つのカウンターを比べます：
+
+- **Discarded audio** はキューがあふれると増えます。音が出ていくより速く届いています；
+- **Inserted silence** は送信側のデータが足りないと増えます。ソースが音をむらのある形で渡しています。
+
+音の代わりに無音になるのは、ほとんどの場合 **Audio source** の選択が間違っているためです。
+
+<Aside type="tip">
+ゲームがヘッドセットなど別のデバイスに音を出している場合は、「System default」ではなくそのデバイスを選んでください。
+</Aside>

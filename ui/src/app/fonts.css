@@ -1,0 +1,37 @@
+/* Fira Sans and Fira Sans Extra Condensed: the same faces as Rustylight.
+   Subsets from scripts/subset-panel-fonts.py, licensed under the OFL (fonts/OFL.txt). */
+@font-face {
+  font-family: "Fira Sans";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("./fonts/fira-sans-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Fira Sans";
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  src: url("./fonts/fira-sans-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Fira Sans";
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  src: url("./fonts/fira-sans-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Fira Sans Extra Condensed";
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  src: url("./fonts/fira-sans-xc-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Fira Sans Extra Condensed";
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url("./fonts/fira-sans-xc-700.woff2") format("woff2");
+}

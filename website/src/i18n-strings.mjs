@@ -1,0 +1,47 @@
+// Names of our own interface strings. Each language's src/content/i18n/<lang>.json
+// must define every one of them (scripts/i18n-status.mjs --strict).
+export const rsStringNames = [
+	// Sidebar groups (see src/sidebar.mjs).
+	'rs.sidebar.start',
+	'rs.sidebar.panel',
+	'rs.sidebar.guides',
+	'rs.sidebar.reference',
+	'rs.sidebar.troubleshooting',
+	'rs.sidebar.dev',
+	'rs.sidebar.about',
+	// The setting card (src/components/Setting.astro).
+	'rs.setting.panel',
+	'rs.setting.file',
+	'rs.setting.default',
+	'rs.setting.values',
+	'rs.setting.platforms',
+	'rs.setting.applies',
+	'rs.setting.code',
+	'rs.setting.env',
+	'rs.path.settings',
+	'rs.path.device',
+	'rs.path.untranslated',
+	'rs.apply.instant',
+	'rs.apply.next-connection',
+	'rs.apply.restart',
+	'rs.apply.live',
+	'rs.mode.simple',
+	'rs.mode.manual',
+	'rs.mode.device',
+	'rs.mode.hidden',
+	'rs.os.all',
+	'rs.value.inherit',
+	'rs.value.none',
+	// Screenshots and the language redirect.
+	'rs.screenshot.example',
+	'rs.redirect.title',
+	// The front page.
+	'rs.home.diagram.title',
+	'rs.home.diagram.host',
+	'rs.home.diagram.capture',
+	'rs.home.diagram.encode',
+	'rs.home.diagram.send',
+	'rs.home.diagram.network',
+	'rs.home.diagram.client',
+	'rs.home.diagram.input',
+];

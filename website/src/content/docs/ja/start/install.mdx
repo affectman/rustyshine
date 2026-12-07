@@ -1,0 +1,112 @@
+---
+title: インストール
+description: Windows、macOS、Linux でどのファイルをダウンロードするか、ホストをどう起動し、どう自動起動させるか。
+sidebar:
+  order: 3
+---
+
+import { Tabs, TabItem, Steps, Aside } from '@astrojs/starlight/components';
+
+リリースは [GitHub Releases](https://github.com/affectman/rustyshine/releases) にあります。ファイルの横には SHA-256 チェックサム入りの `manifest.json` があり、ダウンロードしたアーカイブを検証できます。
+
+| ホストを動かす場所 | ファイル | 起動するもの |
+|---|---|---|
+| Windows、サービスとして（推奨） | `Rustyshine-Setup.exe` | インストーラー自体 |
+| Windows、インストールせずに | `Rustyshine-windows-x64.zip` | アーカイブ内の `rustyshine.exe` |
+| Apple Silicon の macOS | `Rustyshine-macos-arm64.zip` | `Rustyshine.app` |
+| Linux x86-64 | `Rustyshine-linux-x64.tar.gz` | `./Rustyshine/rustyshine` |
+
+ホストのシステムを選んでください。タブはすべてのページで連動して切り替わります。
+
+<Aside type="note" title="タスクトレイとメニューバーの言語">
+Windows のタスクトレイのメニューと macOS のメニューバーのメニューはシステムの言語に従います。ロシア語のシステムではロシア語、それ以外では英語です。このガイドでは英語の名前を引用しています。
+</Aside>
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+### サービスとしてインストールする
+
+Windows のサインイン画面、再起動の後、RDP を閉じた後に接続するにはこれが必要です。あわせて 2 つのドライバー（仮想ディスプレイと仮想ゲームパッド）もインストールされます。
+
+<Steps>
+
+1. 所有者として Windows にサインインし、`Rustyshine-Setup.exe` を実行します。
+2. 管理者権限の確認を承認します。
+3. 完了するまで待ちます。Rustyshine のアイコンが時計の横に表示されます。隠れているインジケーターのメニュー **^** に入ることもあります。
+
+</Steps>
+
+インストーラーが行うこと：
+
+- `RustyshineConsole` と `RustyshineNetwork` サービスを登録します。これらは Windows とともに起動し、障害の後にも再起動します。
+- プロファイル（設定とペアリング）を `%ProgramFiles%\Rustyshine\profile` に移します。
+- Rustyshine Virtual Display と Rustyshine Virtual Gamepads のドライバー、およびその発行元証明書 `CN=Rustyshine Driver Publisher` をインストールします。
+- 以前の Rustyshine が SudoVDA をインストールしていた場合は削除します。
+- Windows の**設定 → アプリ**に Rustyshine を追加します。
+
+ネットワークインターフェースとベースポートは、管理者のターミナルであらかじめ指定できます：
+
+```powershell
+.\Rustyshine-Setup.exe setup install --bind 192.168.1.10 --port 47989
+```
+
+ファイアウォールのルールをプログラム単位で設定している場合は、サービス用に `%ProgramFiles%\Rustyshine\rustyshine.exe` を指定してください。
+
+### インストールせずに使う
+
+`Rustyshine-windows-x64.zip` をすべて展開し、Windows にサインインした後で `rustyshine.exe` を実行します。初めてファイアウォールが確認してきたら、ネットワークでのアクセスを許可してください。設定とペアリングは `%LOCALAPPDATA%\Rustyshine` に保存されます。
+
+インストーラーを使わない場合はサインイン画面がなく、仮想ディスプレイとゲームパッドはドライバーがすでに入っているときだけ動きます。一度は Setup で Rustyshine をインストールしてください。
+
+### サービスなしで自動起動する
+
+方法をひとつ選びます。展開したアーカイブのフォルダーで PowerShell からコマンドを実行します。方法を切り替える前に、手動で起動した Rustyshine をタスクトレイから終了してください。
+
+| ホストが必要なタイミング | コマンド | 何が起きるか |
+|---|---|---|
+| ユーザーのサインイン後 | `.\Startup.ps1 Enable` | 所有者の次回のサインインで Rustyshine が起動します |
+| サインイン、ロック解除、物理コンソールへの復帰時 | `.\Startup.ps1 Console` | タスク スケジューラのタスクが所有者のふつうの権限でホストを起動します |
+| Windows のサインイン画面から | `Rustyshine-Setup.exe` | 上と同じ 2 つのサービス。`.\Startup.ps1 Service` はアーカイブから昔のやり方で同じことをします |
+| 自動起動をやめる | `.\Startup.ps1 Disable` | 選んだ仕組みを取り除きます。サービスの削除には管理者の PowerShell が必要です |
+
+`Startup.ps1` のすべてのパラメーターは[コマンドラインリファレンス](/ja/reference/cli/#startupps1)にあります。
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+<Steps>
+
+1. `Rustyshine-macos-arm64.zip` を展開し、`Rustyshine.app` を**アプリケーション**に移して開きます。
+2. メニューバーの Rustyshine アイコンをクリックし、**Allow Screen Recording and Input…** を選びます。
+3. macOS のプライバシー設定で、アプリに**画面収録**と**アクセシビリティ**を許可します。
+4. Rustyshine を再起動します。コントロールパネルは同じメニューの **Open Rustyshine Panel** で開きます。
+
+</Steps>
+
+アプリはアドホック署名なので、初回起動時に macOS が**システム設定 → プライバシーとセキュリティ**で開くことの確認を求める場合があります。
+
+<Aside>
+Mac から別のコンピューターに接続するだけなら、Mac に Rustyshine は要りません。Moonlight か Rustylight のクライアントがあれば十分です。
+</Aside>
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+ホストには GNOME Wayland のグラフィカルセッションが必要です。画面は `xdg-desktop-portal-gnome` ポータルとユーザーの PipeWire でキャプチャします。Ubuntu 24.04 ではキャプチャとエンコードのコンポーネントをインストールしてから、アーカイブを展開します：
+
+```bash
+sudo apt install python3-gi python3-gst-1.0 gstreamer1.0-pipewire gstreamer1.0-pulseaudio \
+  gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad pulseaudio-utils
+tar -xzf Rustyshine-linux-x64.tar.gz
+./Rustyshine/rustyshine
+```
+
+起動したらパネルを開き（リンクは `panel-url` ファイルにあります。[初めての接続](/ja/start/first-connection/)を参照）、**Choose display in GNOME** をクリックしてディスプレイを選び、キーボードとマウスへのアクセスを許可します。その後 2 分以内に Moonlight で **Desktop** を開いてください。
+
+</TabItem>
+</Tabs>
+
+## 次へ
+
+ホストが動き出したら、[初めての接続](/ja/start/first-connection/)に進みましょう。

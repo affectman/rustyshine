@@ -1,0 +1,67 @@
+---
+title: Versionen und Signatur
+description: Der Schlüssel, der Dienst-Updates signiert, Signieren in der CI, Cross-Build für macOS unter Windows und Linux-Build in einem Container.
+sidebar:
+  order: 6
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Release-Schlüssel
+
+Der Windows-Dienst installiert ein Update nur dann ohne UAC, wenn das Installationsprogramm mit einem vertrauenswürdigen Ed25519-Schlüssel signiert ist und seine Build-Nummer höher als die installierte ist.
+
+1. Erzeuge einen Schlüssel: `rustyshine.exe setup keygen <file>`. Der private Teil wird mit DPAPI für den aktuellen Benutzer verschlüsselt.
+2. Füge den öffentlichen Teil zu `src/platform/windows/setup/release-keys.txt` hinzu.
+3. `scripts/package.ps1` signiert das Installationsprogramm mit dem Schlüssel aus `%APPDATA%\Rustyshine-release\release-key.dpapi` oder aus der in `-SigningKey` angegebenen Datei.
+
+<Aside type="danger" title="Der Schlüssel kommt SYSTEM-Rechten gleich">
+Ein Programm, das an den Release-Schlüssel kommt, kann ein eigenes Paket signieren, und der Dienst installiert es mit SYSTEM-Rechten. Bewahre den Schlüssel nur auf einer vertrauenswürdigen Maschine auf. Broker früherer Versionen bekommen die aktualisierte Schlüsselliste über eine mit dem vorigen Schlüssel signierte Version oder über eine von einem Administrator bestätigte Installation.
+</Aside>
+
+## Signieren in der CI
+
+1. Prüfe den öffentlichen Teil eines eigenen Schlüssels und füge ihn zu `release-keys.txt` hinzu.
+2. Erlaube das Anlegen von `preview-*`-Tags nur vertrauenswürdigen Benutzern.
+3. Erlaube in der Umgebung `release-signing` nur `preview-*`-Tags und füge das Secret `RUSTYSHINE_CI_SIGNING_KEY` hinzu — einen Ed25519-PKCS#8-DER-Schlüssel in Hex.
+4. Schalte die Repository-Variable `RUSTYSHINE_CI_SIGN_PREVIEWS=1` ein.
+
+Ein eigener Runner signiert mit dem System-OpenSSL und `sign-windows.ps1`. Das heruntergeladene Installationsprogramm wird als Daten behandelt, und das Secret steht nur diesem Schritt zur Verfügung.
+
+## macOS unter Windows
+
+`scripts/release/build-macos.ps1` baut die Version für Apple Silicon unter Windows: C und C++ über Zig, Mach-O-Linken über Clang und LLD, macOS 13 als Mindestsystem.
+
+```powershell
+$root = 'C:/build-tools'   # wohin die Werkzeuge entpackt sind
+$tools = @{
+    Sdk = "$root/MacOSX14.5.sdk"
+    Zig = "$root/zig/zig.exe"
+    Clang = "$root/llvm/bin/clang.exe"
+    CMake = "$root/cmake/bin/cmake.exe"
+    Ninja = "$root/ninja/ninja.exe"
+}
+./scripts/release/build-macos.ps1 @tools -Package `
+    -Bash 'C:/Program Files/Git/bin/bash.exe' `
+    -Rcodesign "$root/apple-codesign/rcodesign.exe"
+```
+
+Du brauchst das Rust-Target `aarch64-apple-darwin`, Zig 0.14.1, ein macOS SDK (getestet ist 14.5) und LLVM Clang. `-CheckOnly` prüft nur die Eingaben, `-Offline` trennt Cargo von der Registry. Die App ist ad hoc signiert. Prüfe das Ergebnis auf einem echten Mac.
+
+## Linux in einem Container
+
+```powershell
+./scripts/release/build-linux.ps1 -Image rustyshine-builder:local -OutputDirectory target/release-linux
+```
+
+Das Skript baut genau `HEAD`. Das Panel wird auf dem Host aus einer separaten Kopie desselben Commits gebaut, dann gehen das Quellpaket und das Panel schreibgeschützt in einen frischen Container. Das `linux/amd64`-Image stellst du bereit: Rust aus `rust-toolchain.toml`, C/C++, CMake, Git, Python 3, Bash, tar. Der Container wird nach dem Build entfernt.
+
+Tests der Wrapper: `python scripts/release/test_release.py`.
+
+## Was eine Version enthält
+
+- `Rustyshine-Setup.exe`: das Installations- und Update-Programm für den Windows-Dienst, mit dem Release-Schlüssel signiert. Darin stecken die von `CN=Rustyshine Driver Publisher` signierten Treiber für Monitor und Gamepads.
+- `Rustyshine-windows-x64.zip`, `Rustyshine-macos-arm64.zip`, `Rustyshine-linux-x64.tar.gz`.
+- `manifest.json` mit SHA-256-Prüfsummen.
+
+Die Archive enthalten `README.md` mit seinem Panel-Screenshot, `LICENSE`, `THIRD-PARTY.md` und die Lizenzen der Rust-Abhängigkeiten im Ordner `licenses`.

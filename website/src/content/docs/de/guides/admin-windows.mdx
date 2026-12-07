@@ -1,0 +1,49 @@
+---
+title: Administratorfenster
+description: Warum die Maus über einem als Administrator laufenden Fenster einfriert und wie entfernte Eingaben solche Fenster steuern dürfen.
+sidebar:
+  order: 7
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+Windows lässt einen normalen Prozess keine Eingaben an ein Fenster mit erhöhten Rechten schicken. Das sieht so aus: Der Cursor in Moonlight bleibt stehen, sobald der Fokus zu AIDA64, dem Task-Manager oder einer als Administrator laufenden PowerShell wechselt.
+
+## Schneller Ausweg
+
+Drücke **Win+D**, um zum Desktop zurückzukehren. Dafür muss Moonlight Systemtastenkürzel an den Host weitergeben.
+
+## Dauerhafte Lösung
+
+<Steps>
+
+1. Installiere Rustyshine mit `Rustyshine-Setup.exe` als Dienst.
+2. Öffne das Panel **über den Infobereich des Besitzers** am PC selbst.
+3. **Settings → Input and rights → Windows session permissions**: Wähle **Administrator** und klicke auf **Save**.
+4. Bestätige die UAC-Abfrage am PC.
+5. Verbinde Moonlight neu.
+
+</Steps>
+
+Jetzt steuern Maus und Tastatur gekoppelter Geräte Fenster mit erhöhten Rechten auf dem entsperrten Desktop des Besitzers.
+
+### Modus für entfernte Eingaben
+
+<Setting id="session_access">
+- **Standard user** (`standard`): der Standard. Eingaben erreichen keine Administratorfenster.
+- **Administrator** (`administrator`): Eingaben erreichen auch Fenster mit erhöhten Rechten.
+
+Die Wahl gilt für den ganzen Host und übersteht einen Neustart. Der Wechsel zurück zu „Standard user“ entzieht das Recht auf erhöhte Eingaben sofort, auch in der laufenden Sitzung. Die Wahl ist nur im Dienstmodus und nur im lokalen Panel verfügbar.
+</Setting>
+
+<Aside type="caution">
+Das Administrator-Recht gilt für jedes gekoppelte Gerät. Spiele aus dem Katalog starten trotzdem mit normalen Rechten.
+</Aside>
+
+## Client auf einem Mac
+
+Wie du die Taste ⌘ und Systemtastenkürzel an Windows weitergibst, steht unter [Client auf einem Mac](/de/guides/mac-client/).

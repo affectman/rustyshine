@@ -1,0 +1,68 @@
+---
+title: 文件与文件夹
+description: Rustyshine 在各系统上把设置、配对、证书和日志保存在哪里。
+sidebar:
+  order: 7
+---
+
+import { Aside, FileTree } from '@astrojs/starlight/components';
+
+## 配置文件夹
+
+配置文件夹存放主机的设置、配对和密钥。
+
+| 启动方式 | 路径 |
+|---|---|
+| Windows，普通启动 | `%LOCALAPPDATA%\Rustyshine` |
+| Windows，服务 | `%ProgramFiles%\Rustyshine\profile` |
+| macOS | `~/Library/Application Support/Rustyshine` |
+| Linux | `$XDG_DATA_HOME/Rustyshine` 或 `~/.local/share/Rustyshine` |
+| 任何系统，使用 `--data-dir` | 指定的文件夹 |
+
+配置文件夹受到保护：在 Linux 和 macOS 上，文件夹的权限必须是 `0700`；在 Windows 上，只有所有者、SYSTEM 和管理员可以访问。主机会在启动时检查这一点。
+
+## 配置文件夹里有什么
+
+<FileTree>
+- settings.json 主机设置和游戏目录
+- devices.json 已配对设备的配置
+- network.json 地址、端口、VPN、直接串流
+- panel-access.json 远程面板：地址、密码哈希、证书
+- trust.toml 主机 ID 和已配对客户端的证书
+- host.pem GameStream 证书
+- host-key.pem GameStream 私钥
+- host.lock 防止两个主机打开同一个配置
+- hardware-test.json 编码器测试结果
+- panel-url 本地面板的链接，每次启动时更新
+- game-consents.json 已批准的游戏启动
+- covers/
+  - 1.png ID 为 1 的游戏的封面
+</FileTree>
+
+在服务模式下，游戏批准保存在 `service-game-consents.json` 中。三个设置文件的格式见[设置文件](/zh/reference/config-files/)。
+
+<Aside type="caution" title="不要分享的文件">
+`host-key.pem`、`panel-access.json`、`trust.toml` 和 `panel-url` 可以用来访问主机。不要把它们附加到问题报告中，也不要公开它们。
+</Aside>
+
+## Windows：配置文件夹之外
+
+| 位置 | 内容 |
+|---|---|
+| `%LOCALAPPDATA%\Rustyshine\display-state\` | 用于串流后恢复的显示器布局记录 |
+| `%LOCALAPPDATA%\Rustyshine\audio-state\` | 音频输出之前的状态，用于会话后恢复 |
+| `%ProgramFiles%\Rustyshine\` | 已安装的程序、`release-*.json` 更新回执、用于回滚的 `rollback-*` 副本、`owner.sid`、`virtual-display.json` |
+| `HKLM\SOFTWARE\Rustyshine\Console\ApprovedInputOwner` | 服务模式下的[远程输入模式](/zh/guides/admin-windows/) |
+
+## 日志
+
+每个进程都把日志写到标准错误输出。在 Windows 上，服务角色还会写文件：每个 1 MiB，会轮转（旧文件变为 `.log.1`），保留 14 天。
+
+| 位置 | 内容 |
+|---|---|
+| `%ProgramData%\Rustyshine\service-logs\system\` | 代理和登录界面捕获：`console-*`、`worker-*` |
+| `%ProgramData%\Rustyshine\service-logs\network\` | 网络服务：`network-<pid>.log` |
+| `%LOCALAPPDATA%\Rustyshine\logs\` | 所有者的进程：面板、输入、会话权限、桌面捕获 |
+| `%ProgramData%\Rustyshine\logs\` | 早期版本的日志 |
+
+`%ProgramData%` 中的日志需要以管理员身份打开。在 macOS 和 Linux 上，日志只输出到启动主机的那个控制台。在日志中要找什么，见[日志](/zh/troubleshooting/logs/)。

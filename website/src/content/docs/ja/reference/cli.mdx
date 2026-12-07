@@ -1,0 +1,115 @@
+---
+title: コマンドライン
+description: rustyshine の引数、displays、probe、diagnostics、restore-displays、setup の各コマンドと Startup.ps1 スクリプト。
+sidebar:
+  order: 5
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+ふつう Rustyshine は引数なしで、タスクトレイ、メニュー、サービスから起動します。引数は、標準以外のポート、別のプロファイル、エンコーダーの測定、スクリプトからのサービスのインストールに使います。
+
+## ホストの起動
+
+```text
+rustyshine [--bind IPv4|IPv6] [--port 47989] [--data-dir PATH]
+```
+
+| 引数 | 働き |
+|---|---|
+| `--bind ADDR` | この起動でのインターフェース。パネルの値より優先されます |
+| `--port N` | この起動でのベースポート、1029〜65514。パネルの値より優先されます |
+| `--data-dir PATH` | 標準のものの代わりに使う別のプロファイルフォルダー |
+
+`--data-dir` には、ホームディレクトリ内のフォルダーを選んでください。Linux と macOS では、既存のフォルダーは `0700` の権限でなければならず、その親フォルダーにほかのユーザーが書き込めてはいけません。Windows では、既存のフォルダーへのアクセスを所有者、SYSTEM、ローカルの管理者に限る必要があります。ホストは `panel-url` ファイルのパスをコンソールに表示します。
+
+## すべてのシステムのコマンド
+
+| コマンド | 働き |
+|---|---|
+| `rustyshine displays` | ディスプレイの ID を表示します。**Physical display** と同じものです |
+| `rustyshine --help` | 短いヘルプ。最初の引数でなければなりません |
+
+## Windows のコマンド
+
+### restore-displays
+
+```powershell
+.\rustyshine.exe restore-displays [--wait]
+```
+
+ストリームがディスプレイの配置を変え、ホストが元に戻す機会がなかった場合に、記録から配置を戻します。`--wait` を付けると、物理コンソールが空くまで（たとえば RDP が終わるまで）待ちます。
+
+### probe
+
+```powershell
+.\rustyshine.exe probe <h264|hevc|av1> <1080p60|1440p120|2160p60|WIDTHxHEIGHT@FPS> [--virtual|--virtual-only] [--output FILE] [--encoder NVENC|AMF|QSV] [--bitrate MBPS] [--amf-query-ms 0..20]
+```
+
+このコンピューターのデスクトップを 3 秒間キャプチャしてエンコードし、フレームのキャプチャから完成したビットストリームまでの時間（中央値、p95、p99）を表示します。クライアントもネットワークも関わりません。`desktop_updates` フィールドは、内容が変わったエンコード済みフレームの数です。
+
+モードは名前（`720p`、`1080p`、`1440p`、`2160p` にフレームレートを付けたもの：`1440p120`、`2160p60`）か、`2560x1600@120` のような書き方で指定します。サイズは 3840×2160 まで、レートは 120 までです。
+
+出力の最初の行は、Rustyshine のバージョンと、すべてのグラフィックスカードとそのドライバーのバージョンです。問題を報告するときは、結果と一緒に添付してください。
+
+| 引数 | 働き |
+|---|---|
+| `--virtual` | プロファイルで仮想ディスプレイをオンにしたときのように、仮想ディスプレイで測定します |
+| `--virtual-only` | 同じですが、測定の間は物理ディスプレイがオフになります |
+| `--output FILE` | ビットストリームを新しいファイルに書き出します |
+| `--encoder` | 自動ではなくエンコーダーを選びます |
+| `--bitrate N` | ビットレート（Mbps）、1〜250。既定は 30 |
+| `--amf-query-ms N` | AMD のみ：この実行でドライバーに N ms の QueryTimeout を求め、適用された値を確認します。`--encoder AMF` を含みます |
+
+### diagnostics
+
+```powershell
+.\rustyshine.exe diagnostics [--output FOLDER] [--gui]
+```
+
+すべての Rustyshine プロセスのログ、設定、ハードウェア情報、実行中のホストの状態、インストーラーの記録、直近 48 時間の Windows のイベントを 1 つの ZIP にまとめます。`--output` で別のフォルダーを指定しない限り、アーカイブはデスクトップに置かれます。ホストの鍵、ペアリング済みデバイスの一覧、パネルの鍵は決して含まれません。中身は[テストと報告](/ja/troubleshooting/testing/#アーカイブの中身)にあります。
+
+インストール済みのホストのサービスのログとプロファイルには管理者の権限が必要です。権限がなければ、コマンドは所有者が読めるものを集め、そのことを `MANIFEST.txt` に書きます。`--gui` を付けると、UAC で自分から権限を求め、ウィンドウで応答し、エクスプローラーでアーカイブを表示します。タスクトレイのメニューの **Collect diagnostics…** はこの方法で起動します。
+
+### setup
+
+インストーラーのコマンド。`Rustyshine-Setup.exe` を引数なしで（たとえばダブルクリックで）実行すると、ふつうのインストールが始まります。
+
+| コマンド | 働き |
+|---|---|
+| `setup install [--gui] [--bind ADDR] [--port N] [--no-virtual-display]` | サービスをインストールまたは更新します。`--gui` は UAC で昇格を求めます。`--no-virtual-display` は仮想ディスプレイのドライバーを省きます |
+| `setup uninstall [--gui]` | サービスを削除します。プロファイルは残ります |
+| `setup verify` | 埋め込まれたパッケージを確認します |
+| `setup remove-sudovda [--gui]` | サードパーティの SudoVDA ドライバーを削除します |
+| `setup version` | バージョンを `version+commit` の形で表示します |
+| `setup keygen <file>` | DPAPI で保護したリリース署名用の鍵を作ります。[リリースと署名](/ja/dev/release/)をご覧ください |
+| `setup pack --payload F --out F [--key F]` | パッケージから `Rustyshine-Setup.exe` を作ります |
+
+### --console-host
+
+```powershell
+.\rustyshine.exe --console-host [--bind ADDR] [--port N] [--data-dir PATH]
+```
+
+自分のセッションが物理コンソールから離れると終了するホストです。`Startup.ps1 Console` のタスクがこれを起動します。
+
+<Aside type="note">
+`rustyshine.exe` には内部のロール（`--network-service`、`--console-worker` など）もあります。これらは人ではなくサービスが起動するもので、ここでは説明しません。
+</Aside>
+
+## Startup.ps1
+
+インストーラーを使わない Windows での自動起動です。`Rustyshine-windows-x64.zip` のアーカイブに入っています。
+
+```powershell
+.\Startup.ps1 [-Mode Enable|Disable|Console|Service] [-BindAddress IPv4] [-Port 1029..65514] [-WhatIf] [-Confirm]
+```
+
+| モード | 働き |
+|---|---|
+| `Enable`（既定） | `HKCU\…\Run` に Rustyshine を追加し、サインイン時にホストを起動します |
+| `Console` | タスク スケジューラのタスク `Rustyshine-Console-<SID>` を作ります。サインイン、コンソールへの接続、ロック解除のときに、5 秒遅れて `--console-host` を実行します |
+| `Service` | `ConsoleService.ps1` による昔のサービスのインストール。代わりに `Rustyshine-Setup.exe` を使ってください |
+| `Disable` | スタートアップの項目とタスクを削除し、サービスを無効にします |
+
+`-BindAddress` は IPv4 だけを受け付けます。`--bind` と `--port` は、明示的に指定したときだけホストに渡されます。

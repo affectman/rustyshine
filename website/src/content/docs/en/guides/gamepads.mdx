@@ -1,0 +1,53 @@
+---
+title: Gamepads
+description: Xbox Series and DualShock 4 on a Windows host through Rustyshine's own driver — rumble, motion, touchpad and light bar.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+Connect a controller to the device running Moonlight or Rustylight and start a stream. The host creates a virtual gamepad on Windows, and the game sees it as an ordinary wired or wireless controller.
+
+`Rustyshine-Setup.exe` installs the Rustyshine Virtual Gamepads driver. ViGEmBus is no longer needed: if you installed it only for Rustyshine, you can remove it. The portable host from the ZIP needs the driver too — install Rustyshine with Setup once, and from then on any signed-in user can use gamepads.
+
+## Which gamepad the game sees
+
+| Controller at the client | How Windows sees it | What works |
+|---|---|---|
+| PlayStation, or any controller with motion sensors or a touchpad | Wired **DualShock 4** | Buttons and sticks, tilt, touchpad touches, the client's battery level, rumble; the light bar colour goes back to the client's controller |
+| Everything else | **Xbox Wireless Controller** (Xbox Series) | XInput, Windows.Gaming.Input, GameInput and DirectInput; rumble of the grips and, where the client supports it, of the triggers |
+
+The Xbox pad is served by Windows' built-in `xinputhid` driver, so the game sees it through every gaming API. The DualShock 4 runs at 250 Hz like a real one, and Steam, SDL and games with DS4 support understand it.
+
+Windows assigns the player number. The same client controller gets the same name in the system, so Steam and games remember its settings between sessions. Up to 16 gamepads at once.
+
+## Settings
+
+### Gamepad
+
+<Setting id="stream.gamepad">
+Allows paired devices' gamepads. Turn it off if a client's gamepad should not control the host. The switch shows only when the gamepad driver is installed. A device profile can override it for one device.
+</Setting>
+
+### Always emulate Xbox for XInput games
+
+<Setting id="device.force_xbox">
+Some games understand only XInput and do not see a DualShock 4. For them, turn this on in the device profile and reconnect: any controller of that client becomes an Xbox pad.
+</Setting>
+
+## Differences from real controllers
+
+- The current profiles have no DualSense adaptive triggers.
+- `XInputGetBatteryInformation` answers "no battery" for the Xbox pad: the Bluetooth Xbox Series descriptor has no battery report.
+- When a DS4 appears, the Windows GameInput service itself stops the motors and turns the light bar off. The same happens with a real controller.
+- Kernel-level anti-cheats see virtual devices, as they saw ViGEmBus.
+- ARM64 is not supported.
+
+<Aside type="note">
+The driver runs in user mode on top of Windows' built-in Virtual HID Framework and is signed with the `CN=Rustyshine Driver Publisher` certificate. So it needs no test mode and works with Secure Boot. More in [Drivers](/en/dev/drivers/#virtual-gamepads).
+</Aside>

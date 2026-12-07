@@ -1,0 +1,50 @@
+---
+title: 兼容性
+description: Rustyshine 在 Windows、macOS 和 Linux 上能做什么，以及它需要什么样的显卡、驱动和客户端。
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+各列指的是运行 **Rustyshine** 的电脑。用 Moonlight 连接 Windows 电脑的 Mac 适用 Windows 这一列。
+
+| 主机功能 | Windows 11 x64 | Apple Silicon 上的 macOS 13+ | Ubuntu 24.04 x86-64，GNOME Wayland |
+|---|---|---|---|
+| 桌面捕获 | DXGI Desktop Duplication，GDI 作为后备 | ScreenCaptureKit | GNOME 门户和 PipeWire |
+| H.264 编码 | NVIDIA NVENC、AMD AMF、Intel Quick Sync | Apple VideoToolbox | VA-API、NVIDIA NVENC 或软件 OpenH264 |
+| HEVC | NVIDIA NVENC、AMD AMF | — | — |
+| HEVC 4:4:4 SDR | NVIDIA NVENC，捕获不缩放时使用 BGRA 输入和预设 P3 | — | — |
+| AV1 Main 8-bit SDR | 兼容显卡上的 NVIDIA NVENC；Radeon RX 7000 及更新型号上的 AMD AMF（实验性设置） | — | — |
+| HDR10（HEVC Main10） | 在 Windows 中开启 HDR10 输出，DXGI 或 Windows Graphics Capture，以及兼容的 NVENC 或 AMF | — | — |
+| 系统声音、键盘和鼠标 | 是 | 是，需要 macOS 权限 | 是，需要门户权限 |
+| 屏幕选择 | 物理显示器或虚拟的 Rustyshine Virtual Display | 物理显示器 | 在 GNOME 对话框中选择的显示器 |
+| Moonlight 目录中的游戏 | 启动带参数的 EXE | 仅桌面 | 仅桌面 |
+| 虚拟手柄 | 通过 Rustyshine Virtual Gamepads 驱动提供 Xbox Series 或 DualShock 4 | — | — |
+| 桌面解锁前登录 | 服务模式下 | — | — |
+| Rustylight 扩展 | 是 | — | — |
+| 5.1 和 7.1 声道 | 是 | 立体声 | 立体声 |
+
+## 显卡和驱动
+
+[Quality](/zh/panel/quality/) 选项卡上的硬件档案以及 **Settings → Diagnostics** 会显示主机在这台电脑上找到了哪些编码器。
+
+- **NVIDIA NVENC** 是 Windows 主机的主要方式。只有 NVENC 能提供 4:4:4。请保持 NVIDIA 驱动为最新版本。
+- **AMD AMF** 可编码 H.264、HEVC 和 HDR10（HEVC Main10），开启[实验性设置](/zh/reference/settings/#av1实验性)后还能在 Radeon RX 7000 及更新型号上编码 AV1。它有自己的设置（编码器模式和自适应量化）、Games 和 Quality 预设、面板中的编码器测试以及实时码率调整。请保持 AMD Software: Adrenalin Edition 为最新版本。请把显示器接到独立显卡上，而不是主板接口：屏幕由它所连接的显卡来编码。
+- **Intel Quick Sync** 编码 H.264。它需要兼容的 Intel 驱动和 oneVPL 调度程序（`libvpl.dll`）。
+- **Linux。** VA-API 需要兼容的显卡和 GStreamer 元素 `vah264lpenc` 或 `vah264enc`；NVIDIA 需要 `nvh264enc`。软件编码器 `openh264enc` 在任何电脑上都能用，但会占用 CPU。
+- **macOS** 使用 VideoToolbox 编码，不需要额外的驱动。
+
+## 客户端
+
+- **Moonlight**：请使用最新版本。主机通过 `X-SS-Ping-Payload` 和 `X-SS-Connect-Data` 扩展把 UDP 流绑定到会话上。不支持这些扩展的旧客户端仍然可用，但主机会在日志中记录它「не поддерживает привязку UDP к сеансу」（不支持将 UDP 绑定到会话），串流也就没有这层保护。
+- **[Rustylight](https://github.com/affectman/rustylight)**：同一系列的客户端。配合 Windows 主机时可获得[额外功能](/zh/guides/rustylight/)。
+- 若要从互联网直接串流，客户端必须加密 RTSP、视频和音频。参见[在外使用](/zh/guides/outside-home/)。
+
+## 1440p120 及以上
+
+要获得高帧率，需要同时检查三件事：客户端显示器的刷新率、它的解码器能力，以及被捕获的主机屏幕的刷新率。如果主机的物理显示器运行在 60 Hz，而客户端请求 120 Hz，请为该设备启用[虚拟显示器](/zh/guides/virtual-display/)或显示模式匹配。
+
+<Aside type="tip" title="清晰文字与 HDR">
+HEVC 4:4:4 和 HDR10 有前提条件：BGRA 输入、预设 P3、不缩放的屏幕模式，或在 Windows 中开启 HDR。具体步骤见[清晰文字](/zh/guides/sharp-text/)和 [HDR10](/zh/guides/hdr/)。
+</Aside>

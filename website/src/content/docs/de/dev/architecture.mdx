@@ -1,0 +1,85 @@
+---
+title: Aufbau des Codes
+description: Woraus Rustyshine besteht, wo was im Repository liegt und wie die Prozesse des Windows-Dienstes angeordnet sind.
+sidebar:
+  order: 3
+---
+
+import { FileTree, Aside } from '@astrojs/starlight/components';
+
+## Karte des Repositorys
+
+<FileTree>
+- protocol/ das Crate rustyshine-protocol: ein GameStream-Server ohne Bindung an ein Betriebssystem
+- src/
+  - main.rs Einstiegspunkt und Befehlsauswertung
+  - host/ der Host: Engine, Sitzung, Einstellungen, Voreinstellungen, Encoder-Test
+  - panel/ das Panel des Besitzers: HTTP, API, entferntes HTTPS, Spielfreigaben
+  - platform/ alles, was vom Betriebssystem abhängt
+    - windows/ Aufnahme, Bildschirme, Eingabe, Ton, Dienst, Installationsprogramm, Infobereich
+    - macos/
+    - linux/
+- ui/ das React-Panel, in die ausführbare Datei eingebettet
+- drivers/
+  - vdisplay/ der Treiber für den virtuellen Monitor (IddCx)
+  - vgamepad/ der Treiber für die virtuellen Gamepads (UMDF auf VHF)
+  - gamepad-wire/ das gemeinsame Protokoll und die HID-Reports für Host und Treiber
+- fuzz/ Ziele für cargo-fuzz
+- scripts/ Paketierung, Prüfungen, Messungen, das Labor, Versionen
+- website/ diese Website
+</FileTree>
+
+## Protokoll
+
+`protocol/src/` ist der Netzwerkteil, den alle Systeme teilen: Kopplung und Zertifikate (`identity`), RTSP- und HTTP-Aushandlung (`wire`, `server`), der ENet-Steuerkanal (`enet`, `control`), das Senden von Video und Audio mit FEC und Verschlüsselung (`media`, `fec`, `packets`, `encryption`), das Auswerten der Eingabe (`input`), die Rustylight-Erweiterungen (`extensions`, `clipboard`). Das Modul `seam` ist die Grenze zwischen Protokoll und Plattform: Videoformate, NVENC-Optionen, Sitzungsereignisse.
+
+Das Protokoll weiß nicht, auf welchem System es läuft: Es nimmt kodierte Bilder und Ton entgegen und gibt Eingabeereignisse heraus.
+
+## Host
+
+`src/host/` verbindet Protokoll, Plattform und Panel. In den Worten des Moduls selbst:
+
+- `startup` startet alles und betreibt die Schleife;
+- `controller` entscheidet, was jedes Ereignis der GameStream-Engine bedeutet;
+- `backend` macht aus einem ausgehandelten Stream eine laufende Aufnahme — in der eigenen Sitzung des Hosts oder über einen Dienst. Der Host entscheidet *wann*; das Backend weiß, *wie* es auf diesem System geht;
+- `settings` und `network` halten die Einstellungen und ihre Prüfung, `tuning` die Voreinstellungen, `benchmark` den Encoder-Test, `games` den Katalog, `upnp` die Portweiterleitung.
+
+Nichts in `host/` nennt ein bestimmtes Betriebssystem — das ist Aufgabe von `platform/`.
+
+## Panel
+
+`src/panel/`:
+
+- `http` ist der Transport: wer fragen darf (der lokale Zugriffsschlüssel oder eine Anmeldung am entfernten Panel);
+- `api` ist, was gefragt werden kann: `GET /state` und die POST-Routen der Einstellungen;
+- `admin` hält den HTTPS-Listener des entfernten Panels und das Besitzerpasswort;
+- `approved` hält die Freigaben für Spielstarts;
+- `owner` hält den Profilordner und den Link, der das Panel öffnet.
+
+Die Oberfläche in `ui/` ist React und Vite. Sie fragt alle 2,5 s `GET /state` ab und speichert Einstellungen mit JSON-Anfragen. Die Seite läuft unter einer strengen CSP: nur eigene Dateien, keine eingebetteten Stile oder Skripte, kein `data:`. Die Schichten `app`, `pages`, `widgets`, `features`, `entities` und `shared` folgen Feature-Sliced Design. Die Texte der Oberfläche sind im Code auf Russisch geschrieben; die englische Übersetzung liegt in `ui/src/shared/i18n/en.json`. Das Designsystem steht in `DESIGN.md`.
+
+## Windows-Prozesse
+
+**Normaler Start.** Ein Host-Prozess in der Sitzung des Besitzers. Er verlagert GPU-Aufrufe in einen Kindprozess: Hängt ein Treiber, behält der Elternprozess das Bildschirmprotokoll und den Eingabezustand, beendet den Helfer und stellt beides wieder her.
+
+**Dienstmodus.**
+
+| Prozess | Konto | Was er tut |
+|---|---|---|
+| `RustyshineNetwork` | Ein eigenes Dienstkonto | Hält die Verbindung zu Moonlight über ihre ganze Lebensdauer |
+| `RustyshineConsole` | SYSTEM | Der Broker: beobachtet die physische Konsole und startet Arbeitsprozesse |
+| Arbeitsprozess | Die Konsolensitzung | Bedient einen Windows-Desktop — den des Besitzers oder den Anmeldebildschirm: Aufnahme, Eingabe, Ton |
+| Panel und Infobereich | Der Besitzer | Das Panel des Besitzers und das Symbol im Infobereich |
+
+Arbeitsprozesse sprechen mit dem Dienst über eine lokale Pipe, die an die PID des Dienststeuerungs-Managers gebunden ist. Der Netzwerkdienst kann das gestartete Spiel nicht austauschen: Spiele starten nur aus dem im lokalen Panel freigegebenen Katalog.
+
+Auch der Encoder-Test läuft in einem eigenen Prozess (`--encoder-test`), sodass er weder Bildschirme noch Programme berührt.
+
+<Aside type="note" title="Windows-Module in Rust">
+Cursor, D3D11-Umwandlung, die Adapter für NVENC, AMF und Quick Sync sowie der Dienst sind in Rust geschrieben. Die Zeile `Windows modules: …` am Anfang des Protokolls listet sie auf.
+</Aside>
+
+## Linux und macOS
+
+- **macOS**: ScreenCaptureKit, VideoToolbox, CoreGraphics. Ein Bild wird kodiert, sobald es ankommt; die Aufnahme läuft auf den Leistungskernen und döst nicht in App Nap.
+- **Linux**: XDG-Portale, PipeWire und eine GStreamer-Pipeline in Python (`src/platform/linux/media.py`): VA-API, NVENC oder OpenH264, Keyframes nur, wenn der Client sie verlangt.

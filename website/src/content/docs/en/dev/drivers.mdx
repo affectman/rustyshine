@@ -1,0 +1,73 @@
+---
+title: Drivers
+description: How the Rustyshine Virtual Display and Rustyshine Virtual Gamepads drivers work, their protocols, building and lab signing.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Rustyshine has two drivers of its own for Windows 11 x64. The logic of both is written in Rust; a C++ shim `wdk.cpp` calls WDF through the WDK headers. Each driver's version is set only in its `Cargo.toml`: `DriverVer`, the VERSIONINFO resource and the answer to `QUERY` all come from it. Both are signed with the `CN=Rustyshine Driver Publisher` certificate.
+
+## Virtual display
+
+`drivers/vdisplay` is an IddCx UMDF driver.
+
+**What Windows sees.** After installation the `Root\RustyshineVDisplay` adapter creates no displays. `RSV0002` displays appear only on a lease, no more than four at once. The persistent `RSV0001` display — groundwork for a computer without a physical screen — is created only with the DWORD `PersistentMonitor=1` in the device's hardware key. HDR10 is on by default if the system has the IddCx 1.10 DDI; SDR or HDR is chosen per lease.
+
+**Modes and EDID.** IddCx always gets the mode list by parsing the display's EDID, so the driver never publishes modes that are not in the description. The catalog has 25 SDR modes in 16:9 and 16:10, up to 1080p240, 3440 × 1440 at 100 Hz and 4K120. The driver builds the client's mode with CVT-RB v2 and picks the timing so that the rate in Windows is exactly the one requested, fractional ones included. A mode that does not fit in a DTD (more than 4095 pixels on a side or 655.35 MHz) goes into a DisplayID 2.0 Type VII block — that is how 3024 × 1964 at 120 Hz and 4K120 are sent. Limits: 64 × 64 to 7680 × 4320, up to 240 Hz, even sides.
+
+**Lease protocol.** The interface `{c1fd9fa0-3c27-4ca2-be83-14ad0b09e8b8}` is open only to SYSTEM and administrators.
+
+| Command | Code | What it does |
+|---|---|---|
+| ACQUIRE v1/v2 | `0x22e400` | Lease a display. v2 carries the client's mode and the render GPU's LUID |
+| RENEW | `0x22e404` | Renew the lease |
+| RELEASE | `0x22e408` | Give the display back |
+| QUERY | `0x22e40c` | Version, flags, number of slots, mode limits |
+
+A lease expires after 10 seconds without renewal, and closing the handle cancels it at once. That is why the display disappears both after a normal end of stream and after a host failure. The render GPU is set for the whole adapter; while a lease with a different preference is alive, a new one gets `ERROR_SHARING_VIOLATION`.
+
+## Virtual gamepads
+
+`drivers/vgamepad` is a UMDF driver on top of Windows' built-in Virtual HID Framework (VHF). The control protocol and the HID reports of both gamepads live in the shared crate `drivers/gamepad-wire`, which the host uses too.
+
+**Why user mode.** Under Secure Boot a kernel driver loads only with a Microsoft signature. So the driver runs in user mode, and `vhf.sys`, `hidclass` and `xinputhid` are Windows' own drivers. A real Xbox 360 pad cannot be made this way: `xusb22.sys` serves it on top of USB, and VHF creates only HID devices.
+
+**What Windows sees.** After installation the `Root\RustyshineGamepad` device creates no gamepads; they appear on a `PLUG` command, up to 16 at once.
+
+- **Xbox**: a Bluetooth Xbox Wireless Controller HID device (045E:0B13) with a real controller's descriptor. The built-in `xinputhid.sys` picks it up. For the first 1.5 s the driver repeats the state every 10 ms so that `xinputhid` does not miss a button held at the moment of connection.
+- **DS4**: a wired DualShock 4 (054C:05C4): a 467-byte descriptor, answers to all 43 feature reports, the state repeated every 4 ms with its own clock.
+
+**Control protocol.** The interface `{1d5d2e82-e546-47b6-aec9-45f94d135c9d}`. Gamepads belong to the handle that opened the interface: closing the handle or the process crashing removes them.
+
+| Command | Code | What it does |
+|---|---|---|
+| QUERY | `0x22e440` | Version, slots, profiles |
+| PLUG | `0x22e444` | Plug in an Xbox or DS4 pad with a pad address |
+| UNPLUG | `0x22e448` | Unplug |
+| REPORT | `0x22e44c` | An input report |
+| FEEDBACK | `0x22e450` | Wait for the game's output report: rumble, colour |
+
+The pad address sets its name in the system, so games and Steam remember its settings between sessions. The report queue keeps button transitions in order and holds at most 256 reports.
+
+## Build
+
+You need Rust from the repository root, MSVC x64, Windows SDK `10.0.26100.0` and the [WDK NuGet `10.0.26100.6584`](https://www.nuget.org/packages/Microsoft.Windows.WDK.x64/10.0.26100.6584). Unpack the NuGet package and pass the path of its `c` folder.
+
+```powershell
+cargo test --locked                       # logic without the WDK
+$env:RUSTYSHINE_WDK_ROOT = 'C:/WDK-extracted/c'
+cargo clippy --locked --features driver --all-targets -- -D warnings
+./Build.ps1 -WdkRoot 'C:/WDK-extracted/c' -ValidateOnly
+```
+
+`Build.ps1` in each driver's folder builds the DLL, stamps `DriverVer` with `stampinf`, checks the INF with InfVerif and builds the catalog with Inf2Cat. With `-SigningThumbprint` it signs the DLL and the catalog, with `-TimestampUrl` it adds a timestamp. For a release, `scripts/build-drivers.ps1` builds both drivers.
+
+## Lab signing
+
+For testing on a virtual machine the package is signed with a temporary self-signed certificate, imported into the guest's **Root** and **TrustedPublisher** stores. Then `Lab.ps1` installs the device and runs the checks: `Lab.ps1 Smoke` for the display, `pad.exe xbox` and `pad.exe ds4` for the gamepads. Step by step in `drivers/vdisplay/README.md` and `drivers/vgamepad/README.md`.
+
+<Aside type="note" title="Diagnostics">
+Both drivers write WDF, IddCx and VHF statuses, the chosen profiles and error causes to their own ETW providers. There are no per-frame or per-report events.
+</Aside>

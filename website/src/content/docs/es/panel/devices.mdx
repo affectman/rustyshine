@@ -1,0 +1,54 @@
+---
+title: Dispositivos y perfiles
+description: "Ajustes propios para cada dispositivo emparejado —pantalla, preajuste, entrada, codificación— y cómo heredan los ajustes del host."
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+Cada dispositivo emparejado tiene un perfil. Por defecto está vacío y lo toma todo de los ajustes del host. Un valor fijado en el perfil se aplica solo a ese dispositivo: por ejemplo, el MacBook recibe una pantalla virtual de 3024 × 1964 y el televisor, la pantalla física y un límite de tasa de bits.
+
+## Abrir un perfil
+
+En **Home**, haz clic en la tarjeta del dispositivo.
+
+- **Simple**: preajuste, pantalla, nombre y **Revoke access**.
+- **Manual**: el perfil completo, como en la captura.
+
+<Screenshot name="device" alt="Perfil de dispositivo en modo Manual: nombre, pantalla virtual, pantalla física e interruptores" example />
+
+**Save profile** lo guarda; se aplica desde la siguiente conexión de ese dispositivo.
+
+## Qué contiene un perfil
+
+| Grupo | Ajustes |
+|---|---|
+| Pantalla | Nombre del dispositivo, pantalla virtual, pantalla física, apagar las pantallas físicas, el modo de Moonlight en la pantalla física |
+| Comportamiento | Ahorro en reposo, Xbox para juegos XInput |
+| Audio, entrada y red del dispositivo | Fuente de audio, teclado, ratón, mando, límite de la tasa de bits, FEC |
+| Codificación (Windows) | Codificador, valores propios de NVENC, formato de entrada de NVENC, preparación de NV12 |
+| Extensiones (Windows) | Tasa de bits adaptativa, portapapeles compartido, micrófono del cliente |
+
+Cada campo se describe en la [referencia del perfil de dispositivo](/es/reference/device-profile/).
+
+## Herencia
+
+Un campo vacío hereda el ajuste del host. El panel lo muestra como **Inherit (currently: …)**, con el valor actual del host entre paréntesis. Si más tarde cambias el ajuste del host, un dispositivo con el campo vacío recibe el valor nuevo, y uno con valor propio no.
+
+**Copy settings from…** copia el perfil de otro dispositivo; útil para un segundo cliente del mismo tipo.
+
+## Retirar el acceso
+
+**Revoke access** elimina el emparejamiento. Si el dispositivo está transmitiendo en ese momento, su transmisión termina. Para volver a conectarse, el dispositivo tiene que emparejarse otra vez con un PIN.
+
+## Si un perfil está roto
+
+Los perfiles se guardan en `devices.json`, en la carpeta del perfil del host. Si un perfil tiene un error, por ejemplo tras editarlo a mano, el host rechaza las conexiones de ese dispositivo y muestra el motivo en su tarjeta. Los demás dispositivos se conectan con normalidad.
+
+Abre el dispositivo en modo Manual, corrige el campo marcado y guarda. El formato del archivo está en la [referencia](/es/reference/config-files/#devicesjson).
+
+<Aside type="note">
+El host reconoce un dispositivo por el certificado del cliente, no por su dirección IP. El perfil se mantiene aunque cambie la dirección del dispositivo.
+</Aside>

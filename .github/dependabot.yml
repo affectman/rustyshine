@@ -1,0 +1,35 @@
+# Weekly dependency updates, one grouped pull request per ecosystem and folder.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directories:
+      - /
+      - /drivers/vdisplay
+      - /drivers/vgamepad
+      - /fuzz
+      - /scripts/lab/client
+    schedule:
+      interval: weekly
+    groups:
+      cargo:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directories:
+      - /ui
+      - /website
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
+    ignore:
+      # Astro is pinned to 7.3.x on purpose; see website/README.md.
+      - dependency-name: astro
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

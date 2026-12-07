@@ -1,0 +1,49 @@
+---
+title: Messungen und Abnahme
+description: Wie du Flüssigkeit, Latenz und Erholung nach Verlusten ehrlich misst — Abnahmeszenarien im Heimnetz und ihre Werkzeuge.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Wenn es sich „ruckelig anfühlt“, brauchst du Zahlen. Hier stehen die Szenarien und Werkzeuge, mit denen Rustyshine im Heimnetz geprüft wird.
+
+## Werkzeuge
+
+| Werkzeug | Wo | Was es misst |
+|---|---|---|
+| Statistik von Moonlight | Client | Empfangene, dekodierte und angezeigte Bilder, Netzwerkverluste, Anzeigewarteschlange |
+| Home im Panel im Manual-Modus | Host | Senderate, p95 vom Quellzeitstempel bis zum letzten UDP-Versand, Fehler und Auslassungen, Daten- und FEC-Pakete |
+| `rustyshine.exe probe` | Host, Windows | Zeit von der Aufnahme bis zum fertigen Bitstrom, ohne Netzwerk. Siehe [Befehlszeile](/de/reference/cli/#probe) |
+| `Measure-Lan.ps1` | Host, Windows | Auslastung von CPU, GPU und NVENC jede Sekunde, Bildabstände über PresentMon, Sitzungswerte von Rustyshine. Ergebnis: `summary.json` |
+| `Measure-Input.ps1` | Host, Windows | Eingabereaktion über ETW (`-Seconds 300`), Stufen der Videobildvorbereitung (`-VideoStages`), die Sendewarteschlange (`-VideoQueue`) |
+| `moonlight_report.py` | Jeder Computer | Verbindet das Moonlight-Protokoll mit der Host-Messung und markiert Zeitfenster, in denen Dekodierung oder Anzeige unter 90 % der Zielrate fallen |
+| `scripts/verify-moonlight.py` | Host, Windows | Ende-zu-Ende-Prüfung mit Moonlight Qt: Kopplung, Spielstart, erneute Verbindung, Widerruf des Zugriffs |
+
+Die Skripte liegen im Windows-Archiv und im Ordner `scripts/` des Repositorys.
+
+## Szenarien
+
+- **Windows-Anmeldung nach dem Schließen von RDP**: der Anmeldebildschirm im Stream, falsche und richtige Passwörter, Sperren, Anmeldung an einem anderen Konto, Widerruf eines Geräts.
+- **Desktop zwischen zwei Geräten**: Windows → Mac, Mac → Windows, Linux → Moonlight: getrennte Audiokanäle, Tippen, eine gehaltene Sondertaste, Klicks in den Ecken, ein Verbindungsabbruch von einigen Sekunden.
+- **Wiederherstellung des Bildes**: automatische FEC-Tests gegen den unabhängigen Decoder von Moonlight (nanors) und FFmpeg: Paketverlust, Umsortierung, mehrere verlorene Bilder in Folge, eine Keyframe-Anforderung.
+- **Vergleich mit Sunshine**: ein PC, ein Mac, ein Netzwerkweg, identische Modi, drei Fünf-Minuten-Läufe auf jedem Host, abwechselnd.
+- **Zeit der Bildvorbereitung**: die Stufen Aufnahme, Cursor, Umwandlung und NVENC jedes Bildes.
+- **Einstündiger Lauf**: ein Gamepad am Mac, eine Stunde Spielen, ein Verbindungsabbruch mit gedrückter Taste, das Ablaufen der 60-Sekunden-Reservierung, ein Monitor ohne Kabel, physische und virtuelle Ausgänge, eine saubere Installation.
+
+## Regeln für eine ehrliche Messung
+
+- Vergleiche identische Modi: Auflösung, Bildrate, Codec, Bitrate, Skalierung und Szene.
+- Wechsle die verglichenen Builds oder Hosts ab, statt sie nacheinander laufen zu lassen.
+- Notiere die Bedingungen: Versionen von Host und Client, GPU, Bildwiederholrate des Client-Bildschirms, Netzwerkart.
+- Die Zeit bis zum UDP-Versand ist nur ein Teil des Weges. Miss die volle Latenz vom Tastendruck bis zum Bild mit einer Hochgeschwindigkeitskamera: Druckanzeige und Client-Bildschirm in einer Aufnahme.
+- Bei 120 Bildern pro Sekunde beträgt das Budget pro Bild 8,33 ms. Die Summe der p95 verschiedener Stufen ist nicht das p95 eines Bildes: Nimm ein langsames Bild Zeile für Zeile auseinander.
+
+<Aside type="note">
+Um 120 Bilder pro Sekunde anzuzeigen, braucht der Client einen Bildschirm mit 120 Hz oder mehr. Auf einem 60-Hz-Bildschirm kannst du nur die Dekodierung bei 120 Bildern pro Sekunde prüfen.
+</Aside>
+
+## Automatisiertes Labor
+
+Für Entwickler gibt es eine virtuelle Maschine, die ohne Zutun einen Build installiert, einen synthetischen Client koppelt und Gamepads, Eingabe und Bild prüft. Siehe [Labor](/de/dev/lab/).

@@ -1,0 +1,17 @@
+/target/
+/ui/node_modules/
+/ui/dist/
+/.idea/
+__pycache__/
+/.agents/skills/impeccable/
+*.h264
+*.hevc
+/fuzz/target/
+/drivers/vdisplay/target/
+/drivers/vgamepad/target/
+/fuzz/corpus/
+/fuzz/artifacts/
+/fuzz/coverage/
+/website/node_modules/
+/website/dist/
+/website/.astro/

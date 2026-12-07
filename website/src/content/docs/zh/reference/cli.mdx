@@ -1,0 +1,115 @@
+---
+title: 命令行
+description: rustyshine 的参数，displays、probe、diagnostics、restore-displays 和 setup 命令，以及 Startup.ps1 脚本。
+sidebar:
+  order: 5
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+通常 Rustyshine 不带参数启动：从托盘、菜单或服务启动。参数用于非标准端口、单独的配置文件夹、测量编码器，以及用脚本安装服务。
+
+## 启动主机
+
+```text
+rustyshine [--bind IPv4|IPv6] [--port 47989] [--data-dir PATH]
+```
+
+| 参数 | 作用 |
+|---|---|
+| `--bind ADDR` | 本次启动使用的接口。优先于面板中的值 |
+| `--port N` | 本次启动使用的基础端口，1029–65514。优先于面板中的值 |
+| `--data-dir PATH` | 用另一个配置文件夹代替标准的那个 |
+
+使用 `--data-dir` 时，请在你的主目录中选择一个文件夹。在 Linux 和 macOS 上，已存在的文件夹必须是 `0700` 权限，并且它的上级文件夹不能被其他用户写入。在 Windows 上，已存在文件夹的访问权限必须限于所有者、SYSTEM 和本地管理员。主机会在控制台中打印 `panel-url` 文件的路径。
+
+## 所有系统上的命令
+
+| 命令 | 作用 |
+|---|---|
+| `rustyshine displays` | 打印显示器 ID——与 **Physical display** 中的相同 |
+| `rustyshine --help` | 简短帮助。必须是第一个参数 |
+
+## Windows 命令
+
+### restore-displays
+
+```powershell
+.\rustyshine.exe restore-displays [--wait]
+```
+
+如果串流改变了显示器布局而主机没来得及恢复，该命令会根据记录恢复布局。使用 `--wait` 时，它会等到物理控制台空闲，例如等到 RDP 结束。
+
+### probe
+
+```powershell
+.\rustyshine.exe probe <h264|hevc|av1> <1080p60|1440p120|2160p60|WIDTHxHEIGHT@FPS> [--virtual|--virtual-only] [--output FILE] [--encoder NVENC|AMF|QSV] [--bitrate MBPS] [--amf-query-ms 0..20]
+```
+
+捕获并编码这台电脑的桌面三秒钟，打印从捕获一帧到得到完整比特流所用的时间：中位数、p95 和 p99。不涉及客户端和网络。`desktop_updates` 字段统计内容发生变化的已编码帧数。
+
+模式可以是名称（`720p`、`1080p`、`1440p` 或 `2160p` 加帧率：`1440p120`、`2160p60`），也可以完整写出：`2560x1600@120`。尺寸最大到 3840×2160，帧率最高 120。
+
+输出的前几行是 Rustyshine 的版本以及每块显卡及其驱动版本。请把它们连同结果一起附到问题报告中。
+
+| 参数 | 作用 |
+|---|---|
+| `--virtual` | 在虚拟显示器上测量，就像在配置中开启了虚拟显示器一样 |
+| `--virtual-only` | 同上，但测量期间关闭物理显示器 |
+| `--output FILE` | 把比特流写入一个新文件 |
+| `--encoder` | 手动选择编码器，而不是自动选择 |
+| `--bitrate N` | 码率，单位 Mbps，1 到 250。默认 30 |
+| `--amf-query-ms N` | 仅限 AMD：本次运行要求驱动使用 N 毫秒的 QueryTimeout，并检查实际应用的值。隐含 `--encoder AMF` |
+
+### diagnostics
+
+```powershell
+.\rustyshine.exe diagnostics [--output FOLDER] [--gui]
+```
+
+把所有 Rustyshine 进程的日志、设置、硬件档案、正在运行的主机的状态、安装程序的回执以及最近 48 小时的 Windows 事件打包成一个 ZIP。压缩包会放到桌面上，除非用 `--output` 指定了别的文件夹。主机密钥、已配对设备列表和面板的密钥永远不会放进去。包含哪些内容见[测试与报告](/zh/troubleshooting/testing/#压缩包里有什么)。
+
+已安装主机的服务日志和配置文件夹需要管理员权限。没有权限时，该命令会收集所有者能读取的内容，并在 `MANIFEST.txt` 中说明。使用 `--gui` 时，它会自己通过 UAC 请求权限、用窗口进行提示，并在资源管理器中显示压缩包：托盘菜单中的 **Collect diagnostics…** 就是这样启动它的。
+
+### setup
+
+安装程序的命令。不带参数运行 `Rustyshine-Setup.exe`（例如双击）会开始普通安装。
+
+| 命令 | 作用 |
+|---|---|
+| `setup install [--gui] [--bind ADDR] [--port N] [--no-virtual-display]` | 安装或更新服务。`--gui` 通过 UAC 请求提权。`--no-virtual-display` 跳过虚拟显示器驱动 |
+| `setup uninstall [--gui]` | 移除服务。配置文件夹会保留 |
+| `setup verify` | 检查内嵌的软件包 |
+| `setup remove-sudovda [--gui]` | 移除第三方的 SudoVDA 驱动 |
+| `setup version` | 以 `version+commit` 的形式打印版本 |
+| `setup keygen <file>` | 创建受 DPAPI 保护的发布签名密钥。参见[发布与签名](/zh/dev/release/) |
+| `setup pack --payload F --out F [--key F]` | 从软件包构建 `Rustyshine-Setup.exe` |
+
+### --console-host
+
+```powershell
+.\rustyshine.exe --console-host [--bind ADDR] [--port N] [--data-dir PATH]
+```
+
+一个在其会话离开物理控制台时退出的主机。由 `Startup.ps1 Console` 任务启动。
+
+<Aside type="note">
+`rustyshine.exe` 还有一些内部角色（`--network-service`、`--console-worker` 等）：它们由服务启动，而不是由人启动。这里不作介绍。
+</Aside>
+
+## Startup.ps1
+
+不使用安装程序时在 Windows 上自动启动。它位于 `Rustyshine-windows-x64.zip` 压缩包中。
+
+```powershell
+.\Startup.ps1 [-Mode Enable|Disable|Console|Service] [-BindAddress IPv4] [-Port 1029..65514] [-WhatIf] [-Confirm]
+```
+
+| 模式 | 作用 |
+|---|---|
+| `Enable`（默认） | 把 Rustyshine 添加到 `HKCU\…\Run`：主机在登录时启动 |
+| `Console` | 创建任务计划程序任务 `Rustyshine-Console-<SID>`：在登录、连接控制台和解锁时以 5 秒延迟运行 `--console-host` |
+| `Service` | 通过 `ConsoleService.ps1` 以旧方式安装服务。请改用 `Rustyshine-Setup.exe` |
+| `Disable` | 移除启动项和任务，禁用服务 |
+
+`-BindAddress` 只接受 IPv4。只有在你明确设置时，`--bind` 和 `--port` 才会传给主机。

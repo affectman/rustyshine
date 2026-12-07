@@ -1,0 +1,61 @@
+---
+title: くっきりした文字と 4:4:4
+description: デスクトップの文字をくっきりさせる方法 — 拡大縮小しない解像度、BGRA 入力、HEVC 4:4:4。
+sidebar:
+  order: 3
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+ゲームにはなめらかさが、仕事にはにじまない文字が必要です。文字をぼやけさせる原因は 2 つあります。**拡大縮小**（ホストの映像がクライアントの画面に引き伸ばされる）と、**4:2:0 のクロマサブサンプリング**（ふつうの映像は色を 4 分の 1 の解像度で持つため、文字の色の付いた縁がにじむ）です。
+
+## ステップ 1：解像度を合わせる
+
+Moonlight が求めるモードと、ホストの画面が動いているモードを比べます。違っていたら、デバイスに次のどちらかを選びます：
+
+- [仮想ディスプレイ](/ja/guides/virtual-display/)：Windows にクライアントとまったく同じモードのディスプレイが加わります；
+- **Match Moonlight resolution and refresh rate**：物理ディスプレイがクライアントのモードに切り替わります。
+
+## ステップ 2：HEVC 4:4:4
+
+4:4:4 はすべてのピクセルの色を持ちます。Rustyshine は NVIDIA NVENC で HEVC 4:4:4 SDR をエンコードできます。
+
+<Steps>
+
+1. [Quality](/ja/panel/quality/) タブで **Text and work** プリセットを選びます（コンピューター全体にも、このデバイスだけにも）。BGRA 入力がオンになります。
+2. キャプチャが拡大縮小されていないこと（ステップ 1）と、Moonlight で HEVC と SDR が選ばれていることを確認します。
+3. クライアントが対応していれば、クライアントで 4:4:4 をオンにします。
+
+</Steps>
+
+ホストはクライアントにそのモードを提示する前に、選んだ GPU が 4:4:4 に対応しているか確認します。条件は、BGRA 入力、NVENC プリセット P3、拡大縮小のない DXGI キャプチャ、BT.601 または BT.709 の SDR です。条件がひとつでも満たされなければ、ホストは NV12 を通したふつうの 4:2:0 でエンコードします。実行中のセッションの実際の形式は **Settings → Diagnostics** と Home のセッションの詳細に表示されます。
+
+<Aside type="caution">
+**Quality** プリセットは NVENC のプリセットを P3 より上げるため、4:4:4 と一緒には使えません。文字には **Text and work** を選んでください。
+</Aside>
+
+## 設定
+
+### NVENC の入力形式
+
+<Setting id="nvenc_input">
+**NV12** はふつうの経路で、フレームはエンコーダーの前に YUV 4:2:0 になります。**BGRA** はフレームを元の色のままエンコーダーに渡すもので、4:4:4 にはこれが必要です。ホストは、DXGI キャプチャ、拡大縮小のない HEVC P3、BT.601 または BT.709 の場合に BGRA を試します。そのモードが使えなければ NV12 を使います。
+</Setting>
+
+### NV12 の準備
+
+<Setting id="nvenc_nv12">
+BGRA を選んでいないときと、BGRA が使えないときに、ホストが NV12 をどう準備するか。
+
+- **Video processor**（`video-processor`）：D3D11 のビデオプロセッサー、処理中のフレームは 1 枚。もっとも長くテストされています。
+- **Video processor, asynchronous**（`async-video-processor`）：DXGI キャプチャで 2 枚のフレームを同時に処理します。
+- **Shader**（`shader`）：DXGI キャプチャ、HEVC P3、BT.601 または BT.709 のとき D3D11 シェーダーでフレームを変換し、拡大縮小にも対応します。診断では `NV12-shader` と表示されます。合わないモードやエラーのときはビデオプロセッサーを使います。
+</Setting>
+
+## アイドル時の節約
+
+文書を扱うときは、デバイスプロファイルで **Save bandwidth and GPU power when Desktop or games are idle** をオンにします。画面が止まっていると、ホストは毎秒約 5 フレームに下げ、最初の変化や操作でふつうのレートに戻ります。詳しくは[デバイスプロファイルのリファレンス](/ja/reference/device-profile/#desktop-やゲームがアイドルのときに帯域と-gpu-の電力を節約する)をご覧ください。

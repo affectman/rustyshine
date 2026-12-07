@@ -1,0 +1,44 @@
+---
+title: サードパーティのコンポーネント
+description: Rustyshine が使っているもの、そしてサードパーティ部分のライセンス。
+sidebar:
+  order: 3
+---
+
+## Rustyshine のライセンス
+
+Rustyshine は [GNU 一般公衆利用許諾書 バージョン 3 のみ](https://github.com/affectman/rustyshine/blob/main/LICENSE)（GPL-3.0-only）のもとで提供されるフリーソフトウェアです。使用、研究、変更、共有ができます。変更したバージョンを配布する場合は、そのソースコードを同じライセンスで一緒に提供します。クライアントの [Rustylight](https://github.com/affectman/rustylight) も同じライセンスです。
+
+Rustyshine は NVIDIA や Moonlight プロジェクトとは関係がなく、その承認も受けていません。GameStream は NVIDIA Corporation の商標です。Moonlight の名前は互換性を説明するためだけに使っています。
+
+## サードパーティのライセンス
+
+ライセンスを含む全文は [`THIRD-PARTY.md`](https://github.com/affectman/rustyshine/blob/main/THIRD-PARTY.md) にあり、すべてのリリースアーカイブに含まれています。Rust の依存関係のライセンスはアーカイブの `licenses` フォルダー（macOS では `Contents/Resources` 内）にあり、正確なバージョンは `Cargo.lock` にあります。
+
+## プロトコル
+
+Rustyshine は Moonlight クライアント向けに GameStream プロトコルのサーバー側を実装しています。セッションマネージャー、制御トランスポート、消失訂正符号は Rustyshine 独自のコードで、制御チャネルが使う ENet のワイヤー操作に対応しています。Moonlight Qt は相互運用性のテストに使っています。プロトコルの参考資料は [Moonlight](https://github.com/moonlight-stream/moonlight-common-c)、[ENet のワイヤー形式](https://github.com/lsalzman/enet/blob/master/include/enet/protocol.h)、[Sunshine](https://github.com/SunshineStream/Sunshine)、[Moonshine](https://github.com/hgaiser/moonshine) です。
+
+## コンポーネント
+
+| 用途 | 使っているもの | ライセンス |
+|---|---|---|
+| TLS と暗号 | rustls、ring、AWS-LC、RustCrypto | 各クレートのライセンス（`licenses` フォルダー） |
+| オーディオ | Opus とその Rust バインディング | 同上 |
+| Windows のキャプチャ、デバイス、入力 | `windows` と `wasapi` クレート | 同上 |
+| NVIDIA NVENC | NVIDIA の告知付きの `nvEncodeAPI.h` の宣言。エンコーダー本体はインストール済みのドライバーに含まれます | ヘッダー内の告知 |
+| AMD AMF 1.5.2、Intel oneVPL 2.15.0 | SDK の宣言 | Windows アーカイブ内の元の告知 |
+| macOS | ScreenCaptureKit、VideoToolbox、CoreGraphics | システム API |
+| Linux | XDG ポータル、PipeWire、PyGObject、GStreamer、GStreamer プラグイン経由の VA-API と OpenH264 | ディストリビューションから別途インストール |
+| DualShock 4 のレポート | ViGEmBus 由来のディスクリプターとフィーチャーレポート | BSD 3-Clause、© Nefarius Software Solutions e.U. |
+| パネルとサイトのフォント | Fira Sans と Fira Sans Extra Condensed | SIL Open Font License 1.1 |
+| パネル | React、React DOM、Scheduler | MIT、© Meta Platforms, Inc. |
+| 仮想マイク | VB-Audio の VB-CABLE。所有者がボタンを押したときだけダウンロードしてインストールします。Rustyshine には含まれません | ドネーションウェア、独自のライセンス（www.vb-cable.com） |
+
+## ドライバー
+
+**Rustyshine Virtual Display** と **Rustyshine Virtual Gamepads** は Rustyshine の一部です。Windows Driver Kit 10.0.26100 のヘッダーとライブラリを使ってビルドされていますが、それらは再配布していません。カタログと DLL は `CN=Rustyshine Driver Publisher` で署名されています。その公開証明書はアーカイブに含まれ、SHA-1 のサムプリントは `06B2E8365F8DCC0BB7950CFE80EAEE150E393F8A` です。以前のリリースは SudoVDA を同梱し、ViGEmBus に依存していましたが、今はどちらも不要です。
+
+## ドキュメントサイト
+
+このサイトは [Astro](https://astro.build/) と [Starlight](https://starlight.astro.build/)（MIT）で作られています。検索は [Pagefind](https://pagefind.app/)（MIT）です。

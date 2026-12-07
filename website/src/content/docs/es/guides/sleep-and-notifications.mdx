@@ -1,0 +1,35 @@
+---
+title: Suspensión, reposo y notificaciones
+description: Por qué el equipo no se suspende durante una sesión, cómo ahorrar ancho de banda con la pantalla quieta y qué te avisa la bandeja.
+sidebar:
+  order: 12
+---
+
+import Setting from '~/components/Setting.astro';
+
+## Suspensión
+
+Mientras hay un cliente conectado, y durante un minuto más mientras el host espera a que se reconecte, el equipo no entra en suspensión, aunque el cliente solo esté mirando y no pulse nada. Tras la sesión vuelven a aplicarse los ajustes de energía normales.
+
+| Sistema | Cómo | Cómo comprobarlo |
+|---|---|---|
+| Windows | Una solicitud de energía | `powercfg /requests` |
+| macOS | Una aserción de IOKit | `pmset -g assertions` |
+| Linux | Un bloqueo `systemd-inhibit` | `systemd-inhibit --list` |
+
+## Ahorro en reposo
+
+<Setting id="device.desktop_idle">
+Ahorra ancho de banda y carga del codificador de Windows. Con el escritorio quieto tras 250 ms, y en un juego del catálogo tras 3 s, el host baja a unos 5 fotogramas por segundo.
+
+Cuando se inicia dentro de Desktop, el umbral de juego se aplica a una aplicación del catálogo con el foco o a una ventana a pantalla completa en la pantalla capturada. Una imagen nueva, una acción del teclado, el ratón o el mando, o una solicitud de fotograma clave devuelven al instante la frecuencia normal. Desactivado por defecto; el preajuste Text and work lo activa para un dispositivo.
+</Setting>
+
+## Notificaciones de la bandeja
+
+El icono de Rustyshine en la bandeja de Windows te avisa:
+
+- cuando un dispositivo se une a una transmisión;
+- cuando un dispositivo nuevo pide emparejarse y espera un PIN.
+
+Al hacer clic en la notificación se abre el panel. Si una solicitud de emparejamiento no viene de tu dispositivo, recházala en el panel.

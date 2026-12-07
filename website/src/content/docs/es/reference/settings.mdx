@@ -1,0 +1,231 @@
+---
+title: Ajustes del host
+description: "Cada ajuste de Settings en el panel: dónde está, qué cambia, su valor predeterminado, los valores admitidos y cuándo se aplica."
+sidebar:
+  order: 1
+tableOfContents:
+  maxHeadingLevel: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+import Screenshot from '~/components/Screenshot.astro';
+
+Estos son los ajustes comunes del host: se aplican a todos los dispositivos hasta que su [perfil de dispositivo](/es/reference/device-profile/) fija un valor propio. Las secciones siguen el orden del panel.
+
+Cada ajuste tiene una tarjeta:
+
+- **En el panel**: dónde encontrarlo y en qué modo aparece;
+- **Se guarda en**: la ruta dentro del archivo del perfil (consulta [Archivos de ajustes](/es/reference/config-files/));
+- **Valor predeterminado** y **Valores**: tal como se escriben en JSON;
+- **SO**: en qué host tiene efecto;
+- **Se aplica**: al instante, desde la siguiente conexión o tras un reinicio.
+
+<Screenshot name="settings-encoding" alt="Ajustes en modo Manual, sección Encoding: codificador y NVIDIA NVENC" example />
+
+## Pantalla y audio
+
+### Pantalla física
+
+<Setting id="display">
+La pantalla que ven los dispositivos sin elección propia. Un valor vacío significa la pantalla principal. El comando `rustyshine displays` muestra los identificadores de las pantallas. En Linux la pantalla se elige en el diálogo de GNOME con **Choose display in GNOME**, y el archivo registra `portal`.
+</Setting>
+
+### Fuente de audio
+
+<Setting id="audio_output">
+La salida cuyo sonido va al cliente. Un valor vacío significa **System default**, la salida predeterminada de Windows. Consulta [Sonido](/es/guides/audio/).
+</Setting>
+
+### Botones de la sección
+
+- **Restore my displays** (Windows): restaura la disposición de pantallas que cambió una transmisión. Termina la transmisión en curso.
+- **Reset the display journal** (Windows): archiva el registro de la disposición y deja de restaurarla. Hace falta cuando la disposición guardada está desfasada, por ejemplo tras cambiar de pantallas.
+- **Choose display in GNOME** (Linux): abre el diálogo del sistema para elegir una pantalla.
+
+## Entrada y permisos
+
+### Teclado
+
+<Setting id="stream.keyboard">
+Permite los teclados de los dispositivos emparejados, incluida la entrada de texto Unicode.
+</Setting>
+
+### Ratón
+
+<Setting id="stream.mouse">
+Permite el ratón, la rueda, el lápiz y el tacto de los dispositivos emparejados.
+</Setting>
+
+### Mando
+
+<Setting id="stream.gamepad">
+Permite los mandos. El interruptor solo aparece cuando el controlador de mandos está instalado. Consulta [Mandos](/es/guides/gamepads/).
+</Setting>
+
+### Modo de entrada remota
+
+<Setting id="session_access">
+Permisos de la sesión de Windows: si la entrada remota puede controlar ventanas de administrador. Solo en modo servicio y solo desde el panel local. Detalles en [Ventanas de administrador](/es/guides/admin-windows/).
+</Setting>
+
+## Codificación
+
+La sección aparece en modo Manual. macOS no la tiene: allí el único codificador es VideoToolbox.
+
+### GPU
+
+<Setting id="stream.windows_encoder">
+Qué codificador de Windows usar. **Auto** toma el adaptador al que está conectada la pantalla elegida. Para codificar en otra GPU, elige una pantalla conectada a ella.
+</Setting>
+
+### H.264 en Linux
+
+<Setting id="stream.linux_encoder">
+El elemento de GStreamer para H.264. **Auto** prueba, por orden, `vah264lpenc` (VA-API de bajo consumo, Intel desde Ice Lake), `vah264enc` (AMD e Intel más antiguos), `nvh264enc` (NVIDIA) y el `openh264enc` por software.
+</Setting>
+
+### Preajuste de rendimiento
+
+<Setting id="stream.nvenc.preset">
+El preajuste de NVIDIA NVENC, de P1 a P7. P1 codifica más rápido; los preajustes más altos pueden dar mejor imagen con la misma tasa de bits, pero tardan más por fotograma. **Auto** (`null`) es P3. La entrada BGRA, el sombreador NV12 y 4:4:4 solo funcionan con P3.
+</Setting>
+
+### Formato de entrada de NVENC
+
+<Setting id="nvenc_input">
+NV12 o BGRA. BGRA es necesario para HEVC 4:4:4 y está disponible con DXGI y HEVC P3 sin escalado con BT.601 o BT.709; si no, el host usa NV12. El formato real de la sesión en curso aparece en **Diagnostics**. Consulta [Texto nítido](/es/guides/sharp-text/).
+</Setting>
+
+### Preparación de NV12
+
+<Setting id="nvenc_nv12">
+Cómo convierte el host un fotograma a NV12: el procesador de vídeo de D3D11 (síncrono, un fotograma en curso), el procesador de vídeo de forma asíncrona (dos fotogramas en curso) o un sombreador D3D11. El sombreador funciona con DXGI, HEVC P3 y BT.601 o BT.709; si no, se usa el procesador de vídeo.
+</Setting>
+
+### Pasadas de codificación
+
+<Setting id="stream.nvenc.passes">
+- **Auto** (`auto`): como lo fija el preajuste en el controlador de NVIDIA.
+- **Single** (`single`): una pasada, la más rápida.
+- **Two, quarter resolution** (`quarter`): una segunda pasada sobre un fotograma reducido.
+- **Two, full resolution** (`full`): el mejor reparto de bits, la más lenta.
+</Setting>
+
+### Spatial AQ
+
+<Setting id="stream.nvenc.spatial_aq">
+Redistribuye los bits entre zonas del fotograma cuando la tasa de bits está limitada. `null` significa como lo fija el preajuste en el controlador de NVIDIA.
+</Setting>
+
+### Aumento del búfer VBV, %
+
+<Setting id="stream.nvenc.vbv_increase">
+Cuánto mayor que un fotograma es el búfer VBV. El host codifica a tasa de bits constante, y 0 significa un búfer de exactamente un fotograma: la latencia más baja. Subirlo permite picos breves de tasa de bits, por ejemplo en los fotogramas clave.
+</Setting>
+
+### Modo del codificador
+
+<Setting id="amf.quality">
+Para tarjetas gráficas AMD: con qué minuciosidad trabaja el codificador AMF un fotograma.
+
+- **Speed** (`speed`): codifica un fotograma lo más rápido posible.
+- **Balanced** (`balanced`): el modo intermedio.
+- **Quality** (`quality`): mejor imagen con la misma tasa de bits, con bastante más tiempo por fotograma.
+
+**Driver default** (`null`) mantiene el modo que elige el controlador de Radeon para la latencia más baja. La [prueba del codificador](/es/panel/quality/) muestra cuánto tarda cada modo en tu tarjeta.
+</Setting>
+
+### Cuantización adaptativa (VBAQ)
+
+<Setting id="amf.vbaq">
+Para tarjetas gráficas AMD. Da más bits a las zonas donde el ojo nota más la pérdida: texto, caras y degradados suaves. **Driver default** (`null`) mantiene el valor del controlador de Radeon.
+</Setting>
+
+### AV1 (experimental)
+
+<Setting id="amf_av1">
+Para tarjetas gráficas AMD que codifican AV1: Radeon RX 7000 y posteriores. Activado, permite que un cliente elija AV1; desactivado, el host no ofrece AV1 desde AMD. El AV1 de una Radeon aún no se ha probado con clientes, así que el ajuste está desactivado por defecto. No afecta a NVIDIA, donde AV1 está disponible siempre que la tarjeta lo codifique.
+</Setting>
+
+## Calidad de la conexión
+
+### Límite de la tasa de bits de vídeo, Mbps
+
+<Setting id="stream.bitrate_limit_mbps">
+El techo de la tasa de bits de vídeo. 0 significa sin techo: se usa la tasa de bits que pidió Moonlight. Un límite ayuda a dejar ancho de banda a otros dispositivos de la red.
+</Setting>
+
+### Redundancia de vídeo (FEC), %
+
+<Setting id="stream.fec_percent">
+Cuántos paquetes extra de corrección de errores añadir al vídeo. Ayudan a recuperar paquetes perdidos sin reenviarlos, pero ocupan ancho de banda. Un 20 % va bien para una red por cable; para Wi‑Fi, alrededor del 40 %.
+</Setting>
+
+## Funciones de Rustylight
+
+Solo host Windows, solo cliente Rustylight. Seis interruptores: tasa de bits adaptativa, portapapeles compartido, medición de la latencia, traspaso de sesiones, elección de pantalla desde el cliente y micrófono del cliente. Cada uno se describe en [Funciones de Rustylight](/es/guides/rustylight/).
+
+## Red
+
+En modo Simple, la sección solo muestra la dirección y los puertos. Los ajustes se cambian en modo Manual. Los cambios guardados esperan a que el host se reinicie; si el nuevo rango no funciona, el host vuelve al anterior confirmado. Si la dirección o el puerto los fijan los [argumentos de inicio](/es/reference/cli/), su campo queda bloqueado.
+
+### Dirección IP
+
+<Setting id="network.bind">
+La interfaz en la que el host acepta conexiones. `0.0.0.0` significa todas las interfaces IPv4, `::` todas las IPv6. Puedes elegir una dirección concreta, IPv6 incluida.
+</Setting>
+
+### Puerto base
+
+<Setting id="network.base">
+Todos los puertos de la transmisión y del panel se cuentan a partir de él. Consulta [Red y puertos](/es/reference/network-ports/).
+</Setting>
+
+### Dirección VPN
+
+<Setting id="network.vpn">
+La dirección de WireGuard o Tailscale en este equipo. Consulta [Fuera de casa](/es/guides/outside-home/#por-vpn).
+</Setting>
+
+### Transmisión directa desde internet
+
+<Setting id="network.direct">
+Conexiones desde internet para clientes ya emparejados y con cifrado. Consulta [Fuera de casa](/es/guides/outside-home/#transmisión-directa-desde-internet).
+</Setting>
+
+### Redirección automática de puertos (UPnP)
+
+<Setting id="network.upnp">
+Reglas temporales en el router mientras el host está en marcha. Necesita la transmisión directa e IPv4.
+</Setting>
+
+## Gestión remota
+
+La sección solo existe en el panel local. Los dos ajustes se describen en [Panel remoto](/es/panel/remote-panel/#ajustes).
+
+## Experimentos
+
+Funciones cuyo beneficio aún se está midiendo. Solo Windows y modo Manual. Consulta [Experimentos](/es/reference/experiments/).
+
+## Diagnóstico
+
+Solo lectura. La sección muestra:
+
+- los códecs del host y los codificadores encontrados;
+- la entrada real de NVENC de la sesión en curso;
+- el estado de los controladores de la pantalla virtual y de los mandos;
+- una tabla de las GPU y de las capacidades de NVENC;
+- los adaptadores de red.
+
+## Ajustes ocultos
+
+### Asistente del primer inicio completado
+
+<Setting id="onboarding_done">
+Indica que el asistente del primer inicio se completó o se omitió. Los archivos escritos antes de que existiera el asistente no lo tienen; entonces el host decide al iniciarse: si ya había ajustes, dispositivos emparejados o perfiles, el asistente no aparece. Para volver a abrirlo, añade `#welcome` a la dirección del panel.
+</Setting>
+
+<Aside type="tip">
+El catálogo de juegos también se guarda en `settings.json`, en el array `games`. Se describe en [Catálogo de juegos](/es/panel/games/) y en el [formato del archivo](/es/reference/config-files/#settingsjson).
+</Aside>

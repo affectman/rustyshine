@@ -1,0 +1,162 @@
+---
+title: Testing and problem reports
+description: How to check Rustyshine on your own computer in 15 minutes, what to switch off when an AMD graphics card misbehaves, and what data to collect so the cause can be found without access to your PC.
+sidebar:
+  order: 3
+  label: Testing and reports
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+This page is for people who try Rustyshine on their own hardware. The check takes about 15 minutes. When something goes wrong, one archive from the host and a short description are usually enough to find the cause without access to your computer.
+
+Many log lines of the host are still in Russian. Where this page quotes one, the English meaning is given in brackets.
+
+## Before you start
+
+- **The host** — Windows 10 or 11 with an NVIDIA or AMD graphics card and a current driver. Install Rustyshine with `Rustyshine-Setup.exe`: as a service it can show the sign-in screen and collect every log.
+- **Connect the monitor** to the discrete graphics card, not to the motherboard. Otherwise the integrated graphics draw the desktop and encode it. The passport on the **Quality** tab warns about this.
+- **The client** — Rustylight or Moonlight. Note the device and the app version.
+- **The network** — a cable or 5 GHz Wi‑Fi. Note how the host and the client are connected.
+
+## The 15-minute check
+
+| # | Step | What should happen |
+|---|---|---|
+| 1 | Install the host and open the panel from the tray icon | The panel opens, Home says it is waiting for a connection |
+| 2 | Open **Quality** | The passport shows your graphics card, its driver version and the codecs. On AMD the encoder is called AMF and the driver shows its Adrenalin version |
+| 3 | Run the **encoder test** there | After 10–20 seconds: results without errors and a recommended preset |
+| 4 | Pair the client: type the PIN it shows into the panel | The device appears on the **Devices** tab |
+| 5 | Start Desktop at 1080p60 for two minutes | Picture and sound. The mouse, keyboard or remote work |
+| 6 | Start your usual mode, such as 1440p120 or 4K60, for five minutes. A game is better | Smooth, no corruption, no freezes |
+| 7 | Leave the stream and start it again, three times in a row | It opens within a few seconds every time |
+| 8 | End the session | The host's displays and sound are back as they were |
+| 9 | Lock the host (**Win+L**) and connect | The sign-in screen shows, and the password can be typed from the client |
+
+If a step fails, collect the data as described [below](#how-to-collect-the-data). Go through the other steps anyway: they show what exactly is broken.
+
+## AMD Radeon graphics cards
+
+On AMD the host encodes H.264, HEVC and HDR10 (HEVC Main10). AV1 on Radeon RX 7000 and newer is turned on by the experimental setting **Settings → Encoding → AMD AMF → AV1 (experimental)**: by default the host does not offer it.
+
+Do step 6 following this table. The codec is chosen in the client: Rustylight and Moonlight have a video codec setting, with a separate HDR switch next to it.
+
+| Mode | H.264 | HEVC | HDR10 | AV1, experimental |
+|---|---|---|---|---|
+| 1080p60 | ✓ | ✓ | | ✓ |
+| 1440p60 | ✓ | ✓ | | |
+| 1440p120 | ✓ | ✓ | ✓ | ✓ |
+| 2160p60 | ✓ | ✓ | ✓ | ✓ |
+
+The AV1 column comes last: turn the setting on, reconnect the client and choose AV1 in it. If AV1 does not appear in the client, check that the passport shows AV1 for the graphics card. You can turn the setting off after the check.
+
+For each cell, note:
+
+- whether the stream opened and which codec the client's statistics show;
+- any corruption, freezes or stutter;
+- what the client's statistics showed: frame rate, losses, decoding time.
+
+For HDR10, turn HDR on in Windows on the host (**Settings → System → Display → HDR**) and check that the picture on the client is neither washed out nor blown out. The passport on the **Quality** tab should show the **HDR10** badge for the graphics card.
+
+TVs and set-top boxes often decode H.264 only up to 1080p60 or 4K30, and HEVC up to 4K60. If a mode does not open on the TV but does on a computer, that is the decoder's limit. Note the TV model and move on.
+
+The **encoder test** result is useful too: it shows how many milliseconds your card spends on a frame in each encoder mode.
+
+### If the picture breaks up, freezes or the stream does not open
+
+First update the driver to the current Adrenalin release. If the problem appeared after an update, name the last version that worked.
+
+Then switch features off one at a time and repeat step 6. Note what changed the behaviour.
+
+In **AMD Software: Adrenalin Edition**:
+
+- Radeon Anti-Lag, Radeon Chill and Radeon Boost;
+- Enhanced Sync;
+- AMD Fluid Motion Frames;
+- recording and instant replay: they use the same hardware encoder;
+- the metrics overlay.
+
+In Windows:
+
+- **Settings → System → Display → Graphics → Hardware-accelerated GPU scheduling**. Needs a restart;
+- variable refresh rate (FreeSync) on the host's monitor;
+- HDR on the host's monitor.
+
+## How to collect the data
+
+<Steps>
+
+1. **Note the time.** When the problem happens, look at the host computer's clock. A minute instead of "sometime in the evening" makes the search through the logs many times shorter.
+
+2. **Collect the archive on the host.** Right-click the Rustyshine tray icon and choose **Collect diagnostics…**. Windows asks for permission: it is needed to read the service logs. The file `Rustyshine-diagnostics-DATE-TIME.zip` appears on the desktop, and Explorer opens with it selected.
+
+3. **Take the client's data.** What exactly is in the [next section](#client-data).
+
+4. **Photograph the screen** if it shows corruption. A phone is enough.
+
+</Steps>
+
+Collect the archive on the same day. Logs are kept for 14 days, and the archive takes Windows events from the last 48 hours.
+
+If there is no tray icon because the host does not start, press **Win+R** and run:
+
+```text
+"C:\Program Files\Rustyshine\rustyshine.exe" diagnostics --gui
+```
+
+A host started from the archive without installation collects the archive with the same command from its own folder. It does not need administrator rights.
+
+<Aside type="caution" title="Do not open the service log folder in Explorer">
+When you press "Continue", Explorer gives your account lasting access to `%ProgramData%\Rustyshine`. The installer considers such a folder unsafe, and the next update rolls back. The diagnostics command reads the logs without changing any permissions.
+</Aside>
+
+### Client data
+
+- **Rustylight on Windows or Mac.** Before the session, turn on **Settings → Diagnostics → Save session metrics to a file**. After the session press **Open reports folder** and take the latest `rustylight-*.jsonl`. If the stream window closed with an error, attach `viewer-last.log` from the same folder too. **Ctrl+Shift+Alt+S**, on a Mac **Ctrl+Shift+Option+S**, shows the metrics over the stream.
+- **Rustylight on Android and Android TV.** Turn on the same setting, and after the session choose **Export latest session report**. If the TV has no system file picker, turn on **Show metrics over the stream** and photograph the screen during the problem.
+- **Moonlight.** Turn on the statistics overlay in its settings and photograph the screen during the problem. In Moonlight for computers **Ctrl+Alt+Shift+S** toggles it.
+
+## What to write
+
+```text
+What happened:
+When (date and time on the host's clock):
+How to repeat it:
+How often: every time / sometimes / once
+Host: graphics card, driver version, Rustyshine version
+Client: device, app and version
+Mode: resolution, frame rate, codec, HDR, bitrate
+Network: cable / 5 GHz Wi-Fi / other
+What you already tried:
+Attachments: diagnostics archive, client report or statistics photo, screen photo
+```
+
+## What is in the archive
+
+The first file in the archive, `MANIFEST.txt`, lists everything in it.
+
+| Folder | What it holds |
+|---|---|
+| `logs/` | The logs of every Rustyshine process: the network service, the console service, the panel, desktop capture and input |
+| `host/` | The running host's answers: its state and the hardware passport — what the panel shows |
+| `local/` | The hardware passport and capabilities as the command read them itself |
+| `profile-service/`, `profile-owner/` | `settings.json`, `devices.json`, `network.json` and `hardware-test.json` |
+| `state/` | The display and sound journals: what a stream changed and has not put back yet |
+| `setup/` | The installer's receipts |
+| `events/` | Windows events of the last 48 hours: display driver resets, power, Rustyshine crashes and messages |
+
+**Not in the archive:** the host key, the list of paired devices, the panel's password and keys. Game launch arguments are replaced with `<hidden>`. The command reads files from a list of names: a file that is not on the list is never opened.
+
+**What personal data is in it:** the computer name and the Windows user name in paths, local network addresses, the names of paired devices, monitors and audio devices, the game list and its paths. If that matters to you, look through the archive before sending it.
+
+The command changes nothing on the computer: no settings, services or folder permissions. It is safe to run during a stream too.
+
+## When the developer asks
+
+Sometimes a measurement without a client or network is needed. The [`probe`](/en/reference/cli/#probe) command does it: it captures and encodes the desktop for three seconds and prints the frame time. Run it at the computer itself, not over RDP, and not during a stream:
+
+```powershell
+& "C:\Program Files\Rustyshine\rustyshine.exe" probe h264 1440p120
+```
+
+Copy the whole output into your message. `--output file.h264` also writes the encoded stream: it shows whether corruption already appears on the host.

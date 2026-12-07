@@ -1,0 +1,66 @@
+---
+title: 检查与测试
+description: 哪些检查与 CI 一致，以及如何在你自己的显卡上、针对 Rustylight 和针对 Moonlight Qt 运行测试。
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## 基本检查
+
+```shell
+cargo fmt --all -- --check
+cargo test --workspace --locked
+cargo clippy --workspace --locked --all-targets -- -D warnings
+```
+
+超过 150 行的函数无法通过 Clippy：阈值设置在 `clippy.toml` 中。
+
+每个 `unsafe` 块都要用 `// SAFETY:` 注释说明它为什么是安全的，否则 Clippy 会拒绝（`undocumented_unsafe_blocks`）。在这条规则之前编写的模块带有 `#![expect(clippy::undocumented_unsafe_blocks)]`。一旦某个模块中不再有缺少注释的块，这个预期就不再成立，Clippy 会要求把它删掉：这条规则像函数长度限制一样，按模块逐步收紧。
+
+Cargo 构建也会检查面板的类型：只要 `ui/` 有变化，`build.rs` 就会运行 `npm run build`（`tsc --noEmit && vite build`）。
+
+## check.ps1
+
+```powershell
+pwsh -File scripts/check.ps1
+```
+
+重复 CI 的检查：工作区的 rustfmt 和 Clippy、测试、两个驱动的 rustfmt 和测试、Python 脚本测试、文档网站（`npm run check`：设置参考与代码的比对、翻译、构建）。在 Windows 上还包括发布测试，以及面板在 Chromium 中的浏览器测试（Playwright）。
+
+| 开关 | 增加什么 |
+|---|---|
+| `-Hardware` | 在这台电脑的显卡上进行离屏编码器测试：NVENC、AMF |
+| `-SkipWebsite` | 跳过网站检查 |
+| `-Interop <Rustylight 文件夹>` | 让 Rustylight 客户端针对协议 crate 进行测试 |
+| `-Moonlight <Moonlight.exe>` | 通过回环地址测试官方的 Moonlight Qt |
+
+## 用 Moonlight 进行端到端检查
+
+```powershell
+python scripts/verify-moonlight.py target/release/rustyshine.exe C:\Tools\Moonlight\Moonlight.exe
+```
+
+该脚本使用临时的配置文件夹，检查配对、启动游戏、重新连接和撤销访问。对于 H.264 1080p60 和 HEVC 1440p120，验收阈值是：在 Moonlight 统计信息的每个区块中，显示和解码都不低于协商帧率的 90%。每种模式的结果是一个单独的 `summary.json`；路径会在启动时打印出来。
+
+使用 `--displays` 时，它还会检查两个客户端证书、把物理显示器切换到 1080p60、1920 × 800 的虚拟模式、断线以及恢复布局。在此期间物理显示器会关闭一段时间。你需要用于测试应用的 .NET Framework 4.x 编译器，以及用于独立解码 360 帧 HEVC 的 PyAV、NumPy 和 pywin32。
+
+已安装主机的托盘从所有者活动的 RDP 会话中检查：`.\scripts\verify-rdp-tray.ps1`。
+
+## 测量编码
+
+```powershell
+.\target\release\rustyshine.exe probe hevc 1440p120 --virtual-only
+.\target\release\rustyshine.exe probe h264 1080p60 --encoder AMF --amf-query-ms 4
+```
+
+参见 [`probe`](/zh/reference/cli/#probe)。
+
+## 模糊测试
+
+协议解析器用 cargo-fuzz 进行检查。测试目标以及如何处理崩溃见 `fuzz/README.md`。在 CI 中，模糊测试在 Linux 上运行。
+
+<Aside type="note" title="CI">
+GitHub Actions 会在每个 pull request 和每次推送到 `main` 时，在 Windows、macOS 和 Linux 上运行同样的检查；也可以手动启动（`workflow_dispatch`）。在 `preview-*` 标签上启动时，任务还会构建软件包并作为构件上传。另有一个任务检查提交信息和 pull request 标题是否为英文。
+</Aside>

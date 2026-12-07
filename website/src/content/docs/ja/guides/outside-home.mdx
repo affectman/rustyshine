@@ -1,0 +1,60 @@
+---
+title: 外出先から
+description: VPN での接続、ポート転送や UPnP によるインターネットからの直接ストリーミング、IPv6、Wake-on-LAN。
+sidebar:
+  order: 9
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+自宅では、Moonlight は mDNS でホストを自動的に見つけます。ホームネットワークの外からは 2 つの方法があります：VPN（簡単でより安全）か、インターネットからの直接ストリーミングです。
+
+## VPN で
+
+<Steps>
+
+1. ホストとクライアントを WireGuard や Tailscale などの同じ VPN に接続します。
+2. ホストのパネルで **Settings → Network**（Manual モード）を開き、**VPN address** で VPN インターフェースのアドレスを選びます。保存してホストを再起動します。
+3. Moonlight でそのアドレスを使ってコンピューターを追加します。
+
+</Steps>
+
+パブリックな IPv4 アドレスのないネットワークからでも使えます。
+
+<Setting id="network.vpn">
+このコンピューターでの WireGuard または Tailscale のローカル IPv4 アドレス。Moonlight にも同じアドレスを指定します。ホストがすべての IPv4 インターフェース、またはまさにこのアドレスで待ち受けているときに動きます。
+</Setting>
+
+## インターネットからの直接ストリーミング
+
+<Steps>
+
+1. ホームネットワークか VPN で、**先にデバイスをペアリング**しておきます。
+2. パネルで **Direct internet streaming** をオンにし、保存してホストを再起動します。
+3. パネルに現在の範囲の TCP と UDP のポートが表示されます。ルーターで手動で転送するか、**Automatic port forwarding (UPnP)** をオンにします。
+4. Moonlight でパブリックアドレスを使ってコンピューターを追加します。
+
+</Steps>
+
+クライアントは RTSP、映像、音声を暗号化する必要があります。暗号化のない古いクライアントはこのモードでは接続できません。
+
+<Setting id="network.direct">
+暗号化を使う、すでにペアリング済みのクライアントにインターネットからの接続を許可します。
+</Setting>
+
+<Setting id="network.upnp">
+ホストは動いている間ルーターにポートを開くよう求め、正常に終了するときにルールを削除します。直接ストリーミングがオンで、IPv4 アドレスがあることが必要です。
+</Setting>
+
+<Aside type="caution">
+直接ストリーミングはコンピューターのポートをインターネットに開きます。できれば VPN を使ってください。
+</Aside>
+
+## 手動での追加と IPv6
+
+Moonlight でコンピューターを手動で追加するときは、`192.168.1.50:47989` や `[fd00::50]:47989` のようにアドレスとポートを指定します。ホストは既定では IPv4 で待ち受けます。IPv6 を使うには、**IP address** で特定のアドレスか **All IPv6 interfaces** を選びます。ループバック、ULA、グローバルのどのアドレスでも動きます。ポートは[リファレンス](/ja/reference/network-ports/)にあります。
+
+## Wake-on-LAN
+
+ペアリングの後、クライアントはホストのネットワークアダプターの MAC アドレスを受け取り、Wake-on-LAN で起こせるようになります。アダプター（とたいていは BIOS）が起動に対応し、起動パケットがコンピューターに届く必要があります。インターネット越しの場合は、たいていルーターや VPN の追加の設定が必要です。

@@ -1,0 +1,41 @@
+---
+title: Red y puertos
+description: Qué puertos abre el host, cómo se cuentan desde el puerto base y qué permitir en el firewall.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Todos los puertos se cuentan desde el **puerto base**. El valor predeterminado es `47989`; el rango admitido es 1029–65514. El puerto base se cambia en **Settings → Network** o con el argumento `--port`.
+
+| Uso | Transporte | Fórmula | Con base 47989 |
+|---|---|---|---|
+| GameStream HTTPS | TCP | base − 5 | 47984 |
+| GameStream HTTP | TCP | base | 47989 |
+| Negociación de la transmisión (RTSP) | TCP | base + 21 | 48010 |
+| Vídeo | UDP | base + 9 | 47998 |
+| Control | UDP | base + 10 | 47999 |
+| Audio | UDP | base + 11 | 48000 |
+| Panel local del propietario | HTTP solo en bucle invertido | base + 1 | 47990 |
+| Panel remoto (si está activado) | HTTPS en la dirección elegida | base + 1 | 47990 |
+
+## Qué abrir en el firewall
+
+- **En la red doméstica**: los seis puertos de la transmisión, TCP 47984, 47989, 48010 y UDP 47998–48000. Windows suele pedir permiso en el primer inicio.
+- **Para el panel remoto**: además, TCP 47990 en la dirección elegida. Moonlight no necesita este puerto.
+- **Para la transmisión directa desde internet**: los mismos puertos de la transmisión en el router. El panel los muestra para el rango actual, y UPnP puede redirigirlos por sí solo. Consulta [Fuera de casa](/es/guides/outside-home/).
+
+Si tus reglas de firewall están ligadas a un programa, en modo servicio apúntalas a `%ProgramFiles%\Rustyshine\rustyshine.exe`.
+
+## Descubrimiento
+
+Moonlight encuentra el host en la red local mediante mDNS. Si el host no aparece, añádelo a mano: `192.168.1.50:47989`, o `[fd00::50]:47989` para IPv6.
+
+## Interfaz
+
+Por defecto, el host escucha en todas las interfaces IPv4 (`0.0.0.0`). Para aceptar conexiones de una sola red, elige su dirección en **IP address**. Para IPv6, elige una dirección concreta o **All IPv6 interfaces** (`::`).
+
+<Aside type="note" title="Cuándo se aplica">
+Los ajustes de red guardados en el panel se aplican tras reiniciar el host. Si el nuevo rango está ocupado o no funciona, el host vuelve al anterior confirmado. Los argumentos `--bind` y `--port` prevalecen sobre los valores guardados. Consulta [Junto a Sunshine](/es/guides/next-to-sunshine/#cómo-elige-el-host-sus-puertos).
+</Aside>

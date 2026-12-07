@@ -1,0 +1,216 @@
+name: Check
+# Every pull request and every push to main. A manual run from the Actions tab or
+# `gh workflow run Check --ref <branch or tag>` on a `preview-*` tag also saves the
+# packages. scripts/check.ps1 runs the same steps locally before a push.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+jobs:
+  commit-language:
+    # Commit messages and the pull request title are written in English (CONTRIBUTING.md).
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: python3 scripts/check-commit-language.py --range "$BASE..$HEAD" --text "$TITLE"
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: cargo fmt --all -- --check
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: cargo-licenses-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'deny.toml', '.github/workflows/check.yml') }}
+      - run: cargo install cargo-deny --version 0.20.2 --locked
+      - run: cargo deny --locked check
+      - run: npm audit --prefix ui
+      # The settings reference against the Rust structs and the panel's labels, the
+      # translations and the Astro build of the documentation site.
+      - run: npm ci --prefix website --no-audit --no-fund
+      - run: npm --prefix website run check
+  host:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+          key: cargo-host-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'fuzz/Cargo.lock', '.github/workflows/check.yml') }}
+      - if: runner.os == 'Windows'
+        name: Locate libclang for GPU SDK bindings
+        shell: pwsh
+        run: |
+          $bin = Join-Path $env:ProgramFiles 'LLVM/bin'
+          if (!(Test-Path (Join-Path $bin 'libclang.dll'))) {
+            $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+            $dll = & $vswhere -latest -products '*' -find 'VC/Tools/Llvm/x64/bin/libclang.dll' | Select-Object -First 1
+            if (!$dll) { throw 'Cannot find libclang.dll' }
+            $bin = Split-Path $dll
+          }
+          "LIBCLANG_PATH=$bin" >> $env:GITHUB_ENV
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      # EDID, leases and the session logic of the display driver, and the pads of
+      # the gamepad driver. Building the drivers themselves needs the WDK, which
+      # only build-drivers.ps1 fetches.
+      - run: cargo test --locked --manifest-path drivers/vdisplay/Cargo.toml
+      - run: cargo test --locked --manifest-path drivers/vgamepad/Cargo.toml
+      - if: runner.os == 'Linux'
+        name: Check the network parsers with libFuzzer
+        shell: bash
+        env:
+          FUZZ_TOOLCHAIN: nightly-2026-11-26
+        run: |
+          rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
+          cargo install cargo-fuzz --version 0.13.2 --locked
+          cargo +"$FUZZ_TOOLCHAIN" fetch --locked --manifest-path fuzz/Cargo.toml
+          export CARGO_NET_OFFLINE=true
+          cargo +"$FUZZ_TOOLCHAIN" fuzz build
+          git diff --exit-code -- fuzz/Cargo.lock
+          targets="$(cargo +"$FUZZ_TOOLCHAIN" fuzz list)"
+          test -n "$targets"
+          while IFS= read -r target; do
+            corpus="fuzz/corpus/$target"
+            mkdir -p "$corpus"
+            paths=("$corpus")
+            if [[ -d "fuzz/seeds/$target" ]]; then
+              paths+=("fuzz/seeds/$target")
+            fi
+            cargo +"$FUZZ_TOOLCHAIN" fuzz run "$target" "${paths[@]}" -- -max_total_time=60
+          done <<< "$targets"
+          git diff --exit-code -- fuzz/Cargo.lock
+      - if: runner.os == 'Windows'
+        run: |
+          python -B -m unittest discover -s scripts/tests -v
+          python -B scripts/release/test_release.py
+      - if: runner.os == 'Windows'
+        run: |
+          python -m pip install playwright==1.58.0
+          python -m playwright install --only-shell chromium
+          python -B -m unittest discover -s ui/tests -p '*.py'
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/package.ps1 -WithoutDriver
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/rustyshine-release
+      - if: runner.os == 'macOS'
+        run: |
+          command -v ffmpeg >/dev/null || brew install ffmpeg
+          bash scripts/tests/macos_capture.sh
+      - if: runner.os == 'macOS'
+        run: bash scripts/package-macos.sh
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-av python3-numpy python3-cryptography python3-gi python3-gst-1.0 gstreamer1.0-plugins-{base,good,bad} gstreamer1.0-pulseaudio pulseaudio pulseaudio-utils ffmpeg
+          /usr/bin/python3 -B -m unittest discover -s scripts/tests -v
+          cmake -S scripts/fixtures/nanors -B target/qa-nanors -DCMAKE_BUILD_TYPE=Release
+          cmake --build target/qa-nanors --config Release
+          export RUSTYSHINE_TEST_PYTHON=/usr/bin/python3
+          cargo test --locked -p rustyshine-protocol nanors_recovers_twenty_loss_patterns -- --ignored --nocapture
+          cargo test --locked -p rustyshine-protocol synthetic_video_recovers_after_loss -- --ignored --nocapture
+          XDG_RUNTIME_DIR="$(mktemp -d)"
+          export XDG_RUNTIME_DIR
+          pulseaudio -n --daemonize=yes --exit-idle-time=-1 --load="module-native-protocol-unix" --load="module-null-sink sink_name=rs_ci"
+          export PULSE_SERVER="unix:$XDG_RUNTIME_DIR/pulse/native" RUSTYSHINE_TEST_PULSE=1
+          trap 'pactl exit || true' EXIT
+          pactl info
+          cd src/platform/linux
+          /usr/bin/python3 -B -m unittest discover -s tests -v
+      - if: runner.os == 'Linux'
+        run: bash scripts/package-linux.sh
+      - if: startsWith(github.ref, 'refs/tags/preview-') && (runner.os != 'Windows' || vars.RUSTYSHINE_CI_SIGN_PREVIEWS != '1')
+        name: Save the native prerelease package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-${{ runner.os }}
+          path: target/package/Rustyshine-*
+          if-no-files-found: error
+          compression-level: 0
+      - if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/preview-') && vars.RUSTYSHINE_CI_SIGN_PREVIEWS == '1'
+        name: Stage the unsigned Windows package for signing
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-signing-input
+          path: target/package/Rustyshine-*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  windows-signing:
+    if: startsWith(github.ref, 'refs/tags/preview-') && vars.RUSTYSHINE_CI_SIGN_PREVIEWS == '1'
+    needs: [dependencies, host]
+    runs-on: windows-2025
+    timeout-minutes: 10
+    environment: release-signing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-signing-input
+          path: ${{ runner.temp }}/windows-signing-input
+      - name: Sign and verify the Windows installer
+        shell: pwsh
+        env:
+          RUSTYSHINE_CI_SIGNING_KEY: ${{ secrets.RUSTYSHINE_CI_SIGNING_KEY }}
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'windows-signing-input/Rustyshine-Setup.exe'
+          $signed = Join-Path $env:RUNNER_TEMP "rustyshine-signed-$([Guid]::NewGuid()).exe"
+          try {
+            $openssl = Join-Path $env:ProgramFiles 'Git/usr/bin/openssl.exe'
+            ./scripts/release/sign-windows.ps1 -InputSetup $setup -OutputSetup $signed -OpenSsl $openssl `
+              -TrustedKeys ./src/platform/windows/setup/release-keys.txt
+            Move-Item -LiteralPath $signed -Destination $setup -Force
+          } finally {
+            Remove-Item Env:RUSTYSHINE_CI_SIGNING_KEY -ErrorAction SilentlyContinue
+            if (Test-Path -LiteralPath $signed) { Remove-Item -LiteralPath $signed }
+          }
+      - name: Save the verified Windows prerelease package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: preview-Windows
+          path: ${{ runner.temp }}/windows-signing-input/Rustyshine-*
+          if-no-files-found: error
+          compression-level: 0

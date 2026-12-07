@@ -1,0 +1,73 @@
+---
+title: Treiber
+description: Wie die Treiber Rustyshine Virtual Display und Rustyshine Virtual Gamepads funktionieren, ihre Protokolle, der Build und die Labor-Signatur.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Rustyshine hat zwei eigene Treiber für Windows 11 x64. Die Logik beider ist in Rust geschrieben; eine C++-Zwischenschicht `wdk.cpp` ruft WDF über die WDK-Header auf. Die Version jedes Treibers wird nur in seiner `Cargo.toml` gesetzt: `DriverVer`, die VERSIONINFO-Ressource und die Antwort auf `QUERY` kommen alle daher. Beide sind mit dem Zertifikat `CN=Rustyshine Driver Publisher` signiert.
+
+## Virtueller Monitor
+
+`drivers/vdisplay` ist ein IddCx-UMDF-Treiber.
+
+**Was Windows sieht.** Nach der Installation legt der Adapter `Root\RustyshineVDisplay` keine Monitore an. `RSV0002`-Monitore erscheinen nur bei einer Ausleihe, höchstens vier gleichzeitig. Der dauerhafte Monitor `RSV0001` — die Grundlage für einen Computer ohne physischen Bildschirm — wird nur mit dem DWORD `PersistentMonitor=1` im Hardwareschlüssel des Geräts angelegt. HDR10 ist standardmäßig an, wenn das System die IddCx-1.10-DDI hat; SDR oder HDR wird pro Ausleihe gewählt.
+
+**Modi und EDID.** IddCx bekommt die Modusliste immer durch Auswerten der EDID des Monitors, deshalb veröffentlicht der Treiber nie Modi, die nicht in der Beschreibung stehen. Der Katalog hat 25 SDR-Modi in 16:9 und 16:10, bis 1080p240, 3440 × 1440 bei 100 Hz und 4K120. Der Treiber baut den Modus des Clients mit CVT-RB v2 und wählt das Timing so, dass die Rate in Windows genau der verlangten entspricht, auch bei gebrochenen Werten. Ein Modus, der nicht in eine DTD passt (mehr als 4095 Pixel pro Seite oder 655,35 MHz), kommt in einen DisplayID-2.0-Block Type VII — so werden 3024 × 1964 bei 120 Hz und 4K120 übertragen. Grenzen: 64 × 64 bis 7680 × 4320, bis 240 Hz, gerade Seitenlängen.
+
+**Ausleihprotokoll.** Die Schnittstelle `{c1fd9fa0-3c27-4ca2-be83-14ad0b09e8b8}` ist nur für SYSTEM und Administratoren offen.
+
+| Befehl | Code | Was er tut |
+|---|---|---|
+| ACQUIRE v1/v2 | `0x22e400` | Einen Monitor ausleihen. v2 trägt den Modus des Clients und die LUID der Render-GPU |
+| RENEW | `0x22e404` | Die Ausleihe verlängern |
+| RELEASE | `0x22e408` | Den Monitor zurückgeben |
+| QUERY | `0x22e40c` | Version, Flags, Anzahl der Plätze, Grenzen der Modi |
+
+Eine Ausleihe läuft nach 10 Sekunden ohne Verlängerung ab, und das Schließen des Handles hebt sie sofort auf. Deshalb verschwindet der Monitor sowohl nach einem normalen Ende des Streams als auch nach einem Fehler des Hosts. Die Render-GPU wird für den ganzen Adapter gesetzt; solange eine Ausleihe mit anderer Vorgabe besteht, bekommt eine neue `ERROR_SHARING_VIOLATION`.
+
+## Virtuelle Gamepads
+
+`drivers/vgamepad` ist ein UMDF-Treiber auf dem in Windows eingebauten Virtual HID Framework (VHF). Das Steuerprotokoll und die HID-Reports beider Gamepads liegen im gemeinsamen Crate `drivers/gamepad-wire`, das auch der Host nutzt.
+
+**Warum Benutzermodus.** Unter Secure Boot lädt ein Kernel-Treiber nur mit einer Signatur von Microsoft. Deshalb läuft der Treiber im Benutzermodus, und `vhf.sys`, `hidclass` und `xinputhid` sind Treiber von Windows selbst. Ein echtes Xbox-360-Pad lässt sich so nicht bauen: Es wird von `xusb22.sys` über USB bedient, und VHF legt nur HID-Geräte an.
+
+**Was Windows sieht.** Nach der Installation legt das Gerät `Root\RustyshineGamepad` keine Gamepads an; sie erscheinen auf einen `PLUG`-Befehl hin, bis zu 16 gleichzeitig.
+
+- **Xbox**: ein Bluetooth-HID-Gerät Xbox Wireless Controller (045E:0B13) mit dem Deskriptor eines echten Controllers. Der eingebaute `xinputhid.sys` übernimmt es. In den ersten 1,5 s wiederholt der Treiber den Zustand alle 10 ms, damit `xinputhid` keine im Moment des Verbindens gedrückte Taste verpasst.
+- **DS4**: ein kabelgebundener DualShock 4 (054C:05C4): ein Deskriptor von 467 Bytes, Antworten auf alle 43 Feature-Reports, der Zustand alle 4 ms mit eigener Uhr wiederholt.
+
+**Steuerprotokoll.** Die Schnittstelle `{1d5d2e82-e546-47b6-aec9-45f94d135c9d}`. Gamepads gehören dem Handle, das die Schnittstelle geöffnet hat: Das Schließen des Handles oder ein Absturz des Prozesses entfernt sie.
+
+| Befehl | Code | Was er tut |
+|---|---|---|
+| QUERY | `0x22e440` | Version, Plätze, Profile |
+| PLUG | `0x22e444` | Ein Xbox- oder DS4-Pad mit einer Pad-Adresse anschließen |
+| UNPLUG | `0x22e448` | Trennen |
+| REPORT | `0x22e44c` | Ein Eingabe-Report |
+| FEEDBACK | `0x22e450` | Auf den Ausgabe-Report des Spiels warten: Vibration, Farbe |
+
+Die Pad-Adresse legt seinen Namen im System fest, sodass Spiele und Steam seine Einstellungen zwischen Sitzungen behalten. Die Report-Warteschlange hält Tastenwechsel in der richtigen Reihenfolge und fasst höchstens 256 Reports.
+
+## Build
+
+Du brauchst das Rust aus dem Wurzelverzeichnis des Repositorys, MSVC x64, Windows SDK `10.0.26100.0` und das [WDK-NuGet `10.0.26100.6584`](https://www.nuget.org/packages/Microsoft.Windows.WDK.x64/10.0.26100.6584). Entpacke das NuGet-Paket und übergib den Pfad seines Ordners `c`.
+
+```powershell
+cargo test --locked                       # Logik ohne das WDK
+$env:RUSTYSHINE_WDK_ROOT = 'C:/WDK-extracted/c'
+cargo clippy --locked --features driver --all-targets -- -D warnings
+./Build.ps1 -WdkRoot 'C:/WDK-extracted/c' -ValidateOnly
+```
+
+`Build.ps1` im Ordner jedes Treibers baut die DLL, setzt `DriverVer` mit `stampinf`, prüft die INF mit InfVerif und baut den Katalog mit Inf2Cat. Mit `-SigningThumbprint` signiert es DLL und Katalog, mit `-TimestampUrl` fügt es einen Zeitstempel hinzu. Für eine Version baut `scripts/build-drivers.ps1` beide Treiber.
+
+## Labor-Signatur
+
+Für Tests in einer virtuellen Maschine wird das Paket mit einem vorübergehenden selbstsignierten Zertifikat signiert, das in die Speicher **Root** und **TrustedPublisher** des Gastes importiert wird. Dann installiert `Lab.ps1` das Gerät und führt die Prüfungen aus: `Lab.ps1 Smoke` für den Monitor, `pad.exe xbox` und `pad.exe ds4` für die Gamepads. Schritt für Schritt in `drivers/vdisplay/README.md` und `drivers/vgamepad/README.md`.
+
+<Aside type="note" title="Diagnose">
+Beide Treiber schreiben die Zustände von WDF, IddCx und VHF, die gewählten Profile und Fehlerursachen in eigene ETW-Anbieter. Es gibt keine Ereignisse pro Bild oder pro Report.
+</Aside>

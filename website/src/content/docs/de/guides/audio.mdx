@@ -1,0 +1,52 @@
+---
+title: Ton
+description: Audioquelle, Ton nur am Client, 5.1 und 7.1, das Client-Mikrofon und was zu tun ist, wenn der Ton aussetzt.
+sidebar:
+  order: 5
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+Rustyshine nimmt den Systemton des Hosts auf und schickt ihn als Opus an den Client. Unter Windows kannst du das Gerät wählen, Ton nur am Client haben und Mehrkanalton nutzen. Unter macOS und Linux sendet der Host Stereo.
+
+## Audioquelle
+
+<Setting id="audio_output">
+Wähle die Ausgabe, auf der das Programm tatsächlich abspielt. **System default** folgt der Standardausgabe von Windows. Unter Windows wirkt die Wahl sofort, auch mitten in einer Sitzung.
+</Setting>
+
+Ein Gerät kann in seinem [Profil](/de/reference/device-profile/#audioquelle) eine eigene Quelle haben.
+
+## Ton nur am Client
+
+Schalte in Moonlight **Mute host PC speakers while streaming** ein. Der Host schaltet die aufgenommene Windows-Ausgabe stumm, schickt den Ton aber weiter an den Client. Trennt sich der Client oder wechselt das Gerät, stellt er den vorigen Zustand der Ausgabe wieder her, auch einen stummgeschalteten. Programme, die Windows auf eine eigene Ausgabe leitet, behalten ihren Weg.
+
+## 5.1 und 7.1
+
+<Steps>
+
+1. Wähle in Windows eine Ausgabe mit eingerichteter 5.1- oder 7.1-Lautsprecheranordnung.
+2. Gib diese Ausgabe im Dienstmodus ausdrücklich in den Rustyshine-Einstellungen oder im Geräteprofil an — „System default“ genügt hier nicht.
+3. Verlange im Client 5.1 oder 7.1.
+
+</Steps>
+
+Bevor der Host einem Mehrkanal-Stream zustimmt, prüft er die Anordnung der gewählten Ausgabe.
+
+## Client-Mikrofon
+
+Nur Rustylight mit einem Windows-Host. Die Stimme des Clients spielt auf dem Ausgabegerät, das du unter **Settings → Rustylight features → Client microphone** wählst. Damit Programme auf dem Host die Stimme als Mikrofon hören, braucht es ein virtuelles Kabel. Die Schaltfläche **Install the virtual microphone** im selben Abschnitt installiert eines. Wähle danach in Discord und anderen Programmen **Rustyshine Microphone** als Mikrofon. Das Mikrofon öffnet sich nicht auf dem Sperrbildschirm. Siehe [Funktionen von Rustylight](/de/guides/rustylight/#client-mikrofon).
+
+## Wenn der Ton aussetzt
+
+Öffne bei durchgehendem Ton Home im Manual-Modus und vergleiche zwei Zähler:
+
+- **Discarded audio** wächst, wenn die Warteschlange überläuft — der Ton kommt schneller an, als er abfließt;
+- **Inserted silence** wächst, wenn dem Sender die Daten ausgehen — die Quelle liefert den Ton ungleichmäßig.
+
+Stille statt Ton bedeutet fast immer, dass die falsche **Audio source** gewählt ist.
+
+<Aside type="tip">
+Spielt das Spiel auf ein eigenes Gerät, etwa ein Headset, wähle dieses Gerät statt „System default“.
+</Aside>

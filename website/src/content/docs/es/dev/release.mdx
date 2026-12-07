@@ -1,0 +1,67 @@
+---
+title: Versiones y firma
+description: La clave que firma las actualizaciones del servicio, la firma en la CI, la compilación cruzada de macOS en Windows y la compilación de Linux en un contenedor.
+sidebar:
+  order: 6
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Clave de versiones
+
+El servicio de Windows instala una actualización sin UAC solo si el instalador está firmado con una clave Ed25519 de confianza y su número de compilación es mayor que el instalado.
+
+1. Crea una clave: `rustyshine.exe setup keygen <file>`. La parte privada se cifra con DPAPI para el usuario actual.
+2. Añade la parte pública a `src/platform/windows/setup/release-keys.txt`.
+3. `scripts/package.ps1` firma el instalador con la clave de `%APPDATA%\Rustyshine-release\release-key.dpapi` o con la del archivo indicado en `-SigningKey`.
+
+<Aside type="danger" title="La clave equivale a SYSTEM">
+Un programa que pueda llegar a la clave de versiones puede firmar su propio paquete, y el servicio lo instalará con permisos de SYSTEM. Guarda la clave solo en una máquina de confianza. Los intermediarios de versiones anteriores reciben la lista de claves actualizada a través de una versión firmada con la clave anterior, o de una instalación aprobada por un administrador.
+</Aside>
+
+## Firma en la CI
+
+1. Comprueba la parte pública de una clave aparte y añádela a `release-keys.txt`.
+2. Permite crear etiquetas `preview-*` solo a usuarios de confianza.
+3. En el entorno `release-signing` permite solo las etiquetas `preview-*` y añade el secreto `RUSTYSHINE_CI_SIGNING_KEY`: una clave Ed25519 PKCS#8 DER en hexadecimal.
+4. Activa la variable del repositorio `RUSTYSHINE_CI_SIGN_PREVIEWS=1`.
+
+Un runner aparte firma con el OpenSSL del sistema y `sign-windows.ps1`. El instalador descargado se trata como datos, y el secreto solo está disponible para ese paso.
+
+## macOS desde Windows
+
+`scripts/release/build-macos.ps1` compila la versión para Apple Silicon en Windows: C y C++ con Zig, enlazado Mach-O con Clang y LLD, macOS 13 como sistema mínimo.
+
+```powershell
+$root = 'C:/build-tools'   # donde estén descomprimidas las herramientas
+$tools = @{
+    Sdk = "$root/MacOSX14.5.sdk"
+    Zig = "$root/zig/zig.exe"
+    Clang = "$root/llvm/bin/clang.exe"
+    CMake = "$root/cmake/bin/cmake.exe"
+    Ninja = "$root/ninja/ninja.exe"
+}
+./scripts/release/build-macos.ps1 @tools -Package `
+    -Bash 'C:/Program Files/Git/bin/bash.exe' `
+    -Rcodesign "$root/apple-codesign/rcodesign.exe"
+```
+
+Necesitas el target de Rust `aarch64-apple-darwin`, Zig 0.14.1, un SDK de macOS (probado con 14.5) y LLVM Clang. `-CheckOnly` solo comprueba las entradas, `-Offline` aísla a Cargo del registro. La aplicación tiene una firma ad hoc. Comprueba el resultado en un Mac real.
+
+## Linux en un contenedor
+
+```powershell
+./scripts/release/build-linux.ps1 -Image rustyshine-builder:local -OutputDirectory target/release-linux
+```
+
+El script compila exactamente `HEAD`. El panel se compila en el host a partir de una copia aparte del mismo commit, y después el paquete de fuentes y el panel entran en un contenedor nuevo, en solo lectura. La imagen `linux/amd64` la aportas tú: Rust de `rust-toolchain.toml`, C/C++, CMake, Git, Python 3, Bash y tar. El contenedor se elimina tras la compilación.
+
+Pruebas de los scripts envoltorio: `python scripts/release/test_release.py`.
+
+## Qué contiene una versión
+
+- `Rustyshine-Setup.exe`: el instalador y actualizador del servicio de Windows, firmado con la clave de versiones. Dentro van los controladores de pantalla y de mandos firmados por `CN=Rustyshine Driver Publisher`.
+- `Rustyshine-windows-x64.zip`, `Rustyshine-macos-arm64.zip`, `Rustyshine-linux-x64.tar.gz`.
+- `manifest.json` con sumas SHA-256.
+
+Los archivos incluyen `README.md` con su captura del panel, `LICENSE`, `THIRD-PARTY.md` y las licencias de las dependencias de Rust en la carpeta `licenses`.

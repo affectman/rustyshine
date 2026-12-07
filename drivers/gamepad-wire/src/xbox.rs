@@ -1,0 +1,140 @@
+//! An Xbox Series X|S controller on Bluetooth (045E:0B13). Windows' own
+//! `xinputhid.sys` attaches to it by hardware ID and serves XInput,
+//! Windows.Gaming.Input and GameInput, so no driver of ours speaks XUSB.
+
+use crate::Hat;
+
+pub const VENDOR: u16 = 0x045e;
+pub const PRODUCT: u16 = 0x0b13;
+pub const VERSION: u16 = 0x0509;
+
+pub const INPUT_ID: u8 = 0x01;
+pub const INPUT_LEN: usize = 17;
+pub const OUTPUT_ID: u8 = 0x03;
+pub const OUTPUT_LEN: usize = 9;
+
+/// Hardware IDs of the virtual HID device. `&IG_00` is what makes Windows
+/// treat the collection as an XInput game controller; `xinputhid.inf` lists
+/// this exact pad and the generic GIP ID behind it.
+pub const HARDWARE_IDS: [&str; 2] = [
+    r"HID\VID_045E&PID_0B13&IG_00",
+    r"HID\VID_045E&PID_02FF&IG_00",
+];
+
+/// Bits of the 15-button field. Gaps are real: 3, 6, 9 and 10 are unused.
+pub mod button {
+    pub const A: u16 = 1 << 0;
+    pub const B: u16 = 1 << 1;
+    pub const X: u16 = 1 << 3;
+    pub const Y: u16 = 1 << 4;
+    pub const LB: u16 = 1 << 6;
+    pub const RB: u16 = 1 << 7;
+    pub const VIEW: u16 = 1 << 10;
+    pub const MENU: u16 = 1 << 11;
+    pub const GUIDE: u16 = 1 << 12;
+    pub const LS: u16 = 1 << 13;
+    pub const RS: u16 = 1 << 14;
+}
+
+/// A complete input report 0x01.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Input(pub [u8; INPUT_LEN]);
+
+impl Default for Input {
+    fn default() -> Self {
+        Self::neutral()
+    }
+}
+
+impl Input {
+    pub fn neutral() -> Self {
+        let mut report = Self([0; INPUT_LEN]);
+        report.0[0] = INPUT_ID;
+        report.set_sticks([0; 4]);
+        report
+    }
+
+    /// XInput values: left X, left Y, right X, right Y, with Y positive up.
+    /// HID reports 0-65535 with Y growing down.
+    pub fn set_sticks(&mut self, [lx, ly, rx, ry]: [i16; 4]) {
+        let x = |v: i16| (i32::from(v) + 32768) as u16;
+        let y = |v: i16| (32767 - i32::from(v)) as u16;
+        for (i, value) in [x(lx), y(ly), x(rx), y(ry)].into_iter().enumerate() {
+            self.0[1 + 2 * i..3 + 2 * i].copy_from_slice(&value.to_le_bytes());
+        }
+    }
+
+    /// 0-255 triggers widened to the pad's 10 bits by repeating the top bits.
+    pub fn set_triggers(&mut self, left: u8, right: u8) {
+        let widen = |v: u8| u16::from(v) << 2 | u16::from(v >> 6);
+        self.0[9..11].copy_from_slice(&widen(left).to_le_bytes());
+        self.0[11..13].copy_from_slice(&widen(right).to_le_bytes());
+    }
+
+    pub fn set_buttons(&mut self, hat: Hat, buttons: u16, share: bool) {
+        self.0[13] = hat.xbox();
+        self.0[14..16].copy_from_slice(&(buttons & 0x7fff).to_le_bytes());
+        self.0[16] = u8::from(share);
+    }
+
+    pub fn buttons(&self) -> u16 {
+        u16::from_le_bytes([self.0[14], self.0[15]])
+    }
+}
+
+/// Buttons, hat and Share; reports equal here differ only in analog values.
+pub fn edges(report: &[u8]) -> [u8; 4] {
+    let byte = |at: usize| report.get(at).copied().unwrap_or(0);
+    [byte(13), byte(14), byte(15), byte(16)]
+}
+
+/// What a game asked for in output report 0x03. Magnitudes are 0-100.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Output {
+    pub left_trigger: u8,
+    pub right_trigger: u8,
+    /// The heavy, low-frequency motor in the left grip.
+    pub strong: u8,
+    /// The light, high-frequency motor in the right grip.
+    pub weak: u8,
+}
+
+pub fn parse_output(report: &[u8]) -> Option<Output> {
+    if report.len() < 6 || report[0] != OUTPUT_ID {
+        return None;
+    }
+    let enable = report[1];
+    let gate = |bit: u8, value: u8| if enable & bit != 0 { value.min(100) } else { 0 };
+    Some(Output {
+        right_trigger: gate(1, report[3]),
+        left_trigger: gate(2, report[2]),
+        weak: gate(4, report[5]),
+        strong: gate(8, report[4]),
+    })
+}
+
+/// A 0-100 motor magnitude as a 16-bit Moonlight amplitude.
+pub fn amplitude(percent: u8) -> u16 {
+    (u32::from(percent.min(100)) * 65535 / 100) as u16
+}
+
+pub const DESCRIPTOR: [u8; 283] = [
+    0x05, 0x01, 0x09, 0x05, 0xa1, 0x01, 0x85, 0x01, 0x09, 0x01, 0xa1, 0x00, 0x09, 0x30, 0x09, 0x31,
+    0x15, 0x00, 0x27, 0xff, 0xff, 0x00, 0x00, 0x95, 0x02, 0x75, 0x10, 0x81, 0x02, 0xc0, 0x09, 0x01,
+    0xa1, 0x00, 0x09, 0x32, 0x09, 0x35, 0x15, 0x00, 0x27, 0xff, 0xff, 0x00, 0x00, 0x95, 0x02, 0x75,
+    0x10, 0x81, 0x02, 0xc0, 0x05, 0x02, 0x09, 0xc5, 0x15, 0x00, 0x26, 0xff, 0x03, 0x95, 0x01, 0x75,
+    0x0a, 0x81, 0x02, 0x15, 0x00, 0x25, 0x00, 0x75, 0x06, 0x95, 0x01, 0x81, 0x03, 0x05, 0x02, 0x09,
+    0xc4, 0x15, 0x00, 0x26, 0xff, 0x03, 0x95, 0x01, 0x75, 0x0a, 0x81, 0x02, 0x15, 0x00, 0x25, 0x00,
+    0x75, 0x06, 0x95, 0x01, 0x81, 0x03, 0x05, 0x01, 0x09, 0x39, 0x15, 0x01, 0x25, 0x08, 0x35, 0x00,
+    0x46, 0x3b, 0x01, 0x66, 0x14, 0x00, 0x75, 0x04, 0x95, 0x01, 0x81, 0x42, 0x75, 0x04, 0x95, 0x01,
+    0x15, 0x00, 0x25, 0x00, 0x35, 0x00, 0x45, 0x00, 0x65, 0x00, 0x81, 0x03, 0x05, 0x09, 0x19, 0x01,
+    0x29, 0x0f, 0x15, 0x00, 0x25, 0x01, 0x75, 0x01, 0x95, 0x0f, 0x81, 0x02, 0x15, 0x00, 0x25, 0x00,
+    0x75, 0x01, 0x95, 0x01, 0x81, 0x03, 0x05, 0x0c, 0x0a, 0xb2, 0x00, 0x15, 0x00, 0x25, 0x01, 0x95,
+    0x01, 0x75, 0x01, 0x81, 0x02, 0x15, 0x00, 0x25, 0x00, 0x75, 0x07, 0x95, 0x01, 0x81, 0x03, 0x05,
+    0x0f, 0x09, 0x21, 0x85, 0x03, 0xa1, 0x02, 0x09, 0x97, 0x15, 0x00, 0x25, 0x01, 0x75, 0x04, 0x95,
+    0x01, 0x91, 0x02, 0x15, 0x00, 0x25, 0x00, 0x75, 0x04, 0x95, 0x01, 0x91, 0x03, 0x09, 0x70, 0x15,
+    0x00, 0x25, 0x64, 0x75, 0x08, 0x95, 0x04, 0x91, 0x02, 0x09, 0x50, 0x66, 0x01, 0x10, 0x55, 0x0e,
+    0x15, 0x00, 0x26, 0xff, 0x00, 0x75, 0x08, 0x95, 0x01, 0x91, 0x02, 0x09, 0xa7, 0x15, 0x00, 0x26,
+    0xff, 0x00, 0x75, 0x08, 0x95, 0x01, 0x91, 0x02, 0x65, 0x00, 0x55, 0x00, 0x09, 0x7c, 0x15, 0x00,
+    0x26, 0xff, 0x00, 0x75, 0x08, 0x95, 0x01, 0x91, 0x02, 0xc0, 0xc0,
+];

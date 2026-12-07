@@ -1,0 +1,54 @@
+---
+title: 设备与配置
+description: 为每台已配对设备单独设置——屏幕、预设、输入、编码——以及它们如何继承主机设置。
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+每台已配对的设备都有一份配置。默认情况下它是空的，一切都取自主机设置。在配置中设定的值只对该设备生效：例如 MacBook 得到 3024 × 1964 的虚拟显示器，电视得到物理屏幕和码率上限。
+
+## 打开配置
+
+在 **Home** 上点击设备的磁贴。
+
+- **Simple**：预设、屏幕、名称和 **Revoke access**。
+- **Manual**：完整的配置，如截图所示。
+
+<Screenshot name="device" alt="Manual 模式下的设备配置：名称、虚拟显示器、物理显示器和开关" example />
+
+**Save profile** 用于保存；它从该设备下一次连接开始生效。
+
+## 配置包含什么
+
+| 分组 | 设置 |
+|---|---|
+| 屏幕 | 设备名称、虚拟显示器、物理显示器、关闭物理显示器、物理显示器上的 Moonlight 模式 |
+| 行为 | 空闲节省、面向 XInput 游戏的 Xbox |
+| 设备的音频、输入和网络 | 音频来源、键盘、鼠标、手柄、码率限制、FEC |
+| 编码（Windows） | 编码器、NVENC 覆盖设置、NVENC 输入格式、NV12 准备方式 |
+| 扩展（Windows） | 自适应码率、共享剪贴板、客户端麦克风 |
+
+每个字段都在[设备配置参考](/zh/reference/device-profile/)中有说明。
+
+## 继承
+
+空字段会继承主机设置。面板将其显示为 **Inherit (currently: …)**，括号中是主机当前的值。如果之后你修改了主机设置，字段为空的设备会得到新值，而有自己值的设备则不会。
+
+**Copy settings from…** 可以复制另一台设备的配置——适合同类型的第二个客户端。
+
+## 撤销访问
+
+**Revoke access** 会删除配对。如果该设备此刻正在串流，它的串流会结束。要再次连接，设备需要重新用 PIN 配对。
+
+## 如果配置损坏
+
+配置保存在主机配置文件夹的 `devices.json` 中。如果某个配置有错误（例如手动编辑之后），主机会拒绝该设备的连接，并在它的磁贴上显示原因。其他设备照常连接。
+
+在 Manual 模式下打开该设备，修正标出的字段并保存。文件格式见[参考](/zh/reference/config-files/#devicesjson)。
+
+<Aside type="note">
+主机通过客户端的证书识别设备，而不是通过 IP 地址。即使设备的地址变了，配置也会保留。
+</Aside>

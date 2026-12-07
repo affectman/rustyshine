@@ -1,0 +1,53 @@
+---
+title: Laboratorio
+description: Una máquina virtual que instala una compilación por sí sola y comprueba los mandos, la entrada y la imagen a través de una transmisión real.
+sidebar:
+  order: 5
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Las ejecuciones que necesitan un escritorio de Windows y una transmisión real se hacen sin nadie delante en la máquina virtual Hyper-V `Rustyshine-Win11-Lab`. Un solo comando instala una compilación, comprueba el controlador de mandos tal como lo ven los juegos y ejecuta escenarios de extremo a extremo por la red: cliente → host en la VM → juego → respuesta al cliente.
+
+```powershell
+# Ciclo completo: una instalación limpia y una actualización desde una versión, cada una desde su propia instantánea de la VM.
+pwsh -File scripts/lab/Test-LabCycle.ps1 -Setup target/preview-x/Rustyshine-Setup.exe
+
+pwsh -File scripts/lab/Test-Lab.ps1                         # comprobar lo que ya está instalado
+pwsh -File scripts/lab/Test-Lab.ps1 -Setup <Setup.exe>      # instalar encima y comprobar
+pwsh -File scripts/lab/Test-Lab.ps1 -Checkpoint lab-clean -Setup <Setup.exe>
+```
+
+El código de salida es 0 solo cuando todos los pasos salen bien. El informe va a `target/lab/<hora>/`: `summary.json`, los informes de los escenarios, fotogramas de la transmisión y una captura del escritorio del invitado.
+
+## Escenarios
+
+Cada escenario es un apretón de manos: el cliente repite un estado marcado, una sonda en el invitado lo ve y responde con una reacción que solo ese estado explica. Los relojes de las dos máquinas no intervienen.
+
+| Escenario | Qué comprueba |
+|---|---|
+| Xbox | Una marca en XInput → vibración, una combinación de botón y gatillo → otra vibración, desconexión |
+| DS4 | Sensores a 250 Hz, cruz, batería, un toque, inclinación → color de la barra de luz, soltar → motores, desconexión |
+| Teclado y ratón | Texto, Intro, Unicode (`Привет 🎮`), movimiento, clic derecho, rueda, un clic central en un punto: una comprobación de la correspondencia de coordenadas a través de las barras negras |
+| Imagen, H.264 y HEVC | Un patrón de cuatro cuadrantes y un cuadrado que cambia de color con el espacio. 40 pulsaciones, p50/p95/máximo desde la pulsación hasta el fotograma, umbral de 500 ms. Una imagen estirada falla |
+
+El cliente es `labclient`, un Moonlight sin pantalla sobre el núcleo de Rustylight. Las sondas se ejecutan con un token de usuario normal, como un juego.
+
+## Instantáneas de la VM
+
+| Instantánea | Qué contiene |
+|---|---|
+| `lab-clean` | Windows, el usuario `rslab` con inicio de sesión automático, las herramientas del laboratorio. Nada de Rustyshine |
+| `lab-release-1.0.1` | Lo mismo más una versión anterior, Rustyshine 1.0.1 |
+
+Hyper-V no hace instantáneas de una VM con un adaptador GPU-P, así que `Save-LabCheckpoint` y `Restore-LabCheckpoint` quitan el adaptador durante la operación y lo vuelven a poner.
+
+## Límites
+
+- Las instantáneas de la VM solo están disponibles para los miembros del grupo «Hyper-V Administrators», y solo tras volver a iniciar sesión en Windows.
+- El invitado es Windows 11 Enterprise Evaluation; el periodo de evaluación es limitado.
+- Steam, los juegos con antitrampas, los mandos reales y el Mac se comprueban a mano.
+
+<Aside type="note">
+La preparación de la VM, la compilación de las herramientas y la recreación de las instantáneas se describen en `scripts/lab/README.md`.
+</Aside>

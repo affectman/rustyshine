@@ -1,0 +1,49 @@
+---
+title: Mediciones y aceptación
+description: "Cómo medir con honestidad la fluidez, la latencia y la recuperación ante pérdidas: escenarios de aceptación en la red doméstica y sus herramientas."
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Cuando «da la sensación de que va a tirones», hacen falta cifras. Aquí están los escenarios y las herramientas con los que se comprueba Rustyshine en una red doméstica.
+
+## Herramientas
+
+| Herramienta | Dónde | Qué mide |
+|---|---|---|
+| Estadísticas de Moonlight | Cliente | Fotogramas recibidos, decodificados y mostrados, pérdidas de red, cola de visualización |
+| Home del panel en modo Manual | Host | Frecuencia de envío, p95 desde la marca de tiempo de origen hasta el último envío UDP, errores y omisiones, paquetes de datos y de FEC |
+| `rustyshine.exe probe` | Host, Windows | Tiempo desde la captura hasta un flujo de bits terminado, sin la red. Consulta [Línea de comandos](/es/reference/cli/#probe) |
+| `Measure-Lan.ps1` | Host, Windows | Carga de CPU, GPU y NVENC cada segundo, intervalos entre fotogramas con PresentMon, cifras de la sesión de Rustyshine. Resultado: `summary.json` |
+| `Measure-Input.ps1` | Host, Windows | Respuesta de la entrada con ETW (`-Seconds 300`), etapas de preparación de los fotogramas de vídeo (`-VideoStages`), la cola de envío (`-VideoQueue`) |
+| `moonlight_report.py` | Cualquier equipo | Une el registro de Moonlight con la medición del host y marca los intervalos en los que la decodificación o la visualización caen por debajo del 90 % de la frecuencia objetivo |
+| `scripts/verify-moonlight.py` | Host, Windows | Comprobación de extremo a extremo con Moonlight Qt: emparejamiento, inicio de un juego, reconexión, retirada del acceso |
+
+Los scripts están en el archivo de Windows y en la carpeta `scripts/` del repositorio.
+
+## Escenarios
+
+- **Inicio de sesión en Windows tras cerrar RDP**: la pantalla de inicio de sesión dentro de la transmisión, contraseñas incorrectas y correctas, bloqueo, inicio de sesión en otra cuenta, retirada de un dispositivo.
+- **Escritorio entre dos dispositivos**: Windows → Mac, Mac → Windows, Linux → Moonlight: canales de audio separados, escritura, un modificador mantenido, clics en las esquinas, un corte de conexión de unos segundos.
+- **Recuperación de la imagen**: pruebas automáticas de FEC frente al decodificador independiente de Moonlight (nanors) y FFmpeg: pérdida de paquetes, reordenación, varios fotogramas perdidos seguidos, una solicitud de fotograma clave.
+- **Comparación con Sunshine**: un PC, un Mac, una ruta de red, modos idénticos, tres ejecuciones de cinco minutos en cada host, alternándolas.
+- **Tiempo de preparación de los fotogramas**: las etapas de captura, cursor, conversión y NVENC de cada fotograma.
+- **Prueba de una hora**: un mando en el Mac, una hora de juego, un corte de conexión con una tecla pulsada, la reserva de 60 segundos que expira, una pantalla sin cable, salidas físicas y virtuales, una instalación limpia.
+
+## Reglas para una medición honesta
+
+- Compara modos idénticos: resolución, frecuencia de fotogramas, códec, tasa de bits, escalado y escena.
+- Alterna las compilaciones o los hosts que comparas en lugar de ejecutarlos uno tras otro.
+- Anota las condiciones: versiones del host y del cliente, GPU, frecuencia de refresco de la pantalla del cliente, tipo de red.
+- El tiempo hasta el envío UDP es solo una parte del camino. Mide la latencia completa desde una pulsación hasta la imagen con una cámara de alta velocidad: el indicador de la pulsación y la pantalla del cliente en una misma toma.
+- A 120 fotogramas por segundo, el presupuesto por fotograma es de 8,33 ms. La suma de los p95 de distintas etapas no es el p95 de un fotograma: analiza un fotograma lento fila por fila.
+
+<Aside type="note">
+Mostrar 120 fotogramas por segundo requiere una pantalla del cliente de 120 Hz o más. En una pantalla de 60 Hz solo puedes comprobar la decodificación a 120 fotogramas por segundo.
+</Aside>
+
+## Laboratorio automatizado
+
+Para los desarrolladores hay una máquina virtual que instala una compilación, empareja un cliente sintético y comprueba los mandos, la entrada y la imagen sin que intervenga nadie. Consulta [Laboratorio](/es/dev/lab/).

@@ -1,0 +1,108 @@
+---
+title: 設定ファイル
+description: settings.json、devices.json、network.json の形式、必須のフィールド、手で編集するときのルール。
+sidebar:
+  order: 8
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+設定はすべてパネルが書き込むので、ふつうはこれらのファイルを開く必要はありません。手で編集すると、設定を別のコンピューターに移したり、お使いの OS のパネルにない設定をしたりできます。ファイルは[プロファイルフォルダー](/ja/reference/files/#プロファイルフォルダー)にあります。
+
+<Aside type="caution" title="編集の前に">
+ホストを終了してください。ホストは起動時にファイルを読み、パネルは保存時にファイルを上書きします。ファイルのコピーを取っておきましょう。既定値は書かなくてかまいません。ホストが補います。
+</Aside>
+
+## settings.json
+
+ホストの共通設定。各フィールドは[設定のリファレンス](/ja/reference/settings/)で説明しています。
+
+```json
+{
+  "display": "",
+  "games": [
+    {
+      "name": "World of Warcraft",
+      "executable": "C:\\Games\\World of Warcraft\\_retail_\\Wow.exe",
+      "args": [],
+      "working_directory": null
+    }
+  ],
+  "audio_output": "",
+  "stream": {
+    "bitrate_limit_mbps": 0,
+    "fec_percent": 20,
+    "keyboard": true,
+    "mouse": true,
+    "gamepad": true,
+    "linux_encoder": "auto",
+    "windows_encoder": "auto",
+    "nvenc": { "preset": null, "passes": "auto", "spatial_aq": null, "vbv_increase": 0 }
+  },
+  "nvenc_input": "bgra",
+  "extensions": { "clipboard": true },
+  "experiments": { "realtime_threads": true }
+}
+```
+
+- **必須のフィールド**：`display` と `games`。空でも必要です。これらがないとファイルを読み込めません。
+- `stream`、`extensions`、`experiments`、`nvenc` は未知のフィールドを受け付けません。名前の打ち間違いは読み込みエラーになります。ないフィールドは既定値になります。
+- `nvenc_input`、`nvenc_nv12`、`extensions`、`experiments` は、既定値と同じ間はホストが書き込みません。
+- 実験的機能が範囲外の場合、ホストは読み込み時に**すべての**実験的機能を既定値に戻してログに記録しますが、起動はします。
+- ゲーム：`executable` は存在する EXE への絶対パス、`args` は文字列の配列、`working_directory` は絶対パスか `null` です。手で追加したゲームにも[ローカルパネルでの承認](/ja/panel/games/#なぜ承認が必要か)が必要です。
+
+## devices.json
+
+ペアリング済みデバイスのプロファイル。キーはデバイスの ID、値はそのプロファイルです。各フィールドは[デバイスプロファイルのリファレンス](/ja/reference/device-profile/)で説明しています。
+
+```json
+{
+  "3f9c…e1": {
+    "display": "",
+    "name": "MacBook",
+    "virtual_monitor": true,
+    "exclusive": false,
+    "match_mode": false,
+    "force_xbox": false,
+    "desktop_idle": true,
+    "audio_output": null,
+    "keyboard": null,
+    "mouse": null,
+    "gamepad": null,
+    "bitrate_limit_mbps": null,
+    "fec_percent": null,
+    "nvenc_input": "bgra"
+  }
+}
+```
+
+- `null` はホストの設定を引き継ぐという意味です。
+- `audio_output` から `fec_percent` までのフィールドは、`null` でも書き込まれます。その後のフィールド（`windows_encoder`、`nvenc`、`nvenc_input`、`nvenc_nv12`、`adaptive_bitrate`、`clipboard`、`microphone_output`）は設定したときだけ書き込まれます。
+- プロファイルの `nvenc` は、共通の NVENC の設定をまるごと置き換えます。
+- プロファイルの未知のフィールドは無視されます。古い `virtual_monitor_backend` は削除されます。
+- **1 つのプロファイルのエラー**はほかに影響しません。ホストは読めない項目をそのまま残し、そのデバイスを拒否して、パネルに理由を表示します。[デバイスとプロファイル](/ja/panel/devices/#プロファイルが壊れたら)をご覧ください。
+
+## network.json
+
+ネットワークの設定は 2 つの版で持ちます：確定したものと、確認待ちのもの。
+
+```json
+{
+  "confirmed": {
+    "bind": "0.0.0.0",
+    "base": 47989,
+    "vpn": null,
+    "direct": false,
+    "upnp": false
+  },
+  "pending": null
+}
+```
+
+- `confirmed` は、ホストがすでに正常に起動できた範囲です。
+- `pending` はパネルで保存した変更です。次の起動時にホストがそれを試し、すべて動けば `confirmed` になり、動かなければホストは `confirmed` に戻ります。
+- `base` は 1029〜65514 です。`upnp` は `direct` と IPv4 アドレスがあるときだけ動きます。
+
+## そのほかのファイル
+
+`panel-access.json`、`trust.toml`、鍵、証明書は手で編集しないでください。それぞれの役割は[ファイルとフォルダー](/ja/reference/files/)にあります。

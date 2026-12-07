@@ -1,0 +1,77 @@
+---
+title: Fehlerbehebung nach Symptom
+description: Was du prüfst, wenn Moonlight den Host nicht sieht, der Bildschirm schwarz bleibt, das Bild ruckelt, der Ton aussetzt oder sich die Bildschirmanordnung geändert hat.
+sidebar:
+  order: 1
+  label: Nach Symptom
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Such dein Symptom. Hilft das nicht, sammle ein [Diagnosearchiv](/de/troubleshooting/testing/#so-sammelst-du-die-daten) und beschreibe das Problem mit der [Vorlage](/de/troubleshooting/testing/#was-du-schreibst).
+
+## Moonlight sieht den Host nicht
+
+- Stelle sicher, dass Rustyshine läuft: ein Symbol im Infobereich oder in der Menüleiste und „Waiting for connection“ auf Home im Panel.
+- Füge den Computer in Moonlight von Hand hinzu: die IP-Adresse von Home im Panel und der Basisport, etwa `192.168.1.50:47989`.
+- Prüfe **Settings → Network**: Der Host lauscht vielleicht auf der falschen Schnittstelle.
+- Prüfe die Firewall: Die benötigten Ports stehen in der [Tabelle](/de/reference/network-ports/#was-du-in-der-firewall-öffnen-musst).
+- Die Geräte müssen im selben Netzwerk oder im selben VPN sein. Gast-WLANs isolieren Clients oft voneinander.
+
+## Die Kopplung hat geklappt, aber der Bildschirm ist schwarz
+
+- **Windows ohne den Dienst.** Ein normales Programm sieht weder den Anmeldebildschirm noch einen gesperrten Desktop. Melde dich bei Windows an oder [installiere den Dienst](/de/start/install/).
+- **RDP ist offen.** Solange eine RDP-Sitzung läuft, ist die physische Konsole belegt. Schließe RDP — siehe [Windows-Anmeldung und RDP](/de/guides/windows-login/).
+- **Codec.** Prüfe unter **Settings → Diagnostics**, ob der verlangte Codec zu den Codecs des Hosts gehört. Wähle für eine erste Prüfung H.264 in Moonlight.
+- **Bildschirm.** Prüfe den gewählten Monitor in den Einstellungen und im Geräteprofil.
+- **Videopakete.** Meldet Moonlight, dass keine Videopakete ankommen, vergleiche die UDP-Ports mit der [Tabelle](/de/reference/network-ports/) für deinen Basisport.
+
+## Schrift ist bei hoher Auflösung unscharf
+
+Vergleiche, was Moonlight verlangt, mit dem tatsächlichen Modus des Host-Bildschirms. Unterscheiden sie sich, wird das Bild skaliert. Schalte für das Gerät einen [virtuellen Monitor](/de/guides/virtual-display/) oder **Match Moonlight resolution and refresh rate** ein. Die weiteren Schritte stehen in [Scharfe Schrift](/de/guides/sharp-text/).
+
+## Der Cursor friert über manchen Fenstern ein
+
+Das passiert über Fenstern, die als Administrator laufen. Drücke **Win+D**, und um ständig mit solchen Fenstern zu arbeiten, erlaube [Administrator-Eingaben](/de/guides/admin-windows/).
+
+## Das Bild ruckelt
+
+<ol>
+<li>Schalte in Moonlight die Statistik ein und öffne Home im Panel im Manual-Modus.</li>
+<li>Vergleiche die Senderate des Hosts, die Rate, mit der sich das Bild ändert, und das p95 von „capture to network“.</li>
+<li>Sieh dir in den Sitzungsdetails Bildvorbereitung und Wartezeit, Auslassungen und Sendefehler an.</li>
+<li>Vergleiche mit der Statistik von Moonlight: Dekodierung und Anzeige auf dem Client sieht man nur dort.</li>
+</ol>
+
+So liest du das Ergebnis:
+
+- **Der Host sendet weniger als verlangt**: Die Kodierung kommt nicht hinterher. Versuch die Voreinstellung Games oder ein schnelleres NVENC-Preset und prüfe, ob das Spiel die GPU voll auslastet.
+- **Der Host sendet alles, aber der Client zeigt weniger**: das Netzwerk oder der Decoder des Clients. Erhöhe FEC, senke die Bitrate oder wähle die Voreinstellung Wi‑Fi.
+- **Eine niedrige Rate auf einem ruhigen Desktop** ist normal: Das Bild ändert sich nicht.
+
+## Der Ton setzt aus oder bleibt stumm
+
+- Vergleiche **Audio source** mit der Ausgabe, auf der das Programm abspielt.
+- Vergleiche bei durchgehendem Ton die Zähler **Discarded audio** und **Inserted silence** auf Home im Manual-Modus. Der erste wächst, wenn die Warteschlange überläuft, der zweite, wenn dem Sender die Daten ausgehen.
+
+Mehr unter [Ton](/de/guides/audio/#wenn-der-ton-aussetzt).
+
+## Die Bildschirmanordnung hat sich nach dem Trennen geändert
+
+Klicke unter **Settings → Display and audio** auf **Restore my displays**. Die Schaltfläche beendet den aktuellen Stream. Ist die physische Konsole durch RDP belegt, läuft die Wiederherstellung weiter, sobald du RDP verlässt. Ohne laufenden Host:
+
+```powershell
+.\rustyshine.exe restore-displays --wait
+```
+
+## Ein Gerät verbindet sich nicht, die anderen schon
+
+Höchstwahrscheinlich hat sein Profil in `devices.json` einen Fehler, etwa nach einer Bearbeitung von Hand. Der Grund steht auf der Kachel des Geräts. Öffne es im Manual-Modus, korrigiere das Feld und speichere. Siehe [Geräte und Profile](/de/panel/devices/#wenn-ein-profil-fehlerhaft-ist).
+
+## Moonlight meldet «Игра не подтверждена на этом ПК»
+
+Die Meldung bedeutet „Das Spiel ist an diesem PC nicht freigegeben“. Ein neues oder geändertes Spiel muss einmal im lokalen Panel am Computer selbst erlaubt werden. Siehe [Spielekatalog](/de/panel/games/#warum-eine-freigabe).
+
+<Aside type="note" title="Virtuelle Hyper-V-Maschinen">
+In Hyper-V liefert ein DXGI-Monitor manchmal das erste Bild nicht mehr. Rustyshine kann dann über GDI aufnehmen und weiter auf der GPU kodieren. Die tatsächliche Leistung zeigen die Statistik von Moonlight und der Befehl [`probe`](/de/reference/cli/#probe).
+</Aside>

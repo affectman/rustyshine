@@ -1,0 +1,635 @@
+//! `rustyshine diagnostics`: one ZIP with what a developer needs to see a problem on
+//! someone else's computer. It holds the logs of every Rustyshine process, the
+//! settings, the hardware passport, the state of the running host and what Windows
+//! recorded about the display driver.
+//!
+//! The archive is built from the lists in `sources`: a file that is not named there
+//! is not opened. `MANIFEST.txt` inside tells the person who sends the archive what
+//! it holds.
+//!
+//! An installed service keeps its logs and its profile away from its owner, so the
+//! command asks for administrator rights the way Setup does. The elevated process
+//! reads the owner's folder and writes the archive with the owner's access, not with
+//! its own: both are places the owner controls.
+// The reader of the VB-CABLE package tests itself against this writer.
+pub(in crate::platform::windows) mod archive;
+mod events;
+mod manifest;
+mod sources;
+
+use super::{
+    local_panel,
+    service::native::current_user,
+    setup::{self, Elevation, Initiator, Layout},
+};
+use anyhow::{Context, Result, bail};
+use serde_json::Value;
+use sources::Item;
+use std::{
+    io::Write,
+    path::{Path, PathBuf},
+    time::Duration,
+};
+use windows_sys::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_LocalAppData};
+
+const TITLE: &str = "Диагностика Rustyshine";
+/// The most the running host may answer one request with.
+const ANSWER: u64 = 8 * 1024 * 1024;
+
+/// The arguments of the command, shared with the host's `--help`.
+macro_rules! usage {
+    () => {
+        "diagnostics [--output FOLDER] [--gui]"
+    };
+}
+pub(in crate::platform::windows) use usage;
+
+struct Request {
+    /// Where the archive goes. The desktop of the person who asked, if not given.
+    output: Option<PathBuf>,
+    /// Started from the tray: ask for administrator rights and answer in windows.
+    gui: bool,
+    /// The process that asked for administrator rights, when this one has them.
+    caller: Option<u32>,
+}
+
+impl Request {
+    fn parse(args: &[String]) -> Result<Self> {
+        let (args, caller) = match args {
+            [rest @ .., flag, pid] if flag == "--caller-pid" => (rest, Some(pid.parse()?)),
+            _ => (args, None),
+        };
+        let mut request = Self {
+            output: None,
+            gui: false,
+            caller,
+        };
+        let mut options = args.iter();
+        while let Some(option) = options.next() {
+            match option.as_str() {
+                "--gui" if !request.gui => request.gui = true,
+                "--output" if request.output.is_none() => {
+                    let folder = options.next().context("--output requires a folder")?;
+                    // The elevated process starts in another folder.
+                    request.output = Some(std::path::absolute(folder)?);
+                }
+                _ => bail!("rustyshine {}", usage!()),
+            }
+        }
+        Ok(request)
+    }
+
+    /// The same request as a command line for the elevated process.
+    fn command_line(&self) -> String {
+        let mut line = String::from("diagnostics");
+        if self.gui {
+            line.push_str(" --gui");
+        }
+        if let Some(folder) = &self.output {
+            line.push_str(" --output ");
+            line.push_str(&quoted(folder));
+        }
+        line
+    }
+}
+
+/// A path as one argument of a Windows command line. A backslash before the closing
+/// quote would escape it, so the ones at the end are doubled.
+fn quoted(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    let trailing = text.chars().rev().take_while(|c| *c == '\\').count();
+    format!("\"{text}{}\"", "\\".repeat(trailing))
+}
+
+/// The folders of the person who asked.
+struct Folders {
+    /// `%LOCALAPPDATA%\Rustyshine`.
+    local: PathBuf,
+    desktop: PathBuf,
+}
+
+/// The person who asked for the archive. An elevated collector may be another
+/// account, and it reaches the folders of that person with their access.
+struct Owner(Option<Initiator>);
+
+impl Owner {
+    fn resolve(elevated: bool, caller: Option<u32>, notes: &mut Vec<String>) -> Self {
+        if !elevated {
+            return Self(None);
+        }
+        // With UAC switched off there is no unelevated person to find: the
+        // administrator asked for the archive themselves.
+        Self(
+            Initiator::resolve(caller)
+                .inspect_err(|error| {
+                    notes.push(format!(
+                        "Папки владельца прочитаны от имени администратора: {error:#}."
+                    ));
+                })
+                .ok(),
+        )
+    }
+
+    fn act<T>(&self, work: impl FnOnce(&Folders) -> Result<T>) -> Result<T> {
+        match &self.0 {
+            Some(initiator) => initiator.impersonate(|| {
+                work(&Folders {
+                    local: initiator.folder(&FOLDERID_LocalAppData)?.join("Rustyshine"),
+                    desktop: initiator.folder(&FOLDERID_Desktop)?,
+                })
+            }),
+            None => work(&Folders {
+                local: dirs::data_local_dir()
+                    .context("LocalAppData")?
+                    .join("Rustyshine"),
+                desktop: dirs::desktop_dir().context("Рабочий стол")?,
+            }),
+        }
+    }
+}
+
+/// A finished archive.
+struct Saved {
+    path: PathBuf,
+    notes: Vec<String>,
+    /// An installed service was not read: the command had no administrator rights.
+    partial: bool,
+}
+
+impl Saved {
+    fn message(&self) -> String {
+        let mut text = format!(
+            "Архив диагностики сохранён:\n{}\n\n\
+             Отправьте этот файл разработчику вместе с описанием: что случилось, \
+             во сколько и как это повторить.\n\n\
+             Что в архиве и чего в нём нет, написано в файле MANIFEST.txt внутри.",
+            self.path.display()
+        );
+        if self.partial {
+            text.push_str(
+                "\n\nПрава администратора не получены: журналы служб и настройки \
+                 установленного хоста в архив не попали.",
+            );
+        }
+        text
+    }
+}
+
+/// `rustyshine diagnostics [--output FOLDER] [--gui]`
+pub fn run(args: &[String]) -> Result<()> {
+    let request = Request::parse(args)?;
+    let result = produce(&request);
+    match &result {
+        Ok(saved) => {
+            for note in &saved.notes {
+                eprintln!("- {note}");
+            }
+            println!("{}", saved.path.display());
+            if request.gui {
+                setup::tell(TITLE, &saved.message(), false);
+                reveal(&saved.path);
+            }
+        }
+        Err(error) if request.gui => setup::tell(
+            TITLE,
+            &format!("Архив диагностики не собран.\n\n{error:#}"),
+            true,
+        ),
+        Err(_) => {}
+    }
+    result.map(|_| ())
+}
+
+/// Show the archive selected in its folder.
+fn reveal(path: &Path) {
+    use std::os::windows::process::CommandExt;
+    // Explorer reads its own syntax here, not the quoting of an argument list.
+    let shown = std::process::Command::new("explorer.exe")
+        .raw_arg(format!("/select,\"{}\"", path.display()))
+        .spawn();
+    if let Err(error) = shown {
+        eprintln!("Проводник не открыт: {error}");
+    }
+}
+
+fn produce(request: &Request) -> Result<Saved> {
+    let elevated = current_user()
+        .map_err(|code| std::io::Error::from_raw_os_error(code as i32))
+        .context("Токен процесса")?
+        .1;
+    let layout = Layout::new()?;
+    let installed = layout.exe().is_file();
+    let mut notes = Vec::new();
+    if installed && !elevated {
+        // The elevated process does the whole job and answers the person itself.
+        // Without it the archive still holds what the owner can read.
+        if request.gui {
+            match setup::elevate(&request.command_line()) {
+                Ok(Elevation::Finished(code)) => std::process::exit(code as i32),
+                Ok(Elevation::Declined) => {}
+                Err(error) => notes.push(format!("{error:#}.")),
+            }
+        }
+        notes.push(
+            "Без прав администратора журналы служб Rustyshine и настройки установленного \
+             хоста не читаются. Полный архив собирает пункт «Собрать диагностику…» в меню \
+             значка Rustyshine или эта команда в консоли администратора."
+                .to_owned(),
+        );
+    }
+    println!("Rustyshine {}: собираю диагностику…", setup::VERSION);
+    let owner = Owner::resolve(elevated, request.caller, &mut notes);
+    let clock = manifest::Clock::now();
+    let mut items = Vec::new();
+    let links = owner
+        .act(|folders| {
+            let files = sources::owner_files(&folders.local, &mut notes);
+            items.extend(files.items);
+            Ok(files.links)
+        })
+        .unwrap_or_else(|error| {
+            notes.push(format!("Папка владельца не прочитана: {error:#}."));
+            Vec::new()
+        });
+    if installed {
+        items.extend(sources::service_files(
+            &layout.install,
+            &layout.store,
+            &layout.logs_root,
+            elevated,
+            &mut notes,
+        ));
+    }
+    let host = ask_host(&links, &mut items);
+    let mut system = host.system.clone();
+    if host.streaming {
+        // Reading the hardware opens encoder sessions; the host has answered for it.
+        notes.push(
+            "Идёт трансляция: кодировщики заново не опрашивались, паспорт компьютера — \
+             в host/hardware.json."
+                .to_owned(),
+        );
+    } else {
+        system = read_computer(&mut items).or(system);
+    }
+    for excerpt in &events::EXCERPTS {
+        match excerpt.read() {
+            Ok(text) => items.push(Item::made(excerpt.file, text.into_bytes())),
+            Err(error) => notes.push(format!("{}: {error:#}.", excerpt.file)),
+        }
+    }
+    items.sort_by(|a, b| a.name.cmp(&b.name));
+    let facts = manifest::Facts {
+        version: setup::VERSION,
+        executable: std::env::current_exe()
+            .map(|exe| exe.display().to_string())
+            .unwrap_or_default(),
+        computer: std::env::var("COMPUTERNAME").unwrap_or_default(),
+        system,
+        installation: if installed {
+            format!("служба Windows, {}", layout.install.display())
+        } else {
+            "обычный запуск, без установки службы".to_owned()
+        },
+        rights: if elevated {
+            "администратор"
+        } else {
+            "без прав администратора"
+        },
+        services: if installed { services() } else { Vec::new() },
+        host: host.answer,
+    };
+    let manifest = manifest::text(&facts, &clock, &items, &notes);
+    let mut archive = archive::Archive::new(clock.stamp());
+    archive.add("MANIFEST.txt", manifest.as_bytes())?;
+    for item in &items {
+        archive.add(&item.name, &item.data)?;
+    }
+    let bytes = archive.finish()?;
+    let name = format!("Rustyshine-diagnostics-{}.zip", clock.file_stamp());
+    let path = owner.act(|folders| {
+        save(
+            request.output.as_deref().unwrap_or(&folders.desktop),
+            &name,
+            &bytes,
+        )
+    })?;
+    Ok(Saved {
+        path,
+        notes,
+        partial: installed && !elevated,
+    })
+}
+
+/// What the running host said about itself.
+struct HostAnswer {
+    /// A line for the manifest.
+    answer: String,
+    streaming: bool,
+    /// The system line of its hardware passport.
+    system: Option<String>,
+}
+
+/// Ask the running host for its state and its hardware passport, the way the panel
+/// does. The first owner link that is answered wins: one of a host that has gone
+/// refuses the connection.
+fn ask_host(links: &[String], items: &mut Vec<Item>) -> HostAnswer {
+    let mut asked = None;
+    for link in links {
+        let Some((port, key)) = local_panel::endpoint(link) else {
+            continue;
+        };
+        asked = Some(port);
+        let read = |path, wait| {
+            let body = local_panel::get(port, &key, path, ANSWER, Duration::from_secs(wait))?;
+            serde_json::from_str::<Value>(&body).ok()
+        };
+        let Some(mut state) = read("/state", 10) else {
+            continue;
+        };
+        if let Some(settings) = state.get_mut("settings") {
+            sources::hide_game_arguments(settings);
+        }
+        // The token the panel sends its changes with: a reader has no use for it.
+        if let Some(fields) = state.as_object_mut() {
+            fields.remove("token");
+        }
+        let status = state["status"].as_str().unwrap_or("состояние неизвестно");
+        let answer = format!("отвечает на 127.0.0.1:{port}, состояние «{status}»");
+        let streaming = state["session"]["active"] == true;
+        items.push(Item::made("host/state.json", pretty(&state)));
+        // The passport goes through the capture process of a service and may take longer.
+        let hardware = read("/hardware", 20);
+        let system = hardware
+            .as_ref()
+            .and_then(|hardware| system_line(&hardware["report"]["system"]));
+        if let Some(hardware) = hardware {
+            items.push(Item::made("host/hardware.json", pretty(&hardware)));
+        }
+        return HostAnswer {
+            answer,
+            streaming,
+            system,
+        };
+    }
+    HostAnswer {
+        answer: match asked {
+            // The panel of a service runs in the session of its owner at the computer.
+            Some(port) => format!(
+                "панель владельца на 127.0.0.1:{port} не отвечает: хост не запущен \
+                 или его владелец не вошёл в Windows за этим компьютером"
+            ),
+            None => "не спрошен: в папке владельца нет ссылки на панель".to_owned(),
+        },
+        streaming: false,
+        system: None,
+    }
+}
+
+fn pretty(value: &impl serde::Serialize) -> Vec<u8> {
+    serde_json::to_vec_pretty(value).unwrap_or_default()
+}
+
+/// "Windows 11 24H2, сборка 26100.2314" from the system part of a hardware passport.
+fn system_line(system: &Value) -> Option<String> {
+    let os = system["os"].as_str().filter(|os| !os.is_empty())?;
+    Some(match system["build"].as_str() {
+        Some(build) if !build.is_empty() => format!("{os}, сборка {build}"),
+        _ => os.to_owned(),
+    })
+}
+
+/// The hardware passport and the capabilities as this command reads them itself,
+/// whether a host is running or not. Returns the system line of the passport.
+fn read_computer(items: &mut Vec<Item>) -> Option<String> {
+    let report = super::hardware::read_hardware();
+    let system = serde_json::to_value(&report.system)
+        .ok()
+        .and_then(|system| system_line(&system));
+    items.push(Item::made("local/hardware.json", pretty(&report)));
+    items.push(Item::made(
+        "local/capabilities.json",
+        pretty(&super::read_capabilities()),
+    ));
+    system
+}
+
+/// The two services of an installation and what the service manager says of them.
+fn services() -> Vec<String> {
+    [setup::CONSOLE, setup::NETWORK]
+        .iter()
+        .map(|name| match setup::service_state(name) {
+            Ok(Some((state, process))) => format!("{name} — {}", state_name(state, process)),
+            Ok(None) => format!("{name} — не установлена"),
+            Err(error) => format!("{name} — {error:#}"),
+        })
+        .collect()
+}
+
+fn state_name(state: u32, process: u32) -> String {
+    use windows_sys::Win32::System::Services::{
+        SERVICE_RUNNING, SERVICE_START_PENDING, SERVICE_STOP_PENDING, SERVICE_STOPPED,
+    };
+    match state {
+        SERVICE_RUNNING => format!("работает (PID {process})"),
+        SERVICE_STOPPED => "остановлена".to_owned(),
+        SERVICE_START_PENDING => "запускается".to_owned(),
+        SERVICE_STOP_PENDING => "останавливается".to_owned(),
+        other => format!("состояние {other}"),
+    }
+}
+
+/// Write the archive as a new file. A second archive of the same second gets a number.
+fn save(folder: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf> {
+    std::fs::create_dir_all(folder)
+        .with_context(|| format!("Папка {} недоступна", folder.display()))?;
+    let stem = name.strip_suffix(".zip").unwrap_or(name);
+    for attempt in 0..10 {
+        let path = folder.join(if attempt == 0 {
+            name.to_owned()
+        } else {
+            format!("{stem}-{attempt}.zip")
+        });
+        match std::fs::File::create_new(&path) {
+            Ok(mut file) => {
+                file.write_all(bytes)
+                    .and_then(|()| file.sync_all())
+                    .with_context(|| format!("Архив {} не записан", path.display()))?;
+                return Ok(path);
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => {
+                return Err(error).with_context(|| format!("Архив {} не создан", path.display()));
+            }
+        }
+    }
+    bail!("В папке {} уже есть архивы этой секунды", folder.display())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn arguments(line: &[&str]) -> Vec<String> {
+        line.iter().map(|&argument| argument.to_owned()).collect()
+    }
+
+    #[test]
+    fn the_request_survives_the_trip_to_the_elevated_process() -> Result<()> {
+        let plain = Request::parse(&[])?;
+        assert!(!plain.gui && plain.output.is_none() && plain.caller.is_none());
+        assert_eq!(plain.command_line(), "diagnostics");
+
+        let tray = Request::parse(&arguments(&["--gui"]))?;
+        assert_eq!(tray.command_line(), "diagnostics --gui");
+        // What the elevated process is started with: the caller comes last.
+        let elevated = Request::parse(&arguments(&["--gui", "--caller-pid", "4242"]))?;
+        assert!(elevated.gui);
+        assert_eq!(elevated.caller, Some(4242));
+
+        let folder = Request::parse(&arguments(&["--output", r"D:\Reports\My reports\"]))?;
+        assert_eq!(
+            folder.command_line(),
+            r#"diagnostics --output "D:\Reports\My reports\\""#
+        );
+        for wrong in [
+            &["--verbose"][..],
+            &["--gui", "--gui"],
+            &["--output"],
+            &["--caller-pid", "me"],
+        ] {
+            assert!(Request::parse(&arguments(wrong)).is_err(), "{wrong:?}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_relative_folder_is_made_absolute_before_elevation() -> Result<()> {
+        let request = Request::parse(&arguments(&["--output", "reports"]))?;
+        assert_eq!(
+            request.output.as_deref(),
+            Some(std::env::current_dir()?.join("reports").as_path())
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn archives_of_the_same_second_do_not_replace_each_other() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let folder = dir.path().join("new folder");
+        let name = "Rustyshine-diagnostics-20261205-143012.zip";
+        let first = save(&folder, name, b"first")?;
+        let second = save(&folder, name, b"second")?;
+        assert_eq!(first, folder.join(name));
+        assert_eq!(
+            second,
+            folder.join("Rustyshine-diagnostics-20261205-143012-1.zip")
+        );
+        assert_eq!(std::fs::read(first)?, b"first");
+        assert_eq!(std::fs::read(second)?, b"second");
+        Ok(())
+    }
+
+    #[test]
+    fn the_system_line_comes_from_a_passport() {
+        let system = serde_json::json!({"os": "Windows 11 24H2", "build": "26100.2314"});
+        assert_eq!(
+            system_line(&system).as_deref(),
+            Some("Windows 11 24H2, сборка 26100.2314")
+        );
+        assert_eq!(
+            system_line(&serde_json::json!({"os": "Windows 11", "build": ""})).as_deref(),
+            Some("Windows 11")
+        );
+        assert_eq!(system_line(&serde_json::json!({"os": ""})), None);
+        assert_eq!(system_line(&Value::Null), None);
+    }
+
+    #[test]
+    fn a_host_that_is_not_running_is_reported_and_not_waited_for() {
+        let mut items = Vec::new();
+        // A link of a host that has gone, and text that is no link at all.
+        let links = [
+            "http://127.0.0.1:1/#access=stale".to_owned(),
+            "not a link".to_owned(),
+        ];
+        let host = ask_host(&links, &mut items);
+        assert!(
+            host.answer
+                .starts_with("панель владельца на 127.0.0.1:1 не отвечает"),
+            "{}",
+            host.answer
+        );
+        assert!(!host.streaming && host.system.is_none() && items.is_empty());
+        // No link: nobody to ask.
+        let host = ask_host(&[], &mut items);
+        assert!(host.answer.starts_with("не спрошен"), "{}", host.answer);
+    }
+
+    /// A panel that answers like a host, behind a link of a host that has gone.
+    #[test]
+    fn the_host_is_asked_like_the_panel_asks() -> Result<()> {
+        use std::net::Ipv4Addr;
+        use std::sync::{Arc, atomic::AtomicBool};
+        let dir = tempfile::tempdir()?;
+        let port = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?
+            .local_addr()?
+            .port();
+        let listener = crate::panel::PanelListener::bind(Ipv4Addr::LOCALHOST, port, None)?;
+        let stop = Arc::new(AtomicBool::new(false));
+        let server = std::thread::spawn({
+            let stop = stop.clone();
+            let dir = dir.path().to_owned();
+            move || {
+                crate::panel::PanelHttp::for_test(&dir, port).run(
+                    listener,
+                    stop,
+                    |path, _| match path {
+                        "/state" => Ok(serde_json::json!({
+                            "status": "Трансляция 2560×1440 · 120 FPS · Hevc",
+                            "session": {"active": true},
+                            "settings": {"games": [{"name": "Game", "args": ["-token", "abc"]}]},
+                        })),
+                        "/hardware" => Ok(serde_json::json!({
+                            "report": {"system": {"os": "Windows 11 24H2", "build": "26100.1"}},
+                        })),
+                        _ => anyhow::bail!("unexpected {path}"),
+                    },
+                    |_| {},
+                )
+            }
+        });
+        let mut items = Vec::new();
+        let links = [
+            "http://127.0.0.1:1/#access=stale".to_owned(),
+            format!("http://127.0.0.1:{port}/#access=owner"),
+        ];
+        let host = ask_host(&links, &mut items);
+        stop.store(true, std::sync::atomic::Ordering::Release);
+        server.join().unwrap();
+        assert_eq!(
+            host.answer,
+            format!(
+                "отвечает на 127.0.0.1:{port}, состояние «Трансляция 2560×1440 · 120 FPS · Hevc»"
+            )
+        );
+        assert!(host.streaming);
+        assert_eq!(
+            host.system.as_deref(),
+            Some("Windows 11 24H2, сборка 26100.1")
+        );
+        let names: Vec<_> = items.iter().map(|item| item.name.as_str()).collect();
+        assert_eq!(names, ["host/state.json", "host/hardware.json"]);
+        let state = String::from_utf8(items[0].data.clone())?;
+        assert!(
+            state.contains("<hidden>") && !state.contains("abc"),
+            "{state}"
+        );
+        // The test panel sends its change token `csrf` with the state, as the real one does.
+        assert!(
+            !state.contains("token") && !state.contains("csrf"),
+            "{state}"
+        );
+        Ok(())
+    }
+}

@@ -1,0 +1,46 @@
+---
+title: Home
+description: Was die Startseite des Panels zeigt — Warten, Kopplung, ein laufender Stream — und wie du mit Geräten arbeitest.
+sidebar:
+  order: 2
+---
+
+import Screenshot from '~/components/Screenshot.astro';
+
+Home beantwortet die Frage „Was macht der Host gerade?“. Der obere Teil wechselt mit dem Zustand; die gekoppelten Geräte stehen immer darunter.
+
+<Screenshot name="home" alt="Home ohne Stream: Ready to connect, die Adresse des Computers und die GPU" example />
+
+## Drei Zustände
+
+**Kein Stream.** Die Adresse, die du in Moonlight oder Rustylight eingibst, die GPU mit ihren Codecs und die Schaltfläche **Connect a device…**, die die Schritte zur Kopplung öffnet.
+
+**Kopplungsanfrage.** Vier Felder für die PIN vom Bildschirm des Clients und die Schaltflächen **Confirm PIN** und **Decline**. Eine PIN aus dem QR-Code von Rustylight (`#/pair?pin=1234`) wird von selbst eingetragen. Nach einer abgelehnten Anfrage wartet der Host kurz, bevor er die nächste annimmt.
+
+**Während eines Streams.** Welches Gerät verbunden ist und was geöffnet ist, der Modus (Auflösung, Bildrate, Codec, Bitrate) und was der Encoder gerade nutzt: NVENC, Preset, Bildvorbereitung, FEC. Rechts drei Anzeigen:
+
+- **Sending**: wie viele Bilder pro Sekunde der Host tatsächlich sendet, gemessen an dem, was der Client verlangt hat;
+- **Capture to network, p95**: wie viele Millisekunden ein Bild in 95 % der Fälle von der Aufnahme bis zum UDP-Versand braucht;
+- **Video with FEC**: die gemessene Video-Bitrate einschließlich FEC-Paketen, aus der UDP-Nutzlast über ein Fenster von etwa einer Sekunde.
+
+Auf einem ruhigen Desktop ändert sich das Bild selten, daher ist eine niedrige Aktualisierungsrate normal.
+
+## Sitzungsdetails
+
+Im Manual-Modus sind die Details unter den Geräten gruppiert:
+
+- **Video und Encoder**: die ausgehandelte Bitrate, die tatsächliche NVENC-Eingabe (`NV12`, `NV12-shader` oder `BGRA`), die FEC-Einstellung;
+- **Host-Latenzen**: Bildvorbereitung und Wartezeit, die Warteschlange, das Senden des ersten und letzten Pakets;
+- **Netzwerk und FEC**: die Zahl gesendeter Daten- und Korrekturpakete, Auslassungen und Sendefehler;
+- **Audio**: die Zähler **Discarded audio** und **Inserted silence** in Millisekunden. Der erste wächst, wenn die Warteschlange überläuft, der zweite, wenn Daten fehlen.
+
+Wie du diese Zahlen liest, wenn das Bild ruckelt, steht in der [Fehlerbehebung](/de/troubleshooting/#das-bild-ruckelt).
+
+## Geräte
+
+Jedes gekoppelte Gerät ist eine Kachel in der Zeile **Devices**. Die Kachel zeigt Voreinstellung und Bildschirm des Geräts.
+
+- Im Simple-Modus öffnet ein Klick auf eine Kachel eine kurze Auswahl: Voreinstellung, Bildschirm (der Monitor des Computers oder ein virtueller), Name, **Revoke access**.
+- Im Manual-Modus öffnet sich das ganze Geräteprofil. Siehe [Geräte und Profile](/de/panel/devices/).
+
+Die Kachel **+** startet die Kopplung eines neuen Geräts.

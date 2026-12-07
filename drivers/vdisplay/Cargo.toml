@@ -1,0 +1,30 @@
+[package]
+name = "rustyshine-vdisplay"
+# The single source of the driver version: DriverVer, VERSIONINFO and QUERY.
+version = "0.6.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-only"
+
+[workspace]
+
+[lib]
+name = "rustyshine_vdisplay"
+crate-type = ["cdylib"]
+
+[features]
+driver = ["dep:cc", "dep:windows"]
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", optional = true, features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Security",
+    "Win32_System_Threading",
+] }
+
+[build-dependencies]
+cc = { version = "1", optional = true }

@@ -1,0 +1,70 @@
+[Version]
+Signature="$Windows NT$"
+Class=System
+ClassGuid={4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider=%Provider%
+CatalogFile=RustyshineGamepad.cat
+; Build.ps1 stamps the date and the crate version with stampinf.
+DriverVer=12/02/2026,0.1.0.0
+PnpLockdown=1
+
+[Manufacturer]
+%Provider%=Models,NTamd64.10.0...22000
+
+[Models.NTamd64.10.0...22000]
+%DeviceName%=RustyshineGP,Root\RustyshineGamepad
+
+; Windows' VHF is the function driver (VhfMode 2 from hidvhf.inf). The UMDF
+; reflector sits above it and hosts rustyshine_vgamepad.dll, which creates one
+; HID device per plugged pad.
+[RustyshineGP.NT]
+Include=WUDFRD.inf,hidvhf.inf
+Needs=WUDFRD_UpperFilter.NT,vhfservice.NT
+CopyFiles=DriverCopy
+
+[RustyshineGP.NT.HW]
+Include=WUDFRD.inf,hidvhf.inf
+Needs=WUDFRD_UpperFilter.NT.HW,vhfservice.NT.HW
+AddReg=DeviceSettings
+
+[RustyshineGP.NT.Services]
+Include=WUDFRD.inf,hidvhf.inf
+Needs=WUDFRD_UpperFilter.NT.Services,vhfservice.NT.Services
+
+[RustyshineGP.NT.Filters]
+Include=WUDFRD.inf
+Needs=WUDFRD_UpperFilter.NT.Filters
+
+[RustyshineGP.NT.Wdf]
+UmdfService=RustyshineGamepad,DriverService
+UmdfServiceOrder=RustyshineGamepad
+UmdfKernelModeClientPolicy=AllowKernelModeClients
+UmdfFileObjectPolicy=AllowNullAndUnknownFileObjects
+UmdfFsContextUsePolicy=CannotUseFsContexts
+
+[DeviceSettings]
+; Any signed-in user may plug pads, as with ViGEmBus; SYSTEM and administrators
+; own the device. UD is the UMDF host, which opens VHF below the driver.
+HKR,,Security,,"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;GRGW;;;IU)(A;;GA;;;UD)"
+HKR,WUDF,DeviceGroupId,0x00000000,RustyshineGamepad
+
+[DriverService]
+UmdfLibraryVersion=2.31.0
+ServiceBinary=%13%\rustyshine_vgamepad.dll
+
+[DestinationDirs]
+DriverCopy=13
+
+[DriverCopy]
+rustyshine_vgamepad.dll
+
+[SourceDisksFiles]
+rustyshine_vgamepad.dll=1
+
+[SourceDisksNames]
+1=%DiskName%
+
+[Strings]
+Provider="Rustyshine"
+DeviceName="Rustyshine Virtual Gamepads"
+DiskName="Rustyshine Virtual Gamepad Driver"

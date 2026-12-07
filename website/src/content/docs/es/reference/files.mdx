@@ -1,0 +1,68 @@
+---
+title: Archivos y carpetas
+description: Dónde guarda Rustyshine los ajustes, los emparejamientos, los certificados y los registros en cada sistema.
+sidebar:
+  order: 7
+---
+
+import { Aside, FileTree } from '@astrojs/starlight/components';
+
+## Carpeta del perfil
+
+El perfil es la carpeta con los ajustes, los emparejamientos y las claves del host.
+
+| Inicio | Ruta |
+|---|---|
+| Windows, inicio normal | `%LOCALAPPDATA%\Rustyshine` |
+| Windows, servicio | `%ProgramFiles%\Rustyshine\profile` |
+| macOS | `~/Library/Application Support/Rustyshine` |
+| Linux | `$XDG_DATA_HOME/Rustyshine` o `~/.local/share/Rustyshine` |
+| Cualquier sistema con `--data-dir` | La carpeta indicada |
+
+El perfil está protegido: en Linux y macOS la carpeta debe tener permisos `0700`; en Windows solo pueden acceder el propietario, SYSTEM y los administradores. El host lo comprueba al iniciarse.
+
+## Qué hay en el perfil
+
+<FileTree>
+- settings.json ajustes del host y catálogo de juegos
+- devices.json perfiles de los dispositivos emparejados
+- network.json dirección, puertos, VPN, transmisión directa
+- panel-access.json panel remoto: dirección, hash de la contraseña, certificado
+- trust.toml identificador del host y certificados de los clientes emparejados
+- host.pem certificado de GameStream
+- host-key.pem clave privada de GameStream
+- host.lock impide que dos hosts abran un mismo perfil
+- hardware-test.json resultado de la prueba del codificador
+- panel-url enlace al panel local, renovado en cada inicio
+- game-consents.json inicios de juegos aprobados
+- covers/
+  - 1.png portada del juego con ID 1
+</FileTree>
+
+En modo servicio, las aprobaciones de juegos se guardan en `service-game-consents.json`. Los formatos de los tres archivos de ajustes están en [Archivos de ajustes](/es/reference/config-files/).
+
+<Aside type="caution" title="Qué no compartir">
+`host-key.pem`, `panel-access.json`, `trust.toml` y `panel-url` dan acceso al host. No los adjuntes a los informes de errores ni los publiques.
+</Aside>
+
+## Windows: fuera del perfil
+
+| Dónde | Qué |
+|---|---|
+| `%LOCALAPPDATA%\Rustyshine\display-state\` | El registro de la disposición de pantallas para restaurarla tras una transmisión |
+| `%LOCALAPPDATA%\Rustyshine\audio-state\` | El estado anterior de las salidas de audio, para recuperarlo tras una sesión |
+| `%ProgramFiles%\Rustyshine\` | El programa instalado, los comprobantes de actualización `release-*.json`, las copias `rollback-*` para revertir, `owner.sid`, `virtual-display.json` |
+| `HKLM\SOFTWARE\Rustyshine\Console\ApprovedInputOwner` | El [modo de entrada remota](/es/guides/admin-windows/) en modo servicio |
+
+## Registros
+
+Cada proceso escribe su registro en la salida de error estándar. En Windows, los roles del servicio también escriben archivos: de 1 MiB cada uno, con rotación (el archivo antiguo pasa a ser `.log.1`), conservados durante 14 días.
+
+| Dónde | Qué |
+|---|---|
+| `%ProgramData%\Rustyshine\service-logs\system\` | El intermediario y la captura de la pantalla de inicio de sesión: `console-*`, `worker-*` |
+| `%ProgramData%\Rustyshine\service-logs\network\` | El servicio de red: `network-<pid>.log` |
+| `%LOCALAPPDATA%\Rustyshine\logs\` | Los procesos del propietario: panel, entrada, permisos de la sesión, captura del escritorio |
+| `%ProgramData%\Rustyshine\logs\` | Registros de versiones anteriores |
+
+Los registros de `%ProgramData%` se abren como administrador. En macOS y Linux el registro solo va a la consola desde la que se inició el host. Qué buscar en los registros está en [Registros](/es/troubleshooting/logs/).

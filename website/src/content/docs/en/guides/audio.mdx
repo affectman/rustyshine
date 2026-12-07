@@ -1,0 +1,52 @@
+---
+title: Sound
+description: Audio source, sound only on the client, 5.1 and 7.1, the client microphone, and what to do when sound drops out.
+sidebar:
+  order: 5
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+Rustyshine captures the host's system sound and sends it to the client as Opus. On Windows you can choose the device, have sound only on the client, and use multichannel sound. On macOS and Linux the host sends stereo.
+
+## Audio source
+
+<Setting id="audio_output">
+Choose the output the application actually plays to. **System default** follows the Windows default output. On Windows the choice applies immediately, even in the middle of a session.
+</Setting>
+
+A device can have its own source in its [profile](/en/reference/device-profile/#audio-source).
+
+## Sound only on the client
+
+In Moonlight, turn on **Mute host PC speakers while streaming**. The host mutes the captured Windows output but keeps sending sound to the client. When the client disconnects or the device changes, it restores the previous state of the output, including a muted one. Applications that Windows routes to their own output keep their route.
+
+## 5.1 and 7.1
+
+<Steps>
+
+1. In Windows, choose an output with a 5.1 or 7.1 speaker layout configured.
+2. In service mode, name that output explicitly in Rustyshine's settings or in the device profile — "System default" will not do here.
+3. Ask for 5.1 or 7.1 in the client.
+
+</Steps>
+
+The host checks the layout of the chosen output before agreeing to a multichannel stream.
+
+## Client microphone
+
+Rustylight on a Windows host only. The client's voice plays on the output device you choose in **Settings → Rustylight features → Client microphone**. For programs on the host to hear the voice as a microphone, a virtual cable is needed. The **Install the virtual microphone** button in the same section installs one. Then choose **Rustyshine Microphone** as the microphone in Discord and other programs. The microphone does not open on the lock screen. See [Rustylight features](/en/guides/rustylight/#client-microphone).
+
+## If the sound drops out
+
+During continuous sound, open Home in Manual mode and compare two counters:
+
+- **Discarded audio** grows when the queue overflows — sound arrives faster than it leaves;
+- **Inserted silence** grows when the sender runs short of data — the source delivers sound unevenly.
+
+Silence instead of sound almost always means the wrong **Audio source** is chosen.
+
+<Aside type="tip">
+If the game plays to a separate device, a headset for example, choose that device rather than "System default".
+</Aside>

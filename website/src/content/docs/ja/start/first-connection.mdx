@@ -1,0 +1,57 @@
+---
+title: 初めての接続
+description: パネルを開き、PIN でデバイスをペアリングし、Moonlight で Desktop を起動します。
+sidebar:
+  order: 4
+---
+
+import { Tabs, TabItem, Steps, Aside } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+<Steps>
+
+1. **ホストでパネルを開きます。**
+
+	<Tabs syncKey="os">
+	<TabItem label="Windows" icon="seti:windows">
+	タスクトレイの Rustyshine アイコンをクリックし、**Open panel** を選びます。
+	</TabItem>
+	<TabItem label="macOS" icon="apple">
+	メニューバーの Rustyshine アイコンをクリックし、**Open Rustyshine Panel** を選びます。
+	</TabItem>
+	<TabItem label="Linux" icon="linux">
+	プロファイルフォルダーの `panel-url` ファイルを開き、リンクをブラウザーのアドレスバーにコピーします。標準的な構成ではファイルは `$XDG_DATA_HOME/Rustyshine/panel-url` または `~/.local/share/Rustyshine/panel-url` です。ホストは起動のたびにリンクを更新します。
+	</TabItem>
+	</Tabs>
+
+2. **デバイスを同じネットワークに置きます。** Moonlight のコンピューター一覧で **Rustyshine** を選びます。一覧にない場合は IP アドレスでコンピューターを追加します。アドレスはパネルのホームページに大きな文字で表示されています。
+
+3. **PIN を確認します。** Moonlight に 4 桁の数字が表示され、パネルは **Home** で自動的にリクエストを開きます。数字を入力して **Confirm PIN** をクリックします。リクエストが自分のデバイスからでなければ **Decline** をクリックします。
+
+	<Screenshot name="pairing" alt="ペアリングのリクエスト：4 つの PIN 入力欄と Confirm PIN ボタン" example />
+
+4. **Desktop を開きます。** 最初の確認では、Moonlight で H.264、SDR、ステレオ、1080p 60 フレーム/秒を選びます。マウスを動かし、ウィンドウを開き、音を鳴らしてみてください。Windows では[カタログ](/ja/panel/games/)のゲームも Moonlight に表示されます。
+
+</Steps>
+
+次回以降の接続では保存されたペアリングを使うので、PIN は要りません。デバイスは Home の **Devices** の列に表示されます。そこでわかりやすい名前を付けたり、プリセットや画面を選んだり、アクセスを取り消したりできます。
+
+<Aside type="tip" title="うまく動いたら">
+解像度、フレームレート、コーデックは一段階ずつ上げていきましょう。問題が起きたら、まず[症状別のトラブルシューティング](/ja/troubleshooting/)を確認してください。
+</Aside>
+
+## 初回起動ウィザード
+
+新しくインストールすると、パネルは最初に 3 ステップの短いウィザードを表示します：
+
+1. **Meet your computer**：GPU とドライバー、ディスプレイ、ネットワーク、CPU、仮想ディスプレイ。ここで[エンコーダーテスト](/ja/panel/quality/#エンコーダーテスト)を始められます。
+2. **How to stream**：おすすめのプリセットがすでに選ばれていて、その理由が横に書かれています。
+3. **Connect a device**：コンピューターのアドレスと、Rustylight と Moonlight の手順。デバイスが PIN を求めると、このステップは 4 桁の入力画面に変わります。
+
+<Screenshot name="welcome" alt="初回起動ウィザード：GPU、ディスプレイ、ネットワークを表示する Meet your computer ステップ" example />
+
+ウィザードはどのステップでも **Skip setup** で抜けられます。すでに設定やペアリング済みのデバイスがあるインストールでは表示されません。もう一度ウィザードを開くには、パネルのアドレスの末尾に `#welcome` を付けます。
+
+## Rustylight で接続する
+
+[Rustylight](https://github.com/affectman/rustylight) も同じ方法でペアリングします。[リモートパネル](/ja/panel/remote-panel/)がオンなら、PIN の横に QR コードが表示されます。このコードからスマートフォンで PIN 入力済みのパネルを開けます。サインインして **Confirm PIN** をクリックしてください。

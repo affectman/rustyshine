@@ -1,0 +1,46 @@
+---
+title: Home
+description: "Qué muestra la página de inicio del panel —espera, emparejamiento, una transmisión en curso— y cómo trabajar con los dispositivos."
+sidebar:
+  order: 2
+---
+
+import Screenshot from '~/components/Screenshot.astro';
+
+Home responde a «qué está haciendo el host ahora mismo». La parte de arriba cambia según el estado; los dispositivos emparejados siempre están debajo.
+
+<Screenshot name="home" alt="Home sin transmisión: Ready to connect, la dirección del equipo y la GPU" example />
+
+## Tres estados
+
+**Sin transmisión.** La dirección que hay que introducir en Moonlight o Rustylight, la GPU con sus códecs y el botón **Connect a device…**, que abre los pasos del emparejamiento.
+
+**Solicitud de emparejamiento.** Cuatro campos para el PIN de la pantalla del cliente y los botones **Confirm PIN** y **Decline**. Un PIN del código QR de Rustylight (`#/pair?pin=1234`) se rellena solo. Tras rechazar una solicitud, el host espera un momento antes de aceptar la siguiente.
+
+**Durante una transmisión.** Qué dispositivo está conectado y qué está abierto, el modo (resolución, frecuencia de fotogramas, códec, tasa de bits) y qué usa el codificador en este momento: NVENC, preajuste, preparación de fotogramas, FEC. A la derecha, tres indicadores:
+
+- **Sending**: cuántos fotogramas por segundo envía de verdad el host, de los que pidió el cliente;
+- **Capture to network, p95**: cuántos milisegundos tarda un fotograma desde la captura hasta el envío UDP en el 95 % de los casos;
+- **Video with FEC**: la tasa de bits de vídeo medida, incluidos los paquetes FEC, a partir de la carga UDP en una ventana de alrededor de un segundo.
+
+En un escritorio quieto la imagen cambia poco, así que una tasa de actualización baja es normal.
+
+## Detalles de la sesión
+
+En modo Manual, los detalles se agrupan debajo de los dispositivos:
+
+- **vídeo y codificador**: la tasa de bits negociada, la entrada real de NVENC (`NV12`, `NV12-shader` o `BGRA`), el ajuste de FEC;
+- **latencias del host**: preparación y espera del fotograma, la cola, el envío del primer y el último paquete;
+- **red y FEC**: el número de paquetes de datos y de corrección enviados, omisiones y errores de envío;
+- **audio**: los contadores **Discarded audio** e **Inserted silence** en milisegundos. El primero crece cuando la cola se desborda; el segundo, cuando faltan datos.
+
+Cómo leer estas cifras cuando la imagen da tirones está en la [solución de problemas](/es/troubleshooting/#la-imagen-da-tirones).
+
+## Dispositivos
+
+Cada dispositivo emparejado es una tarjeta en la fila **Devices**. La tarjeta muestra el preajuste y la pantalla del dispositivo.
+
+- En modo Simple, al hacer clic en una tarjeta se abre una elección breve: preajuste, pantalla (la del equipo o una virtual), nombre, **Revoke access**.
+- En modo Manual se abre el perfil completo del dispositivo. Consulta [Dispositivos y perfiles](/es/panel/devices/).
+
+La tarjeta **+** inicia el emparejamiento de un dispositivo nuevo.

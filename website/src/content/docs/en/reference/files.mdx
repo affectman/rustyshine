@@ -1,0 +1,68 @@
+---
+title: Files and folders
+description: Where Rustyshine keeps settings, pairings, certificates and logs on each system.
+sidebar:
+  order: 7
+---
+
+import { Aside, FileTree } from '@astrojs/starlight/components';
+
+## Profile folder
+
+The profile is the folder with the host's settings, pairings and keys.
+
+| Start | Path |
+|---|---|
+| Windows, normal start | `%LOCALAPPDATA%\Rustyshine` |
+| Windows, service | `%ProgramFiles%\Rustyshine\profile` |
+| macOS | `~/Library/Application Support/Rustyshine` |
+| Linux | `$XDG_DATA_HOME/Rustyshine` or `~/.local/share/Rustyshine` |
+| Any system with `--data-dir` | The given folder |
+
+The profile is protected: on Linux and macOS the folder must have `0700` permissions, on Windows only the owner, SYSTEM and administrators may access it. The host checks this at start.
+
+## What is in the profile
+
+<FileTree>
+- settings.json host settings and the game catalog
+- devices.json profiles of paired devices
+- network.json address, ports, VPN, direct streaming
+- panel-access.json remote panel: address, password hash, certificate
+- trust.toml host id and certificates of paired clients
+- host.pem GameStream certificate
+- host-key.pem GameStream private key
+- host.lock stops two hosts opening one profile
+- hardware-test.json encoder test result
+- panel-url link to the local panel, renewed at start
+- game-consents.json approved game launches
+- covers/
+  - 1.png cover of the game with ID 1
+</FileTree>
+
+In service mode game approvals are kept in `service-game-consents.json`. The formats of the three settings files are on [Settings files](/en/reference/config-files/).
+
+<Aside type="caution" title="What not to share">
+`host-key.pem`, `panel-access.json`, `trust.toml` and `panel-url` give access to the host. Do not attach them to bug reports or publish them.
+</Aside>
+
+## Windows: outside the profile
+
+| Where | What |
+|---|---|
+| `%LOCALAPPDATA%\Rustyshine\display-state\` | The display layout journal for restoring after a stream |
+| `%LOCALAPPDATA%\Rustyshine\audio-state\` | The previous state of audio outputs, to bring back after a session |
+| `%ProgramFiles%\Rustyshine\` | The installed program, `release-*.json` update receipts, `rollback-*` copies for rollback, `owner.sid`, `virtual-display.json` |
+| `HKLM\SOFTWARE\Rustyshine\Console\ApprovedInputOwner` | The [remote input mode](/en/guides/admin-windows/) in service mode |
+
+## Logs
+
+Every process writes its log to standard error. On Windows the service roles also write files: 1 MiB each with rotation (the old file becomes `.log.1`), kept for 14 days.
+
+| Where | What |
+|---|---|
+| `%ProgramData%\Rustyshine\service-logs\system\` | The broker and sign-in screen capture: `console-*`, `worker-*` |
+| `%ProgramData%\Rustyshine\service-logs\network\` | The network service: `network-<pid>.log` |
+| `%LOCALAPPDATA%\Rustyshine\logs\` | The owner's processes: panel, input, session rights, desktop capture |
+| `%ProgramData%\Rustyshine\logs\` | Logs of earlier versions |
+
+Logs in `%ProgramData%` open as administrator. On macOS and Linux the log goes only to the console the host was started from. What to look for in logs is on [Logs](/en/troubleshooting/logs/).

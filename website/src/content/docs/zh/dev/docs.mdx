@@ -1,0 +1,117 @@
+---
+title: 文档与翻译
+description: 本网站是如何构建的、如何运行它，以及如何添加页面、设置或新语言。
+sidebar:
+  order: 7
+---
+
+import { Steps, Aside, FileTree } from '@astrojs/starlight/components';
+
+本网站使用 [Astro Starlight](https://starlight.astro.build/) 构建，位于 `website/` 文件夹中。英语是源语言。俄语、简体中文、日语、西班牙语和德语都是它的翻译。
+
+## 运行
+
+```bash
+cd website
+npm ci
+npm run dev       # http://localhost:4321，编辑后自动刷新
+npm run check     # 与代码比对、检查翻译并完整构建
+npm run preview   # 查看构建好的网站
+```
+
+出现以下情况时 `npm run check` 会失败：
+
+- 代码中新增了参考中没有的设置，或者面板的标签变了（`scripts/check-reference.mjs`）；
+- 某种语言缺少界面字符串（`scripts/i18n-status.mjs --strict`）；
+- 网站中有失效的链接或锚点——`starlight-links-validator` 在构建时检查这一点。
+
+## 文件在哪里
+
+<FileTree>
+- website/
+  - astro.config.mjs
+  - src/
+    - locales.mjs 语言列表
+    - sidebar.mjs 侧边栏分组
+    - i18n-strings.mjs rs.* 界面字符串的名称
+    - content/
+      - docs/
+        - en/ 源页面
+        - ru/ zh/ ja/ es/ de/ 翻译
+      - i18n/
+        - en.json 界面字符串和侧边栏分组名称
+        - ru.json zh.json ja.json es.json de.json
+    - data/
+      - settings.mjs 关于每项设置的事实
+    - components/ Setting、Screenshot、Platforms、Hero、HowItWorks
+    - lib/base-links.mjs 页面链接前的网站根文件夹
+    - assets/screenshots/ 按语言划分的面板截图
+  - scripts/
+    - check-reference.mjs
+    - i18n-status.mjs
+    - screenshots.py
+</FileTree>
+
+## 添加页面
+
+在 `src/content/docs/en/<分组>/` 中合适的分组里创建一个 `.mdx` 文件。frontmatter 中的 `sidebar.order` 决定它在菜单中的位置。链接从语言根目录写起：`/en/guides/hdr/`。然后在 `src/content/docs/<语言>/…` 下添加同名文件的翻译，链接从各自语言的根目录写起（`/zh/guides/hdr/`）。
+
+## 描述一项设置
+
+<Steps>
+
+1. 在 `src/data/settings.mjs` 中添加一条记录：文件和 JSON 路径、默认值、可选值、操作系统、面板模式、生效时间、分区，以及**与面板源字符串完全一致**的标签（面板的字符串在代码中用俄语编写）。
+2. 在参考页面上添加一个标题和一张卡片：
+
+	```mdx
+	### Video redundancy (FEC), %
+
+	<Setting id="stream.fec_percent">
+	What the setting does and when to change it.
+	</Setting>
+	```
+
+3. 在每种语言中重复这一步：卡片会从数据中获取事实，只需翻译描述。
+
+</Steps>
+
+卡片从 `ui/src/shared/i18n/en.json` 中取英文标签——也就是面板使用的同一个词典。因此网站上的标签总是与用户看到的一致。
+
+## 添加语言
+
+<Steps>
+
+1. 在 `src/locales.mjs` 中添加一行，例如 `fr: { label: 'Français', lang: 'fr' }`。键会与浏览器语言标签的第一部分进行匹配，所以中文是 `zh`，并设置 `lang: 'zh-CN'`。
+2. 把 `src/content/i18n/en.json` 复制为 `fr.json` 并翻译其中的字符串。
+3. 把 `src/content/docs/en/` 中的页面翻译到 `src/content/docs/fr/`，文件名保持不变——顺序和数量不限。
+
+</Steps>
+
+在页面被翻译之前，网站会显示英文文本，并注明尚无翻译。Starlight 的内置界面——搜索、菜单、按钮——已经翻译成大约三十种语言。如果没有自己的 `src/assets/screenshots/fr/` 文件夹，该语言会使用英文截图。
+
+面板本身目前只有俄语和英语。因此在所有其他语言的页面上，面板标签都以英语显示——就像使用该语言浏览器的用户所看到的那样。
+
+中文、日语、西班牙语和德语的翻译是借助 AI 完成的，每个页面顶部都会说明这一点。欢迎通过 pull request 提交更正。
+
+## 保持翻译最新
+
+```bash
+node scripts/i18n-status.mjs
+```
+
+该脚本会按语言列出尚未翻译的页面和**过时**的翻译——即英文页面在 git 中晚于翻译发生了变化的那些。请在发布前补上过时的翻译。
+
+## 截图
+
+面板截图来自测试夹具 `ui/tests/panel_fixture.py`，不需要真实的主机：
+
+```bash
+npm --prefix ui run build
+python website/scripts/screenshots.py
+```
+
+该脚本会以面板的每种语言拍摄每个场景，并把 PNG 放到 `src/assets/screenshots/<语言>/` 中。带测量数据的场景（正在进行的串流）不会拍摄：它们会显示编造的数字。
+
+<Aside type="note" title="发布">
+网站是静态的：`npm run build` 生成 `dist/` 文件夹，任何静态托管都可以提供它。`.github/workflows/pages.yml` 会把它发布到 GitHub Pages：https://affectman.github.io/rustyshine/。`DOCS_SITE` 设置源地址，`DOCS_BASE` 设置文件夹，例如 `DOCS_SITE=https://affectman.github.io DOCS_BASE=/rustyshine/ npm run build`；不设置它们时，网站按域名根目录构建。
+</Aside>

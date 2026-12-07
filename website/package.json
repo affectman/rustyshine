@@ -1,0 +1,22 @@
+{
+  "name": "rustyshine-docs",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check:reference": "node scripts/check-reference.mjs",
+    "check:i18n": "node scripts/i18n-status.mjs --strict",
+    "check": "npm run check:reference && npm run check:i18n && astro build"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.2",
+    "astro": "7.3.8",
+    "starlight-links-validator": "0.27.1"
+  }
+}

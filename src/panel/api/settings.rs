@@ -1,0 +1,482 @@
+//! Changes to the host settings and to the game catalog, which lives in them.
+use super::{
+    Panel,
+    validation::{EncoderSupport, check_previous, update_stream_settings, validate_selection},
+};
+use crate::{
+    host::tuning::{self, Scope, TuningFields},
+    platform::Capabilities,
+    settings::{Game, Settings, save_json},
+};
+use anyhow::{Context, Result, ensure};
+use serde::Deserialize;
+use serde_json::Value;
+
+/// One way to change the host settings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SettingsEdit {
+    /// Apply a preset of the catalog.
+    Preset,
+    /// The screen, the audio source and the whole game catalog at once.
+    Catalog,
+    Stream,
+    Extensions,
+    Experiments,
+    Display,
+    Audio,
+    /// Back to the default screen and audio source.
+    ResetOutputs,
+    SaveGame,
+    RemoveGame,
+}
+
+const DESKTOP_ONLY: &str = "На этом хосте доступен рабочий стол";
+
+impl Panel {
+    /// Change the host settings. The edit works on a copy, which is validated and
+    /// saved before it replaces the current settings: a refused or unsaved change
+    /// leaves no trace.
+    pub(super) fn change_settings(
+        &self,
+        edit: SettingsEdit,
+        body: Value,
+        capabilities: &Capabilities,
+    ) -> Result<()> {
+        let mut settings = self.settings.lock().unwrap();
+        let mut next = settings.clone();
+        match edit {
+            SettingsEdit::Preset => {
+                self.apply_host_preset(&mut next, &settings, capabilities, &body)?
+            }
+            SettingsEdit::Catalog => replace_catalog(&mut next, capabilities, body)?,
+            SettingsEdit::Stream => edit_stream(&mut next, &settings, capabilities, body)?,
+            SettingsEdit::Extensions => edit_extensions(&mut next, &settings, capabilities, &body)?,
+            SettingsEdit::Experiments => {
+                edit_experiments(&mut next, &settings, capabilities, &body)?
+            }
+            SettingsEdit::Display => {
+                next.display = body["display"]
+                    .as_str()
+                    .context("Укажите экран")?
+                    .to_owned();
+            }
+            SettingsEdit::Audio => {
+                next.audio_output = body["audio_output"]
+                    .as_str()
+                    .context("Укажите источник звука")?
+                    .to_owned();
+            }
+            SettingsEdit::ResetOutputs => {
+                next.display.clear();
+                next.audio_output.clear();
+            }
+            SettingsEdit::SaveGame => save_game(&mut next, capabilities, body)?,
+            SettingsEdit::RemoveGame => remove_game(&mut next, capabilities, &body)?,
+        }
+        validate_selection(
+            &next.display,
+            &settings.display,
+            &capabilities.displays,
+            "Экран недоступен",
+        )?;
+        validate_selection(
+            &next.audio_output,
+            &settings.audio_output,
+            &capabilities.audio_outputs,
+            "Источник звука недоступен",
+        )?;
+        save_json(&self.path, &next)?;
+        if settings.games != next.games {
+            self.engine.set_applications(next.apps());
+        }
+        let restrict_clipboard = settings.extensions.clipboard && !next.extensions.clipboard;
+        let mask = next.extensions.mask();
+        self.engine
+            .set_session_takeover(next.extensions.session_takeover);
+        self.engine
+            .set_stream_experiments(next.experiments.stream());
+        *settings = next;
+        drop(settings);
+        if restrict_clipboard {
+            // Profile changes apply at the next negotiation. Keep the old global
+            // PNG restriction for the running generation if it inherited clipboard.
+            let generation = self.session.lock().unwrap().inherited_clipboard_generation;
+            if let Some(generation) = generation {
+                self.engine.refresh_clipboard_policy(generation, mask);
+            }
+        }
+        Ok(())
+    }
+
+    fn apply_host_preset(
+        &self,
+        next: &mut Settings,
+        current: &Settings,
+        capabilities: &Capabilities,
+        body: &Value,
+    ) -> Result<()> {
+        let inputs = self.tuning_inputs(capabilities, next);
+        let catalog = tuning::catalog(&inputs, Scope::Host);
+        let id = serde_json::from_value(body["id"].clone()).context("Неизвестный пресет")?;
+        check_previous(body.get("previous").cloned(), TuningFields::of(next))?;
+        tuning::apply_host(next, tuning::find(&catalog, id)?);
+        next.stream.validate()?;
+        ensure!(
+            EncoderSupport::of(capabilities).input(&next.nvenc_input, &current.nvenc_input),
+            "BGRA для NVENC недоступен"
+        );
+        Ok(())
+    }
+}
+
+fn replace_catalog(next: &mut Settings, capabilities: &Capabilities, body: Value) -> Result<()> {
+    let has_audio = body.get("audio_output").is_some();
+    let requested: Settings = serde_json::from_value(body)?;
+    if requested.games != next.games {
+        ensure!(capabilities.games, DESKTOP_ONLY);
+        next.replace_games(requested.games)?;
+    }
+    next.display = requested.display;
+    if has_audio {
+        next.audio_output = requested.audio_output;
+    }
+    Ok(())
+}
+
+fn edit_stream(
+    next: &mut Settings,
+    current: &Settings,
+    capabilities: &Capabilities,
+    body: Value,
+) -> Result<()> {
+    update_stream_settings(next, body)?;
+    let encoders = EncoderSupport::of(capabilities);
+    let stream = &next.stream;
+    ensure!(
+        encoders.input(&next.nvenc_input, &current.nvenc_input),
+        "BGRA для NVENC недоступен"
+    );
+    ensure!(
+        next.nvenc_nv12 == current.nvenc_nv12 || next.nvenc_nv12.is_default() || encoders.nvenc(),
+        crate::settings::SettingFieldError::new("nvenc_nv12", "NVENC недоступен")
+    );
+    ensure!(
+        stream.nvenc == current.stream.nvenc
+            || stream.nvenc == Default::default()
+            || encoders.nvenc(),
+        crate::settings::SettingFieldError::new("nvenc", "NVENC недоступен")
+    );
+    ensure!(
+        next.amf == current.amf || next.amf.is_default() || encoders.amf(),
+        crate::settings::SettingFieldError::new("amf", "AMD AMF недоступен")
+    );
+    ensure!(
+        next.amf_av1 == current.amf_av1 || !next.amf_av1 || encoders.amf(),
+        crate::settings::SettingFieldError::new("amf_av1", "AMD AMF недоступен")
+    );
+    ensure!(
+        stream.linux_encoder == current.stream.linux_encoder
+            || encoders.named(&stream.linux_encoder),
+        crate::settings::SettingFieldError::new("linux_encoder", "Кодировщик Linux недоступен")
+    );
+    ensure!(
+        stream.windows_encoder == current.stream.windows_encoder
+            || encoders.named(&stream.windows_encoder),
+        crate::settings::SettingFieldError::new("windows_encoder", "Кодировщик Windows недоступен")
+    );
+    Ok(())
+}
+
+fn edit_extensions(
+    next: &mut Settings,
+    current: &Settings,
+    capabilities: &Capabilities,
+    body: &Value,
+) -> Result<()> {
+    let mut merged = serde_json::to_value(&next.extensions)?;
+    merged
+        .as_object_mut()
+        .unwrap()
+        .extend(body.as_object().context("Ожидались настройки")?.clone());
+    next.extensions = serde_json::from_value(merged)?;
+    let output = &next.extensions.microphone_output;
+    ensure!(
+        output.is_empty()
+            || *output == current.extensions.microphone_output
+            || capabilities.audio_outputs.iter().any(|o| o.id == *output),
+        "Устройство для микрофона недоступно"
+    );
+    Ok(())
+}
+
+fn edit_experiments(
+    next: &mut Settings,
+    current: &Settings,
+    capabilities: &Capabilities,
+    body: &Value,
+) -> Result<()> {
+    let mut merged = serde_json::to_value(&next.experiments)?;
+    merged
+        .as_object_mut()
+        .unwrap()
+        .extend(body.as_object().context("Ожидались настройки")?.clone());
+    next.experiments = serde_json::from_value(merged)?;
+    next.experiments.validate()?;
+    // Pacing is part of the protocol on every OS; the rest belongs to NVENC.
+    let nvenc_only = |e: &crate::settings::ExperimentSettings| {
+        (e.reference_invalidation, e.fused_cursor, e.gpu_priority)
+    };
+    ensure!(
+        nvenc_only(&next.experiments) == nvenc_only(&current.experiments)
+            || nvenc_only(&next.experiments) == (false, false, None)
+            || EncoderSupport::of(capabilities).nvenc(),
+        "NVENC недоступен"
+    );
+    Ok(())
+}
+
+fn save_game(next: &mut Settings, capabilities: &Capabilities, body: Value) -> Result<()> {
+    #[derive(Deserialize)]
+    struct Edit {
+        original: Option<Game>,
+        game: Game,
+    }
+    ensure!(capabilities.games, DESKTOP_ONLY);
+    let edit: Edit = serde_json::from_value(body)?;
+    next.edit_game(edit.original.as_ref(), edit.game)
+}
+
+fn remove_game(next: &mut Settings, capabilities: &Capabilities, body: &Value) -> Result<()> {
+    ensure!(capabilities.games, DESKTOP_ONLY);
+    next.remove_game(&serde_json::from_value(body["game"].clone())?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::loopback_panel;
+    use super::*;
+    use crate::platform::DeviceOption;
+    use serde_json::json;
+
+    #[test]
+    fn experiments_are_validated_and_reach_the_saved_settings() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let panel = loopback_panel(dir.path())?;
+        let none = Capabilities::default();
+        let nvenc = Capabilities {
+            encoders: vec!["NVENC".into()],
+            ..Capabilities::default()
+        };
+        let change = |body, capabilities: &Capabilities| {
+            panel.change_settings(SettingsEdit::Experiments, body, capabilities)
+        };
+        // Pacing belongs to the protocol and works with any encoder.
+        change(json!({"video_pacing": true}), &none)?;
+        // The NVENC experiments need NVENC, and the priority stays in range.
+        assert!(change(json!({"reference_invalidation": true}), &none).is_err());
+        assert!(change(json!({"gpu_priority": 8}), &nvenc).is_err());
+        assert!(change(json!({"unknown": true}), &nvenc).is_err());
+        change(
+            json!({"reference_invalidation": true, "gpu_priority": 7}),
+            &nvenc,
+        )?;
+        let saved = Settings::load(&panel.path)?.experiments;
+        assert!(saved.video_pacing && saved.reference_invalidation);
+        assert_eq!(saved.gpu_priority, Some(7));
+        assert!(saved.encoder().reference_invalidation && saved.stream().video_pacing);
+        // Defaults stay out of the file, so older hosts can read it.
+        change(
+            json!({"video_pacing": false, "reference_invalidation": false, "gpu_priority": null}),
+            &nvenc,
+        )?;
+        let file: Value = serde_json::from_slice(&std::fs::read(&panel.path)?)?;
+        assert!(file.get("experiments").is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn a_refused_change_leaves_the_settings_and_the_file_alone() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let panel = loopback_panel(dir.path())?;
+        let mut capabilities = Capabilities::default();
+        let change = |edit, body, capabilities: &Capabilities| {
+            panel.change_settings(edit, body, capabilities)
+        };
+
+        // A screen the host does not have is refused before anything is written.
+        assert!(
+            change(
+                SettingsEdit::Display,
+                json!({"display": "missing"}),
+                &capabilities
+            )
+            .is_err()
+        );
+        assert!(panel.settings.lock().unwrap().display.is_empty());
+        assert!(!panel.path.exists());
+
+        capabilities.displays.push(DeviceOption {
+            id: "screen".into(),
+            name: "Screen".into(),
+        });
+        change(
+            SettingsEdit::Display,
+            json!({"display": "screen"}),
+            &capabilities,
+        )?;
+        assert_eq!(panel.settings.lock().unwrap().display, "screen");
+        assert_eq!(Settings::load(&panel.path)?.display, "screen");
+
+        // An unplugged screen that was saved survives an unrelated change.
+        change(
+            SettingsEdit::Extensions,
+            json!({"clipboard": true}),
+            &Capabilities::default(),
+        )?;
+        let saved = Settings::load(&panel.path)?;
+        assert_eq!(saved.display, "screen");
+        assert!(saved.extensions.clipboard);
+
+        change(
+            SettingsEdit::ResetOutputs,
+            json!({}),
+            &Capabilities::default(),
+        )?;
+        assert!(Settings::load(&panel.path)?.display.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn an_encoder_the_host_lacks_cannot_be_selected() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let panel = loopback_panel(dir.path())?;
+        let none = Capabilities::default();
+        let nvidia = Capabilities {
+            encoders: vec!["NVENC".into()],
+            nvenc_bgra: true,
+            ..Default::default()
+        };
+        let stream = |body, capabilities: &Capabilities| {
+            panel.change_settings(SettingsEdit::Stream, body, capabilities)
+        };
+        assert!(stream(json!({"windows_encoder": "NVENC"}), &none).is_err());
+        assert!(stream(json!({"nvenc_input": "bgra"}), &none).is_err());
+        assert!(stream(json!({"nvenc": {"preset": 5}}), &none).is_err());
+        assert!(stream(json!({"nvenc_nv12": "shader"}), &none).is_err());
+        assert_eq!(
+            panel.settings.lock().unwrap().stream.windows_encoder,
+            "auto"
+        );
+
+        stream(json!({"windows_encoder": "NVENC"}), &nvidia)?;
+        stream(json!({"nvenc_input": "bgra"}), &nvidia)?;
+        // What is saved stays valid after the encoder goes away; other fields still change.
+        stream(json!({"fec_percent": 30}), &none)?;
+        let saved = Settings::load(&panel.path)?;
+        assert_eq!(saved.stream.windows_encoder, "NVENC");
+        assert_eq!(saved.stream.fec_percent, 30);
+        // The default is always available.
+        stream(
+            json!({"windows_encoder": "auto", "nvenc_input": "nv12"}),
+            &none,
+        )?;
+        Ok(())
+    }
+
+    #[test]
+    fn amd_choices_are_saved_field_by_field_and_leave_the_file_when_unset() -> Result<()> {
+        use rustyshine_protocol::seam::{AmfOptions, AmfQuality};
+        let dir = tempfile::tempdir()?;
+        let panel = loopback_panel(dir.path())?;
+        let none = Capabilities::default();
+        let amd = Capabilities {
+            encoders: vec!["AMF".into()],
+            ..Default::default()
+        };
+        let stream = |body, capabilities: &Capabilities| {
+            panel.change_settings(SettingsEdit::Stream, body, capabilities)
+        };
+        // The choice needs the encoder, a field the host knows and a value it knows.
+        assert!(stream(json!({"amf": {"quality": "speed"}}), &none).is_err());
+        assert!(stream(json!({"amf": {"turbo": true}}), &amd).is_err());
+        assert!(stream(json!({"amf": {"quality": "ludicrous"}}), &amd).is_err());
+        assert!(panel.settings.lock().unwrap().amf.is_default());
+
+        stream(
+            json!({"amf": {"quality": "quality"}, "previous": {"amf": {"quality": null}}}),
+            &amd,
+        )?;
+        // Another tab changes the other field from the values it started with.
+        stream(
+            json!({"amf": {"vbaq": true}, "previous": {"amf": {"vbaq": null}}}),
+            &amd,
+        )?;
+        assert_eq!(
+            Settings::load(&panel.path)?.amf,
+            AmfOptions {
+                quality: Some(AmfQuality::Quality),
+                vbaq: Some(true),
+            }
+        );
+        // A draft older than the first change conflicts on the field it edits.
+        assert!(
+            stream(
+                json!({"amf": {"quality": "speed"}, "previous": {"amf": {"quality": null}}}),
+                &amd,
+            )
+            .is_err()
+        );
+        // What is saved stays valid after the card goes away; other fields still change.
+        stream(json!({"fec_percent": 25}), &none)?;
+        assert_eq!(
+            Settings::load(&panel.path)?.amf.quality,
+            Some(AmfQuality::Quality)
+        );
+        // Back to the driver's choice: the object leaves the file, so an older host reads it.
+        stream(json!({"amf": {"quality": null, "vbaq": null}}), &none)?;
+        let file: Value = serde_json::from_slice(&std::fs::read(&panel.path)?)?;
+        assert!(file.get("amf").is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn the_amd_av1_experiment_needs_amf_survives_presets_and_leaves_the_file_when_off() -> Result<()>
+    {
+        let dir = tempfile::tempdir()?;
+        let panel = loopback_panel(dir.path())?;
+        let none = Capabilities::default();
+        let amd = Capabilities {
+            encoders: vec!["AMF".into()],
+            ..Default::default()
+        };
+        let stream = |body, capabilities: &Capabilities| {
+            panel.change_settings(SettingsEdit::Stream, body, capabilities)
+        };
+        assert!(stream(json!({"amf_av1": true}), &none).is_err());
+        assert!(stream(json!({"amf_av1": "yes"}), &amd).is_err());
+        stream(
+            json!({"amf_av1": true, "previous": {"amf_av1": false}}),
+            &amd,
+        )?;
+        let file: Value = serde_json::from_slice(&std::fs::read(&panel.path)?)?;
+        assert_eq!(file["amf_av1"], true);
+        // A draft opened before another tab turned it on conflicts.
+        assert!(
+            stream(
+                json!({"amf_av1": false, "previous": {"amf_av1": false}}),
+                &amd
+            )
+            .is_err()
+        );
+        // A device with AMF choices of its own still gets the host's experiment.
+        let device = crate::settings::DeviceProfile {
+            amf: Some(Default::default()),
+            ..Default::default()
+        };
+        assert!(panel.settings.lock().unwrap().for_device(&device).amf_av1);
+        stream(json!({"amf_av1": false}), &amd)?;
+        let file: Value = serde_json::from_slice(&std::fs::read(&panel.path)?)?;
+        assert!(file.get("amf_av1").is_none());
+        Ok(())
+    }
+}

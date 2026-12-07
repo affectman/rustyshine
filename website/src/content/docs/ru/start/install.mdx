@@ -1,0 +1,108 @@
+---
+title: Установка
+description: Какой файл скачать для Windows, macOS или Linux, как запустить хост и включить автозапуск.
+sidebar:
+  order: 3
+---
+
+import { Tabs, TabItem, Steps, Aside } from '@astrojs/starlight/components';
+
+Выпуски лежат в [GitHub Releases](https://github.com/affectman/rustyshine/releases). Рядом с файлами есть `manifest.json` с контрольными суммами SHA-256: по нему можно проверить скачанный архив.
+
+| Где будет работать хост | Файл | Что запустить |
+|---|---|---|
+| Windows, служба (рекомендуется) | `Rustyshine-Setup.exe` | Сам установщик |
+| Windows, без установки | `Rustyshine-windows-x64.zip` | `rustyshine.exe` из архива |
+| macOS на Apple Silicon | `Rustyshine-macos-arm64.zip` | `Rustyshine.app` |
+| Linux x86-64 | `Rustyshine-linux-x64.tar.gz` | `./Rustyshine/rustyshine` |
+
+Выберите систему хоста. Вкладки на всех страницах переключаются вместе.
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+### Установка службой
+
+Этот способ нужен, чтобы подключаться к экрану входа Windows, после перезагрузки и после закрытия RDP. Ставятся оба драйвера: виртуального монитора и виртуальных геймпадов.
+
+<Steps>
+
+1. Войдите в Windows под учётной записью владельца и запустите `Rustyshine-Setup.exe`.
+2. Подтвердите запрос прав администратора.
+3. Дождитесь окончания. Значок Rustyshine появится рядом с часами, иногда в меню скрытых значков **^**.
+
+</Steps>
+
+Установщик:
+
+- регистрирует службы `RustyshineConsole` и `RustyshineNetwork`, которые запускаются вместе с Windows и после сбоя;
+- переносит профиль (настройки и сопряжения) в `%ProgramFiles%\Rustyshine\profile`;
+- ставит драйверы Rustyshine Virtual Display и Rustyshine Virtual Gamepads и сертификат их издателя `CN=Rustyshine Driver Publisher`;
+- удаляет SudoVDA, если его ставила прежняя версия Rustyshine;
+- добавляет Rustyshine в **Параметры → Приложения**.
+
+Сетевой интерфейс и базовый порт можно задать заранее в терминале администратора:
+
+```powershell
+.\Rustyshine-Setup.exe setup install --bind 192.168.1.10 --port 47989
+```
+
+Если правила брандмауэра привязаны к программе, для службы укажите `%ProgramFiles%\Rustyshine\rustyshine.exe`.
+
+### Без установки
+
+Распакуйте `Rustyshine-windows-x64.zip` целиком и запустите `rustyshine.exe` после входа в Windows. При первом запросе брандмауэра разрешите доступ в своей сети. Настройки и сопряжения хранятся в `%LOCALAPPDATA%\Rustyshine`.
+
+Без установщика нет экрана входа, а виртуальный монитор и геймпады работают, только если их драйверы уже стоят: один раз поставьте Rustyshine через Setup.
+
+### Автозапуск без службы
+
+Выберите один режим. Команды выполняются в PowerShell из папки распакованного архива. Перед сменой режима завершите запущенный вручную Rustyshine через трей.
+
+| Когда нужен хост | Команда | Что произойдёт |
+|---|---|---|
+| После входа пользователя | `.\Startup.ps1 Enable` | Rustyshine запустится при следующем входе владельца |
+| При входе, разблокировке и возврате к физической консоли | `.\Startup.ps1 Console` | Задание Планировщика запустит хост с обычными правами владельца |
+| Уже на экране входа Windows | `Rustyshine-Setup.exe` | Две службы, как описано выше. `.\Startup.ps1 Service` делает то же из архива старым способом |
+| Отключить автозапуск | `.\Startup.ps1 Disable` | Удаляется выбранный механизм. Для удаления служб нужен PowerShell от администратора |
+
+Все параметры `Startup.ps1` — в [справочнике командной строки](/ru/reference/cli/#startupps1).
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+<Steps>
+
+1. Распакуйте `Rustyshine-macos-arm64.zip`, перенесите `Rustyshine.app` в **Программы** и запустите.
+2. Щёлкните значок Rustyshine в строке меню и выберите **Разрешить запись экрана и ввод…**.
+3. В настройках конфиденциальности macOS выдайте приложению **Запись экрана** и **Универсальный доступ**.
+4. Перезапустите Rustyshine. Панель управления открывается из того же меню пунктом **Открыть панель Rustyshine**.
+
+</Steps>
+
+Приложение подписано ad hoc, поэтому при первом запуске macOS может попросить подтвердить открытие в **Системных настройках → Конфиденциальность и безопасность**.
+
+<Aside>
+Чтобы подключиться с Mac к другому компьютеру, Rustyshine на Mac не нужен — достаточно клиента Moonlight или Rustylight.
+</Aside>
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+Хосту нужен графический сеанс GNOME Wayland: он захватывает экран через портал `xdg-desktop-portal-gnome` и пользовательский PipeWire. На Ubuntu 24.04 поставьте компоненты захвата и кодирования, затем распакуйте архив:
+
+```bash
+sudo apt install python3-gi python3-gst-1.0 gstreamer1.0-pipewire gstreamer1.0-pulseaudio \
+  gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad pulseaudio-utils
+tar -xzf Rustyshine-linux-x64.tar.gz
+./Rustyshine/rustyshine
+```
+
+После запуска откройте панель (ссылка — в файле `panel-url`, см. [Первое подключение](/ru/start/first-connection/)), нажмите **Выбрать экран в GNOME**, укажите монитор и разрешите доступ к клавиатуре и мыши. После этого у вас есть две минуты, чтобы открыть **Desktop** в Moonlight.
+
+</TabItem>
+</Tabs>
+
+## Дальше
+
+Хост запущен — переходите к [первому подключению](/ru/start/first-connection/).

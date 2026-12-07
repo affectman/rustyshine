@@ -1,0 +1,81 @@
+---
+title: Pantalla virtual
+description: "Una pantalla en el modo del cliente mientras dura la transmisión —por ejemplo 3024 × 1964 a 120 Hz para un MacBook— y la disposición de pantallas restaurada al terminar."
+sidebar:
+  order: 1
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+La pantalla física del host rara vez coincide con la del cliente: el PC tiene 2560 × 1440 a 144 Hz y el MacBook 3024 × 1964 a 120 Hz. Si se transmite tal cual, la imagen se escala y el texto pierde nitidez. Una pantalla virtual lo resuelve: mientras dura la transmisión, Windows recibe una pantalla más exactamente en el modo que pidió el cliente.
+
+## Activarla
+
+<Steps>
+
+1. Instala Rustyshine con `Rustyshine-Setup.exe`: instala el controlador Rustyshine Virtual Display.
+2. En **Home**, abre el dispositivo y activa **Use a virtual display**.
+3. Vuelve a conectarte.
+
+</Steps>
+
+## Qué ocurre durante la transmisión
+
+- Aparece una pantalla con la resolución y la frecuencia de refresco del cliente. Las frecuencias fraccionarias también son exactas: el controlador construye la temporización para que Windows muestre exactamente la frecuencia pedida.
+- La pantalla pasa a ser la principal y funciona en la GPU que codifica la transmisión.
+- Tras la transmisión, un corte de conexión o un fallo del host, la pantalla desaparece y vuelve la disposición de pantallas anterior.
+- Si el cliente pidió HDR, el host activa HDR en esta pantalla. Hace falta Windows 11 22H2 o posterior y un codificador con HEVC Main10. Tras la sesión, la pantalla se elimina junto con ese ajuste.
+
+## Ajustes del perfil
+
+### Usar una pantalla virtual
+
+<Setting id="device.virtual_monitor">
+Una pantalla de Rustyshine en el modo del cliente mientras dura la transmisión de este dispositivo.
+</Setting>
+
+### Apagar las pantallas físicas
+
+<Setting id="device.exclusive">
+Deja solo la pantalla virtual durante la sesión; las pantallas físicas se apagan. Útil cuando nadie está frente al PC y no conviene que las ventanas se repartan entre pantallas. Solo funciona junto con la pantalla virtual.
+</Setting>
+
+### Igualar la resolución y la frecuencia de refresco de Moonlight
+
+<Setting id="device.match_mode">
+La alternativa sin pantalla virtual: el host cambia la pantalla **física** al modo que pidió el cliente. Si la pantalla no admite ese modo, el panel explica por qué.
+</Setting>
+
+## Sin el instalador
+
+El host portátil del ZIP usa la pantalla virtual si el controlador ya está instalado y el host se ejecuta como administrador. Es más sencillo instalar Rustyshine con Setup una vez.
+
+## Pantalla de inicio de sesión
+
+Una transmisión tiene una pantalla virtual. Se mantiene cuando el equipo se bloquea y se desbloquea, y se elimina cuando el cliente se desconecta.
+
+Si la transmisión empieza en la pantalla de bloqueo de tu sesión y la pantalla es una sola a menor resolución, la pantalla virtual ya está conectada para escribir la contraseña. Si el controlador no está disponible o hay varias pantallas físicas activas, se usa la pantalla principal actual.
+
+La pantalla ya está conectada en la pantalla de inicio de sesión tras un reinicio y después de cerrar RDP. Tras escribir la contraseña, Windows pasa la consola a tu sesión, y una pantalla que aparezca o desaparezca en ese momento puede dejar el equipo sin pantalla útil hasta reiniciar. Por eso no se toca la pantalla mientras se mueve la consola, y el escritorio se abre en la misma pantalla. Con [«Stream display on the sign-in screen»](/es/reference/experiments/) desactivado, la pantalla de inicio de sesión se transmite a la resolución actual de Windows y la pantalla se conecta unos segundos después de iniciar sesión. Consulta [Inicio de sesión en Windows](/es/guides/windows-login/).
+
+## Si la disposición de pantallas no volvió
+
+En **Settings → Display and audio**, pulsa **Restore my displays**. El botón termina la transmisión en curso. Si la consola física no está disponible (por ejemplo, hay una sesión RDP abierta), la restauración continúa cuando sales de RDP. Sin el host en marcha, este comando hace lo mismo:
+
+```powershell
+.\rustyshine.exe restore-displays --wait
+```
+
+## Certificado de los controladores y SudoVDA
+
+El instalador añade el certificado de editor `CN=Rustyshine Driver Publisher` a los almacenes **Root** y **TrustedPublisher** de Windows. Este certificado solo firma los controladores de Rustyshine: la pantalla virtual y los mandos virtuales. Al desinstalar Rustyshine se eliminan los dos controladores y el certificado.
+
+El SudoVDA instalado por versiones anteriores de Rustyshine lo elimina el instalador en cuanto funciona el controlador nuevo. El SudoVDA de Apollo o instalado a mano se queda: Rustyshine no lo usa. Quítalo con `rustyshine.exe setup remove-sudovda`.
+
+<Aside type="note" title="Límites del controlador">
+Hasta cuatro pantallas virtuales a la vez. Modos desde 64 × 64 hasta 7680 × 4320, hasta 240 Hz, con lados pares. Cómo funciona el controlador está en [Controladores](/es/dev/drivers/).
+</Aside>

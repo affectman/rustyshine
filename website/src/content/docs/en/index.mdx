@@ -1,0 +1,70 @@
+---
+title: Rustyshine
+description: A host for Moonlight and Rustylight. The desktop, games and sound of a Windows, macOS or Linux computer on your laptop, tablet or TV.
+template: splash
+hero:
+  title: Your computer on any screen
+  tagline: Rustyshine streams the desktop, games and system sound to Moonlight and Rustylight. Install it on the computer that runs your apps, and use them from a laptop, a tablet or a TV.
+  image:
+    file: ../../../assets/screenshots/en/home.png
+    alt: Rustyshine panel home page — the computer is ready to connect
+  actions:
+    - text: Install
+      link: /en/start/install/
+      variant: primary
+      icon: right-arrow
+    - text: What it is
+      link: /en/start/overview/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import HowItWorks from '~/components/HowItWorks.astro';
+
+## Where to start
+
+<div class="rs-paths">
+	<LinkCard title="Play" description="The game runs on a powerful PC, and you play on a MacBook or a TV. Game catalog, gamepads, HDR and 120 Hz." href="/en/start/first-connection/" />
+	<LinkCard title="Work on a remote PC" description="A Windows desktop with sharp text, sign-in after closing RDP, and administrator windows." href="/en/guides/sharp-text/" />
+	<LinkCard title="Tune everything by hand" description="Every encoder and network setting: where it is in the panel, what it changes and when it takes effect." href="/en/reference/settings/" />
+</div>
+
+## How it works
+
+<HowItWorks />
+
+The client picks the resolution, frame rate and codec. The host decides what encodes, which screen to show and how many recovery packets to add against loss. More in the [overview](/en/start/overview/).
+
+## What it does
+
+<CardGrid>
+	<Card title="Gets to know your computer" icon="magnifier">
+		A passport of the GPU, displays and network, a short encoder test, and a preset chosen from its results.
+	</Card>
+	<Card title="Virtual display" icon="desktop">
+		For the length of a stream Windows gets a display in the client's mode, such as 3024 × 1964 at 120 Hz for a MacBook. Afterwards the display layout comes back.
+	</Card>
+	<Card title="Its own gamepads" icon="puzzle">
+		Xbox Series and DualShock 4 through Rustyshine's own driver: rumble, motion, touchpad and light bar colour. No ViGEmBus needed.
+	</Card>
+	<Card title="Before the desktop" icon="padlock">
+		The Windows service shows the sign-in screen, so you can connect after a reboot or after closing RDP.
+	</Card>
+	<Card title="HDR10 and 4:4:4" icon="star">
+		HEVC Main10 with display metadata, and HEVC 4:4:4 for crisp text, on compatible NVIDIA GPUs.
+	</Card>
+	<Card title="One panel for everything" icon="setting">
+		PIN pairing, presets per device, the game catalog and session diagnostics. Simple mode for everyone, Manual mode for those who tune.
+	</Card>
+</CardGrid>
+
+## Where it runs
+
+| | Windows 11 x64 | macOS 13+ on Apple Silicon | Ubuntu 24.04, GNOME Wayland |
+|---|---|---|---|
+| Desktop, sound, keyboard and mouse | Yes | Yes | Yes |
+| Encoding | NVIDIA NVENC, AMD AMF, Intel Quick Sync | VideoToolbox | VA-API, NVENC or OpenH264 |
+| Codecs | H.264, HEVC, AV1, HDR10, 4:4:4 | H.264 | H.264 |
+| Game catalog, gamepads, virtual display | Yes | — | — |
+
+The full table is under [Compatibility](/en/start/requirements/).

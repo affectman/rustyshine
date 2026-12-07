@@ -1,0 +1,53 @@
+---
+title: ゲームパッド
+description: Rustyshine 独自のドライバーによる Windows ホストでの Xbox Series と DualShock 4 — 振動、モーション、タッチパッド、ライトバー。
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+Moonlight か Rustylight を動かしているデバイスにコントローラーをつなぎ、ストリームを始めます。ホストは Windows に仮想ゲームパッドを作り、ゲームはそれをふつうの有線または無線のコントローラーとして認識します。
+
+`Rustyshine-Setup.exe` は Rustyshine Virtual Gamepads ドライバーをインストールします。ViGEmBus はもう要りません。Rustyshine のためだけに入れていたなら削除してかまいません。ZIP のポータブル版ホストにもこのドライバーが必要です。一度 Setup で Rustyshine をインストールすれば、以降はサインインしたどのユーザーもゲームパッドを使えます。
+
+## ゲームから見えるゲームパッド
+
+| クライアントのコントローラー | Windows からの見え方 | 使えるもの |
+|---|---|---|
+| PlayStation、またはモーションセンサーかタッチパッドのあるコントローラー | 有線の **DualShock 4** | ボタンとスティック、傾き、タッチパッドへのタッチ、クライアントのバッテリー残量、振動。ライトバーの色はクライアントのコントローラーに返ります |
+| それ以外 | **Xbox Wireless Controller**（Xbox Series） | XInput、Windows.Gaming.Input、GameInput、DirectInput。グリップの振動と、クライアントが対応していればトリガーの振動 |
+
+Xbox パッドは Windows 内蔵の `xinputhid` ドライバーが扱うので、ゲームはどのゲーム API からでも認識できます。DualShock 4 は本物と同じく 250 Hz で動き、Steam、SDL、DS4 対応のゲームが理解できます。
+
+プレイヤー番号は Windows が割り当てます。クライアントの同じコントローラーはシステム上で同じ名前になるので、Steam やゲームはセッションをまたいで設定を覚えます。同時に 16 台までです。
+
+## 設定
+
+### ゲームパッド
+
+<Setting id="stream.gamepad">
+ペアリング済みデバイスのゲームパッドを許可します。クライアントのゲームパッドでホストを操作させたくなければオフにします。このスイッチはゲームパッドのドライバーがインストールされているときだけ表示されます。デバイスプロファイルで 1 台ごとに上書きできます。
+</Setting>
+
+### XInput ゲームでは常に Xbox をエミュレートする
+
+<Setting id="device.force_xbox">
+XInput しか理解せず、DualShock 4 を認識しないゲームがあります。そういうゲームでは、デバイスプロファイルでこれをオンにして接続し直してください。そのクライアントのどのコントローラーも Xbox パッドになります。
+</Setting>
+
+## 本物のコントローラーとの違い
+
+- 現在のプロファイルには DualSense のアダプティブトリガーはありません。
+- Xbox パッドでは `XInputGetBatteryInformation` が「バッテリーなし」と答えます。Bluetooth 版 Xbox Series のディスクリプターにはバッテリーのレポートがないためです。
+- DS4 が現れると、Windows の GameInput サービス自体がモーターを止め、ライトバーを消します。本物のコントローラーでも同じことが起きます。
+- カーネルレベルのアンチチートは仮想デバイスを認識します。ViGEmBus のときと同じです。
+- ARM64 には対応していません。
+
+<Aside type="note">
+このドライバーは Windows 内蔵の Virtual HID Framework の上でユーザーモードで動き、`CN=Rustyshine Driver Publisher` 証明書で署名されています。そのためテストモードは不要で、Secure Boot でも動きます。詳しくは[ドライバー](/ja/dev/drivers/#仮想ゲームパッド)をご覧ください。
+</Aside>

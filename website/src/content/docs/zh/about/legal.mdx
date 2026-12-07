@@ -1,0 +1,44 @@
+---
+title: 第三方组件
+description: Rustyshine 使用了什么，以及其第三方部分的许可证。
+sidebar:
+  order: 3
+---
+
+## Rustyshine 的许可证
+
+Rustyshine 是自由软件，采用 [GNU 通用公共许可证第 3 版（仅限该版本）](https://github.com/affectman/rustyshine/blob/main/LICENSE)（GPL-3.0-only）。你可以使用、研究、修改和分享它；如果你分发修改后的版本，其源代码必须以同一许可证一并提供。客户端 [Rustylight](https://github.com/affectman/rustylight) 采用同样的许可证。
+
+Rustyshine 与 NVIDIA 及 Moonlight 项目没有关联，也未获得其认可。GameStream 是 NVIDIA Corporation 的商标；提到 Moonlight 只是为了说明兼容性。
+
+## 第三方许可证
+
+包含各许可证的完整文本见 [`THIRD-PARTY.md`](https://github.com/affectman/rustyshine/blob/main/THIRD-PARTY.md)，每个发布压缩包中都附带该文件。Rust 依赖的许可证位于压缩包的 `licenses` 文件夹（macOS 上在 `Contents/Resources` 内）；确切版本记录在 `Cargo.lock` 中。
+
+## 协议
+
+Rustyshine 为 Moonlight 客户端实现了 GameStream 协议的服务端。会话管理器、控制传输和纠删码都是 Rustyshine 自己的代码，它支持控制通道所用的 ENet 线路操作。Moonlight Qt 用于互操作性测试。协议参考资料包括 [Moonlight](https://github.com/moonlight-stream/moonlight-common-c)、[ENet 线路格式](https://github.com/lsalzman/enet/blob/master/include/enet/protocol.h)、[Sunshine](https://github.com/SunshineStream/Sunshine) 和 [Moonshine](https://github.com/hgaiser/moonshine)。
+
+## 组件
+
+| 用途 | 使用 | 许可证 |
+|---|---|---|
+| TLS 与加密 | rustls、ring、AWS-LC、RustCrypto | 各 crate 的许可证，位于 `licenses` 文件夹 |
+| 音频 | Opus 及其 Rust 绑定 | 同上 |
+| Windows 捕获、设备和输入 | `windows` 和 `wasapi` crate | 同上 |
+| NVIDIA NVENC | 来自 `nvEncodeAPI.h` 的声明，附 NVIDIA 的声明文本；编码器本身随已安装的驱动提供 | 头文件中的声明 |
+| AMD AMF 1.5.2、Intel oneVPL 2.15.0 | SDK 声明 | Windows 压缩包中的原始声明 |
+| macOS | ScreenCaptureKit、VideoToolbox、CoreGraphics | 系统 API |
+| Linux | XDG 门户、PipeWire、PyGObject、GStreamer，以及通过 GStreamer 插件提供的 VA-API 和 OpenH264 | 从发行版另行安装 |
+| DualShock 4 报告 | 来自 ViGEmBus 的描述符和特性报告 | BSD 3-Clause，© Nefarius Software Solutions e.U. |
+| 面板和网站字体 | Fira Sans 和 Fira Sans Extra Condensed | SIL Open Font License 1.1 |
+| 面板 | React、React DOM、Scheduler | MIT，© Meta Platforms, Inc. |
+| 虚拟麦克风 | VB-Audio 的 VB-CABLE，只有在所有者按下按钮时才下载和安装；不包含在 Rustyshine 中 | 捐赠软件，有自己的许可证（www.vb-cable.com） |
+
+## 驱动
+
+**Rustyshine Virtual Display** 和 **Rustyshine Virtual Gamepads** 是 Rustyshine 的一部分。它们基于 Windows Driver Kit 10.0.26100 的头文件和库构建，这些头文件和库不会被再分发。目录文件和 DLL 由 `CN=Rustyshine Driver Publisher` 签名；其公钥证书在压缩包中，SHA-1 指纹为 `06B2E8365F8DCC0BB7950CFE80EAEE150E393F8A`。早期版本附带 SudoVDA 并依赖 ViGEmBus；现在已不再需要它们。
+
+## 文档网站
+
+本网站使用 [Astro](https://astro.build/) 和 [Starlight](https://starlight.astro.build/)（MIT）构建。搜索使用 [Pagefind](https://pagefind.app/)（MIT）。

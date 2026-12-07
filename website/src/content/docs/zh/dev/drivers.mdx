@@ -1,0 +1,73 @@
+---
+title: 驱动
+description: Rustyshine Virtual Display 和 Rustyshine Virtual Gamepads 驱动的工作原理、协议、构建和实验室签名。
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Rustyshine 有两个自己的 Windows 11 x64 驱动。两者的逻辑都用 Rust 编写；C++ 垫片 `wdk.cpp` 通过 WDK 头文件调用 WDF。每个驱动的版本只在它自己的 `Cargo.toml` 中设定：`DriverVer`、VERSIONINFO 资源以及对 `QUERY` 的回答都来自这里。两者都用 `CN=Rustyshine Driver Publisher` 证书签名。
+
+## 虚拟显示器
+
+`drivers/vdisplay` 是一个 IddCx UMDF 驱动。
+
+**Windows 看到的是什么。** 安装后，`Root\RustyshineVDisplay` 适配器不会创建任何显示器。`RSV0002` 显示器只在租用时出现，同时最多四个。常驻的 `RSV0001` 显示器——为没有物理屏幕的电脑准备的基础——只有在设备的硬件键中有 DWORD `PersistentMonitor=1` 时才会创建。如果系统具有 IddCx 1.10 DDI，HDR10 默认开启；SDR 还是 HDR 按每次租用选择。
+
+**模式与 EDID。** IddCx 总是通过解析显示器的 EDID 获得模式列表，因此驱动永远不会发布描述中没有的模式。目录中有 25 个 16:9 和 16:10 的 SDR 模式，最高到 1080p240、100 Hz 的 3440 × 1440 和 4K120。驱动用 CVT-RB v2 构造客户端的模式，并选择时序，使 Windows 中的刷新率正好是请求的值，包括小数。放不进 DTD 的模式（单边超过 4095 像素或超过 655.35 MHz）会写进 DisplayID 2.0 Type VII 区块——120 Hz 的 3024 × 1964 和 4K120 就是这样传递的。限制：64 × 64 到 7680 × 4320，最高 240 Hz，边长须为偶数。
+
+**租用协议。** 接口 `{c1fd9fa0-3c27-4ca2-be83-14ad0b09e8b8}` 只对 SYSTEM 和管理员开放。
+
+| 命令 | 代码 | 作用 |
+|---|---|---|
+| ACQUIRE v1/v2 | `0x22e400` | 租用一块显示器。v2 携带客户端的模式和渲染 GPU 的 LUID |
+| RENEW | `0x22e404` | 续租 |
+| RELEASE | `0x22e408` | 归还显示器 |
+| QUERY | `0x22e40c` | 版本、标志、槽位数量、模式限制 |
+
+租用在 10 秒内未续租就会过期，关闭句柄会立即取消租用。正因如此，无论是串流正常结束还是主机故障，显示器都会消失。渲染 GPU 是为整个适配器设定的；当一个偏好不同的租用仍然有效时，新的租用会得到 `ERROR_SHARING_VIOLATION`。
+
+## 虚拟手柄
+
+`drivers/vgamepad` 是一个基于 Windows 内置 Virtual HID Framework（VHF）的 UMDF 驱动。两种手柄的控制协议和 HID 报告位于共用的 crate `drivers/gamepad-wire` 中，主机也使用它。
+
+**为什么用用户模式。** 在 Secure Boot 下，内核驱动只有带 Microsoft 签名才能加载。所以该驱动运行在用户模式下，而 `vhf.sys`、`hidclass` 和 `xinputhid` 都是 Windows 自己的驱动。用这种方式做不出真正的 Xbox 360 手柄：它由基于 USB 的 `xusb22.sys` 提供支持，而 VHF 只能创建 HID 设备。
+
+**Windows 看到的是什么。** 安装后，`Root\RustyshineGamepad` 设备不会创建任何手柄；它们在收到 `PLUG` 命令时出现，同时最多 16 个。
+
+- **Xbox**：一个蓝牙 Xbox Wireless Controller HID 设备（045E:0B13），带真实手柄的描述符。由内置的 `xinputhid.sys` 接管。在最初的 1.5 秒内，驱动每 10 毫秒重复一次状态，这样 `xinputhid` 就不会错过连接瞬间被按住的按键。
+- **DS4**：一个有线 DualShock 4（054C:05C4）：467 字节的描述符、对全部 43 个特性报告的回答、用自己的时钟每 4 毫秒重复一次状态。
+
+**控制协议。** 接口 `{1d5d2e82-e546-47b6-aec9-45f94d135c9d}`。手柄属于打开该接口的句柄：关闭句柄或进程崩溃都会移除它们。
+
+| 命令 | 代码 | 作用 |
+|---|---|---|
+| QUERY | `0x22e440` | 版本、槽位、配置 |
+| PLUG | `0x22e444` | 用一个手柄地址插入 Xbox 或 DS4 手柄 |
+| UNPLUG | `0x22e448` | 拔出 |
+| REPORT | `0x22e44c` | 一个输入报告 |
+| FEEDBACK | `0x22e450` | 等待游戏的输出报告：振动、颜色 |
+
+手柄地址决定它在系统中的名称，因此游戏和 Steam 能在会话之间记住它的设置。报告队列按顺序保留按键的状态变化，最多容纳 256 个报告。
+
+## 构建
+
+你需要仓库根目录的 Rust、MSVC x64、Windows SDK `10.0.26100.0` 和 [WDK NuGet `10.0.26100.6584`](https://www.nuget.org/packages/Microsoft.Windows.WDK.x64/10.0.26100.6584)。解压 NuGet 软件包并传入其 `c` 文件夹的路径。
+
+```powershell
+cargo test --locked                       # 不需要 WDK 的逻辑
+$env:RUSTYSHINE_WDK_ROOT = 'C:/WDK-extracted/c'
+cargo clippy --locked --features driver --all-targets -- -D warnings
+./Build.ps1 -WdkRoot 'C:/WDK-extracted/c' -ValidateOnly
+```
+
+每个驱动文件夹中的 `Build.ps1` 会构建 DLL，用 `stampinf` 写入 `DriverVer`，用 InfVerif 检查 INF，并用 Inf2Cat 构建目录文件。使用 `-SigningThumbprint` 时它会对 DLL 和目录文件签名，使用 `-TimestampUrl` 时会添加时间戳。发布时，`scripts/build-drivers.ps1` 会构建两个驱动。
+
+## 实验室签名
+
+在虚拟机上测试时，软件包会用一个临时的自签名证书签名，并导入到客户机的 **Root** 和 **TrustedPublisher** 存储中。然后 `Lab.ps1` 安装设备并运行检查：显示器用 `Lab.ps1 Smoke`，手柄用 `pad.exe xbox` 和 `pad.exe ds4`。分步说明见 `drivers/vdisplay/README.md` 和 `drivers/vgamepad/README.md`。
+
+<Aside type="note" title="诊断">
+两个驱动都会把 WDF、IddCx 和 VHF 的状态、所选的配置以及错误原因写到各自的 ETW 提供程序中。没有按帧或按报告的事件。
+</Aside>

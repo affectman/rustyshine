@@ -1,0 +1,117 @@
+---
+title: Dokumentation und Übersetzungen
+description: Wie diese Website gebaut ist, wie du sie startest und wie du eine Seite, eine Einstellung oder eine neue Sprache hinzufügst.
+sidebar:
+  order: 7
+---
+
+import { Steps, Aside, FileTree } from '@astrojs/starlight/components';
+
+Die Website ist mit [Astro Starlight](https://starlight.astro.build/) gebaut und liegt im Ordner `website/`. Englisch ist die Ausgangssprache. Russisch, Chinesisch (vereinfacht), Japanisch, Spanisch und Deutsch sind Übersetzungen davon.
+
+## Starten
+
+```bash
+cd website
+npm ci
+npm run dev       # http://localhost:4321 mit Neuladen beim Bearbeiten
+npm run check     # Abgleich mit dem Code, Prüfung der Übersetzungen und vollständiger Build
+npm run preview   # die gebaute Website ansehen
+```
+
+`npm run check` schlägt fehl, wenn:
+
+- der Code eine Einstellung bekommen hat, die die Referenz nicht kennt, oder sich eine Panel-Beschriftung geändert hat (`scripts/check-reference.mjs`);
+- einer Sprache Oberflächentexte fehlen (`scripts/i18n-status.mjs --strict`);
+- die Website einen kaputten Link oder Anker hat — das prüft `starlight-links-validator` beim Build.
+
+## Wo was liegt
+
+<FileTree>
+- website/
+  - astro.config.mjs
+  - src/
+    - locales.mjs die Liste der Sprachen
+    - sidebar.mjs Gruppen der Seitenleiste
+    - i18n-strings.mjs Namen der Oberflächentexte rs.*
+    - content/
+      - docs/
+        - en/ Ausgangsseiten
+        - ru/ zh/ ja/ es/ de/ Übersetzungen
+      - i18n/
+        - en.json Oberflächentexte und Namen der Seitenleistengruppen
+        - ru.json zh.json ja.json es.json de.json
+    - data/
+      - settings.mjs Fakten zu jeder Einstellung
+    - components/ Setting, Screenshot, Platforms, Hero, HowItWorks
+    - lib/base-links.mjs der Ordner der Website vor den Links der Seiten
+    - assets/screenshots/ Panel-Screenshots nach Sprache
+  - scripts/
+    - check-reference.mjs
+    - i18n-status.mjs
+    - screenshots.py
+</FileTree>
+
+## Eine Seite hinzufügen
+
+Lege eine `.mdx`-Datei in der passenden Gruppe unter `src/content/docs/en/<Gruppe>/` an. `sidebar.order` im Frontmatter legt ihren Platz im Menü fest. Schreibe Links ab der Sprachwurzel: `/en/guides/hdr/`. Füge dann Übersetzungen mit demselben Dateinamen unter `src/content/docs/<Sprache>/…` hinzu, mit Links ab der Wurzel ihrer eigenen Sprache (`/de/guides/hdr/`).
+
+## Eine Einstellung beschreiben
+
+<Steps>
+
+1. Füge einen Eintrag zu `src/data/settings.mjs` hinzu: Datei und JSON-Pfad, Standardwert, erlaubte Werte, Betriebssystem, Panel-Modus, wann sie wirkt, Abschnitt und Beschriftung **genau so, wie der Ausgangstext des Panels sie hat** (die Texte des Panels sind im Code auf Russisch geschrieben).
+2. Setze auf der Referenzseite eine Überschrift und eine Karte:
+
+	```mdx
+	### Video redundancy (FEC), %
+
+	<Setting id="stream.fec_percent">
+	What the setting does and when to change it.
+	</Setting>
+	```
+
+3. Wiederhole das in jeder Sprache: Die Karte nimmt die Fakten aus den Daten, nur die Beschreibung muss übersetzt werden.
+
+</Steps>
+
+Die Karte nimmt die englische Beschriftung aus `ui/src/shared/i18n/en.json` — demselben Wörterbuch, das das Panel nutzt. So stimmt die Beschriftung auf der Website immer mit dem überein, was der Benutzer sieht.
+
+## Eine Sprache hinzufügen
+
+<Steps>
+
+1. Füge in `src/locales.mjs` eine Zeile hinzu, zum Beispiel `fr: { label: 'Français', lang: 'fr' }`. Der Schlüssel wird mit dem ersten Teil des Sprach-Tags des Browsers verglichen; deshalb ist Chinesisch `zh` mit `lang: 'zh-CN'`.
+2. Kopiere `src/content/i18n/en.json` nach `fr.json` und übersetze die Texte.
+3. Übersetze Seiten aus `src/content/docs/en/` nach `src/content/docs/fr/` mit denselben Dateinamen — in beliebiger Reihenfolge und Menge.
+
+</Steps>
+
+Solange eine Seite nicht übersetzt ist, zeigt die Website den englischen Text mit dem Hinweis, dass es noch keine Übersetzung gibt. Die eingebaute Oberfläche von Starlight — Suche, Menüs, Schaltflächen — ist schon in etwa dreißig Sprachen übersetzt. Ohne eigenen Ordner `src/assets/screenshots/fr/` nutzt eine Sprache die englischen Screenshots.
+
+Das Panel selbst spricht vorerst nur Russisch und Englisch. Deshalb erscheinen Panel-Beschriftungen auf den Seiten aller anderen Sprachen auf Englisch — so, wie ein Benutzer mit einem Browser in dieser Sprache sie sieht.
+
+Die Übersetzungen ins Chinesische, Japanische, Spanische und Deutsche wurden mit KI erstellt und sagen das oben auf jeder Seite. Korrekturen sind als Pull Requests willkommen.
+
+## Übersetzungen aktuell halten
+
+```bash
+node scripts/i18n-status.mjs
+```
+
+Das Skript gibt für jede Sprache die nicht übersetzten Seiten und die **veralteten** Übersetzungen aus — jene, deren englische Seite sich in git nach der Übersetzung geändert hat. Hole die veralteten vor einer Version nach.
+
+## Screenshots
+
+Panel-Screenshots entstehen aus der Test-Fixture `ui/tests/panel_fixture.py`, ohne echten Host:
+
+```bash
+npm --prefix ui run build
+python website/scripts/screenshots.py
+```
+
+Das Skript nimmt jede Szene in jeder Panel-Sprache auf und legt die PNGs in `src/assets/screenshots/<Sprache>/` ab. Szenen mit Messwerten (ein laufender Stream) werden nicht aufgenommen: Sie würden erfundene Zahlen zeigen.
+
+<Aside type="note" title="Veröffentlichung">
+Die Website ist statisch: `npm run build` erzeugt den Ordner `dist/`, den jedes statische Hosting ausliefern kann. `.github/workflows/pages.yml` veröffentlicht ihn auf GitHub Pages unter https://affectman.github.io/rustyshine/. `DOCS_SITE` setzt den Ursprung und `DOCS_BASE` den Ordner, zum Beispiel `DOCS_SITE=https://affectman.github.io DOCS_BASE=/rustyshine/ npm run build`; ohne sie wird die Website für die Wurzel einer Domain gebaut.
+</Aside>

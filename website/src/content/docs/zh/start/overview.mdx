@@ -1,0 +1,43 @@
+---
+title: Rustyshine 是什么
+description: 面向 Moonlight 和 Rustylight 的主机——它做什么、谁来决定什么，以及它与普通屏幕共享有何不同。
+sidebar:
+  order: 1
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+import HowItWorks from '~/components/HowItWorks.astro';
+
+Rustyshine 是一个**主机**：运行在你的应用和游戏所在电脑上的程序。它捕获屏幕和声音，在显卡上编码，再通过网络发送出去。另一台设备上的**客户端**负责显示画面：[Moonlight](https://moonlight-stream.org/) 或 Rustyshine 的姊妹客户端 [Rustylight](https://github.com/affectman/rustylight)。客户端的键盘、鼠标和手柄操作这台电脑，就像它们直接插在电脑上一样。
+
+典型用法：游戏在一台配备强劲显卡的 Windows 电脑上运行，你在另一个房间用 MacBook 玩。之后你坐到这台电脑前，打开的还是同样的窗口。
+
+<HowItWorks />
+
+## 主机与客户端
+
+本文档中关于功能的一切说明，都适用于**运行 Rustyshine 的那台电脑**。当 Mac 连接到 Windows 电脑时，适用的是 Windows 的功能：HEVC、HDR、手柄、虚拟显示器。此时 Mac 只是客户端，装 Moonlight 就够了。
+
+| 谁 | 决定什么 |
+|---|---|
+| 客户端（Moonlight、Rustylight） | 分辨率、帧率、编解码器、请求的码率、HDR 和 5.1/7.1 声道 |
+| 主机（Rustyshine） | 由什么编码、编码器设置、用于丢包恢复的数据包比例（FEC）、码率上限、自适应码率、显示哪块屏幕、输入权限、音频来源、网络和游戏目录 |
+
+主机设置在[控制面板](/zh/panel/overview/)中修改，这是由主机自己提供的网页。大多数更改从客户端下一次连接开始生效。
+
+## Moonlight 能得到什么，Rustylight 能得到什么
+
+Rustyshine 使用 GameStream 协议，因此任何平台上的普通 Moonlight 都能与它配合使用。Rustylight 客户端还能从 Windows 主机获得一些额外功能：共享剪贴板、文件传输、在设备之间转移会话、串流过程中切换屏幕、麦克风和延迟测量。Moonlight 看不到这些功能：主机只向已配对的 Rustylight 客户端提供它们。参见 [Rustylight 指南](/zh/guides/rustylight/)。
+
+## 事先要知道的
+
+- **PIN 配对。** 新设备只需在主机面板中用四位数字批准一次。之后主机通过证书识别它，即使客户端的 IP 地址变了也一样。
+- **串流保护。** 与 Sunshine 一样，主机通过 `X-SS-Ping-Payload` 和 `X-SS-Connect-Data` 扩展把 UDP 流绑定到会话上。网络中的其他设备无法用伪造的数据包劫持视频或中断串流。不支持这些扩展的旧版 Moonlight 仍然可以连接，但没有这层保护。
+- **只有所有者能看到面板。** 本地面板的链接带有私密密钥，只能在这台电脑上打开。远程面板需要单独启用，通过 HTTPS 并使用密码。参见[安全](/zh/about/security/)。
+
+## 下一步
+
+<CardGrid>
+	<LinkCard title="兼容性" description="Windows、macOS 和 Linux 上支持哪些功能。" href="/zh/start/requirements/" />
+	<LinkCard title="安装" description="下载哪个文件，以及如何启动主机。" href="/zh/start/install/" />
+</CardGrid>

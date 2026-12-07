@@ -1,0 +1,231 @@
+---
+title: 主机设置
+description: 面板 Settings 中的每一项设置——它在哪里、改变什么、默认值、可选值以及何时生效。
+sidebar:
+  order: 1
+tableOfContents:
+  maxHeadingLevel: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+import Screenshot from '~/components/Screenshot.astro';
+
+这些是主机的共享设置：它们适用于所有设备，直到某个设备的[设备配置](/zh/reference/device-profile/)设定了自己的值。各分区按面板中的顺序排列。
+
+每项设置都有一张卡片：
+
+- **面板中的位置**：在哪里找到它，以及它在哪种模式下显示；
+- **存储位置**：在配置文件中的路径（参见[设置文件](/zh/reference/config-files/)）；
+- **默认值**和**可选值**：按 JSON 中的写法给出；
+- **系统**：它在哪种主机上起作用；
+- **生效时间**：立即、从下一次连接开始，或重启之后。
+
+<Screenshot name="settings-encoding" alt="Manual 模式下的设置，Encoding 分区：编码器和 NVIDIA NVENC" example />
+
+## 显示与音频
+
+### 物理显示器
+
+<Setting id="display">
+没有自己选择的设备所看到的屏幕。值为空表示主显示器。`rustyshine displays` 命令会打印显示器的 ID。在 Linux 上，屏幕通过 **Choose display in GNOME** 在 GNOME 对话框中选择，文件中记录为 `portal`。
+</Setting>
+
+### 音频来源
+
+<Setting id="audio_output">
+其声音被发送到客户端的输出设备。值为空表示 **System default**，即 Windows 的默认输出。参见[声音](/zh/guides/audio/)。
+</Setting>
+
+### 分区中的按钮
+
+- **Restore my displays**（Windows）：恢复被串流改变的显示器布局。会结束当前串流。
+- **Reset the display journal**（Windows）：归档布局记录并停止恢复它。当保存的布局已经过时（例如你更换了显示器之后）时需要用到。
+- **Choose display in GNOME**（Linux）：打开用于选择显示器的系统对话框。
+
+## 输入与权限
+
+### 键盘
+
+<Setting id="stream.keyboard">
+允许已配对设备的键盘，包括 Unicode 文本输入。
+</Setting>
+
+### 鼠标
+
+<Setting id="stream.mouse">
+允许已配对设备的鼠标、滚轮、笔和触摸。
+</Setting>
+
+### 手柄
+
+<Setting id="stream.gamepad">
+允许手柄。只有安装了手柄驱动时才会显示这个开关。参见[手柄](/zh/guides/gamepads/)。
+</Setting>
+
+### 远程输入模式
+
+<Setting id="session_access">
+Windows 会话权限：远程输入是否可以控制管理员窗口。仅限服务模式，并且只能在本地面板中设置。详见[管理员窗口](/zh/guides/admin-windows/)。
+</Setting>
+
+## 编码
+
+该分区在 Manual 模式下显示。macOS 上没有这个分区：那里唯一的编码器是 VideoToolbox。
+
+### 显卡
+
+<Setting id="stream.windows_encoder">
+使用哪个 Windows 编码器。**Auto** 会选择所选显示器连接的那块适配器。要在另一块显卡上编码，请选择连接到它的显示器。
+</Setting>
+
+### Linux 上的 H.264
+
+<Setting id="stream.linux_encoder">
+用于 H.264 的 GStreamer 元素。**Auto** 会依次尝试 `vah264lpenc`（VA-API 低功耗，Ice Lake 起的 Intel）、`vah264enc`（AMD 和较旧的 Intel）、`nvh264enc`（NVIDIA）和软件编码器 `openh264enc`。
+</Setting>
+
+### 性能预设
+
+<Setting id="stream.nvenc.preset">
+NVIDIA NVENC 预设，P1 到 P7。P1 编码最快；更高的预设在相同码率下可以给出更好的画面，但每帧耗时更长。**Auto**（`null`）为 P3。BGRA 输入、NV12 着色器和 4:4:4 只在 P3 下工作。
+</Setting>
+
+### NVENC 输入格式
+
+<Setting id="nvenc_input">
+NV12 或 BGRA。BGRA 是 HEVC 4:4:4 所必需的，在 DXGI、不缩放的 HEVC P3 以及 BT.601 或 BT.709 的条件下可用；否则主机使用 NV12。当前会话的实际格式显示在 **Diagnostics** 中。参见[清晰文字](/zh/guides/sharp-text/)。
+</Setting>
+
+### NV12 准备方式
+
+<Setting id="nvenc_nv12">
+主机如何把一帧转换为 NV12：D3D11 视频处理器（同步，同时处理一帧）、异步的视频处理器（同时处理两帧），或 D3D11 着色器。着色器在 DXGI、HEVC P3 以及 BT.601 或 BT.709 下工作；否则使用视频处理器。
+</Setting>
+
+### 编码遍数
+
+<Setting id="stream.nvenc.passes">
+- **Auto**（`auto`）：按 NVIDIA 驱动中该预设的设定。
+- **Single**（`single`）：单遍，最快。
+- **Two, quarter resolution**（`quarter`）：在缩小的帧上进行第二遍。
+- **Two, full resolution**（`full`）：码率分配最好，最慢。
+</Setting>
+
+### Spatial AQ
+
+<Setting id="stream.nvenc.spatial_aq">
+在码率受限时，在帧的不同区域之间重新分配码率。`null` 表示按 NVIDIA 驱动中该预设的设定。
+</Setting>
+
+### VBV 缓冲区增量，%
+
+<Setting id="stream.nvenc.vbv_increase">
+VBV 缓冲区比一帧大多少。主机以恒定码率编码，0 表示缓冲区正好是一帧——延迟最低。调高它可以允许短暂的码率峰值，例如在关键帧上。
+</Setting>
+
+### 编码器模式
+
+<Setting id="amf.quality">
+适用于 AMD 显卡：AMF 编码器处理一帧的细致程度。
+
+- **Speed**（`speed`）：编码一帧最快。
+- **Balanced**（`balanced`）：介于两者之间的模式。
+- **Quality**（`quality`）：相同码率下画面更好，每帧耗时明显更长。
+
+**Driver default**（`null`）保留 Radeon 驱动为最低延迟所选的模式。[编码器测试](/zh/panel/quality/)会显示每种模式在你的显卡上耗时多少。
+</Setting>
+
+### 自适应量化（VBAQ）
+
+<Setting id="amf.vbaq">
+适用于 AMD 显卡。把更多码率分配给眼睛最容易察觉损失的区域：文字、人脸和平滑渐变。**Driver default**（`null`）保留 Radeon 驱动的值。
+</Setting>
+
+### AV1（实验性）
+
+<Setting id="amf_av1">
+适用于能编码 AV1 的 AMD 显卡：Radeon RX 7000 及更新型号。开启后客户端可以选择 AV1；关闭时主机不会从 AMD 提供 AV1。来自 Radeon 的 AV1 尚未在客户端上试过，因此该设置默认关闭。它不影响 NVIDIA：只要显卡能编码 AV1，NVIDIA 上的 AV1 就可用。
+</Setting>
+
+## 连接质量
+
+### 视频码率上限，Mbps
+
+<Setting id="stream.bitrate_limit_mbps">
+视频码率的上限。0 表示没有上限：使用 Moonlight 请求的码率。设置上限有助于为网络中的其他设备留出带宽。
+</Setting>
+
+### 视频冗余（FEC），%
+
+<Setting id="stream.fec_percent">
+为视频额外添加多少纠错数据包。它们有助于在不重传的情况下恢复丢失的数据包，但会占用带宽。有线网络适合 20%；Wi‑Fi 约 40%。
+</Setting>
+
+## Rustylight 的功能
+
+仅限 Windows 主机，仅限 Rustylight 客户端。六个开关：自适应码率、共享剪贴板、延迟测量、转移会话、从客户端选择显示器以及客户端麦克风。每一项都在 [Rustylight 的功能](/zh/guides/rustylight/)中有说明。
+
+## 网络
+
+在 Simple 模式下，该分区只显示地址和端口。在 Manual 模式下才能修改设置。保存的更改会等待主机重启；如果新的范围不可用，主机会回到之前确认过的范围。如果地址或端口是由[启动参数](/zh/reference/cli/)设定的，对应字段会被锁定。
+
+### IP 地址
+
+<Setting id="network.bind">
+主机接受连接的接口。`0.0.0.0` 表示所有 IPv4 接口，`::` 表示所有 IPv6 接口。也可以选择一个具体的地址，包括 IPv6。
+</Setting>
+
+### 基础端口
+
+<Setting id="network.base">
+每个串流端口和面板端口都从它算起。参见[网络与端口](/zh/reference/network-ports/)。
+</Setting>
+
+### VPN 地址
+
+<Setting id="network.vpn">
+这台电脑上的 WireGuard 或 Tailscale 地址。参见[在外使用](/zh/guides/outside-home/#通过-vpn)。
+</Setting>
+
+### 从互联网直接串流
+
+<Setting id="network.direct">
+允许已配对且使用加密的客户端从互联网连接。参见[在外使用](/zh/guides/outside-home/#从互联网直接串流)。
+</Setting>
+
+### 自动端口转发（UPnP）
+
+<Setting id="network.upnp">
+主机运行期间在路由器上设置的临时规则。需要直接串流和 IPv4。
+</Setting>
+
+## 远程管理
+
+该分区只存在于本地面板中。两项设置都在[远程面板](/zh/panel/remote-panel/#设置)中有说明。
+
+## 实验功能
+
+收益仍在测量中的功能。仅限 Windows 和 Manual 模式。参见[实验功能](/zh/reference/experiments/)。
+
+## 诊断
+
+只读。该分区显示：
+
+- 主机的编解码器和找到的编码器；
+- 当前会话实际的 NVENC 输入；
+- 虚拟显示器和手柄驱动的状态；
+- 显卡和 NVENC 能力的表格；
+- 网络适配器。
+
+## 隐藏的设置
+
+### 首次运行向导已完成
+
+<Setting id="onboarding_done">
+标记首次运行向导已完成或已跳过。在有向导之前写入的文件中没有这个字段——此时主机会在启动时判断：如果已经有设置、已配对的设备或配置，就不会显示向导。要再次打开向导，在面板地址后加上 `#welcome`。
+</Setting>
+
+<Aside type="tip">
+游戏目录也保存在 `settings.json` 的 `games` 数组中。相关说明见[游戏目录](/zh/panel/games/)和[文件格式](/zh/reference/config-files/#settingsjson)。
+</Aside>

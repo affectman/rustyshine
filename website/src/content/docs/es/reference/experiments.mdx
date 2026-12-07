@@ -1,0 +1,65 @@
+---
+title: Experimentos
+description: "Funciones aún en medición: cómo activarlas en el panel o con una variable de entorno, y qué se sabe de cada una."
+sidebar:
+  order: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+Los experimentos son cambios que ya funcionan pero cuyo beneficio aún se está midiendo. Se activan en modo Manual en **Settings → Experiments** y se aplican desde la siguiente conexión. El ajuste llega tanto al servicio de red como al proceso de captura, así que también funciona en modo servicio.
+
+Cada experimento también se puede activar con una variable de entorno, lo que resulta más práctico en las pruebas de banco. La variable solo **activa**: no puede desactivar algo que está activado por defecto. Consulta [Variables de entorno](/es/reference/environment/).
+
+<Aside type="caution" title="Si cambiaste experimentos en una compilación antigua">
+El envío por lotes y el cursor en el sombreador están activados por defecto. Pero si alguna vez cambiaste experimentos en el panel de una compilación antigua, `settings.json` ya guarda tu elección y siguen desactivados. Actívalos a mano.
+</Aside>
+
+### Invalidación de fotogramas de referencia (RFI)
+
+<Setting id="experiments.reference_invalidation">
+Tras una pérdida de paquetes, NVENC deja de referenciar los fotogramas dañados en lugar de enviar un fotograma clave completo (IDR). Funciona con H.264 y HEVC SDR si el controlador admite la invalidación y varios fotogramas de referencia. Los demás codificadores, los rangos de fotogramas obsoletos y los errores del controlador siguen usando IDR. Solo NVENC.
+</Setting>
+
+### Ritmo de envío del vídeo
+
+<Setting id="experiments.video_pacing">
+Los paquetes de un fotograma no salen en una sola ráfaga, sino en cuatro grupos en 750 µs, y el búfer de envío UDP crece a 512 KiB. Puede reducir las pérdidas en Wi‑Fi. No se combina con el envío por lotes.
+</Setting>
+
+### Cursor en el sombreador NV12
+
+<Setting id="experiments.fused_cursor">
+El sombreador SDR dibuja el cursor en la misma pasada que la conversión de BGRA/RGBA a NV12, sin una copia aparte del fotograma. La imagen coincide píxel a píxel. HDR (P010) y el procesador de vídeo usan una pasada aparte para componer el cursor. Activado por defecto. Solo NVENC.
+</Setting>
+
+### Prioridad de los hilos de la transmisión
+
+<Setting id="experiments.realtime_threads">
+El hilo de captura se registra en MMCSS como una tarea «Capture» de alta prioridad, su proceso recibe la clase «por encima de lo normal» y queda fuera de EcoQoS en las CPU híbridas. Los hilos de envío de vídeo y audio funcionan con prioridad HIGHEST. Pensado para comparar en un juego que carga por completo la CPU.
+</Setting>
+
+### Envío de vídeo por lotes
+
+<Setting id="experiments.segmented_send">
+Los datagramas del mismo tamaño de un fotograma salen en escrituras de hasta 63 KiB con la opción `UDP_SEND_MSG_SIZE` (USO en Windows, GSO en Linux), y los divide la pila de red o la tarjeta de red. Una llamada al sistema por cada 63 KiB en lugar de una por datagrama. Si el sistema no admite la segmentación, el fotograma sale datagrama a datagrama. No se combina con el ritmo de envío. Activado por defecto.
+</Setting>
+
+### Captura al componer la pantalla
+
+<Setting id="experiments.present_phase">
+El ciclo de captura se ajusta para llegar justo después de que Windows haya compuesto un fotograma del escritorio, en lugar de en la fase propia del reloj. Desactivado: en una máquina virtual no se vio ninguna mejora; hay que comprobarlo en un juego.
+</Setting>
+
+### Pantalla de la transmisión en la pantalla de inicio de sesión
+
+<Setting id="experiments.sign_in_monitor">
+La [pantalla virtual](/es/guides/virtual-display/) aparece ya en la pantalla de inicio de sesión tras cerrar RDP o reiniciar y se mantiene mientras Windows pasa la consola a tu sesión: la pantalla de inicio de sesión se transmite a la resolución del cliente y el escritorio se abre en la misma pantalla justo después de la contraseña. Activado: en un PC sin un monitor activo, la consola puede quedarse sin pantalla alguna, y la sesión vuelve entonces a la consola sin ella. La pantalla de la transmisión, ya colocada, lo cubre; no se conecta ni se quita mientras se mueve la consola. Desactivado, esa pantalla de inicio de sesión se transmite a la resolución de Windows y la pantalla llega con el escritorio. La pantalla de bloqueo de tu propia sesión recibe la pantalla con cualquiera de los dos valores.
+</Setting>
+
+### Prioridad de GPU de la captura
+
+<Setting id="experiments.gpu_priority">
+La prioridad relativa del dispositivo Direct3D de captura en el planificador de la GPU, para cuando un juego carga por completo la GPU. El host acepta de −7 a 7; el panel ofrece 1–7. En una RTX 3080 Ti con una carga 3D sintética, la prioridad 7 no dio ninguna mejora frente a 0 (prueba `gpu_priority_under_graphics_load`). La variable `RUSTYSHINE_NVENC_GPU_PRIORITY` acepta un número y sustituye el valor de los ajustes. Solo NVENC.
+</Setting>

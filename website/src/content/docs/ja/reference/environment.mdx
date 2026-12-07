@@ -1,0 +1,39 @@
+---
+title: 環境変数
+description: ホストが実行時に読む変数と、ビルドの変数。
+sidebar:
+  order: 6
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## 実行時
+
+これらの変数は、パネルを通さずに[実験的機能](/ja/reference/experiments/)をオンにします。ベンチマークの実行用です。ふだん使うにはパネルのほうが便利です。パネルの設定はネットワークサービスとキャプチャのプロセスの両方に届きますが、サービスモードでは環境変数はそれらに届きません。
+
+| 変数 | 働き |
+|---|---|
+| `RUSTYSHINE_NVENC_RFI=1` | 参照フレームの無効化（RFI）をオンにします |
+| `RUSTYSHINE_VIDEO_PACING=1` | 映像の送信ペーシングをオンにします |
+| `RUSTYSHINE_VIDEO_SEGMENTED=1` | 映像のまとめての送信をオンにします |
+| `RUSTYSHINE_NV12_FUSED_CURSOR=1` | NV12 シェーダー内のカーソルをオンにします |
+| `RUSTYSHINE_REALTIME_THREADS=1` | ストリームのスレッドの優先度をオンにします |
+| `RUSTYSHINE_PRESENT_PHASE=1` | 画面の合成に合わせたキャプチャをオンにします |
+| `RUSTYSHINE_NVENC_GPU_PRIORITY=N` | キャプチャの GPU 優先度、−7〜7。設定の値を置き換えます |
+| `RUST_LOG` | ログのフィルター、既定は `info`。たとえば `RUST_LOG=debug` |
+
+<Aside type="caution">
+`=1` に設定する変数は**オンにする**ことしかできません。既定や設定でオンになっているものはオフにできません。
+</Aside>
+
+## ビルド
+
+| 変数 | 働き |
+|---|---|
+| `LIBCLANG_PATH` | LLVM が PATH の外にインストールされている場合の `libclang.dll` のフォルダー |
+| `RUSTYSHINE_FXC` | HLSL コンパイラー `fxc.exe` へのパス。PATH や Windows SDK にない場合 |
+| `RUSTYSHINE_BUILD_LABEL` | 短いコミットハッシュの代わりに使うビルドのラベル。コミットしていないツリーのローカルビルドでは、同じコミットからビルドしたリリースになりすまさないよう必要です |
+| `RUSTYSHINE_BUILD_SERIAL` | コミット時刻の代わりに使うビルド番号。サービスは更新が新しいかどうかの判断にこれを使い、古いものは拒否します |
+| `RUSTYSHINE_WDK_ROOT` | 展開した WDK NuGet の `c` フォルダー。ドライバーのビルド用です |
+
+[ソースからのビルド](/ja/dev/build/)をご覧ください。

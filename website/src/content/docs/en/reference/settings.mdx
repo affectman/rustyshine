@@ -1,0 +1,231 @@
+---
+title: Host settings
+description: Every setting in the panel's Settings — where it is, what it changes, its default, accepted values and when it takes effect.
+sidebar:
+  order: 1
+tableOfContents:
+  maxHeadingLevel: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+import Screenshot from '~/components/Screenshot.astro';
+
+These are the host's shared settings: they apply to every device until its [device profile](/en/reference/device-profile/) sets its own value. The sections follow the panel's order.
+
+Each setting has a card:
+
+- **In the panel**: where to find it and in which mode it shows;
+- **Stored in**: the path inside the profile file (see [Settings files](/en/reference/config-files/));
+- **Default** and **Values**: as they are written in JSON;
+- **OS**: on which host it has an effect;
+- **Takes effect**: immediately, from the next connection, or after a restart.
+
+<Screenshot name="settings-encoding" alt="Settings in Manual mode, the Encoding section: encoder and NVIDIA NVENC" example />
+
+## Display and audio
+
+### Physical display
+
+<Setting id="display">
+The screen that devices without their own choice see. An empty value means the primary display. The `rustyshine displays` command prints the display ids. On Linux the screen is chosen in the GNOME dialog with **Choose display in GNOME**, and the file records `portal`.
+</Setting>
+
+### Audio source
+
+<Setting id="audio_output">
+The output whose sound goes to the client. An empty value means **System default**, the Windows default output. See [Sound](/en/guides/audio/).
+</Setting>
+
+### Section buttons
+
+- **Restore my displays** (Windows): bring back the display layout a stream changed. Ends the current stream.
+- **Reset the display journal** (Windows): archive the layout journal and stop restoring it. Needed when the saved layout is out of date, say after you changed displays.
+- **Choose display in GNOME** (Linux): open the system dialog for choosing a display.
+
+## Input and rights
+
+### Keyboard
+
+<Setting id="stream.keyboard">
+Allows paired devices' keyboards, including Unicode text input.
+</Setting>
+
+### Mouse
+
+<Setting id="stream.mouse">
+Allows paired devices' mouse, wheel, pen and touch.
+</Setting>
+
+### Gamepad
+
+<Setting id="stream.gamepad">
+Allows gamepads. The switch shows only when the gamepad driver is installed. See [Gamepads](/en/guides/gamepads/).
+</Setting>
+
+### Remote input mode
+
+<Setting id="session_access">
+Windows session permissions: whether remote input may control administrator windows. Service mode only, and only from the local panel. Details in [Administrator windows](/en/guides/admin-windows/).
+</Setting>
+
+## Encoding
+
+The section shows in Manual mode. macOS does not have it: VideoToolbox is the only encoder there.
+
+### GPU
+
+<Setting id="stream.windows_encoder">
+Which Windows encoder to use. **Auto** takes the adapter the chosen display is connected to. To encode on another GPU, choose a display connected to it.
+</Setting>
+
+### H.264 on Linux
+
+<Setting id="stream.linux_encoder">
+The GStreamer element for H.264. **Auto** tries, in order, `vah264lpenc` (VA-API low power, Intel since Ice Lake), `vah264enc` (AMD and older Intel), `nvh264enc` (NVIDIA) and software `openh264enc`.
+</Setting>
+
+### Performance preset
+
+<Setting id="stream.nvenc.preset">
+The NVIDIA NVENC preset, P1 to P7. P1 encodes fastest; higher presets can give a better picture at the same bitrate but take longer per frame. **Auto** (`null`) is P3. BGRA input, the NV12 shader and 4:4:4 work only at P3.
+</Setting>
+
+### NVENC input format
+
+<Setting id="nvenc_input">
+NV12 or BGRA. BGRA is needed for HEVC 4:4:4 and is available for DXGI and HEVC P3 without scaling with BT.601 or BT.709; otherwise the host uses NV12. The actual format of the running session shows in **Diagnostics**. See [Sharp text](/en/guides/sharp-text/).
+</Setting>
+
+### NV12 preparation
+
+<Setting id="nvenc_nv12">
+How the host turns a frame into NV12: the D3D11 video processor (synchronous, one frame in flight), the video processor asynchronously (two frames in flight), or a D3D11 shader. The shader works with DXGI, HEVC P3 and BT.601 or BT.709; otherwise the video processor is used.
+</Setting>
+
+### Encoding passes
+
+<Setting id="stream.nvenc.passes">
+- **Auto** (`auto`): as the preset in the NVIDIA driver sets it.
+- **Single** (`single`): one pass, the fastest.
+- **Two, quarter resolution** (`quarter`): a second pass over a reduced frame.
+- **Two, full resolution** (`full`): the best distribution of bits, the slowest.
+</Setting>
+
+### Spatial AQ
+
+<Setting id="stream.nvenc.spatial_aq">
+Redistributes bits between areas of the frame when the bitrate is limited. `null` means as the preset in the NVIDIA driver sets it.
+</Setting>
+
+### VBV buffer increase, %
+
+<Setting id="stream.nvenc.vbv_increase">
+How much larger than one frame the VBV buffer is. The host encodes at a constant bitrate, and 0 means a buffer of exactly one frame — the lowest latency. Raising it allows short bitrate spikes, on keyframes for example.
+</Setting>
+
+### Encoder mode
+
+<Setting id="amf.quality">
+For AMD graphics cards: how thoroughly the AMF encoder works on a frame.
+
+- **Speed** (`speed`): encodes a frame the fastest.
+- **Balanced** (`balanced`): the mode in between.
+- **Quality** (`quality`): a better picture at the same bitrate, noticeably more time per frame.
+
+**Driver default** (`null`) keeps the mode the Radeon driver picks for the lowest latency. The [encoder test](/en/panel/quality/) shows how long each mode takes on your card.
+</Setting>
+
+### Adaptive quantization (VBAQ)
+
+<Setting id="amf.vbaq">
+For AMD graphics cards. Gives more bits to the areas where the eye notices loss the most: text, faces and smooth gradients. **Driver default** (`null`) keeps the value of the Radeon driver.
+</Setting>
+
+### AV1 (experimental)
+
+<Setting id="amf_av1">
+For AMD graphics cards that encode AV1: Radeon RX 7000 and newer. On, it lets a client choose AV1; off, the host does not offer AV1 from AMD. AV1 from a Radeon has not been tried with clients yet, so the setting is off by default. It does not affect NVIDIA, where AV1 is available whenever the card encodes it.
+</Setting>
+
+## Connection quality
+
+### Video bitrate limit, Mbps
+
+<Setting id="stream.bitrate_limit_mbps">
+The video bitrate ceiling. 0 means no ceiling: the bitrate Moonlight requested is used. A limit helps leave bandwidth for other devices on the network.
+</Setting>
+
+### Video redundancy (FEC), %
+
+<Setting id="stream.fec_percent">
+How many extra error-correction packets to add to the video. They help recover lost packets without resending, but take bandwidth. 20 % suits a wired network; for Wi‑Fi, about 40 %.
+</Setting>
+
+## Rustylight features
+
+Windows host only, Rustylight client only. Six switches: adaptive bitrate, shared clipboard, latency measurement, moving sessions, display selection from the client and the client microphone. Each is described in [Rustylight features](/en/guides/rustylight/).
+
+## Network
+
+In Simple mode the section only shows the address and ports. Settings change in Manual mode. Saved changes wait for a host restart; if the new range does not work, the host goes back to the previous confirmed one. If the address or port is set by [start-up arguments](/en/reference/cli/), its field is locked.
+
+### IP address
+
+<Setting id="network.bind">
+The interface the host accepts connections on. `0.0.0.0` means all IPv4 interfaces, `::` all IPv6 interfaces. You can pick a specific address, IPv6 included.
+</Setting>
+
+### Base port
+
+<Setting id="network.base">
+Every stream and panel port is counted from it. See [Network and ports](/en/reference/network-ports/).
+</Setting>
+
+### VPN address
+
+<Setting id="network.vpn">
+The WireGuard or Tailscale address on this computer. See [Away from home](/en/guides/outside-home/#over-a-vpn).
+</Setting>
+
+### Direct internet streaming
+
+<Setting id="network.direct">
+Connections from the internet for already paired clients with encryption. See [Away from home](/en/guides/outside-home/#direct-streaming-from-the-internet).
+</Setting>
+
+### Automatic port forwarding (UPnP)
+
+<Setting id="network.upnp">
+Temporary rules on the router while the host runs. Needs direct streaming and IPv4.
+</Setting>
+
+## Remote management
+
+The section exists only in the local panel. Both settings are described in [Remote panel](/en/panel/remote-panel/#settings).
+
+## Experiments
+
+Features whose benefit is still being measured. Windows and Manual mode only. See [Experiments](/en/reference/experiments/).
+
+## Diagnostics
+
+Read-only. The section shows:
+
+- the host's codecs and the encoders found;
+- the actual NVENC input of the running session;
+- the state of the virtual display and gamepad drivers;
+- a table of GPUs and NVENC capabilities;
+- network adapters.
+
+## Hidden settings
+
+### First-run wizard done
+
+<Setting id="onboarding_done">
+Marks that the first-run wizard was completed or skipped. Files written before the wizard existed lack it — the host then decides at start: if there were already settings, paired devices or profiles, the wizard does not show. To open the wizard again, add `#welcome` to the panel address.
+</Setting>
+
+<Aside type="tip">
+The game catalog is also stored in `settings.json`, in the `games` array. It is described on [Game catalog](/en/panel/games/) and in the [file format](/en/reference/config-files/#settingsjson).
+</Aside>

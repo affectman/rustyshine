@@ -1,0 +1,43 @@
+---
+title: Cliente en un Mac
+description: Cómo usar la tecla Comando, los atajos del sistema y el puntero del ratón cuando un Mac controla un host Windows.
+sidebar:
+  order: 8
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+Esta guía trata de Moonlight en un Mac controlando un PC con Windows que ejecuta Rustyshine. Un host en un Mac no la necesita.
+
+## Comando como tecla de Windows
+
+<Steps>
+
+1. En Moonlight en el Mac, abre **Settings → Input settings**.
+2. Activa **Capture system keyboard shortcuts** y elige **always**, para que funcione también en modo ventana.
+
+</Steps>
+
+Ahora, en la ventana de la transmisión activa:
+
+- pulsar y soltar **⌘** abre el menú Inicio;
+- **⌘D** muestra el escritorio de Windows; útil si el cursor se queda atascado sobre una [ventana de administrador](/es/guides/admin-windows/).
+
+## Cambiar sobre la marcha
+
+Para una comprobación puntual en plena sesión, pulsa **Control+Option+Shift+K**: activa o desactiva la captura de las teclas del sistema. Vuelve a pulsarlo para regresar.
+
+## El puntero del ratón
+
+Rustylight tiene dos modos de ratón: **Settings → Mouse mode**.
+
+- **Desktop mouse.** El puntero de Windows se convierte en el cursor propio del Mac: la misma forma (flecha, cursor de texto, mano), pero se mueve a la frecuencia de la pantalla del Mac sin retraso de red. En este modo, el host deja el puntero fuera del vídeo, así que hay un solo cursor. En la pantalla de inicio de sesión de Windows el puntero se queda en el vídeo: el host no puede cederlo allí.
+- **Gaming mouse.** La ventana captura el ratón y el host dibuja el puntero en el vídeo. Rustylight envía el movimiento con las fracciones de punto que informa macOS, así que los movimientos lentos no se pierden.
+
+**Control+Option+Shift+C** oculta el cursor del Mac; entonces el host vuelve a dibujar el puntero en el vídeo.
+
+Si el puntero desaparece mientras escribes, es cosa de Windows: en **Panel de control → Mouse → Opciones de puntero**, desmarca **Ocultar el puntero mientras se escribe**. Los programas iniciados antes del cambio pueden recordar el valor anterior. Windows Terminal, por ejemplo, lo lee una sola vez al iniciarse, así que reinícialo.
+
+## Texto nítido en Retina
+
+La pantalla de un MacBook —3024 × 1964, por ejemplo— rara vez coincide con la del PC. Para mantener el texto nítido, dale al MacBook una [pantalla virtual](/es/guides/virtual-display/): mientras dura la transmisión, Windows recibe una pantalla exactamente con esa resolución y frecuencia de refresco.

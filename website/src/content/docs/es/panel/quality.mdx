@@ -1,0 +1,64 @@
+---
+title: Calidad y preajustes
+description: "La ficha del equipo, la prueba del codificador y cinco preajustes: qué cambia cada uno y cómo elige el host su recomendación."
+sidebar:
+  order: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+La pestaña **Quality** empieza con lo que el host sabe de su equipo y termina con la elección de un preajuste.
+
+<Screenshot name="quality" alt="Ficha del equipo: GPU, códecs, pantallas, red, CPU y sistema" example />
+
+## Ficha del equipo
+
+- **GPU**: nombre, controlador, memoria de vídeo y lo que puede hacer el codificador: H.264, HEVC, AV1, HDR10, 4:4:4. Un códec tachado es uno que este equipo no codifica.
+- **Pantallas**: resolución y frecuencia de refresco, frecuencia de refresco máxima y HDR.
+- **Red**: Ethernet o Wi‑Fi, y la velocidad del enlace.
+- **CPU, memoria, sistema**, y los controladores de la pantalla virtual y de los mandos.
+
+## Prueba del codificador
+
+Disponible en Windows con NVIDIA NVENC o AMD AMF. Rustyshine codifica una imagen sintética en movimiento en un proceso aparte: no toca las pantallas ni los programas en ejecución. En un equipo con una tarjeta NVIDIA y otra AMD, se prueba NVENC.
+
+- **Qué comprueba en NVIDIA:** HEVC 1440p120 en cada forma de preparar los fotogramas, una escala de preajustes P1–P7, AQ y el modo de dos pasadas, BGRA y 4:4:4, 2160p60, H.264 y AV1 si la GPU lo codifica.
+- **Qué comprueba en AMD:** 1440p120 en HEVC (o H.264 si no hay HEVC) en el modo que elige el controlador, luego los modos Speed, Balanced y Quality, la cuantización adaptativa, 1080p60 y 2160p60, y H.264 1440p120 para comparar.
+- **Cuánto tarda:** unos 20 segundos en una RTX 3080 Ti y unos 7 en una Radeon integrada. El botón de cancelar y la conexión de un cliente la detienen. No se puede iniciar durante una transmisión.
+- **Dónde va el resultado:** `hardware-test.json` en el perfil. Tras actualizar el controlador o cambiar de GPU, el resultado se marca como obsoleto: conviene repetir la prueba.
+
+## Preajustes
+
+Un preajuste cambia solo lo que controla el host: los ajustes del codificador, la preparación de los fotogramas, FEC, el límite de la tasa de bits y la tasa de bits adaptativa. El cliente sigue eligiendo la resolución, la frecuencia de fotogramas y el códec.
+
+| Preajuste | Qué fija en NVIDIA | Qué fija en AMD |
+|---|---|---|
+| **Games** | P3 y NV12 preparado por el sombreador. Si la prueba mostró que P3 no cabe en medio fotograma de 1440p120, el P1 o P2 más rápido con el procesador de vídeo asíncrono | El modo Speed |
+| **Balanced** | Los valores predeterminados: P3, procesador de vídeo, FEC 20 %, la tasa de bits del cliente. Una instalación nueva cuenta como Balanced | El modo que elige el controlador, FEC 20 %, la tasa de bits del cliente |
+| **Quality** | Un preajuste más alto, Spatial AQ y margen de VBV. Con un resultado de la prueba, el P más alto que cabe en medio fotograma. El color 4:4:4 no está disponible aquí: solo funciona con P3 | El modo Quality y la cuantización adaptativa. Con un resultado de la prueba, el modo más minucioso que cabe en medio fotograma; sin él, el preajuste no está disponible |
+| **Text and work** | Entrada BGRA (4:4:4 cuando lo pide el cliente). Para un dispositivo también activa el ahorro en reposo | No disponible |
+| **Wi‑Fi** | FEC 40 %, un límite de 40 Mbps (según la velocidad del enlace si el propio host está en Wi‑Fi), tasa de bits adaptativa | Lo mismo |
+
+Un preajuste escribe tres campos comunes —`bitrate_limit_mbps`, `fec_percent`, `adaptive_bitrate`— y los campos del codificador con el que va la transmisión: `nvenc`, `nvenc_input` y `nvenc_nv12` en NVIDIA, o `amf` en AMD. Deja los demás ajustes como están, incluidos los campos del otro codificador.
+
+## Recomendación
+
+El host sugiere un preajuste a partir de la ficha y del resultado de la prueba:
+
+1. no hay codificador por hardware, o no hay ni NVENC ni AMF: Balanced;
+2. el equipo está en Wi‑Fi: Wi‑Fi;
+3. codificar 1440p120 lleva más de tres cuartos de fotograma, o la pantalla funciona a 100 Hz o más: Games;
+4. en otro caso: Balanced.
+
+El panel escribe el motivo junto a la recomendación. Un análisis nuevo no cambia nada por sí solo: un preajuste se aplica solo cuando lo eliges.
+
+## Preajustes por dispositivo
+
+En **Per device**, cada dispositivo emparejado tiene su propio preajuste o **Same as computer**. El preajuste de un dispositivo se escribe en sus valores propios de `devices.json`. Por ejemplo, Wi‑Fi para un portátil en Wi‑Fi y Games para un PC por cable.
+
+Si después editas a mano esos mismos valores, el preajuste aparece como modificado. Si los ajustes no coinciden con ningún preajuste, el panel muestra una tarjeta **Custom** con un enlace a los ajustes de codificación.
+
+<Aside type="tip">
+Todo lo que cambian los preajustes también se puede ajustar a mano: [Codificación](/es/reference/settings/#codificación) y [Calidad de la conexión](/es/reference/settings/#calidad-de-la-conexión).
+</Aside>

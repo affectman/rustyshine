@@ -1,0 +1,88 @@
+---
+title: ログ
+description: ホストのログの場所、詳しいログをオンにする方法、問題の報告に添付するもの。
+sidebar:
+  order: 2
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+すべてのログを一度に集めるいちばん簡単な方法：タスクトレイの Rustyshine アイコン → **Collect diagnostics…**。アーカイブがデスクトップに現れます。中身と送り方は[テストと報告](/ja/troubleshooting/testing/#データの集め方)にあります。
+
+| モード | ログの場所 |
+|---|---|
+| サービス：ブローカーとサインイン画面のキャプチャ | `%ProgramData%\Rustyshine\service-logs\system\` |
+| サービス：ネットワーク | `%ProgramData%\Rustyshine\service-logs\network\` |
+| 所有者のプロセス：インストールしていないホスト、パネル、入力、デスクトップのキャプチャ | `%LOCALAPPDATA%\Rustyshine\logs\` |
+| 以前のバージョン | `%ProgramData%\Rustyshine\logs\` |
+
+プロセスごとに `role-PID.log` というファイルがあります。たとえば `host-1234.log` や `network-5678.log` です。ファイルは 4 MiB でローテーションし、プロセスは以前のコピーを 3 つ残します（`.log.1` がもっとも新しい）。14 日より古いログは削除されます。
+
+`%ProgramData%` のログは管理者としてしか読めません。そのフォルダーをエクスプローラーで開かないでください。「続行」ボタンでアカウントにアクセス権が与えられ、次の更新で元に戻されてしまいます。診断アーカイブは権限を変えずにログを読みます。
+
+インストールせずに起動したホストは、ファイルとコンソールの両方にログを書きます。PowerShell から `rustyshine.exe` を実行すれば、リアルタイムで見られます。独自のプロファイルフォルダー（`--data-dir`）を使うホストは、コンソールにだけログを書きます。
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+ホストはコンソールにログを書きます。ターミナルから起動してください：
+
+```bash
+/Applications/Rustyshine.app/Contents/MacOS/rustyshine
+```
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+ホストは起動したコンソールにログを書きます：
+
+```bash
+./Rustyshine/rustyshine 2>&1 | tee rustyshine.log
+```
+
+</TabItem>
+</Tabs>
+
+## 詳しいログ
+
+Windows ではログファイルはもともと詳しく、Rustyshine 自身のデバッグメッセージも記録します。コンソールには `info` 以上が出ます。デバッグメッセージは少なく、フレームごとに書かれるものはありません。
+
+`RUST_LOG` 変数で、コンソールとファイルの両方のレベルを置き換えます：
+
+```powershell
+$env:RUST_LOG = 'debug'; .\rustyshine.exe
+```
+
+## ログで探す価値のあるもの
+
+ログのメッセージの多くはロシア語です。意味は表にあります。
+
+| 行 | 意味 |
+|---|---|
+| `Rustyshine 1.5.0+…` | 各プロセスの最初の行：ビルドのバージョンとコミット |
+| `Windows modules: …` | Windows ホストがどのモジュールでビルドされたか |
+| `Stream negotiated: …` | クライアントが求めたもの：サイズ、フレームレート、コーデック、ビットレート、FEC、色 |
+| `Stream ended: …` | セッションの要約：続いた時間、エンコーダー、フレームのカウンター、最後の測定値 |
+| `AMF H.264 encoder opened: …`、`AMF HEVC encoder opened: …` | AMD：AMF ランタイムのバージョンと、エンコーダーが受け入れたもの（プロファイル、レベル、モード、VBV） |
+| `input=BGRA` または `input=NV12` | セッションで開いた NVENC の入力 |
+| 「не поддерживает привязку UDP к сеансу」 | 「UDP をセッションに結び付けることに対応していない」：`X-SS-*` 拡張のないクライアントです。Moonlight を更新してください |
+| 「Эксперименты сброшены」 | 「実験的機能をリセットした」：`settings.json` の実験的機能が範囲外だったため、すべての実験的機能が既定値に戻りました |
+
+## 問題の報告に添付するもの
+
+Windows では：診断アーカイブと、[テストと報告](/ja/troubleshooting/testing/#書くこと)のテンプレートに沿った説明。バージョン、GPU、ドライバー、設定、ログはアーカイブにすでに入っています。
+
+macOS と Linux では：
+
+- ホストとクライアントのバージョン；
+- ホストのシステム、GPU、ドライバー。**Quality** タブのスクリーンショットがいちばん簡単です；
+- クライアントが求めたもの：解像度、フレームレート、コーデック、HDR；
+- 問題が起きた時間帯のログ；
+- なめらかさの問題なら、クライアントの統計情報。
+
+<Aside type="caution">
+`host-key.pem`、`panel-access.json`、`trust.toml`、`panel-url` は添付しないでください。これらがあればホストにアクセスできます。
+</Aside>

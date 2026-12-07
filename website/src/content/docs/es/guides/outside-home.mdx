@@ -1,0 +1,60 @@
+---
+title: Fuera de casa
+description: Conectarse por VPN, transmitir directamente desde internet con redirección de puertos o UPnP, IPv6 y Wake-on-LAN.
+sidebar:
+  order: 9
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+En casa, Moonlight encuentra el host por sí solo mediante mDNS. Fuera de la red doméstica hay dos formas: una VPN (más sencilla y segura) o la transmisión directa desde internet.
+
+## Por VPN
+
+<Steps>
+
+1. Conecta el host y el cliente a la misma VPN, como WireGuard o Tailscale.
+2. En el panel del host abre **Settings → Network** (modo Manual) y elige la dirección de la interfaz VPN en **VPN address**. Guarda y reinicia el host.
+3. En Moonlight, añade el equipo por esa dirección.
+
+</Steps>
+
+Esto también funciona desde redes sin dirección IPv4 pública.
+
+<Setting id="network.vpn">
+La dirección IPv4 local de WireGuard o Tailscale en este equipo. Da a Moonlight la misma dirección. Funciona cuando el host escucha en todas las interfaces IPv4 o exactamente en esta dirección.
+</Setting>
+
+## Transmisión directa desde internet
+
+<Steps>
+
+1. **Empareja primero el dispositivo** en la red doméstica o por VPN.
+2. En el panel, activa **Direct internet streaming**, guarda y reinicia el host.
+3. El panel indica los puertos TCP y UDP del rango actual. Redirígelos a mano en el router o activa **Automatic port forwarding (UPnP)**.
+4. En Moonlight, añade el equipo por su dirección pública.
+
+</Steps>
+
+El cliente debe cifrar RTSP, vídeo y audio: los clientes antiguos sin cifrado no se conectan en este modo.
+
+<Setting id="network.direct">
+Permite conexiones desde internet a clientes ya emparejados y con cifrado.
+</Setting>
+
+<Setting id="network.upnp">
+El host pide al router que abra los puertos mientras está en marcha y elimina las reglas al cerrarse con normalidad. Necesita la transmisión directa activada y una dirección IPv4.
+</Setting>
+
+<Aside type="caution">
+La transmisión directa abre los puertos del equipo a internet. Si puedes, usa una VPN.
+</Aside>
+
+## Añadir a mano e IPv6
+
+Al añadir un equipo a mano en Moonlight, indica la dirección y el puerto, como `192.168.1.50:47989` o `[fd00::50]:47989`. Por defecto, el host escucha en IPv4. Para IPv6, elige una dirección concreta o **All IPv6 interfaces** en **IP address**. Funcionan las direcciones de bucle invertido, ULA y globales. Los puertos están en la [referencia](/es/reference/network-ports/).
+
+## Wake-on-LAN
+
+Tras el emparejamiento, el cliente recibe la dirección MAC del adaptador de red del host y puede despertarlo con Wake-on-LAN. El adaptador (y normalmente la BIOS) debe admitir el arranque por red, y el paquete de activación tiene que llegar al equipo; por internet eso suele requerir configurar además el router o la VPN.

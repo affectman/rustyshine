@@ -1,0 +1,801 @@
+use aes::cipher::{BlockDecrypt, BlockEncrypt, KeyInit};
+use anyhow::{Context, Result, anyhow, bail, ensure};
+use ring::rand::{SecureRandom, SystemRandom};
+use rustls::{
+    DigitallySignedStruct, ServerConfig, SignatureScheme,
+    client::danger::HandshakeSignatureValid,
+    pki_types::{CertificateDer, PrivateKeyDer, UnixTime, pem::PemObject},
+    server::danger::{ClientCertVerified, ClientCertVerifier},
+};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::{BTreeSet, HashMap},
+    io::Write,
+    net::IpAddr,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
+use subtle::ConstantTimeEq;
+use x509_parser::prelude::*;
+
+pub fn atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+    let mut tmp =
+        tempfile::NamedTempFile::new_in(path.parent().context("missing state directory")?)?;
+    tmp.write_all(bytes)?;
+    tmp.as_file().sync_all()?;
+    tmp.persist(path)?;
+    Ok(())
+}
+fn certificate(bytes: &[u8]) -> Result<(Vec<u8>, Vec<u8>)> {
+    let (_, cert) = X509Certificate::from_der(bytes).map_err(|_| anyhow!("Invalid certificate"))?;
+    Ok((
+        cert.signature_value.data.to_vec(),
+        cert.public_key().subject_public_key.data.to_vec(),
+    ))
+}
+fn der(pem: &[u8]) -> Result<Vec<u8>> {
+    Ok(CertificateDer::from_pem_slice(pem)?.to_vec())
+}
+pub fn fingerprint(bytes: &[u8]) -> String {
+    hex::encode(Sha256::digest(bytes))
+}
+#[derive(Debug)]
+struct ClientProof;
+impl ClientCertVerifier for ClientProof {
+    fn root_hint_subjects(&self) -> &[rustls::DistinguishedName] {
+        &[]
+    }
+    fn client_auth_mandatory(&self) -> bool {
+        false
+    }
+    fn verify_client_cert(
+        &self,
+        cert: &CertificateDer<'_>,
+        _: &[CertificateDer<'_>],
+        _: UnixTime,
+    ) -> Result<ClientCertVerified, rustls::Error> {
+        certificate(cert).map_err(|_| {
+            rustls::Error::InvalidCertificate(rustls::CertificateError::BadEncoding)
+        })?;
+        // Moonlight presents a self-signed identity. HTTP authorizes the DER fingerprint after proof of possession.
+        Ok(ClientCertVerified::assertion())
+    }
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        vec![
+            SignatureScheme::RSA_PSS_SHA256,
+            SignatureScheme::RSA_PKCS1_SHA256,
+        ]
+    }
+    fn verify_tls12_signature(
+        &self,
+        msg: &[u8],
+        cert: &CertificateDer<'_>,
+        sig: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        use ring::signature::*;
+        let alg = match sig.scheme {
+            SignatureScheme::RSA_PSS_SHA256 => &RSA_PSS_2048_8192_SHA256,
+            SignatureScheme::RSA_PKCS1_SHA256 => &RSA_PKCS1_2048_8192_SHA256,
+            _ => {
+                return Err(rustls::Error::InvalidCertificate(
+                    rustls::CertificateError::BadSignature,
+                ));
+            }
+        };
+        let (_, key) = certificate(cert).map_err(|_| {
+            rustls::Error::InvalidCertificate(rustls::CertificateError::BadEncoding)
+        })?;
+        UnparsedPublicKey::new(alg, key)
+            .verify(msg, sig.signature())
+            .map_err(|_| {
+                rustls::Error::InvalidCertificate(rustls::CertificateError::BadSignature)
+            })?;
+        Ok(HandshakeSignatureValid::assertion())
+    }
+    fn verify_tls13_signature(
+        &self,
+        msg: &[u8],
+        cert: &CertificateDer<'_>,
+        sig: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        if sig.scheme != SignatureScheme::RSA_PSS_SHA256 {
+            return Err(rustls::Error::InvalidCertificate(
+                rustls::CertificateError::BadSignature,
+            ));
+        }
+        self.verify_tls12_signature(msg, cert, sig)
+    }
+}
+#[derive(Serialize, Deserialize, Clone)]
+struct Trust {
+    unique_id: String,
+    paired_certs: BTreeSet<String>,
+}
+pub struct Identity {
+    _profile_lock: std::fs::File,
+    pem: String,
+    signature: Vec<u8>,
+    signer: ring::signature::RsaKeyPair,
+    pub tls: Arc<ServerConfig>,
+    state: Mutex<Trust>,
+    path: PathBuf,
+    pending: Mutex<Option<Pair>>,
+    attempts: Mutex<HashMap<IpAddr, (u32, Instant)>>,
+}
+
+const PAIR_LIMIT: u32 = 8;
+const PAIR_WINDOW: Duration = Duration::from_secs(600);
+const PAIR_TTL: Duration = Duration::from_secs(120);
+
+fn allow_attempt(attempts: &mut HashMap<IpAddr, (u32, Instant)>, ip: IpAddr) -> bool {
+    // Keep only addresses seen in the current window, so the map stays bounded.
+    attempts.retain(|_, (_, since)| since.elapsed() < PAIR_WINDOW);
+    let entry = attempts.entry(ip).or_insert((0, Instant::now()));
+    if entry.1.elapsed() >= PAIR_WINDOW {
+        *entry = (0, Instant::now());
+    }
+    if entry.0 >= PAIR_LIMIT {
+        return false;
+    }
+    entry.0 += 1;
+    true
+}
+
+fn request_label(ip: IpAddr, cert: &[u8]) -> String {
+    let fp = fingerprint(cert);
+    format!("{ip} · {}", &fp[..fp.len().min(16)])
+}
+struct Pair {
+    id: String,
+    ip: std::net::IpAddr,
+    since: Instant,
+    cert: Vec<u8>,
+    salt: [u8; 16],
+    key: Option<[u8; 16]>,
+    pin: Option<crossbeam_channel::Sender<()>>,
+    secret: [u8; 16],
+    challenge: [u8; 16],
+    expected: Option<Vec<u8>>,
+    phase: u8,
+}
+type Params = std::collections::HashMap<String, String>;
+
+pub(crate) fn pairing_material(params: &Params) -> Result<(Vec<u8>, [u8; 16])> {
+    let cert = der(&hex::decode(
+        params.get("clientcert").context("clientcert")?,
+    )?)?;
+    certificate(&cert)?;
+    let salt = pairing_salt(params.get("salt").context("salt")?)?;
+    Ok((cert, salt))
+}
+
+pub(crate) fn pairing_salt(raw: &str) -> Result<[u8; 16]> {
+    hex::decode(raw)?
+        .try_into()
+        .map_err(|_| anyhow!("salt size"))
+}
+fn block(key: &[u8; 16], buf: &mut [u8], decrypt: bool) -> Result<()> {
+    ensure!(buf.len().is_multiple_of(16), "invalid AES block");
+    let cipher = aes::Aes128::new(key.into());
+    for bytes in buf.as_chunks_mut::<16>().0 {
+        let chunk = bytes.into();
+        if decrypt {
+            cipher.decrypt_block(chunk)
+        } else {
+            cipher.encrypt_block(chunk)
+        }
+    }
+    Ok(())
+}
+impl Identity {
+    pub fn open(dir: &Path) -> Result<Self> {
+        std::fs::create_dir_all(dir)?;
+        let profile_lock = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(dir.join("host.lock"))?;
+        profile_lock
+            .try_lock()
+            .context("Another host is using the same Rustyshine profile")?;
+        let cert = dir.join("host.pem");
+        let key = dir.join("host-key.pem");
+        if !cert.exists() {
+            let secret = match std::fs::read_to_string(&key) {
+                Ok(existing) => existing,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    let fresh =
+                        rcgen::KeyPair::generate_for(&rcgen::PKCS_RSA_SHA256)?.serialize_pem();
+                    atomic(&key, fresh.as_bytes())?;
+                    fresh
+                }
+                Err(e) => return Err(e.into()),
+            };
+            let pair = rcgen::KeyPair::from_pem_and_sign_algo(&secret, &rcgen::PKCS_RSA_SHA256)?;
+            let mut params = rcgen::CertificateParams::new(vec!["rustyshine.local".into()])?;
+            params
+                .distinguished_name
+                .push(rcgen::DnType::CommonName, "Rustyshine");
+            let pem = params.self_signed(&pair)?.pem();
+            atomic(&cert, pem.as_bytes())?;
+        }
+        let pem = std::fs::read_to_string(cert)?;
+        let key = std::fs::read_to_string(key)?;
+        let pem_der = der(pem.as_bytes())?;
+        let signature = certificate(&pem_der)?.0;
+        let private = PrivateKeyDer::from_pem_slice(key.as_bytes()).context("host key")?;
+        let signer = ring::signature::RsaKeyPair::from_pkcs8(private.secret_der())
+            .map_err(|_| anyhow!("Invalid RSA private key"))?;
+        let tls =
+            ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+                .with_safe_default_protocol_versions()?
+                .with_client_cert_verifier(Arc::new(ClientProof))
+                .with_single_cert(vec![pem_der.into()], private)?;
+        let path = dir.join("trust.toml");
+        let state = match std::fs::read_to_string(&path) {
+            Ok(text) => toml::from_str(&text)?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                let state = Trust {
+                    unique_id: uuid::Uuid::new_v4().to_string(),
+                    paired_certs: BTreeSet::new(),
+                };
+                atomic(&path, toml::to_string(&state)?.as_bytes())?;
+                state
+            }
+            Err(e) => return Err(e.into()),
+        };
+        Ok(Self {
+            _profile_lock: profile_lock,
+            pem,
+            signature,
+            signer,
+            tls: Arc::new(tls),
+            state: Mutex::new(state),
+            path,
+            pending: Mutex::new(None),
+            attempts: Mutex::default(),
+        })
+    }
+    pub fn cancel_pending(&self) {
+        self.pending.lock().unwrap().take();
+    }
+    pub fn pending_request(&self) -> Option<(String, String)> {
+        let slot = self.pending.lock().unwrap();
+        let pair = slot
+            .as_ref()
+            .filter(|p| p.pin.is_some() && p.since.elapsed() < PAIR_TTL)?;
+        Some((pair.id.clone(), request_label(pair.ip, &pair.cert)))
+    }
+    pub fn reject_pending(&self, id: &str) -> Result<()> {
+        let mut slot = self.pending.lock().unwrap();
+        let Some(pair) = slot
+            .take_if(|pair| pair.id == id && pair.pin.is_some() && pair.since.elapsed() < PAIR_TTL)
+        else {
+            bail!("Expired pairing");
+        };
+        // A rejected address waits out the attempt window. Otherwise a LAN host that asks
+        // again every couple of minutes would keep the single pairing slot for itself.
+        self.attempts
+            .lock()
+            .unwrap()
+            .insert(pair.ip, (PAIR_LIMIT, Instant::now()));
+        Ok(())
+    }
+    pub fn uuid(&self) -> String {
+        self.state.lock().unwrap().unique_id.clone()
+    }
+    pub fn trusted(&self, fp: &str) -> bool {
+        self.state.lock().unwrap().paired_certs.contains(fp)
+    }
+    pub fn clients(&self) -> Vec<String> {
+        self.state
+            .lock()
+            .unwrap()
+            .paired_certs
+            .iter()
+            .cloned()
+            .collect()
+    }
+    pub fn trust(&self, fp: &str, add: bool) -> Result<bool> {
+        let mut state = self.state.lock().unwrap();
+        let mut next = state.clone();
+        let changed = if add {
+            next.paired_certs.insert(fp.into())
+        } else {
+            next.paired_certs.remove(fp)
+        };
+        if changed {
+            atomic(&self.path, toml::to_string(&next)?.as_bytes())?;
+            *state = next;
+        }
+        Ok(changed)
+    }
+    pub fn pin(&self, id: &str, pin: &str) -> Result<()> {
+        ensure!(
+            pin.len() == 4 && pin.bytes().all(|x| x.is_ascii_digit()),
+            "PIN must have four digits"
+        );
+        let mut slot = self.pending.lock().unwrap();
+        let pair = slot.as_mut().context("No pending pairing")?;
+        ensure!(
+            pair.id == id && pair.since.elapsed() < PAIR_TTL,
+            "Expired pairing"
+        );
+        let hash = Sha256::new()
+            .chain_update(pair.salt)
+            .chain_update(pin)
+            .finalize();
+        let waiter = pair.pin.take().context("PIN already submitted")?;
+        pair.key = Some(hash[..16].try_into()?);
+        waiter.send(())?;
+        Ok(())
+    }
+    pub fn pair(
+        &self,
+        ip: std::net::IpAddr,
+        params: &Params,
+        notify: &dyn Fn(String),
+    ) -> Result<String> {
+        params.get("uniqueid").context("uniqueid")?;
+        let phrase = params.get("phrase").map(String::as_str);
+        if phrase == Some("getservercert") {
+            let (cert, salt) = pairing_material(params)?;
+            {
+                let mut attempts = self.attempts.lock().unwrap();
+                ensure!(allow_attempt(&mut attempts, ip), "pairing busy");
+            }
+            let attempt_id = uuid::Uuid::new_v4().to_string();
+            let (tx, rx) = crossbeam_channel::bounded(1);
+            {
+                let mut slot = self.pending.lock().unwrap();
+                let held_by_other = slot
+                    .as_ref()
+                    .is_some_and(|p| p.ip != ip && p.since.elapsed() < PAIR_TTL);
+                ensure!(!held_by_other, "pairing busy");
+                *slot = Some(Pair {
+                    id: attempt_id.clone(),
+                    ip,
+                    since: Instant::now(),
+                    cert,
+                    salt,
+                    key: None,
+                    pin: Some(tx),
+                    secret: [0; 16],
+                    challenge: [0; 16],
+                    expected: None,
+                    phase: 0,
+                });
+            }
+            notify(attempt_id);
+            rx.recv_timeout(PAIR_TTL)?;
+            return Ok(format!("<plaincert>{}</plaincert>", hex::encode(&self.pem)));
+        }
+        let mut slot = self.pending.lock().unwrap();
+        let p = slot.as_mut().context("No pairing in progress")?;
+        ensure!(
+            p.ip == ip && p.since.elapsed() < PAIR_TTL,
+            "Expired pairing"
+        );
+        if let Some(raw) = params.get("salt") {
+            let salt = pairing_salt(raw)?;
+            ensure!(salt == p.salt, "Expired pairing");
+        }
+        let key = p.key.context("PIN missing")?;
+        if let Some(q) = params.get("clientchallenge") {
+            ensure!(p.phase == 0, "pairing step");
+            let mut challenge = hex::decode(q)?;
+            ensure!(challenge.len() == 16, "challenge size");
+            block(&key, &mut challenge, true)?;
+            let rng = SystemRandom::new();
+            rng.fill(&mut p.secret)
+                .and_then(|_| rng.fill(&mut p.challenge))
+                .map_err(|_| anyhow!("System random source unavailable"))?;
+            let mut reply = Sha256::new()
+                .chain_update(challenge)
+                .chain_update(&self.signature)
+                .chain_update(p.secret)
+                .finalize()
+                .to_vec();
+            reply.extend(p.challenge);
+            block(&key, &mut reply, false)?;
+            p.phase = 1;
+            return Ok(format!(
+                "<challengeresponse>{}</challengeresponse>",
+                hex::encode(reply)
+            ));
+        }
+        if let Some(q) = params.get("serverchallengeresp") {
+            ensure!(p.phase == 1, "pairing step");
+            let mut digest = hex::decode(q)?;
+            ensure!(digest.len() == 32, "hash size");
+            block(&key, &mut digest, true)?;
+            p.expected = Some(digest);
+            p.phase = 2;
+            let mut proof = vec![0; 16 + self.signer.public().modulus_len()];
+            proof[..16].copy_from_slice(&p.secret);
+            self.signer
+                .sign(
+                    &ring::signature::RSA_PKCS1_SHA256,
+                    &ring::rand::SystemRandom::new(),
+                    &p.secret,
+                    &mut proof[16..],
+                )
+                .map_err(|_| anyhow!("RSA signing failed"))?;
+            return Ok(format!(
+                "<pairingsecret>{}</pairingsecret>",
+                hex::encode(proof)
+            ));
+        }
+        if let Some(q) = params.get("clientpairingsecret") {
+            ensure!(p.phase == 2, "pairing step");
+            let p = slot.take().unwrap();
+            let proof = hex::decode(q)?;
+            ensure!(proof.len() > 16, "invalid proof");
+            let (signature, key) = certificate(&p.cert)?;
+            let hash = Sha256::new()
+                .chain_update(p.challenge)
+                .chain_update(signature)
+                .chain_update(&proof[..16])
+                .finalize();
+            ensure!(
+                p.expected
+                    .as_deref()
+                    .is_some_and(|expected| bool::from(expected.ct_eq(&hash[..]))),
+                "PIN mismatch"
+            );
+            self.attempts.lock().unwrap().remove(&p.ip);
+            ring::signature::UnparsedPublicKey::new(
+                &ring::signature::RSA_PKCS1_2048_8192_SHA256,
+                key,
+            )
+            .verify(&proof[..16], &proof[16..])
+            .map_err(|_| anyhow!("invalid client proof"))?;
+            self.trust(&fingerprint(&p.cert), true)?;
+            return Ok(String::new());
+        }
+        bail!("unknown pairing step")
+    }
+
+    #[cfg(test)]
+    fn expire_pending(&self) {
+        if let Some(pair) = self.pending.lock().unwrap().as_mut()
+            && let Some(since) = Instant::now().checked_sub(PAIR_TTL + Duration::from_secs(1))
+        {
+            pair.since = since;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pairing_salt_requires_exactly_sixteen_decoded_bytes() {
+        assert_eq!(pairing_salt(&"1a".repeat(16)).unwrap(), [0x1a; 16]);
+        assert!(pairing_salt(&"1a".repeat(15)).is_err());
+        assert!(pairing_salt(&"1a".repeat(17)).is_err());
+        assert!(pairing_salt(&"xz".repeat(16)).is_err());
+    }
+    use anyhow::{Context, Result, anyhow};
+    use sha2::{Digest, Sha256};
+    use std::{collections::HashMap, net::IpAddr, sync::Arc, thread::JoinHandle, time::Duration};
+
+    #[test]
+    fn trust_and_identity_survive_restarts_and_profile_lock_excludes_writers() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let host = Identity::open(dir.path())?;
+        assert!(Identity::open(dir.path()).is_err());
+        let id = host.uuid();
+        let pem = host.pem.clone();
+        let client = fingerprint(b"test device");
+        assert!(host.trust(&client, true)?);
+        drop(host);
+
+        let host = Identity::open(dir.path())?;
+        assert_eq!(host.uuid(), id);
+        assert_eq!(host.pem, pem);
+        assert!(host.trusted(&client));
+        assert!(host.trust(&client, false)?);
+        drop(host);
+        assert!(!Identity::open(dir.path())?.trusted(&client));
+        Ok(())
+    }
+
+    #[test]
+    fn an_address_stops_after_eight_pairing_attempts() {
+        let mut attempts = HashMap::new();
+        let ip = "203.0.113.8".parse().unwrap();
+        for _ in 0..super::PAIR_LIMIT {
+            assert!(super::allow_attempt(&mut attempts, ip));
+        }
+        assert!(!super::allow_attempt(&mut attempts, ip));
+        assert!(super::allow_attempt(
+            &mut attempts,
+            "203.0.113.9".parse().unwrap()
+        ));
+    }
+
+    #[test]
+    fn same_address_replaces_a_pending_pair_and_the_panel_can_reject_it() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let host = Arc::new(Identity::open(dir.path())?);
+        let cert = client_cert()?;
+        let salt = hex::encode([9u8; 16]);
+        let (tx, rx) = std::sync::mpsc::channel();
+        let pending = host.clone();
+        let first_cert = cert.clone();
+        let first_salt = salt.clone();
+        let first = std::thread::spawn(move || {
+            pending.pair(
+                "203.0.113.10".parse().unwrap(),
+                &request(&first_cert, &first_salt),
+                &|id| {
+                    let _ = tx.send(id);
+                },
+            )
+        });
+        let label = rx.recv_timeout(Duration::from_secs(5))?;
+        let (id, device) = host.pending_request().unwrap();
+        assert_eq!(label, id);
+        assert!(device.starts_with("203.0.113.10 · "));
+        assert!(host.pin("0123456789ABCDEF", "1234").is_err());
+
+        let other = host.clone();
+        let other_cert = cert.clone();
+        let other_salt = salt.clone();
+        let busy = std::thread::spawn(move || {
+            other.pair(
+                "203.0.113.11".parse().unwrap(),
+                &request(&other_cert, &other_salt),
+                &|_| {},
+            )
+        });
+        assert!(busy.join().unwrap().is_err());
+
+        let (tx2, rx2) = std::sync::mpsc::channel();
+        let again = host.clone();
+        let again_cert = cert.clone();
+        let again_salt = salt;
+        let second = std::thread::spawn(move || {
+            again.pair(
+                "203.0.113.10".parse().unwrap(),
+                &request(&again_cert, &again_salt),
+                &|id| {
+                    let _ = tx2.send(id);
+                },
+            )
+        });
+        assert!(first.join().unwrap().is_err());
+        let label2 = rx2.recv_timeout(Duration::from_secs(5))?;
+        assert_ne!(label, label2);
+        assert!(host.pin(&label, "1234").is_err());
+        assert!(host.reject_pending(&label).is_err());
+        assert_eq!(host.pending_request(), Some((label2.clone(), device)));
+        host.reject_pending(&label2)?;
+        assert!(second.join().unwrap().is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn rejected_address_waits_while_other_addresses_can_pair() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let host = Arc::new(Identity::open(dir.path())?);
+        let client = issued_cert()?;
+        let salt = [4u8; 16];
+        let squatter: IpAddr = "203.0.113.30".parse().unwrap();
+        let (worker, label) = begin(&host, squatter, &client, &salt)?;
+        host.reject_pending(&label)?;
+        assert!(worker.join().unwrap().is_err());
+
+        let again = host.pair(
+            squatter,
+            &request(&client.pem_hex, &hex::encode(salt)),
+            &|_| panic!("a rejected address must not reach the panel"),
+        );
+        assert!(again.unwrap_err().to_string().contains("pairing busy"));
+
+        let owner: IpAddr = "203.0.113.31".parse().unwrap();
+        let (worker, label) = begin(&host, owner, &client, &salt)?;
+        host.pin(&label, "1234")?;
+        worker.join().unwrap()?;
+        Ok(())
+    }
+
+    fn client_cert() -> Result<String> {
+        let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_RSA_SHA256)?;
+        let mut params = rcgen::CertificateParams::new(vec!["moonlight".into()])?;
+        params
+            .distinguished_name
+            .push(rcgen::DnType::CommonName, "Moonlight");
+        // Moonlight sends the certificate as hex-encoded PEM.
+        Ok(hex::encode(params.self_signed(&key)?.pem()))
+    }
+
+    #[test]
+    fn fixed_salt_and_pin_complete_pairing_and_the_other_paths_fail() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let host = Arc::new(Identity::open(dir.path())?);
+        let client = issued_cert()?;
+        let salt = [1u8; 16];
+        let ip: IpAddr = "203.0.113.20".parse().unwrap();
+        let (worker, label) = begin(&host, ip, &client, &salt)?;
+        host.pin(&label, "1234")?;
+        worker.join().unwrap()?;
+
+        let foreign = host.pair(
+            "203.0.113.21".parse().unwrap(),
+            &step("clientchallenge", &hex::encode([0u8; 16])),
+            &|_| {},
+        );
+        assert!(foreign.unwrap_err().to_string().contains("Expired pairing"));
+
+        let wrong_order = host.pair(
+            ip,
+            &step("serverchallengeresp", &hex::encode([0u8; 32])),
+            &|_| {},
+        );
+        assert!(
+            wrong_order
+                .unwrap_err()
+                .to_string()
+                .contains("pairing step")
+        );
+
+        let bad = finish(&host, ip, &client, &aes_key(&salt, "0000"), [3u8; 16]);
+        assert!(bad.unwrap_err().to_string().contains("PIN mismatch"));
+        assert!(!host.trusted(&fingerprint(&client.der)));
+
+        let (worker, label) = begin(&host, ip, &client, &salt)?;
+        host.pin(&label, "1234")?;
+        worker.join().unwrap()?;
+        let ok = finish(&host, ip, &client, &aes_key(&salt, "1234"), [3u8; 16])?;
+        assert!(ok.is_empty());
+        assert!(host.trusted(&fingerprint(&client.der)));
+
+        let (worker, label) = begin(&host, ip, &client, &salt)?;
+        host.pin(&label, "1234")?;
+        worker.join().unwrap()?;
+        host.expire_pending();
+        let expired = host.pair(
+            ip,
+            &step("clientchallenge", &hex::encode([2u8; 16])),
+            &|_| {},
+        );
+        assert!(expired.unwrap_err().to_string().contains("Expired pairing"));
+        Ok(())
+    }
+
+    fn begin(
+        host: &Arc<Identity>,
+        ip: IpAddr,
+        client: &Issued,
+        salt: &[u8; 16],
+    ) -> Result<(JoinHandle<Result<String>>, String)> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let pending = host.clone();
+        let request = request(&client.pem_hex, &hex::encode(salt));
+        let worker = std::thread::spawn(move || {
+            pending.pair(ip, &request, &|id| {
+                let _ = tx.send(id);
+            })
+        });
+        let label = rx.recv_timeout(Duration::from_secs(5))?;
+        Ok((worker, label))
+    }
+
+    fn finish(
+        host: &Identity,
+        ip: IpAddr,
+        client: &Issued,
+        key: &[u8; 16],
+        secret: [u8; 16],
+    ) -> Result<String> {
+        let mut challenge = [2u8; 16];
+        super::block(key, &mut challenge, false)?;
+        let mut plain = xml_bytes(&host.pair(
+            ip,
+            &step("clientchallenge", &hex::encode(challenge)),
+            &|_| {},
+        )?)?;
+        super::block(key, &mut plain, true)?;
+        ensure_len(&plain, 48)?;
+        let mut digest = Sha256::new()
+            .chain_update(&plain[32..48])
+            .chain_update(&client.signature)
+            .chain_update(secret)
+            .finalize()
+            .to_vec();
+        super::block(key, &mut digest, false)?;
+        host.pair(
+            ip,
+            &step("serverchallengeresp", &hex::encode(digest)),
+            &|_| {},
+        )?;
+        let mut signature = vec![0u8; client.key.public().modulus_len()];
+        client
+            .key
+            .sign(
+                &ring::signature::RSA_PKCS1_SHA256,
+                &ring::rand::SystemRandom::new(),
+                &secret,
+                &mut signature,
+            )
+            .map_err(|_| anyhow!("client signature"))?;
+        let mut proof = secret.to_vec();
+        proof.extend(signature);
+        host.pair(
+            ip,
+            &step("clientpairingsecret", &hex::encode(proof)),
+            &|_| {},
+        )
+    }
+
+    fn aes_key(salt: &[u8; 16], pin: &str) -> [u8; 16] {
+        let hash = Sha256::new()
+            .chain_update(salt)
+            .chain_update(pin)
+            .finalize();
+        hash[..16].try_into().unwrap()
+    }
+
+    fn xml_bytes(body: &str) -> Result<Vec<u8>> {
+        let start = body.find('>').context("pairing reply")? + 1;
+        let end = body.rfind('<').context("pairing reply")?;
+        Ok(hex::decode(&body[start..end])?)
+    }
+
+    fn ensure_len(bytes: &[u8], len: usize) -> Result<()> {
+        if bytes.len() == len {
+            Ok(())
+        } else {
+            Err(anyhow!("pairing reply length"))
+        }
+    }
+
+    struct Issued {
+        pem_hex: String,
+        der: Vec<u8>,
+        signature: Vec<u8>,
+        key: ring::signature::RsaKeyPair,
+    }
+
+    fn issued_cert() -> Result<Issued> {
+        let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_RSA_SHA256)?;
+        let mut params = rcgen::CertificateParams::new(vec!["moonlight".into()])?;
+        params
+            .distinguished_name
+            .push(rcgen::DnType::CommonName, "Moonlight");
+        let pem = params.self_signed(&key)?.pem();
+        let der = super::der(pem.as_bytes())?;
+        let signature = super::certificate(&der)?.0;
+        let pair = ring::signature::RsaKeyPair::from_pkcs8(&key.serialize_der())
+            .map_err(|_| anyhow!("client key"))?;
+        Ok(Issued {
+            pem_hex: hex::encode(pem),
+            der,
+            signature,
+            key: pair,
+        })
+    }
+
+    fn step(name: &str, value: &str) -> std::collections::HashMap<String, String> {
+        // Moonlight sends its shared uniqueid with every pairing step.
+        std::collections::HashMap::from([
+            ("uniqueid".into(), "0123456789ABCDEF".into()),
+            (name.into(), value.into()),
+        ])
+    }
+
+    fn request(cert: &str, salt: &str) -> std::collections::HashMap<String, String> {
+        std::collections::HashMap::from([
+            ("uniqueid".into(), "0123456789ABCDEF".into()),
+            ("phrase".into(), "getservercert".into()),
+            ("clientcert".into(), cert.into()),
+            ("salt".into(), salt.into()),
+        ])
+    }
+}

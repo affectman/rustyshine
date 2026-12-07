@@ -1,0 +1,54 @@
+---
+title: Sicherheit
+description: Wer sich mit dem Host verbinden und ihn steuern kann und wie Stream, Panel, Spielstarts und Updates geschützt sind.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Der Host gibt einem entfernten Gerät Tastatur und Maus des Computers. Deshalb wird in Rustyshine jedes Recht ausdrücklich vergeben und ist standardmäßig eng gefasst.
+
+## Wer sich verbinden kann
+
+- **Kopplung per PIN.** Ein neues Gerät wird mit vier Ziffern im Panel des Hosts bestätigt. Nach einer abgelehnten Anfrage wartet der Host, bevor er die nächste annimmt.
+- **Zertifikate.** Der Host legt ein selbstsigniertes RSA-Zertifikat vor und lässt nur Clients herein, deren Zertifikats-Fingerabdrücke bei der Kopplung gespeichert wurden (`trust.toml`). Ein Gerät wird an seinem Zertifikat erkannt, nicht an seiner IP-Adresse.
+- **Widerrufen.** **Revoke access** in einem Geräteprofil entfernt die Kopplung und beendet seinen Stream.
+
+## Der Stream
+
+- **UDP an die Sitzung gebunden.** Wie Sunshine bindet der Host Video, Audio und Steuerung mit den Erweiterungen `X-SS-Ping-Payload` und `X-SS-Connect-Data` an die Sitzung. Ein anderes Gerät im Netzwerk kann das Video nicht mit gefälschten Paketen kapern oder den Stream abbrechen. Ein Client ohne diese Erweiterungen verbindet sich, aber ohne diesen Schutz — der Host protokolliert das.
+- **Verschlüsselung.** Für [direktes Streaming aus dem Internet](/de/guides/outside-home/#direktes-streaming-aus-dem-internet) muss der Client RTSP, Video und Audio verschlüsseln.
+- **Robustes Parsen.** Die Parser des Netzwerkprotokolls werden mit Fuzzing geprüft.
+
+## Das Panel
+
+- **Das lokale Panel** lauscht nur auf Loopback (`127.0.0.1`). Sein Link enthält einen Zugriffsschlüssel, der sich bei jedem Start des Hosts ändert.
+- **Das entfernte Panel** ist standardmäßig aus. Es läuft nur über HTTPS und nur auf einer privaten LAN- oder VPN-Adresse. Das Besitzerpasswort hat 12–128 Zeichen und wird als gesalzenes PBKDF2-HMAC-SHA256 mit 600.000 Iterationen gespeichert. Nach drei falschen Passwörtern in Folge wächst die Wartezeit vor dem nächsten Versuch, und der ganze Host prüft höchstens ein Passwort pro Sekunde. Die Sitzung ist ein `__Host-`-Cookie mit `Secure`, `HttpOnly` und `SameSite=Strict`, gültig für 8 Stunden.
+- **Strenge CSP.** Die Panel-Seite lädt nur ihre eigenen Dateien: keine eingebetteten Skripte oder Stile, kein `data:`.
+
+## Was ein entfernter Benutzer tun kann
+
+- **Spiele starten**: nur aus dem Katalog und nur nach Freigabe im lokalen Panel am PC selbst. Jede Änderung von Pfad, Argumenten oder Arbeitsordner braucht eine neue Freigabe. Der Netzwerkdienst läuft unter einem eigenen Konto und kann das gestartete Programm nicht austauschen.
+- **Administratorfenster** sind standardmäßig für entfernte Eingaben unerreichbar. Das Recht wird im lokalen Panel mit einer UAC-Bestätigung erteilt und sofort wieder entzogen.
+- **Die Zwischenablage** ist standardmäßig aus. Der Windows-Anmeldebildschirm nimmt am Austausch nicht teil.
+- **Die Dateiübertragung** braucht ein auf der Tastatur des Hosts gedrücktes Tastenkürzel und die Bestätigung des Empfängers. Windows markiert eine empfangene Datei als aus dem Internet heruntergeladen.
+- **Das Client-Mikrofon** ist standardmäßig aus und öffnet sich nicht auf dem Sperrbildschirm.
+
+## Das Profil
+
+Auf den Profilordner hat nur der Besitzer Zugriff: `0700` unter Linux und macOS; der Besitzer, SYSTEM und Administratoren unter Windows. Der Host prüft die Rechte beim Start. Die Datei `host.lock` verhindert, dass zwei Hosts dasselbe Profil öffnen.
+
+<Aside type="caution">
+`host-key.pem`, `panel-access.json`, `trust.toml` und `panel-url` geben Zugriff auf den Host. Hänge sie nicht an Fehlerberichte an.
+</Aside>
+
+## Updates und Treiber
+
+- **Signierte Updates.** Der Windows-Dienst installiert ein Update nur dann ohne UAC, wenn das Installationsprogramm mit einem vertrauenswürdigen Ed25519-Release-Schlüssel signiert ist und seine Build-Nummer höher als die installierte ist. Antwortet der Host nach dem Update nicht, stellt das Installationsprogramm die vorige Version wieder her.
+- **Treiberzertifikat.** Das Zertifikat `CN=Rustyshine Driver Publisher` (SHA-1-Fingerabdruck `06B2E8365F8DCC0BB7950CFE80EAEE150E393F8A`) wird den Speichern Root und TrustedPublisher hinzugefügt. Es signiert nur die Treiber von Rustyshine. Beim Deinstallieren von Rustyshine wird es zusammen mit den Treibern entfernt.
+- **Treiberschnittstellen.** Nur SYSTEM und Administratoren können einen virtuellen Monitor ausleihen.
+
+## Eine Sicherheitslücke melden
+
+Melde Sicherheitsprobleme vertraulich über GitHub: Tab **Security** des Repositorys → **Report a vulnerability**. Bitte eröffne dafür kein öffentliches Issue. Was dazugehört und wie Meldungen bearbeitet werden, steht in [`SECURITY.md`](https://github.com/affectman/rustyshine/blob/main/SECURITY.md).

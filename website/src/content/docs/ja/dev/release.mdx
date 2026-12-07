@@ -1,0 +1,67 @@
+---
+title: リリースと署名
+description: サービスの更新に署名する鍵、CI での署名、Windows での macOS のクロスビルド、コンテナでの Linux のビルド。
+sidebar:
+  order: 6
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## リリース鍵
+
+Windows サービスが UAC なしで更新をインストールするのは、インストーラーが信頼された Ed25519 の鍵で署名され、ビルド番号がインストール済みのものより大きい場合だけです。
+
+1. 鍵を作ります：`rustyshine.exe setup keygen <file>`。秘密鍵の部分は現在のユーザー向けに DPAPI で暗号化されます。
+2. 公開鍵の部分を `src/platform/windows/setup/release-keys.txt` に追加します。
+3. `scripts/package.ps1` は、`%APPDATA%\Rustyshine-release\release-key.dpapi` の鍵か、`-SigningKey` で指定したファイルの鍵でインストーラーに署名します。
+
+<Aside type="danger" title="この鍵は SYSTEM と同じ力を持つ">
+リリース鍵に手が届くプログラムは自分のパッケージに署名でき、サービスはそれを SYSTEM の権限でインストールします。鍵は信頼できるマシンにだけ置いてください。以前のバージョンのブローカーは、前の鍵で署名されたリリースか、管理者が承認したインストールを通じて、更新された鍵の一覧を受け取ります。
+</Aside>
+
+## CI での署名
+
+1. 別の鍵の公開部分を確認し、`release-keys.txt` に追加します。
+2. `preview-*` タグを作れるのは信頼できるユーザーだけにします。
+3. `release-signing` 環境では `preview-*` タグだけを許可し、シークレット `RUSTYSHINE_CI_SIGNING_KEY`（16 進数の Ed25519 PKCS#8 DER の鍵）を追加します。
+4. リポジトリ変数 `RUSTYSHINE_CI_SIGN_PREVIEWS=1` をオンにします。
+
+別のランナーが、システムの OpenSSL と `sign-windows.ps1` で署名します。ダウンロードしたインストーラーはデータとして扱われ、シークレットはそのステップでしか使えません。
+
+## Windows での macOS のビルド
+
+`scripts/release/build-macos.ps1` は、Windows で Apple Silicon 版をビルドします。C と C++ は Zig で、Mach-O のリンクは Clang と LLD で行い、最低のシステムは macOS 13 です。
+
+```powershell
+$root = 'C:/build-tools'   # ツールを展開した場所
+$tools = @{
+    Sdk = "$root/MacOSX14.5.sdk"
+    Zig = "$root/zig/zig.exe"
+    Clang = "$root/llvm/bin/clang.exe"
+    CMake = "$root/cmake/bin/cmake.exe"
+    Ninja = "$root/ninja/ninja.exe"
+}
+./scripts/release/build-macos.ps1 @tools -Package `
+    -Bash 'C:/Program Files/Git/bin/bash.exe' `
+    -Rcodesign "$root/apple-codesign/rcodesign.exe"
+```
+
+Rust のターゲット `aarch64-apple-darwin`、Zig 0.14.1、macOS SDK（14.5 でテスト済み）、LLVM Clang が必要です。`-CheckOnly` は入力を確認するだけ、`-Offline` は Cargo をレジストリから切り離します。アプリはアドホック署名です。結果は本物の Mac で確認してください。
+
+## コンテナでの Linux のビルド
+
+```powershell
+./scripts/release/build-linux.ps1 -Image rustyshine-builder:local -OutputDirectory target/release-linux
+```
+
+スクリプトはちょうど `HEAD` をビルドします。パネルは同じコミットの別のコピーからホストでビルドし、その後バンドルとパネルを読み取り専用で新しいコンテナに渡します。`linux/amd64` のイメージは自分で用意します：`rust-toolchain.toml` の Rust、C/C++、CMake、Git、Python 3、Bash、tar。コンテナはビルドの後に削除されます。
+
+ラッパーのテスト：`python scripts/release/test_release.py`。
+
+## リリースに含まれるもの
+
+- `Rustyshine-Setup.exe`：リリース鍵で署名された、Windows サービスのインストーラー兼アップデーター。中には `CN=Rustyshine Driver Publisher` で署名されたディスプレイとゲームパッドのドライバーが入っています。
+- `Rustyshine-windows-x64.zip`、`Rustyshine-macos-arm64.zip`、`Rustyshine-linux-x64.tar.gz`。
+- SHA-256 チェックサム入りの `manifest.json`。
+
+アーカイブには、パネルのスクリーンショット付きの `README.md`、`LICENSE`、`THIRD-PARTY.md`、`licenses` フォルダーに Rust の依存関係のライセンスが入っています。

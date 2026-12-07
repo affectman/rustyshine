@@ -1,0 +1,39 @@
+---
+title: Umgebungsvariablen
+description: Variablen, die der Host zur Laufzeit liest, und Build-Variablen.
+sidebar:
+  order: 6
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Zur Laufzeit
+
+Diese Variablen schalten [Experimente](/de/reference/experiments/) am Panel vorbei ein — für Messläufe. Für den Alltag ist das Panel praktischer: Seine Einstellung erreicht sowohl den Netzwerkdienst als auch den Aufnahmeprozess, eine Umgebungsvariable dagegen erreicht sie im Dienstmodus nicht.
+
+| Variable | Was sie tut |
+|---|---|
+| `RUSTYSHINE_NVENC_RFI=1` | Schaltet das Ungültigmachen von Referenzbildern (RFI) ein |
+| `RUSTYSHINE_VIDEO_PACING=1` | Schaltet das gleichmäßige Senden des Videos ein |
+| `RUSTYSHINE_VIDEO_SEGMENTED=1` | Schaltet das gebündelte Senden des Videos ein |
+| `RUSTYSHINE_NV12_FUSED_CURSOR=1` | Schaltet den Cursor im NV12-Shader ein |
+| `RUSTYSHINE_REALTIME_THREADS=1` | Schaltet die Priorität der Stream-Threads ein |
+| `RUSTYSHINE_PRESENT_PHASE=1` | Schaltet die Aufnahme bei der Bildschirmkomposition ein |
+| `RUSTYSHINE_NVENC_GPU_PRIORITY=N` | GPU-Priorität der Aufnahme von −7 bis 7. Ersetzt den Wert aus den Einstellungen |
+| `RUST_LOG` | Protokollfilter, standardmäßig `info`. Zum Beispiel `RUST_LOG=debug` |
+
+<Aside type="caution">
+Auf `=1` gesetzte Variablen schalten nur **ein**. Sie können nichts abschalten, was standardmäßig oder in den Einstellungen an ist.
+</Aside>
+
+## Build
+
+| Variable | Was sie tut |
+|---|---|
+| `LIBCLANG_PATH` | Der Ordner von `libclang.dll`, wenn LLVM außerhalb des PATH installiert ist |
+| `RUSTYSHINE_FXC` | Der Pfad zum HLSL-Compiler `fxc.exe`, wenn er nicht im PATH oder im Windows SDK liegt |
+| `RUSTYSHINE_BUILD_LABEL` | Eine Build-Kennung statt des kurzen Commit-Hashes. Ein lokaler Build eines nicht committeten Baums braucht sie, damit er sich nicht als die aus demselben Commit gebaute Version ausgibt |
+| `RUSTYSHINE_BUILD_SERIAL` | Eine Build-Nummer statt der Commit-Zeit. Der Dienst entscheidet damit, ob ein Update neuer ist: Ein älteres lehnt er ab |
+| `RUSTYSHINE_WDK_ROOT` | Der Ordner `c` des entpackten WDK-NuGet — zum Bauen der Treiber |
+
+Siehe [Aus dem Quellcode bauen](/de/dev/build/).

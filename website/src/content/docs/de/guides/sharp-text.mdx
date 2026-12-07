@@ -1,0 +1,61 @@
+---
+title: Scharfe Schrift und 4:4:4
+description: So wird die Schrift auf dem Desktop scharf — Auflösung ohne Skalierung, BGRA-Eingabe und HEVC 4:4:4.
+sidebar:
+  order: 3
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+Spiele brauchen Flüssigkeit, Arbeit braucht Buchstaben, die nicht verschwimmen. Zwei Dinge machen Schrift unscharf: **Skalierung** (das Bild des Hosts wird auf den Bildschirm des Clients gestreckt) und **4:2:0-Farbunterabtastung** (normales Video speichert Farbe mit einem Viertel der Auflösung, sodass die farbigen Ränder der Buchstaben verschmieren).
+
+## Schritt 1. Gleiche Auflösungen
+
+Vergleiche, was Moonlight verlangt, mit dem Modus, in dem der Bildschirm des Hosts läuft. Unterscheiden sie sich, wähle für das Gerät eines von beiden:
+
+- einen [virtuellen Monitor](/de/guides/virtual-display/): Windows bekommt einen Monitor genau im Modus des Clients;
+- **Match Moonlight resolution and refresh rate**: Der physische Monitor wechselt in den Modus des Clients.
+
+## Schritt 2. HEVC 4:4:4
+
+4:4:4 speichert die Farbe für jedes Pixel. Rustyshine kann HEVC 4:4:4 SDR auf NVIDIA NVENC kodieren.
+
+<Steps>
+
+1. Wähle auf dem Tab [Quality](/de/panel/quality/) die Voreinstellung **Text and work** — für den ganzen Computer oder nur für dieses Gerät. Sie schaltet die BGRA-Eingabe ein.
+2. Stelle sicher, dass die Aufnahme nicht skaliert wird (Schritt 1) und in Moonlight HEVC und SDR gewählt sind.
+3. Schalte 4:4:4 im Client ein, falls er es unterstützt.
+
+</Steps>
+
+Bevor der Host dem Client diesen Modus anbietet, prüft er, ob die gewählte GPU 4:4:4 kann. Bedingungen: BGRA-Eingabe, NVENC-Preset P3, DXGI-Aufnahme ohne Skalierung, SDR mit BT.601 oder BT.709. Ist eine Bedingung nicht erfüllt, kodiert der Host normales 4:2:0 über NV12. Das tatsächliche Format der laufenden Sitzung steht in **Settings → Diagnostics** und in den Sitzungsdetails auf Home.
+
+<Aside type="caution">
+Die Voreinstellung **Quality** hebt das NVENC-Preset über P3, deshalb gibt es mit ihr kein 4:4:4. Nimm für Schrift **Text and work**.
+</Aside>
+
+## Einstellungen
+
+### NVENC-Eingabeformat
+
+<Setting id="nvenc_input">
+**NV12** ist der übliche Weg: Das Bild wird vor dem Encoder zu YUV 4:2:0. **BGRA** gibt dem Encoder das Bild in seinen Originalfarben, was 4:4:4 braucht. Der Host versucht BGRA bei DXGI-Aufnahme, HEVC P3 ohne Skalierung und BT.601 oder BT.709. Ist dieser Modus nicht verfügbar, wird NV12 genutzt.
+</Setting>
+
+### NV12-Vorbereitung
+
+<Setting id="nvenc_nv12">
+Wie der Host NV12 vorbereitet — sowohl wenn BGRA nicht gewählt ist als auch wenn BGRA nicht verfügbar ist.
+
+- **Video processor** (`video-processor`): der D3D11-Videoprozessor, ein Bild gleichzeitig in Arbeit. Am längsten erprobt.
+- **Video processor, asynchronous** (`async-video-processor`): hält bei DXGI-Aufnahme zwei Bilder gleichzeitig in Arbeit.
+- **Shader** (`shader`): wandelt das Bild bei DXGI-Aufnahme, HEVC P3 und BT.601 oder BT.709 mit einem D3D11-Shader um und unterstützt Skalierung. Die Diagnose nennt das `NV12-shader`. In einem ungeeigneten Modus oder bei einem Fehler wird der Videoprozessor genutzt.
+</Setting>
+
+## Sparen im Leerlauf
+
+Für die Arbeit mit Dokumenten schalte im Geräteprofil **Save bandwidth and GPU power when Desktop or games are idle** ein. Bei ruhigem Bildschirm geht der Host auf etwa 5 Bilder pro Sekunde herunter und kehrt bei der ersten Änderung oder Aktion zur normalen Rate zurück. Mehr in der [Referenz zum Geräteprofil](/de/reference/device-profile/#bandbreite-und-gpu-leistung-sparen-wenn-desktop-oder-spiele-ruhen).

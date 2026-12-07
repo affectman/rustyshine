@@ -1,0 +1,48 @@
+---
+title: Inicio de sesión en Windows y RDP
+description: "Cómo llegar a la pantalla de inicio de sesión de Windows a través de Moonlight —tras un reinicio o después de cerrar RDP— y qué pasa al bloquear."
+sidebar:
+  order: 6
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+
+<Platforms os="windows" />
+
+Un programa normal solo ve el escritorio del usuario que ha iniciado sesión. Para que Moonlight muestre la pantalla de inicio de sesión, Rustyshine tiene que ejecutarse como servicio de Windows. `Rustyshine-Setup.exe` lo instala.
+
+## Después de cerrar RDP
+
+Un caso habitual: trabajaste en el PC por RDP y ahora quieres seguir en Moonlight con las mismas ventanas.
+
+<Steps>
+
+1. Instala el servicio con `Rustyshine-Setup.exe` y haz el primer emparejamiento mientras el escritorio del propietario está abierto. En modo servicio, la bandeja también está disponible en la sesión RDP desbloqueada del propietario.
+2. Cierra la ventana de RDP sin cerrar sesión: la sesión de Windows debe mantenerse.
+3. En el dispositivo emparejado, abre **Desktop** en Moonlight.
+4. En la pantalla estándar de inicio de sesión, pulsa Intro y escribe tu contraseña de Windows. Tus ventanas vuelven.
+
+</Steps>
+
+Si durante una transmisión vuelves a iniciar sesión por RDP, el host libera la consola física y la transmisión se detiene. Para volver a Moonlight, cierra RDP y abre **Desktop** de nuevo.
+
+## Después de un reinicio
+
+Los servicios se inician con Windows. Abre **Desktop** en Moonlight y escribe la contraseña en la pantalla de inicio de sesión: el escritorio se abre en la misma transmisión.
+
+La [pantalla virtual](/es/guides/virtual-display/) ya está conectada en la pantalla de inicio de sesión tras un reinicio y después de cerrar RDP: escribes la contraseña a la resolución del cliente y el escritorio se abre en la misma pantalla. Tras escribir la contraseña, Windows pasa la consola a tu sesión, y el host no conecta ni quita pantallas durante ese paso.
+
+El ajuste [«Stream display on the sign-in screen»](/es/reference/experiments/) lo desactiva: la pantalla de inicio de sesión se transmite entonces a la resolución con la que Windows la muestra, y la pantalla se conecta unos segundos después de iniciar sesión.
+
+## Bloqueo y otra cuenta
+
+- Bloquear durante una transmisión, incluido **Win+L**, no la interrumpe: el host muestra la pantalla de bloqueo y, cuando escribes la contraseña, de nuevo el escritorio. La pantalla virtual sigue siendo la misma.
+- Si la transmisión empieza en la pantalla de bloqueo de tu propia sesión, la pantalla virtual ya está conectada para escribir la contraseña cuando la pantalla es una sola a menor resolución.
+- En modo exclusivo, las pantallas físicas siguen apagadas también en la pantalla de bloqueo, hasta que termina la transmisión.
+- Una transmisión HDR no muestra la pantalla de bloqueo: Windows no permite capturarla en HDR. Desbloquea el equipo o vuelve a conectarte.
+- Iniciar sesión en **otra** cuenta termina la transmisión antes de que Windows muestre el escritorio de esa cuenta.
+
+<Aside type="note" title="Dónde está el perfil del servicio">
+En modo servicio, los ajustes y emparejamientos están en `%ProgramFiles%\Rustyshine\profile`, no en `%LOCALAPPDATA%`. Los registros del servicio están en `%ProgramData%\Rustyshine\service-logs`. Consulta [Registros](/es/troubleshooting/logs/).
+</Aside>

@@ -1,0 +1,65 @@
+---
+title: 实验功能
+description: 仍在测量中的功能——如何在面板中或通过环境变量开启它们，以及关于每一项的已知信息。
+sidebar:
+  order: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+实验功能是已经可以工作、但收益仍在测量中的改动。它们在 Manual 模式下的 **Settings → Experiments** 中开启，从下一次连接开始生效。该设置会同时作用于网络服务和捕获进程，因此在服务模式下也有效。
+
+每个实验功能也可以通过环境变量开启，这在测试台运行时更方便。环境变量只能**开启**：它无法关闭默认开启的功能。参见[环境变量](/zh/reference/environment/)。
+
+<Aside type="caution" title="如果你在旧版本中改过实验功能">
+批量发送和着色器中的光标默认是开启的。但如果你曾在旧版本的面板中改过实验功能，`settings.json` 里已经保存了你的选择，它们会保持关闭。请手动开启它们。
+</Aside>
+
+### 参考帧失效（RFI）
+
+<Setting id="experiments.reference_invalidation">
+发生丢包后，NVENC 不再引用损坏的帧，而不是发送整个关键帧（IDR）。适用于 H.264 和 HEVC SDR，前提是驱动支持失效和多个参考帧。其他编码器、过时的帧范围和驱动错误仍会使用 IDR。仅限 NVENC。
+</Setting>
+
+### 视频发送节奏控制
+
+<Setting id="experiments.video_pacing">
+一帧的数据包不是一次性突发发送，而是在 750 µs 内分四组发送，UDP 发送缓冲区增大到 512 KiB。可能会减少 Wi‑Fi 上的丢包。不能与批量发送同时使用。
+</Setting>
+
+### NV12 着色器中的光标
+
+<Setting id="experiments.fused_cursor">
+SDR 着色器在 BGRA/RGBA 转 NV12 的同一遍中绘制光标，无需单独复制一帧。画面逐像素一致。HDR（P010）和视频处理器使用单独的光标合成步骤。默认开启。仅限 NVENC。
+</Setting>
+
+### 串流线程优先级
+
+<Setting id="experiments.realtime_threads">
+捕获线程会以高优先级的“Capture”任务注册到 MMCSS，它所在的进程获得“高于正常”的优先级类别，并且在混合架构 CPU 上不进入 EcoQoS。视频和音频发送线程以 HIGHEST 优先级运行。用于在把 CPU 占满的游戏中进行对比。
+</Setting>
+
+### 批量发送视频
+
+<Setting id="experiments.segmented_send">
+一帧中大小相同的数据报会借助 `UDP_SEND_MSG_SIZE` 选项（Windows 上为 USO，Linux 上为 GSO）以最多 63 KiB 的写入发出，由网络协议栈或网卡负责拆分。每 63 KiB 只需一次系统调用，而不是每个数据报一次。如果系统不支持分段，帧会逐个数据报发送。不能与发送节奏控制同时使用。默认开启。
+</Setting>
+
+### 在屏幕合成时捕获
+
+<Setting id="experiments.present_phase">
+捕获节拍会调整为在 Windows 合成完一帧桌面后立即到达，而不是按时钟自身的相位。默认关闭：在虚拟机中没有看到收益；需要在游戏中验证。
+</Setting>
+
+### 登录界面上的串流显示器
+
+<Setting id="experiments.sign_in_monitor">
+关闭 RDP 或重启后，[虚拟显示器](/zh/guides/virtual-display/)在登录界面上就已经出现，并在 Windows 把控制台转移到你的会话期间一直保留：登录界面以客户端的分辨率串流，输入密码后桌面立即在同一块显示器上打开。默认开启：在没有活动显示器的电脑上，控制台可能根本没有显示器，会话回到控制台时也就没有显示器。已经就位的串流显示器可以弥补这一点；在控制台转移期间它既不会被连接也不会被移除。关闭时，这种登录界面会以 Windows 的分辨率串流，显示器会随桌面一起出现。无论取值如何，你自己会话的锁屏界面都会得到显示器。
+</Setting>
+
+### 捕获的 GPU 优先级
+
+<Setting id="experiments.gpu_priority">
+捕获所用的 Direct3D 设备在 GPU 调度器中的相对优先级——用于游戏把 GPU 占满的情况。主机接受 −7 到 7；面板提供 1–7。在 RTX 3080 Ti 上施加合成 3D 负载时，优先级 7 相比 0 没有带来收益（测试台 `gpu_priority_under_graphics_load`）。`RUSTYSHINE_NVENC_GPU_PRIORITY` 变量接受一个数字，并替换设置中的值。仅限 NVENC。
+</Setting>

@@ -1,0 +1,424 @@
+/* The home page is a scene: what the host is doing right now, at the scale of
+   the client's hero. Ready: how to connect. Live: the stream itself. */
+.scene {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+  align-items: center;
+  gap: 48px 64px;
+  min-height: clamp(420px, 58vh, 620px);
+  padding: 24px 0 8px;
+}
+.scene-copy {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 18px;
+  min-width: 0;
+}
+.scene-title {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(48px, 7.6vw, 96px);
+  line-height: 0.92;
+  text-transform: uppercase;
+  color: var(--strong);
+  overflow-wrap: anywhere;
+  max-width: 14ch;
+  animation: rise var(--move) var(--ease) both;
+}
+.scene-lead {
+  max-width: 52ch;
+  color: var(--label);
+  font-size: 18px;
+  line-height: 1.5;
+}
+.scene-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 8px;
+}
+.scene-last {
+  color: var(--dim);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* Ready: the address, set like the client's PIN digits on a raised plate. */
+.plate {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 36px 34px 30px;
+  border-radius: var(--r-tile);
+  background: var(--raised);
+  box-shadow: 0 16px 30px #00000073;
+  min-width: 0;
+}
+.plate {
+  container-type: inline-size;
+}
+/* One line, sized to the plate: an address must never break mid-number. */
+.plate-address {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: min(84px, 15cqi);
+  line-height: 0.95;
+  color: var(--strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.plate-address.local {
+  font-size: min(40px, 7cqi);
+  color: var(--dim);
+}
+.plate-address.long {
+  font-size: min(44px, 7.5cqi);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.plate-address + .plate-address {
+  font-size: clamp(26px, 2.6vw, 36px);
+  color: var(--muted);
+}
+.plate-note {
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 500;
+}
+.plate-note.warn {
+  color: var(--warn-text);
+  line-height: 1.45;
+}
+.plate-rule {
+  height: 1px;
+  margin: 14px 0 6px;
+  background: var(--line);
+}
+.plate-host {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  color: var(--dim);
+}
+.plate-host > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.plate-gpu {
+  color: var(--strong);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.plate-codecs {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* Live: the device and the app at hero scale, gauges in the preset card's
+   big-number grammar. */
+.scene.live .scene-title {
+  max-width: 16ch;
+}
+.scene-app {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(26px, 2.8vw, 34px);
+  line-height: 1.05;
+  color: var(--label);
+}
+.live-title .dot {
+  width: 0.16em;
+  height: 0.16em;
+  margin-right: 0.22em;
+  vertical-align: 0.32em;
+}
+.scene-mode {
+  color: var(--label);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.warn-chip {
+  border-color: #e0b27a66;
+  color: var(--warn-text);
+}
+.gauges {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+.gauge {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 6px 16px;
+  padding: 18px 22px 20px;
+  border-radius: var(--r-tile);
+  background: var(--surface);
+  box-shadow: var(--shadow-tile);
+}
+.gauge dt {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 15px;
+}
+.gauge dd {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  grid-column: 1 / -1;
+}
+.gauge-value {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(48px, 5vw, 66px);
+  line-height: 0.9;
+  color: var(--strong);
+  font-variant-numeric: tabular-nums;
+}
+.gauge-unit {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(22px, 2.2vw, 30px);
+  color: var(--dim);
+}
+.meter {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+.meter-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: var(--muted);
+  transform-origin: left;
+  transform: scaleX(var(--fill, 0));
+  transition: transform 600ms var(--ease);
+}
+.meter.warn .meter-fill {
+  background: var(--accent);
+}
+.meter.bad .meter-fill {
+  background: var(--live);
+}
+
+/* Pairing: four digit cards like the client's PIN page, mirrored for input. */
+.scene.pairing {
+  grid-template-columns: minmax(0, 1.3fr) minmax(280px, 0.7fr);
+}
+.pairing-device {
+  color: var(--strong);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pin-form {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+}
+.pin {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 16px;
+  cursor: text;
+}
+.pin input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 1px;
+  opacity: 0.01;
+}
+.pin-cell {
+  display: grid;
+  place-items: center;
+  width: clamp(64px, 9vw, 112px);
+  height: clamp(86px, 12vw, 148px);
+  border-radius: var(--r-tile);
+  background: var(--raised);
+  box-shadow: 0 16px 30px #00000073;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(64px, 8vw, 116px);
+  line-height: 1;
+  color: var(--strong);
+  font-variant-numeric: tabular-nums;
+}
+.pin:focus-within .pin-cell.current {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 4px;
+}
+.pin-cell:empty::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.pin:focus-within .pin-cell.current:empty::before {
+  display: none;
+}
+.pin:focus-within .pin-cell.current:empty::after {
+  content: "";
+  width: 3px;
+  height: 44%;
+  border-radius: 2px;
+  background: var(--accent);
+  animation: blink 1s steps(2, start) infinite;
+}
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}
+.pair-help {
+  display: grid;
+  gap: 16px;
+  align-self: center;
+  padding: 30px;
+  border-radius: var(--r-sheet);
+  background: var(--surface);
+}
+.pair-help ol,
+.guide ol {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 22px;
+  color: var(--label);
+}
+.pair-help li::marker,
+.guide li::marker {
+  color: var(--dim);
+  font-family: var(--display);
+  font-weight: 700;
+}
+
+/* Devices: the client's wall of tiles. */
+.devices .strip {
+  margin-top: 4px;
+}
+.empty {
+  margin-top: -4px;
+}
+
+.saved-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.saved-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.saved-name {
+  overflow-wrap: anywhere;
+  color: var(--strong);
+}
+
+.sheet-footer {
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.device-simple {
+  display: grid;
+  gap: 28px;
+}
+.device-part {
+  display: grid;
+  gap: 12px;
+}
+.part-title {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 24px;
+  line-height: 1.1;
+  color: var(--strong);
+}
+.inline-form {
+  display: flex;
+  gap: 12px;
+}
+.inline-form input {
+  flex: 1;
+}
+
+.guide-address {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(40px, 6vw, 64px);
+  line-height: 1;
+  color: var(--strong);
+  overflow-wrap: anywhere;
+}
+.guide {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 8px;
+}
+.guide section {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 20px 22px;
+  border-radius: var(--r-tile);
+  background: var(--raised);
+}
+
+@media (max-width: 960px) {
+  .scene,
+  .scene.pairing {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    gap: 32px;
+  }
+}
+@media (max-width: 720px) {
+  .guide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plate {
+    padding: 26px 22px;
+  }
+  .pin {
+    gap: 10px;
+  }
+  .inline-form {
+    flex-wrap: wrap;
+  }
+  .inline-form > * {
+    flex: 1 1 100%;
+  }
+}

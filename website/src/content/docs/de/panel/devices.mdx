@@ -1,0 +1,54 @@
+---
+title: Geräte und Profile
+description: Eigene Einstellungen für jedes gekoppelte Gerät — Bildschirm, Voreinstellung, Eingabe, Kodierung — und wie sie die Host-Einstellungen erben.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+Jedes gekoppelte Gerät hat ein Profil. Standardmäßig ist es leer und übernimmt alles aus den Host-Einstellungen. Ein im Profil gesetzter Wert gilt nur für dieses Gerät: Das MacBook bekommt zum Beispiel einen virtuellen Monitor mit 3024 × 1964, der Fernseher den physischen Bildschirm und eine Bitrate-Obergrenze.
+
+## Ein Profil öffnen
+
+Klicke auf **Home** auf die Kachel des Geräts.
+
+- **Simple**: Voreinstellung, Bildschirm, Name und **Revoke access**.
+- **Manual**: das ganze Profil, wie im Screenshot.
+
+<Screenshot name="device" alt="Geräteprofil im Manual-Modus: Name, virtueller Monitor, physischer Monitor und Schalter" example />
+
+**Save profile** speichert es; es wirkt ab der nächsten Verbindung dieses Geräts.
+
+## Was ein Profil enthält
+
+| Gruppe | Einstellungen |
+|---|---|
+| Bildschirm | Gerätename, virtueller Monitor, physischer Monitor, physische Monitore abschalten, der Modus von Moonlight auf dem physischen Monitor |
+| Verhalten | Sparen im Leerlauf, Xbox für XInput-Spiele |
+| Audio, Eingabe und Netzwerk des Geräts | Audioquelle, Tastatur, Maus, Gamepad, Bitrate-Grenze, FEC |
+| Kodierung (Windows) | Encoder, NVENC-Abweichungen, NVENC-Eingabeformat, NV12-Vorbereitung |
+| Erweiterungen (Windows) | Adaptive Bitrate, gemeinsame Zwischenablage, Client-Mikrofon |
+
+Jedes Feld ist in der [Referenz zum Geräteprofil](/de/reference/device-profile/) beschrieben.
+
+## Vererbung
+
+Ein leeres Feld erbt die Host-Einstellung. Das Panel zeigt es als **Inherit (currently: …)**, mit dem aktuellen Wert des Hosts in Klammern. Änderst du die Host-Einstellung später, bekommt ein Gerät mit leerem Feld den neuen Wert, eines mit eigenem Wert nicht.
+
+**Copy settings from…** kopiert das Profil eines anderen Geräts — praktisch für einen zweiten Client derselben Art.
+
+## Zugriff widerrufen
+
+**Revoke access** entfernt die Kopplung. Streamt das Gerät in diesem Moment, endet sein Stream. Um sich wieder zu verbinden, muss das Gerät erneut per PIN gekoppelt werden.
+
+## Wenn ein Profil fehlerhaft ist
+
+Profile liegen in `devices.json` im Profilordner des Hosts. Hat ein Profil einen Fehler, etwa nach einer Bearbeitung von Hand, lehnt der Host Verbindungen dieses Geräts ab und zeigt den Grund auf seiner Kachel. Andere Geräte verbinden sich wie gewohnt.
+
+Öffne das Gerät im Manual-Modus, korrigiere das markierte Feld und speichere. Das Dateiformat steht in der [Referenz](/de/reference/config-files/#devicesjson).
+
+<Aside type="note">
+Der Host erkennt ein Gerät am Zertifikat des Clients, nicht an seiner IP-Adresse. Das Profil bleibt, auch wenn sich die Adresse des Geräts ändert.
+</Aside>

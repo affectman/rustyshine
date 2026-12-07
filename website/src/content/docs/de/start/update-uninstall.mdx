@@ -1,0 +1,62 @@
+---
+title: Aktualisieren und deinstallieren
+description: Wie du den Windows-Dienst ohne UAC aktualisierst, was mit deinen Einstellungen passiert und wie du Rustyshine entfernst.
+sidebar:
+  order: 5
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+### Dienst
+
+Starte das neue `Rustyshine-Setup.exe`, und es aktualisiert die Installation an Ort und Stelle.
+
+- **Keine Rechteabfrage.** Ein mit dem Release-Schlüssel signiertes Installationsprogramm aktualisiert den Dienst ohne UAC. Der Dienst prüft selbst Signatur und Build-Nummer und lehnt einen Build ab, der älter als der installierte ist. Ein unsigniertes Installationsprogramm, etwa ein lokal ohne Schlüssel gebautes, fragt nach Administratorrechten.
+- **Kopplungen und Einstellungen bleiben erhalten.**
+- **Nicht während eines Streams.** Solange Moonlight streamt, beginnt das Update nicht. Ein neuer Treiber für den virtuellen Monitor wird installiert, sobald der Stream, der ihn nutzt, beendet ist.
+- **Zurücksetzen.** Antwortet der Host nach dem Update nicht, stellt das Installationsprogramm die vorige Version wieder her.
+- **Beleg.** Jeder Lauf hinterlässt eine Datei `release-*.json` in `%ProgramFiles%\Rustyshine`.
+
+Nur `setup install --gui` mit UAC-Bestätigung installiert dieselbe Version erneut: Der Dienst nimmt nur strikt neuere Build-Nummern an.
+
+<Aside type="caution" title="Wenn der Dienst aus einer sehr alten Version stammt">
+Der Dienst-Broker aus Versionen vor der Korrektur der Setup-Abbildprüfung nimmt ein neues Installationsprogramm nicht von selbst an. Lade das korrigierte Installationsprogramm aus einer vertrauenswürdigen Version herunter und führe `.\Rustyshine-Setup.exe setup install --gui` in der Sitzung des Besitzers aus, mit Bestätigung der UAC. Das ersetzt den Broker, und spätere Updates laufen auf dem normalen Weg.
+</Aside>
+
+### Ohne Installation
+
+Beende den Host über den Infobereich und entpacke das neue Archiv in denselben Ordner.
+
+### Vom Dienst zurück zum normalen Start
+
+Beim ersten normalen Start mit dem Standardprofil verschiebt der Host die aktuellen Einstellungen und vertrauenswürdigen Geräte zurück nach `%LOCALAPPDATA%\Rustyshine`. Installierst du den Dienst später wieder, erlaube die Administrator-Eingabe im lokalen Panel erneut.
+
+### Deinstallieren
+
+Windows-**Einstellungen → Apps → Rustyshine**. Die Dienste, beide Treiber und das Zertifikat des Treiberherausgebers werden entfernt. Das Profil bleibt, damit ein normaler Start es nutzen kann.
+
+Auf der Befehlszeile erledigt `rustyshine.exe setup uninstall --gui` dasselbe. Ein SudoVDA, das nicht Rustyshine installiert hat (zum Beispiel Apollo), bleibt. Brauchst du es nicht, entferne es mit `rustyshine.exe setup remove-sudovda`.
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+Beende Rustyshine über die Menüleiste und ersetze `Rustyshine.app` in **Programme** durch die neue Version. macOS fragt eventuell erneut nach den Berechtigungen für Bildschirmaufnahme und Bedienungshilfen.
+
+Zum Deinstallieren ziehe die App in den Papierkorb. Einstellungen und Kopplungen liegen in `~/Library/Application Support/Rustyshine` — lösche diesen Ordner, wenn du sie nicht mehr brauchst.
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+Beende den Host und entpacke das neue Archiv über den alten Ordner.
+
+Zum Deinstallieren lösche den Programmordner. Einstellungen und Kopplungen liegen in `$XDG_DATA_HOME/Rustyshine` oder `~/.local/share/Rustyshine`.
+
+</TabItem>
+</Tabs>
+
+## Was du in den Versionshinweisen lesen solltest
+
+Lies vor dem Update den Abschnitt „Vor dem Update“ der Version im [Änderungsprotokoll](/de/about/changelog/). Dort steht, was sich beim Update von selbst ändert — ein neuer Treiber, eine Einstellung mit neuem Standardwert — und was dein Zutun braucht.

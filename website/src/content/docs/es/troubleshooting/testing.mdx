@@ -1,0 +1,164 @@
+---
+title: Pruebas e informes de problemas
+description: Cómo comprobar Rustyshine en tu propio equipo en 15 minutos, qué desactivar cuando una tarjeta gráfica AMD falla y qué datos recoger para encontrar la causa sin acceder a tu PC.
+sidebar:
+  order: 3
+  label: Pruebas e informes
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Esta página es para quien prueba Rustyshine en su propio hardware. La comprobación lleva unos 15 minutos. Cuando algo va mal, un archivo del host y una descripción breve suelen bastar para encontrar la causa sin acceder a tu equipo.
+
+Muchas líneas del registro del host siguen en ruso. Cuando esta página cita una, el significado en inglés va entre paréntesis.
+
+## Antes de empezar
+
+- **El host**: Windows 10 u 11 con una tarjeta gráfica NVIDIA o AMD y un controlador actual. Instala Rustyshine con `Rustyshine-Setup.exe`: como servicio puede mostrar la pantalla de inicio de sesión y recoger todos los registros.
+- **Conecta el monitor** a la tarjeta gráfica dedicada, no a la placa base. Si no, la gráfica integrada dibuja el escritorio y lo codifica. La ficha de la pestaña **Quality** avisa de ello.
+- **El cliente**: Rustylight o Moonlight. Anota el dispositivo y la versión de la aplicación.
+- **La red**: cable o Wi‑Fi de 5 GHz. Anota cómo están conectados el host y el cliente.
+
+## La comprobación de 15 minutos
+
+| # | Paso | Qué debe pasar |
+|---|---|---|
+| 1 | Instala el host y abre el panel desde el icono de la bandeja | El panel se abre y Home dice que espera una conexión |
+| 2 | Abre **Quality** | La ficha muestra tu tarjeta gráfica, la versión del controlador y los códecs. En AMD el codificador se llama AMF y el controlador muestra su versión de Adrenalin |
+| 3 | Ejecuta allí la **prueba del codificador** | Tras 10–20 segundos: resultados sin errores y un preajuste recomendado |
+| 4 | Empareja el cliente: escribe en el panel el PIN que muestra | El dispositivo aparece en la pestaña **Devices** |
+| 5 | Inicia Desktop a 1080p60 durante dos minutos | Imagen y sonido. El ratón, el teclado o el mando a distancia funcionan |
+| 6 | Inicia tu modo habitual, como 1440p120 o 4K60, durante cinco minutos. Mejor con un juego | Fluido, sin artefactos ni congelaciones |
+| 7 | Sal de la transmisión y vuelve a iniciarla, tres veces seguidas | Se abre en pocos segundos cada vez |
+| 8 | Termina la sesión | Las pantallas y el sonido del host vuelven a estar como antes |
+| 9 | Bloquea el host (**Win+L**) y conéctate | Se muestra la pantalla de inicio de sesión y se puede escribir la contraseña desde el cliente |
+
+Si un paso falla, recoge los datos como se describe [más abajo](#cómo-recoger-los-datos). Haz igualmente los demás pasos: muestran qué es exactamente lo que falla.
+
+## Tarjetas gráficas AMD Radeon
+
+En AMD el host codifica H.264, HEVC y HDR10 (HEVC Main10). AV1 en Radeon RX 7000 y posteriores se activa con el ajuste experimental **Settings → Encoding → AMD AMF → AV1 (experimental)**: por defecto, el host no lo ofrece.
+
+Haz el paso 6 siguiendo esta tabla. El códec se elige en el cliente: Rustylight y Moonlight tienen un ajuste de códec de vídeo, con un interruptor de HDR aparte al lado.
+
+| Modo | H.264 | HEVC | HDR10 | AV1, experimental |
+|---|---|---|---|---|
+| 1080p60 | ✓ | ✓ | | ✓ |
+| 1440p60 | ✓ | ✓ | | |
+| 1440p120 | ✓ | ✓ | ✓ | ✓ |
+| 2160p60 | ✓ | ✓ | ✓ | ✓ |
+
+La columna AV1 va al final: activa el ajuste, vuelve a conectar el cliente y elige AV1 en él. Si AV1 no aparece en el cliente, comprueba que la ficha muestra AV1 para la tarjeta gráfica. Puedes desactivar el ajuste tras la comprobación.
+
+Para cada casilla, anota:
+
+- si la transmisión se abrió y qué códec muestran las estadísticas del cliente;
+- cualquier artefacto, congelación o tirón;
+- qué mostraron las estadísticas del cliente: frecuencia de fotogramas, pérdidas, tiempo de decodificación.
+
+Para HDR10, activa HDR en Windows en el host (**Configuración → Sistema → Pantalla → HDR**) y comprueba que la imagen en el cliente no está ni lavada ni quemada. La ficha de la pestaña **Quality** debería mostrar la insignia **HDR10** para la tarjeta gráfica.
+
+Los televisores y los decodificadores a menudo solo decodifican H.264 hasta 1080p60 o 4K30, y HEVC hasta 4K60. Si un modo no se abre en el televisor pero sí en un ordenador, es el límite del decodificador. Anota el modelo del televisor y sigue.
+
+El resultado de la **prueba del codificador** también es útil: muestra cuántos milisegundos dedica tu tarjeta a un fotograma en cada modo del codificador.
+
+### Si la imagen se rompe, se congela o la transmisión no se abre
+
+Primero actualiza el controlador a la versión actual de Adrenalin. Si el problema apareció tras una actualización, indica la última versión que funcionaba.
+
+Después desactiva funciones una a una y repite el paso 6. Anota qué cambió el comportamiento.
+
+En **AMD Software: Adrenalin Edition**:
+
+- Radeon Anti-Lag, Radeon Chill y Radeon Boost;
+- Enhanced Sync;
+- AMD Fluid Motion Frames;
+- la grabación y la repetición instantánea: usan el mismo codificador por hardware;
+- la superposición de métricas.
+
+En Windows:
+
+- **Configuración → Sistema → Pantalla → Gráficos → Programación de GPU acelerada por hardware**. Requiere reiniciar;
+- la frecuencia de refresco variable (FreeSync) en el monitor del host;
+- HDR en el monitor del host.
+
+## Cómo recoger los datos
+
+<Steps>
+
+1. **Anota la hora.** Cuando ocurra el problema, mira el reloj del equipo host. Un minuto exacto en lugar de «en algún momento de la tarde» acorta muchísimo la búsqueda en los registros.
+
+2. **Recoge el archivo en el host.** Haz clic derecho en el icono de Rustyshine de la bandeja y elige **Collect diagnostics…**. Windows pide permiso: hace falta para leer los registros del servicio. El archivo `Rustyshine-diagnostics-DATE-TIME.zip` aparece en el escritorio, y el Explorador se abre con él seleccionado.
+
+3. **Toma los datos del cliente.** Qué exactamente está en la [siguiente sección](#datos-del-cliente).
+
+4. **Fotografía la pantalla** si muestra artefactos. Basta con un teléfono.
+
+</Steps>
+
+Recoge el archivo el mismo día. Los registros se conservan 14 días, y el archivo toma los eventos de Windows de las últimas 48 horas.
+
+Si no hay icono en la bandeja porque el host no se inicia, pulsa **Win+R** y ejecuta:
+
+```text
+"C:\Program Files\Rustyshine\rustyshine.exe" diagnostics --gui
+```
+
+Un host iniciado desde el archivo sin instalar recoge el archivo de diagnóstico con el mismo comando desde su propia carpeta. No necesita permisos de administrador.
+
+<Aside type="caution" title="No abras la carpeta de registros del servicio en el Explorador">
+Cuando pulsas «Continuar», el Explorador da a tu cuenta un acceso permanente a `%ProgramData%\Rustyshine`. El instalador considera insegura esa carpeta y la siguiente actualización se revierte. El comando de diagnóstico lee los registros sin cambiar ningún permiso.
+</Aside>
+
+### Datos del cliente
+
+- **Rustylight en Windows o Mac.** Antes de la sesión, activa **Settings → Diagnostics → Save session metrics to a file**. Tras la sesión pulsa **Open reports folder** y toma el `rustylight-*.jsonl` más reciente. Si la ventana de la transmisión se cerró con un error, adjunta también `viewer-last.log` de la misma carpeta. **Ctrl+Shift+Alt+S**, en un Mac **Ctrl+Shift+Option+S**, muestra las métricas sobre la transmisión.
+- **Rustylight en Android y Android TV.** Activa el mismo ajuste y, tras la sesión, elige **Export latest session report**. Si el televisor no tiene un selector de archivos del sistema, activa **Show metrics over the stream** y fotografía la pantalla durante el problema.
+- **Moonlight.** Activa la superposición de estadísticas en sus ajustes y fotografía la pantalla durante el problema. En Moonlight para ordenadores, **Ctrl+Alt+Shift+S** la activa y desactiva.
+
+## Qué escribir
+
+La plantilla se mantiene en inglés para que los mantenedores puedan leerla; si puedes, rellénala en inglés.
+
+```text
+What happened:
+When (date and time on the host's clock):
+How to repeat it:
+How often: every time / sometimes / once
+Host: graphics card, driver version, Rustyshine version
+Client: device, app and version
+Mode: resolution, frame rate, codec, HDR, bitrate
+Network: cable / 5 GHz Wi-Fi / other
+What you already tried:
+Attachments: diagnostics archive, client report or statistics photo, screen photo
+```
+
+## Qué hay en el archivo
+
+El primer archivo del ZIP, `MANIFEST.txt`, enumera todo lo que contiene.
+
+| Carpeta | Qué contiene |
+|---|---|
+| `logs/` | Los registros de todos los procesos de Rustyshine: el servicio de red, el servicio de consola, el panel, la captura del escritorio y la entrada |
+| `host/` | Las respuestas del host en marcha: su estado y la ficha del hardware, lo que muestra el panel |
+| `local/` | La ficha del hardware y las capacidades tal como las leyó el propio comando |
+| `profile-service/`, `profile-owner/` | `settings.json`, `devices.json`, `network.json` y `hardware-test.json` |
+| `state/` | Los registros de pantallas y sonido: qué cambió una transmisión y aún no ha restaurado |
+| `setup/` | Los comprobantes del instalador |
+| `events/` | Eventos de Windows de las últimas 48 horas: reinicios del controlador de pantalla, energía, fallos y mensajes de Rustyshine |
+
+**No está en el archivo:** la clave del host, la lista de dispositivos emparejados, la contraseña y las claves del panel. Los argumentos de inicio de los juegos se sustituyen por `<hidden>`. El comando lee los archivos a partir de una lista de nombres: un archivo que no está en la lista nunca se abre.
+
+**Qué datos personales contiene:** el nombre del equipo y el nombre de usuario de Windows en las rutas, las direcciones de la red local, los nombres de los dispositivos emparejados, los monitores y los dispositivos de audio, la lista de juegos y sus rutas. Si te importa, revisa el archivo antes de enviarlo.
+
+El comando no cambia nada en el equipo: ni ajustes, ni servicios, ni permisos de carpetas. También es seguro ejecutarlo durante una transmisión.
+
+## Cuando el desarrollador lo pida
+
+A veces hace falta una medición sin cliente ni red. El comando [`probe`](/es/reference/cli/#probe) la hace: captura y codifica el escritorio durante tres segundos y muestra el tiempo por fotograma. Ejecútalo en el propio equipo, no por RDP ni durante una transmisión:
+
+```powershell
+& "C:\Program Files\Rustyshine\rustyshine.exe" probe h264 1440p120
+```
+
+Copia toda la salida en tu mensaje. `--output file.h264` también escribe el flujo codificado: muestra si los artefactos ya aparecen en el host.

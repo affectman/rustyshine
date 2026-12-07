@@ -1,0 +1,180 @@
+/* Rustylight's palette and rhythm, carried over from
+   rustylight/clients/launcher/ui/theme.slint. Dark only, like the client:
+   the panel lives next to a game and a TV, and the client never ships a light theme. */
+:root {
+  color-scheme: dark;
+
+  --bg: #0b0e13;
+  --surface: #151922;
+  --raised: #1f2430;
+  --field: #0f1319;
+  --line: #2a3140;
+
+  --text: #e8e6e3;
+  --strong: #f6f3ec;
+  --muted: #b5b9c2;
+  --dim: #8a909c;
+  --label: #c9c5bd;
+  --value: #d6d2ca;
+
+  --accent: #ffb547;
+  --accent-soft: #ffcb80;
+  --on-accent: #1a1206;
+  --accent-edge: #ffb5478c;
+  --accent-glow: #3a2a16;
+
+  --live: #ff5d4f;
+  --live-text: #ff8a7e;
+  --ok: #4fd18b;
+  --ok-text: #8fe0b0;
+  --warn-text: #e0b27a;
+  --danger-surface: #34191c;
+  --danger-text: #ffbbaf;
+
+  --display: "Fira Sans Extra Condensed", "Fira Sans", system-ui, sans-serif;
+  --body: "Fira Sans", system-ui, sans-serif;
+
+  --r-pill: 6px;
+  --r-control: 8px;
+  --r: 10px;
+  --r-tile: 12px;
+  --r-sheet: 14px;
+
+  --gutter: 56px;
+  --bar: 96px;
+  /* The shell is one centred column: the bar's contents, the status line, the
+     page and the toast share it. --inset is the side padding that puts content
+     on that column; its 100% resolves against the element that uses it. */
+  --page-max: 1600px;
+  --inset: max(var(--gutter), calc((100% - var(--page-max)) / 2 + var(--gutter)));
+
+  --quick: 160ms;
+  --move: 240ms;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --shadow-tile: 0 9px 18px #00000099;
+  --shadow-tile-focus: 0 20px 40px #00000099;
+  --shadow-sheet: 0 24px 60px #000000a6;
+  --shadow-toast: 0 8px 24px #00000080;
+}
+
+@media (max-width: 720px) {
+  :root {
+    --gutter: 20px;
+    --bar: 76px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --quick: 0ms;
+    --move: 0ms;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0ms !important;
+    transition-duration: 0ms !important;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font: 400 16px/1.5 var(--body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #ffb54766;
+  color: var(--strong);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  color: var(--strong);
+  font-family: var(--display);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: 0;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus {
+  outline: none;
+}
+
+/* The client's focus: an amber ring outside the element with a 4px gap. */
+:focus-visible {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: var(--r);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.caps {
+  font-family: var(--display);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.dim {
+  color: var(--dim);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+code {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.92em;
+  color: var(--value);
+  overflow-wrap: anywhere;
+}

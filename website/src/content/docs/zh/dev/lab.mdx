@@ -1,0 +1,53 @@
+---
+title: 实验室
+description: 一台能自行安装构建、并通过真实串流检查手柄、输入和画面的虚拟机。
+sidebar:
+  order: 5
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+需要 Windows 桌面和真实串流的运行，会在无人值守的情况下在 Hyper-V 虚拟机 `Rustyshine-Win11-Lab` 上进行。一条命令即可安装构建、按游戏看到的方式检查手柄驱动，并通过网络运行端到端场景：客户端 → 虚拟机中的主机 → 游戏 → 反馈给客户端。
+
+```powershell
+# 完整周期：全新安装以及从某个发布版本更新，各自从自己的虚拟机快照开始。
+pwsh -File scripts/lab/Test-LabCycle.ps1 -Setup target/preview-x/Rustyshine-Setup.exe
+
+pwsh -File scripts/lab/Test-Lab.ps1                         # 检查已经安装的版本
+pwsh -File scripts/lab/Test-Lab.ps1 -Setup <Setup.exe>      # 覆盖安装后检查
+pwsh -File scripts/lab/Test-Lab.ps1 -Checkpoint lab-clean -Setup <Setup.exe>
+```
+
+只有所有步骤都通过时，退出代码才为 0。报告会放到 `target/lab/<时间>/`：`summary.json`、场景报告、串流中的帧以及客户机桌面的截图。
+
+## 场景
+
+每个场景都是一次握手：客户端重复一个带标记的状态，客户机中的探针看到它，并用只有这个状态才能解释的反馈作出回应。两台机器的时钟不参与其中。
+
+| 场景 | 检查什么 |
+|---|---|
+| Xbox | XInput 中的标记 → 振动，按键和扳机的组合 → 另一种振动，拔出 |
+| DS4 | 250 Hz 的传感器、叉键、电量、触摸、倾斜 → 灯条颜色，松开 → 马达，拔出 |
+| 键盘和鼠标 | 文本、Enter、Unicode（`Привет 🎮`）、移动、右键点击、滚轮、在某一点中键点击——检查穿过黑边的坐标映射 |
+| 画面，H.264 和 HEVC | 由四个象限和一个按空格变色的方块组成的图案。按 40 次，从按下到出帧的 p50/p95/最大值，阈值 500 毫秒。画面被拉伸即为失败 |
+
+客户端是 `labclient`，一个基于 Rustylight 核心、没有屏幕的 Moonlight。探针像游戏一样以普通用户令牌运行。
+
+## 虚拟机快照
+
+| 快照 | 内容 |
+|---|---|
+| `lab-clean` | Windows、自动登录的 `rslab` 用户、实验室工具。完全没有 Rustyshine |
+| `lab-release-1.0.1` | 同上，再加上较早的发布版本 Rustyshine 1.0.1 |
+
+Hyper-V 不会为带 GPU-P 适配器的虚拟机创建快照，因此 `Save-LabCheckpoint` 和 `Restore-LabCheckpoint` 会在操作期间移除适配器，之后再装回去。
+
+## 限制
+
+- 只有“Hyper-V Administrators”组的成员才能使用虚拟机快照，并且需要重新登录 Windows 之后。
+- 客户机是 Windows 11 Enterprise Evaluation；评估期有限。
+- Steam、带反作弊的游戏、真实手柄和 Mac 需要手动检查。
+
+<Aside type="note">
+准备虚拟机、构建工具和重建快照的说明见 `scripts/lab/README.md`。
+</Aside>

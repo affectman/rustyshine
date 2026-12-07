@@ -1,0 +1,94 @@
+---
+title: Rustylight の機能
+description: クリップボード、ファイル転送、セッションの引き継ぎ、画面の選択、マイク、遅延の測定、アダプティブビットレート — Rustyshine が Rustylight クライアントに提供するもの。
+sidebar:
+  order: 11
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+[Rustylight](https://github.com/affectman/rustylight) は Rustyshine と同じファミリーのクライアントです。Windows ホストと組み合わせると、GameStream を超える機能が使えます。Moonlight と Sunshine からは見えません。ホストはペアリング済みのクライアントにだけそれらを知らせ、クライアントは双方が許可したものだけを有効にします。
+
+これらはすべて **Settings → Rustylight features**（Manual モード）で設定し、次の接続から反映されます。アダプティブビットレート、クリップボード、マイクは 1 台のデバイスごとに上書きできます。
+
+### アダプティブビットレート
+
+<Setting id="extensions.adaptive_bitrate">
+パケットの損失や遅延の増加があると、ホストはビットレートをデバイスの上限より下げ、FEC を一時的に 2 倍にし、損失のない状態が 5 秒続くとビットレートをなめらかに戻します。NVIDIA NVENC はキーフレームなしでビットレートを変えます。AMD と Intel は元のビットレートのままです。
+</Setting>
+
+### 共有クリップボード
+
+<Setting id="extensions.clipboard">
+片方でコピーした 256 KiB までのテキストと 32 MiB までの PNG 画像が、もう片方に現れます。クリップボードにはパスワードが入ることがあるので、既定ではオフです。Windows のサインイン画面はやり取りに加わりません。
+</Setting>
+
+### 遅延の測定
+
+<Setting id="extensions.latency_probe">
+クライアントが、キーを押してから最初に変化したフレームまでの時間を測ります。
+</Setting>
+
+### デバイス間でセッションを移す
+
+<Setting id="extensions.session_takeover">
+ペアリング済みの別のデバイスが、実行中のゲームを再起動せずに引き継ぎます。最初のデバイスには通知が届き、再接続は試みません。
+</Setting>
+
+### クライアントからディスプレイを選ぶ
+
+<Setting id="extensions.display_select">
+クライアントが、ストリームの最中にホストのアクティブなディスプレイの間でキャプチャを切り替えます。ディスプレイの配置は変わりません。
+</Setting>
+
+### クライアントから PC を再起動する
+
+<Setting id="extensions.remote_restart">
+ペアリング済みのデバイスが Rustylight のコマンドで PC を再起動します。デスクトップにたどり着けず RDP もつながらないときの抜け道です。そういうときでも Rustyshine のサービスはたいてい動いています。Windows はプログラムを強制的に閉じるので、保存していないデータは失われます。2 分以内に Windows が再起動しなければ、サービスがセッションを終了させずに再起動します。デバイスに新しい権限は与えられません。サインイン画面は、それが見える誰にでも再起動を提供しているからです。
+</Setting>
+
+### クライアントのマイク
+
+<Setting id="extensions.microphone_output">
+クライアントの声を再生する、ホスト側の出力デバイス。空の値でマイクはオフになります。マイクはロック画面では開きません。
+</Setting>
+
+プログラムがその声をマイクとして認識するには、仮想ケーブルが必要です。その入力に流した音が、そのマイクから出てきます。Windows はそうしたサウンドドライバーを Microsoft の署名付きでしか読み込まないため、Rustyshine は独自のサウンドドライバーを入れられません。そこでホストは VB-Audio の [VB-CABLE](https://vb-cable.com) をインストールします。
+
+<Steps>
+
+1. Windows のタスクトレイから開いたローカルパネルで **Install the virtual microphone** をクリックし、Windows の確認を承認します。
+2. Rustyshine は vb-audio.com から確認済みのリリースのパッケージをダウンロードし、SHA-256 を照合して VB-CABLE のセットアップを実行します。Windows が既定のサウンドをケーブルに切り替えた場合は、ホストが以前のデバイスに戻します。
+3. ケーブルのデバイスには **Rustyshine Microphone Input** と **Rustyshine Microphone**（ロシア語の Windows では「Вход микрофона Rustyshine」と「Микрофон Rustyshine」）という名前が付きます。クライアントのマイクはすぐにその入力に流れます。
+4. Discord などのプログラムで、マイクに **Rustyshine Microphone** を選びます。
+
+</Steps>
+
+すでにインストールされていた VB-CABLE の名前は変えません。**Use the virtual microphone** で選んでください。ケーブルはほかのプログラムと同じようにアンインストールできます：**設定 → アプリ → VBCABLE, The Virtual Audio Cable**。VB-CABLE はドネーションウェアです。役に立ったら vb-cable.com で作者を支援してください。
+
+Windows が既定のサウンドをケーブルに流している場合は、パネルが警告します。クライアントの声がゲームの音と混ざってしまうためです。Windows のサウンド設定で別のスピーカーを選んでください。
+
+## ファイル転送
+
+ペアリング済みのクライアントと Windows は、256 MiB までのファイルをやり取りできます。受け取る側が保存先を選んで確認します。クライアントが対応していれば所有者の開いているデスクトップで使え、デバイスプロファイルでクリップボードをオフにすると一緒にオフになります。
+
+- **ホストからクライアントへ。** ホストのキーボードで **Ctrl+Alt+Shift+F** を押し、ファイルを選んで、確認ウィンドウでもう一度ショートカットを押します。
+- **クライアントからホストへ。** ホストに通知が表示されます。それをアクティブにして同じショートカットを押し、保存先を選んで、表示されたパスを確認します。
+
+転送にはホストのキーボードが必要です。Windows は受け取ったファイルにインターネットからダウンロードした印を付けます。デスクトップのロックやセッションの終了で、進行中の転送は取り消されます。
+
+## 仮想ディスプレイでの HDR
+
+Rustylight が HDR を求め、デバイスプロファイルで[仮想ディスプレイ](/ja/guides/virtual-display/)を使っている場合、ホストはそのディスプレイの HDR をオンにします。それには Windows 11 22H2 以降と HEVC Main10 に対応したエンコーダーが必要です。
+
+## ペアリング用の QR コード
+
+[リモートパネル](/ja/panel/remote-panel/)がオンのとき、Rustylight は PIN の横に QR コードを表示します。スマートフォンで PIN 入力済みのパネルが開きます。
+
+<Aside type="note">
+Rustylight の機能は、今のところ Windows ホストでしか使えません。macOS と Linux では、ホストはそれらを知らせません。
+</Aside>

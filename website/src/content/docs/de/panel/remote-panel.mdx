@@ -1,0 +1,57 @@
+---
+title: Entferntes Panel
+description: Wie du das Panel vom Smartphone oder einem anderen Computer aus öffnest, über HTTPS mit Passwort.
+sidebar:
+  order: 6
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+Das normale Panel öffnet sich nur auf dem Host selbst. Um es vom Smartphone oder Laptop aus zu verwalten oder eine PIN über den QR-Code von Rustylight zu bestätigen, schalte das entfernte Panel ein. Es läuft über HTTPS in einem privaten Netzwerk oder VPN und fragt nach dem Besitzerpasswort.
+
+## Einschalten
+
+<Steps>
+
+1. Öffne auf dem Host das **lokale** Panel und wechsle zu **Manual**.
+2. **Settings → Remote management**: Wähle eine private LAN- oder VPN-Adresse dieses Computers und setze ein Besitzerpasswort mit 12 bis 128 Zeichen.
+3. Speichere. Das entfernte Panel funktioniert sofort.
+4. Öffne auf einem anderen Gerät `https://<gewählte Adresse>:<Panel-Port>/` — bei Basisport 47989 ist das Port 47990.
+5. Bei der ersten Anmeldung warnt der Browser vor einem selbstsignierten Zertifikat. Vergleiche dessen SHA-256-Fingerabdruck mit dem, den das lokale Panel zeigt, und fahre erst dann fort.
+
+</Steps>
+
+Passwort ändern oder das entfernte Panel abschalten kannst du an derselben Stelle im lokalen Panel. Der Abschnitt „Remote management“ ist im entfernten Panel selbst nicht verfügbar.
+
+## Was aus der Ferne geht und was nicht
+
+- Möglich: Geräte koppeln, Einstellungen und Profile ändern, den Spielekatalog bearbeiten.
+- Nicht möglich: den Start eines neuen oder geänderten Spiels freigeben — das kann nur das lokale Panel des Besitzers ([warum](/de/panel/games/#warum-eine-freigabe)).
+- Moonlight braucht das entfernte Panel nicht: Die Stream-Ports genügen. Der Panel-Port dient nur der Verwaltung.
+
+## Schutz vor Erraten
+
+Nach drei falschen Passwörtern in Folge wartet der Host vor dem nächsten Versuch, und die Wartezeit wächst mit jedem Fehler. Das Passwort wird als gesalzener PBKDF2-Hash gespeichert.
+
+## QR-Code in Rustylight
+
+Ist das entfernte Panel eingeschaltet, zeigt Rustylight neben der PIN einen QR-Code. Er öffnet das entfernte Panel auf einem Smartphone mit bereits ausgefüllter PIN: Melde dich an und klicke auf **Confirm PIN**. Der QR-Code zeigt auf die Adresse, unter der das Panel tatsächlich lauscht.
+
+## Einstellungen
+
+### Netzwerkadresse des Panels
+
+<Setting id="panel.address">
+Eine private IPv4-Adresse dieses Computers im Heimnetz oder VPN. Loopback- und öffentliche Adressen werden abgelehnt. Ein leerer Wert schaltet das entfernte Panel ab.
+</Setting>
+
+### Besitzerpasswort
+
+<Setting id="panel.password">
+12 bis 128 Zeichen. `panel-access.json` enthält nur Salz und Hash sowie das TLS-Zertifikat und seinen Fingerabdruck.
+</Setting>
+
+<Aside type="caution">
+`panel-access.json` enthält den privaten Schlüssel des Panel-Zertifikats. Veröffentliche es nicht und schicke es nicht zusammen mit Protokollen.
+</Aside>

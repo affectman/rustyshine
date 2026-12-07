@@ -1,0 +1,41 @@
+---
+title: Network and ports
+description: Which ports the host opens, how they are counted from the base port, and what to allow in the firewall.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Every port is counted from the **base port**. The default is `47989`; the accepted range is 1029–65514. The base port changes in **Settings → Network** or with the `--port` argument.
+
+| Purpose | Transport | Formula | With base 47989 |
+|---|---|---|---|
+| GameStream HTTPS | TCP | base − 5 | 47984 |
+| GameStream HTTP | TCP | base | 47989 |
+| Stream negotiation (RTSP) | TCP | base + 21 | 48010 |
+| Video | UDP | base + 9 | 47998 |
+| Control | UDP | base + 10 | 47999 |
+| Audio | UDP | base + 11 | 48000 |
+| Owner's local panel | HTTP on loopback only | base + 1 | 47990 |
+| Remote panel (if on) | HTTPS on the chosen address | base + 1 | 47990 |
+
+## What to open in the firewall
+
+- **On the home network**: the six stream ports, TCP 47984, 47989, 48010 and UDP 47998–48000. Windows usually asks for permission on the first start.
+- **For the remote panel**: also TCP 47990 on the chosen address. Moonlight does not need this port.
+- **For direct streaming from the internet**: the same stream ports on the router. The panel lists them for the current range, and UPnP can forward them by itself. See [Away from home](/en/guides/outside-home/).
+
+If your firewall rules are tied to a program, point them at `%ProgramFiles%\Rustyshine\rustyshine.exe` for service mode.
+
+## Discovery
+
+Moonlight finds the host on the local network through mDNS. If the host does not show up, add it by hand: `192.168.1.50:47989`, or `[fd00::50]:47989` for IPv6.
+
+## Interface
+
+By default the host listens on all IPv4 interfaces (`0.0.0.0`). To accept connections from one network only, choose its address in **IP address**. For IPv6, choose a specific address or **All IPv6 interfaces** (`::`).
+
+<Aside type="note" title="When it applies">
+Network settings saved in the panel take effect after the host restarts. If the new range is busy or does not work, the host goes back to the previous confirmed one. The `--bind` and `--port` arguments win over saved values. See [Next to Sunshine](/en/guides/next-to-sunshine/#how-the-host-picks-its-ports).
+</Aside>

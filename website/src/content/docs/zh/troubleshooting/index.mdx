@@ -1,0 +1,77 @@
+---
+title: 按症状排查
+description: Moonlight 看不到主机、黑屏、画面卡顿、声音断续或显示器布局变化时该检查什么。
+sidebar:
+  order: 1
+  label: 按症状
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+找到你的症状。如果仍然无法解决，请收集一份[诊断压缩包](/zh/troubleshooting/testing/#如何收集数据)，并按[模板](/zh/troubleshooting/testing/#要写什么)描述问题。
+
+## Moonlight 看不到主机
+
+- 确认 Rustyshine 正在运行：托盘或菜单栏中有图标，面板的 Home 上显示“Waiting for connection”。
+- 在 Moonlight 中手动添加电脑：使用面板 Home 上的 IP 地址和基础端口，例如 `192.168.1.50:47989`。
+- 检查 **Settings → Network**：主机可能监听在错误的接口上。
+- 检查防火墙：需要的端口见[表格](/zh/reference/network-ports/#要在防火墙中放行什么)。
+- 设备必须处于同一网络或同一 VPN 中。访客 Wi‑Fi 往往会把客户端彼此隔离。
+
+## 配对成功了，但屏幕是黑的
+
+- **Windows 上没有服务。** 普通程序看不到登录界面或锁定的桌面。请登录 Windows 或[安装服务](/zh/start/install/)。
+- **RDP 处于打开状态。** RDP 会话运行时，物理控制台被占用。请关闭 RDP——参见 [Windows 登录与 RDP](/zh/guides/windows-login/)。
+- **编解码器。** 在 **Settings → Diagnostics** 中检查请求的编解码器是否在主机支持的编解码器之列。首次检查时请在 Moonlight 中选择 H.264。
+- **屏幕。** 检查设置和设备配置中所选的显示器。
+- **视频数据包。** 如果 Moonlight 提示没有收到视频数据包，请把 UDP 端口与你的基础端口对应的[表格](/zh/reference/network-ports/)进行比对。
+
+## 高分辨率下文字模糊
+
+比较 Moonlight 请求的模式和主机屏幕的实际模式。如果两者不同，画面就会被缩放。请为该设备开启[虚拟显示器](/zh/guides/virtual-display/)或 **Match Moonlight resolution and refresh rate**。其他步骤见[清晰文字](/zh/guides/sharp-text/)。
+
+## 光标在某些窗口上卡住
+
+这发生在以管理员身份运行的窗口上。按 **Win+D**；如果要一直操作这类窗口，请允许[管理员输入](/zh/guides/admin-windows/)。
+
+## 画面卡顿
+
+<ol>
+<li>在 Moonlight 中开启统计信息，并以 Manual 模式打开面板的 Home。</li>
+<li>比较主机的发送帧率、画面变化的速率以及“capture to network”的 p95。</li>
+<li>查看会话详情中的帧准备和等待、跳过以及发送错误。</li>
+<li>与 Moonlight 的统计信息进行比较：客户端上的解码和显示情况只能在那里看到。</li>
+</ol>
+
+如何解读结果：
+
+- **主机发送的少于请求的**：编码跟不上。试试 Games 预设或更快的 NVENC 预设，并检查游戏是否把显卡完全占满。
+- **主机发送了全部，但客户端显示得更少**：问题在网络或客户端的解码器。提高 FEC、降低码率，或选择 Wi‑Fi 预设。
+- **静止桌面上帧率低**是正常的：画面没有变化。
+
+## 声音断断续续或没有声音
+
+- 把 **Audio source** 与应用程序实际播放的输出设备进行比较。
+- 在持续播放声音时，以 Manual 模式比较 Home 上的 **Discarded audio** 和 **Inserted silence** 计数器。前者在队列溢出时增加，后者在发送端数据不足时增加。
+
+详见[声音](/zh/guides/audio/#如果声音断断续续)。
+
+## 断开连接后显示器布局变了
+
+在 **Settings → Display and audio** 中点击 **Restore my displays**。该按钮会结束当前串流。如果物理控制台被 RDP 占用，恢复会在你退出 RDP 后继续。主机没有运行时：
+
+```powershell
+.\rustyshine.exe restore-displays --wait
+```
+
+## 某一台设备无法连接，其他设备可以
+
+最可能的原因是它在 `devices.json` 中的配置有错误，例如手动编辑之后。原因会显示在该设备的磁贴上。以 Manual 模式打开它，修正字段并保存。参见[设备与配置](/zh/panel/devices/#如果配置损坏)。
+
+## Moonlight 提示「Игра не подтверждена на этом ПК」
+
+这条消息的意思是“该游戏未在这台电脑上获批”。新增或修改的游戏必须在这台电脑本机的本地面板中允许一次。参见[游戏目录](/zh/panel/games/#为什么需要批准)。
+
+<Aside type="note" title="Hyper-V 虚拟机">
+在 Hyper-V 中，DXGI 显示器有时会停止提供第一帧。此时 Rustyshine 可以通过 GDI 捕获，并继续在显卡上编码。实际性能可以在 Moonlight 的统计信息和 [`probe`](/zh/reference/cli/#probe) 命令中看到。
+</Aside>

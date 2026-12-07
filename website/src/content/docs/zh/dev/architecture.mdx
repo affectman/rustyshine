@@ -1,0 +1,85 @@
+---
+title: 代码结构
+description: Rustyshine 由什么组成、各部分在仓库中的位置，以及 Windows 服务的进程是如何安排的。
+sidebar:
+  order: 3
+---
+
+import { FileTree, Aside } from '@astrojs/starlight/components';
+
+## 仓库地图
+
+<FileTree>
+- protocol/ rustyshine-protocol crate：不依赖任何操作系统的 GameStream 服务端
+- src/
+  - main.rs 入口点和命令解析
+  - host/ 主机：引擎、会话、设置、预设、编码器测试
+  - panel/ 所有者的面板：HTTP、API、远程 HTTPS、游戏批准
+  - platform/ 所有依赖操作系统的部分
+    - windows/ 捕获、显示器、输入、声音、服务、安装程序、托盘
+    - macos/
+    - linux/
+- ui/ 嵌入可执行文件的 React 面板
+- drivers/
+  - vdisplay/ 虚拟显示器驱动（IddCx）
+  - vgamepad/ 虚拟手柄驱动（基于 VHF 的 UMDF）
+  - gamepad-wire/ 主机和驱动共用的协议和 HID 报告
+- fuzz/ cargo-fuzz 目标
+- scripts/ 打包、检查、测量、实验室、发布
+- website/ 本网站
+</FileTree>
+
+## 协议
+
+`protocol/src/` 是所有操作系统共用的网络部分：配对和证书（`identity`）、RTSP 和 HTTP 协商（`wire`、`server`）、ENet 控制通道（`enet`、`control`）、带 FEC 和加密的音视频发送（`media`、`fec`、`packets`、`encryption`）、输入解析（`input`）、Rustylight 扩展（`extensions`、`clipboard`）。`seam` 模块是协议与平台之间的边界：视频格式、NVENC 选项、会话事件。
+
+协议并不知道自己运行在哪个操作系统上：它接收编码好的帧和声音，向外交出输入事件。
+
+## 主机
+
+`src/host/` 把协议、平台和面板连接在一起。按模块自己的说法：
+
+- `startup` 启动一切并运行主循环；
+- `controller` 决定每个 GameStream 引擎事件的含义；
+- `backend` 把协商好的串流变成正在运行的捕获——在主机自己的会话中或通过服务。主机决定*何时*；后端知道在这个系统上*如何*做；
+- `settings` 和 `network` 保存设置及其校验，`tuning` 负责预设，`benchmark` 负责编码器测试，`games` 负责目录，`upnp` 负责端口转发。
+
+`host/` 中没有任何东西指名某个具体的操作系统——那是 `platform/` 的工作。
+
+## 面板
+
+`src/panel/`：
+
+- `http` 是传输层：谁可以发起请求（本地访问密钥或远程面板登录）；
+- `api` 是可以请求什么：`GET /state` 和设置的 POST 路由；
+- `admin` 保存远程面板的 HTTPS 监听器和所有者密码；
+- `approved` 保存游戏启动的批准；
+- `owner` 保存配置文件夹和打开面板的链接。
+
+`ui/` 中的界面使用 React 和 Vite。它每 2.5 秒轮询一次 `GET /state`，并用 JSON 请求保存设置。页面在严格的 CSP 下运行：只加载自己的文件，没有内联样式或脚本，没有 `data:`。`app`、`pages`、`widgets`、`features`、`entities` 和 `shared` 各层遵循 Feature-Sliced Design。界面的字符串在代码中用俄语编写，英文翻译位于 `ui/src/shared/i18n/en.json`。设计系统见 `DESIGN.md`。
+
+## Windows 进程
+
+**普通启动。** 所有者会话中的一个主机进程。它把 GPU 调用转移到一个子进程中：如果驱动挂起，父进程会保留显示器记录和输入状态，结束辅助进程并恢复两者。
+
+**服务模式。**
+
+| 进程 | 账户 | 作用 |
+|---|---|---|
+| `RustyshineNetwork` | 单独的服务账户 | 在整个生命周期内持有与 Moonlight 的连接 |
+| `RustyshineConsole` | SYSTEM | 代理：监视物理控制台并启动工作进程 |
+| 工作进程 | 控制台会话 | 为一个 Windows 桌面服务——所有者的桌面或登录界面：捕获、输入、声音 |
+| 面板和托盘 | 所有者 | 所有者的面板和托盘图标 |
+
+工作进程通过绑定到服务控制管理器 PID 的本地管道与服务通信。网络服务无法替换要启动的游戏：游戏只能从在本地面板中批准过的目录中启动。
+
+编码器测试也在单独的进程（`--encoder-test`）中运行，因此不会触碰显示器或程序。
+
+<Aside type="note" title="用 Rust 编写的 Windows 模块">
+光标、D3D11 转换、NVENC、AMF 和 Quick Sync 适配器以及服务都是用 Rust 编写的。日志开头的 `Windows modules: …` 一行列出了它们。
+</Aside>
+
+## Linux 和 macOS
+
+- **macOS**：ScreenCaptureKit、VideoToolbox、CoreGraphics。帧一到就立即编码；捕获运行在性能核心上，不会在 App Nap 中休眠。
+- **Linux**：XDG 门户、PipeWire 和 Python 编写的 GStreamer 管线（`src/platform/linux/media.py`）：VA-API、NVENC 或 OpenH264，只有在客户端请求时才发送关键帧。

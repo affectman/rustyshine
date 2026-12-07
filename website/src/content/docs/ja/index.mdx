@@ -1,0 +1,70 @@
+---
+title: Rustyshine
+description: Moonlight と Rustylight のためのホスト。Windows・macOS・Linux コンピューターのデスクトップ、ゲーム、サウンドをノート PC、タブレット、テレビで。
+template: splash
+hero:
+  title: あなたのコンピューターを、どの画面でも
+  tagline: Rustyshine はデスクトップ、ゲーム、システムサウンドを Moonlight と Rustylight にストリーミングします。アプリを動かしているコンピューターにインストールすれば、ノート PC やタブレット、テレビからそのアプリを使えます。
+  image:
+    file: ../../../assets/screenshots/en/home.png
+    alt: Rustyshine パネルのホーム画面 — コンピューターは接続の準備ができています
+  actions:
+    - text: インストール
+      link: /ja/start/install/
+      variant: primary
+      icon: right-arrow
+    - text: Rustyshine とは
+      link: /ja/start/overview/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import HowItWorks from '~/components/HowItWorks.astro';
+
+## どこから始めるか
+
+<div class="rs-paths">
+	<LinkCard title="ゲームを遊ぶ" description="ゲームは高性能な PC で動き、あなたは MacBook やテレビで遊びます。ゲームカタログ、ゲームパッド、HDR、120 Hz。" href="/ja/start/first-connection/" />
+	<LinkCard title="リモート PC で仕事をする" description="文字のくっきりした Windows デスクトップ、RDP を閉じた後のサインイン、管理者ウィンドウ。" href="/ja/guides/sharp-text/" />
+	<LinkCard title="すべてを手動で調整する" description="エンコーダーとネットワークのすべての設定：パネルのどこにあり、何を変え、いつ反映されるか。" href="/ja/reference/settings/" />
+</div>
+
+## しくみ
+
+<HowItWorks />
+
+解像度、フレームレート、コーデックはクライアントが選びます。ホストは、何でエンコードするか、どの画面を映すか、損失に備えて回復用パケットをどれだけ足すかを決めます。詳しくは[概要](/ja/start/overview/)をご覧ください。
+
+## できること
+
+<CardGrid>
+	<Card title="コンピューターを把握する" icon="magnifier">
+		GPU・ディスプレイ・ネットワークの情報、短いエンコーダーテスト、その結果から選ばれるプリセット。
+	</Card>
+	<Card title="仮想ディスプレイ" icon="desktop">
+		ストリームの間、Windows にクライアントのモードに合ったディスプレイが現れます。たとえば MacBook なら 3024 × 1964、120 Hz。終了後はディスプレイの配置が元に戻ります。
+	</Card>
+	<Card title="独自のゲームパッド" icon="puzzle">
+		Rustyshine 独自のドライバーで Xbox Series と DualShock 4 に対応：振動、モーション、タッチパッド、ライトバーの色。ViGEmBus は不要です。
+	</Card>
+	<Card title="デスクトップの前から" icon="padlock">
+		Windows サービスがサインイン画面を表示するので、再起動の後や RDP を閉じた後でも接続できます。
+	</Card>
+	<Card title="HDR10 と 4:4:4" icon="star">
+		対応する NVIDIA GPU で、ディスプレイのメタデータ付き HEVC Main10 と、文字をくっきり見せる HEVC 4:4:4。
+	</Card>
+	<Card title="すべてをひとつのパネルで" icon="setting">
+		PIN によるペアリング、デバイスごとのプリセット、ゲームカタログ、セッションの診断。誰にでも Simple モード、調整したい人には Manual モード。
+	</Card>
+</CardGrid>
+
+## 動作環境
+
+| | Windows 11 x64 | Apple Silicon の macOS 13+ | Ubuntu 24.04、GNOME Wayland |
+|---|---|---|---|
+| デスクトップ、サウンド、キーボードとマウス | はい | はい | はい |
+| エンコード | NVIDIA NVENC、AMD AMF、Intel Quick Sync | VideoToolbox | VA-API、NVENC または OpenH264 |
+| コーデック | H.264、HEVC、AV1、HDR10、4:4:4 | H.264 | H.264 |
+| ゲームカタログ、ゲームパッド、仮想ディスプレイ | はい | — | — |
+
+全体の表は[互換性](/ja/start/requirements/)にあります。

@@ -1,0 +1,277 @@
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+    process::Command,
+    time::SystemTime,
+};
+
+fn sdk_bindings() {
+    let native = Path::new("src/platform/windows/native");
+    let output = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    let target = std::env::var("TARGET").unwrap();
+    let mut include_dirs = Vec::new();
+    if target.contains("msvc") {
+        for (key, value) in cc::Build::new().get_compiler().get_envs() {
+            if key.eq_ignore_ascii_case("INCLUDE") {
+                include_dirs.extend(std::env::split_paths(value).filter(|path| path.is_dir()));
+            }
+        }
+    }
+    for (name, header, types, vars) in [
+        (
+            "nvenc",
+            "nv_bindings.h",
+            "NV_.*",
+            "RS_NV_.*|NVENCAPI_VERSION|NVENC_INFINITE_GOPLENGTH",
+        ),
+        (
+            "amf",
+            "amf_bindings.h",
+            "AMF(Factory|Context|Component|Caps|Buffer|Surface|Data|VariantStruct|Init_Fn|QueryVersion_Fn)|AMF_VIDEO_ENCODER_.*",
+            "RS_AMF_VERSION",
+        ),
+        (
+            "qsv",
+            "qsv_bindings.h",
+            "RsMFX.*|mfxExtVideoSignalInfo|mfxImplType|mfxAccelerationMode|mfxMemoryFlags|mfxLoader|mfxSession|mfxSyncPoint",
+            "MFX_.*|RS_MFX_.*",
+        ),
+    ] {
+        let header = native.join(header);
+        println!("cargo:rerun-if-changed={}", header.display());
+        let mut builder = bindgen::Builder::default()
+            .header(header.to_str().unwrap())
+            .clang_args(["-x", "c", "-target", &target, "-DUNICODE", "-D_UNICODE"])
+            .allowlist_type(types)
+            .allowlist_var(vars)
+            .prepend_enum_name(false)
+            .derive_default(true)
+            .generate_comments(false)
+            .layout_tests(true);
+        for path in &include_dirs {
+            builder = builder
+                .clang_arg("-isystem")
+                .clang_arg(path.to_string_lossy());
+        }
+        builder
+            .generate()
+            .expect("Generate bindings to the pinned GPU SDK")
+            .write_to_file(output.join(format!("{name}.rs")))
+            .unwrap();
+    }
+}
+
+fn build_windows_shaders() {
+    println!("cargo:rerun-if-env-changed=RUSTYSHINE_FXC");
+    println!("cargo:rerun-if-env-changed=PATH");
+    let compiler = env::var_os("RUSTYSHINE_FXC")
+        .map(PathBuf::from)
+        .or_else(|| {
+            env::var_os("PATH").and_then(|path| {
+                env::split_paths(&path)
+                    .map(|dir| dir.join("fxc.exe"))
+                    .find(|path| path.is_file())
+            })
+        })
+        .or_else(|| embed_resource::find_windows_sdk_tool("fxc.exe"))
+        .expect("Install Windows SDK with fxc.exe or set RUSTYSHINE_FXC to the compiler path");
+    println!("cargo:rerun-if-changed={}", compiler.display());
+    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    let windows = Path::new("src/platform/windows");
+    for (source, shaders) in [
+        (
+            "capture/ports/cursor.hlsl",
+            &[
+                ("vertex", "vs_4_0", "cursor_vertex"),
+                ("pixel", "ps_4_0", "cursor_pixel"),
+            ][..],
+        ),
+        (
+            "capture/ports/shader_nv12.hlsl",
+            &[
+                ("vertex", "vs_5_0", "nv12_vertex"),
+                ("luma", "ps_5_0", "nv12_luma"),
+                ("chroma", "ps_5_0", "nv12_chroma"),
+                ("luma_cursor", "ps_5_0", "nv12_luma_cursor"),
+                ("chroma_cursor", "ps_5_0", "nv12_chroma_cursor"),
+                ("hdr_luma", "ps_5_0", "nv12_hdr_luma"),
+                ("hdr_chroma", "ps_5_0", "nv12_hdr_chroma"),
+            ][..],
+        ),
+        (
+            "capture/video/compare.hlsl",
+            &[("main", "cs_5_0", "frame_compare")][..],
+        ),
+    ] {
+        let source = windows.join(source);
+        println!("cargo:rerun-if-changed={}", source.display());
+        for &(entry, profile, name) in shaders {
+            let object = out.join(format!("{name}.dxbc"));
+            // D3DCompile used flags 0, which selects optimization level 1.
+            let result = Command::new(&compiler)
+                .args(["/nologo", "/O1", "/E", entry, "/T", profile, "/Fo"])
+                .arg(&object)
+                .arg(&source)
+                .output()
+                .unwrap_or_else(|err| panic!("Run {}: {err}", compiler.display()));
+            assert!(
+                result.status.success(),
+                "fxc failed for {} ({entry}, {profile}): {}\n{}\n{}",
+                source.display(),
+                result.status,
+                String::from_utf8_lossy(&result.stdout),
+                String::from_utf8_lossy(&result.stderr),
+            );
+            assert!(
+                fs::read(&object).is_ok_and(|bytes| bytes.starts_with(b"DXBC")),
+                "fxc did not produce DXBC for {} ({entry}, {profile})",
+                source.display(),
+            );
+        }
+    }
+}
+
+fn newest(path: &Path) -> SystemTime {
+    let metadata = fs::metadata(path).expect("panel source");
+    let mut time = metadata.modified().unwrap();
+    if metadata.is_dir() {
+        for file in fs::read_dir(path).unwrap().flatten() {
+            time = time.max(newest(&file.path()));
+        }
+    }
+    time
+}
+fn build_panel() {
+    let ui = Path::new("ui");
+    let sources = [
+        "src",
+        "public",
+        "index.html",
+        "package.json",
+        "package-lock.json",
+        "tsconfig.json",
+        "vite.config.ts",
+    ];
+    let mut latest = SystemTime::UNIX_EPOCH;
+    for name in sources {
+        println!("cargo:rerun-if-changed=ui/{name}");
+        latest = latest.max(newest(&ui.join(name)));
+    }
+    if [
+        "index.html",
+        "panel.css",
+        "panel.js",
+        "favicon.svg",
+        "fonts/fira-sans-400.woff2",
+        "fonts/fira-sans-500.woff2",
+        "fonts/fira-sans-600.woff2",
+        "fonts/fira-sans-xc-600.woff2",
+        "fonts/fira-sans-xc-700.woff2",
+    ]
+    .iter()
+    .all(|file| {
+        fs::metadata(ui.join("dist").join(file))
+            .and_then(|m| m.modified())
+            .is_ok_and(|built| built >= latest)
+    }) {
+        return;
+    }
+    let npm = |args: &[&str]| {
+        let exe = if cfg!(windows) { "npm.cmd" } else { "npm" };
+        assert!(
+            std::process::Command::new(exe)
+                .current_dir(ui)
+                .args(args)
+                .status()
+                .expect("Install Node.js 22.12+ and npm to build the React panel")
+                .success(),
+            "Panel build failed: npm {args:?}"
+        );
+    };
+    let lock = fs::read(ui.join("package-lock.json")).unwrap();
+    let stamp = ui.join("node_modules/.rustyshine-lock");
+    if fs::read(&stamp).ok().as_ref() != Some(&lock) {
+        npm(&["ci", "--no-audit", "--no-fund"]);
+        fs::write(stamp, &lock).unwrap();
+    }
+    npm(&["run", "build"]);
+}
+
+/// The commit the binary is built from, for the installer and its receipts.
+fn embed_commit() {
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .args(args)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+    };
+    // A local build of an uncommitted tree can name and order itself explicitly, so
+    // it does not pose as the release built from the same commit and the broker
+    // accepts it over that release. Unset, the commit decides both.
+    println!("cargo:rerun-if-env-changed=RUSTYSHINE_BUILD_LABEL");
+    println!("cargo:rerun-if-env-changed=RUSTYSHINE_BUILD_SERIAL");
+    let explicit = |name| std::env::var(name).ok().filter(|v: &String| !v.is_empty());
+    let commit = explicit("RUSTYSHINE_BUILD_LABEL")
+        .or_else(|| git(&["rev-parse", "--short=7", "HEAD"]))
+        .unwrap_or_else(|| "unknown".into());
+    println!("cargo:rustc-env=RUSTYSHINE_COMMIT={commit}");
+    // The commit time orders builds. The broker refuses an update older than itself.
+    let serial = explicit("RUSTYSHINE_BUILD_SERIAL")
+        .filter(|v| v.parse::<u64>().is_ok())
+        .or_else(|| git(&["log", "-1", "--format=%ct"]))
+        .unwrap_or_else(|| "0".into());
+    println!("cargo:rustc-env=RUSTYSHINE_SERIAL={serial}");
+    if let Some(dir) = git(&["rev-parse", "--git-dir"]) {
+        let dir = std::path::PathBuf::from(dir);
+        println!("cargo:rerun-if-changed={}", dir.join("HEAD").display());
+        if let Some(head) = git(&["rev-parse", "--symbolic-full-name", "HEAD"]) {
+            println!("cargo:rerun-if-changed={}", dir.join(head).display());
+        }
+    }
+}
+
+fn main() {
+    embed_commit();
+    build_panel();
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        build_windows_shaders();
+        println!("cargo:rerun-if-changed=src/platform/windows/native/rustyshine.rc");
+        println!("cargo:rerun-if-changed=src/platform/windows/native/rustyshine.ico");
+        println!("cargo:rerun-if-changed=src/platform/windows/native/rustyshine-tray.ico");
+        embed_resource::compile(
+            "src/platform/windows/native/rustyshine.rc",
+            embed_resource::NONE,
+        )
+        .manifest_required()
+        .expect("Failed to embed the Windows application icon");
+        println!("cargo:rerun-if-changed=src/platform/windows/native/sdk");
+        println!("cargo:rerun-if-changed=src/platform/windows/native/nvEncodeAPI.h");
+        sdk_bindings();
+    } else if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo:rerun-if-changed=src/platform/macos/native.m");
+        println!("cargo:rerun-if-changed=src/platform/macos/input.inc");
+        cc::Build::new()
+            .file("src/platform/macos/native.m")
+            .flag("-fobjc-arc")
+            .flag("-fblocks")
+            .flag("-mmacosx-version-min=13.0")
+            .compile("rustyshine_mac");
+        for framework in [
+            "AppKit",
+            "Foundation",
+            "CoreFoundation",
+            "CoreGraphics",
+            "CoreMedia",
+            "CoreVideo",
+            "VideoToolbox",
+            "ScreenCaptureKit",
+            "ApplicationServices",
+            "AudioToolbox",
+        ] {
+            println!("cargo:rustc-link-lib=framework={framework}");
+        }
+        println!("cargo:rustc-link-lib=objc");
+    }
+}

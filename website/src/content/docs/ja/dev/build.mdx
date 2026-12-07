@@ -1,0 +1,78 @@
+---
+title: ソースからのビルド
+description: Windows、macOS、Linux で Rustyshine をビルドするのに何をインストールし、どのコマンドを使うか。
+sidebar:
+  order: 1
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+安定版の Rust（バージョンは `rust-toolchain.toml` で固定）、CMake、Python 3、Node.js 22.12 以降、npm が必要です。Cargo は `ui/` から React のパネルを自分でビルドして実行ファイルに埋め込むので、完成したパッケージには Node.js は要りません。
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+**ツール：** C++ と Windows SDK を含む Visual Studio Build Tools、`libclang.dll` のある LLVM、Rust のターゲット `x86_64-pc-windows-msvc`。
+
+```powershell
+# Developer PowerShell で、リポジトリのルートから
+.\scripts\package.ps1
+```
+
+スクリプトは `Rustyshine-windows-x64.zip` と `Rustyshine-Setup.exe` を `target/package/` に置きます。
+
+- カーソル、D3D11 の変換、NVENC・AMF・Quick Sync のアダプター、サービスは Rust で書かれています。GPU ドライバーへのバインディングは、リポジトリに置いた SDK のヘッダーから生成します。
+- LLVM が PATH の外にある場合は、`LIBCLANG_PATH` に `libclang.dll` のフォルダーを設定します。
+- HLSL は PATH にあるか、インストール済みの Windows SDK の `fxc.exe` でコンパイルします。`RUSTYSHINE_FXC` で別のパスを指定できます。
+- インストーラーはリリース鍵で署名します。[リリースと署名](/ja/dev/release/)をご覧ください。鍵がなくてもビルドはできますが、サービスの更新には UAC の確認が必要になります。
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+**ツール：** Apple Silicon の Xcode Command Line Tools。
+
+```bash
+bash scripts/package-macos.sh
+```
+
+スクリプトはアーキテクチャを確認し、アプリにローカルで署名して、`Rustyshine-macos-arm64.zip` を `target/package/` に置きます。
+
+macOS 版は Windows でもビルドできます。Zig と macOS SDK によるクロスビルドです。[リリースと署名](/ja/dev/release/#windows-での-macos-のビルド)をご覧ください。
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+**ツール：** C と C++ のコンパイラー。
+
+```bash
+bash scripts/package-linux.sh
+```
+
+`target/package/` に `Rustyshine-linux-x64.tar.gz` ができます。コンテナでちょうど `HEAD` を再現可能にビルドするには `scripts/release/build-linux.ps1` があります。[リリースと署名](/ja/dev/release/#コンテナでの-linux-のビルド)をご覧ください。
+
+</TabItem>
+</Tabs>
+
+## パネルだけ
+
+インターフェースの作業用です：
+
+```bash
+cd ui
+npm ci
+npm run build
+```
+
+このコマンドは TypeScript の型をチェックし、Vite で本番ビルドを作ります。パネルのソースは `app`、`pages`、`widgets`、`features`、`entities`、`shared` のレイヤーに分かれています。[コードの構成](/ja/dev/architecture/#パネル)をご覧ください。
+
+## ホストだけ
+
+```powershell
+cargo build --release --locked
+.\target\release\rustyshine.exe displays
+.\target\release\rustyshine.exe probe hevc 1440p120
+```
+
+<Aside type="note">
+仮想ディスプレイとゲームパッドのドライバーは WDK を使って別にビルドします。[ドライバー](/ja/dev/drivers/#ビルド)をご覧ください。
+</Aside>

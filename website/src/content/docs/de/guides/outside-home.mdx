@@ -1,0 +1,60 @@
+---
+title: Unterwegs
+description: Verbindung über ein VPN, direktes Streaming aus dem Internet mit Portweiterleitung oder UPnP, IPv6 und Wake-on-LAN.
+sidebar:
+  order: 9
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+Zu Hause findet Moonlight den Host über mDNS von selbst. Außerhalb des Heimnetzes gibt es zwei Wege: ein VPN (einfacher und sicherer) oder direktes Streaming aus dem Internet.
+
+## Über ein VPN
+
+<Steps>
+
+1. Verbinde Host und Client mit demselben VPN, etwa WireGuard oder Tailscale.
+2. Öffne im Panel des Hosts **Settings → Network** (Manual-Modus) und wähle unter **VPN address** die Adresse der VPN-Schnittstelle. Speichere und starte den Host neu.
+3. Füge den Computer in Moonlight über diese Adresse hinzu.
+
+</Steps>
+
+Das funktioniert auch aus Netzen ohne öffentliche IPv4-Adresse.
+
+<Setting id="network.vpn">
+Die lokale IPv4-Adresse von WireGuard oder Tailscale auf diesem Computer. Gib Moonlight dieselbe Adresse. Es funktioniert, wenn der Host auf allen IPv4-Schnittstellen oder genau auf dieser Adresse lauscht.
+</Setting>
+
+## Direktes Streaming aus dem Internet
+
+<Steps>
+
+1. **Kopple das Gerät zuerst** im Heimnetz oder über ein VPN.
+2. Schalte im Panel **Direct internet streaming** ein, speichere und starte den Host neu.
+3. Das Panel listet die TCP- und UDP-Ports des aktuellen Bereichs auf. Leite sie am Router von Hand weiter oder schalte **Automatic port forwarding (UPnP)** ein.
+4. Füge den Computer in Moonlight über seine öffentliche Adresse hinzu.
+
+</Steps>
+
+Der Client muss RTSP, Video und Audio verschlüsseln: Ältere Clients ohne Verschlüsselung verbinden sich in diesem Modus nicht.
+
+<Setting id="network.direct">
+Erlaubt Verbindungen aus dem Internet für bereits gekoppelte Clients mit Verschlüsselung.
+</Setting>
+
+<Setting id="network.upnp">
+Der Host bittet den Router, die Ports zu öffnen, solange er läuft, und entfernt die Regeln beim normalen Beenden. Braucht eingeschaltetes Direkt-Streaming und eine IPv4-Adresse.
+</Setting>
+
+<Aside type="caution">
+Direktes Streaming öffnet die Ports des Computers zum Internet. Nutze wenn möglich ein VPN.
+</Aside>
+
+## Von Hand hinzufügen und IPv6
+
+Gib beim manuellen Hinzufügen eines Computers in Moonlight Adresse und Port an, etwa `192.168.1.50:47989` oder `[fd00::50]:47989`. Standardmäßig lauscht der Host auf IPv4. Für IPv6 wähle unter **IP address** eine bestimmte Adresse oder **All IPv6 interfaces**. Loopback-, ULA- und globale Adressen funktionieren alle. Die Ports stehen in der [Referenz](/de/reference/network-ports/).
+
+## Wake-on-LAN
+
+Nach der Kopplung bekommt der Client die MAC-Adresse des Netzwerkadapters des Hosts und kann ihn per Wake-on-LAN aufwecken. Der Adapter (und meist das BIOS) muss das Aufwecken unterstützen, und das Weckpaket muss den Computer erreichen — über das Internet braucht das meist zusätzliche Einrichtung am Router oder im VPN.

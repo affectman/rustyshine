@@ -1,0 +1,34 @@
+---
+// Starlight's page banner, plus a note on pages machine-translated from English: they say
+// so in their own language and point to where corrections go. Fallback pages, which show
+// the English text, and the human-written languages get no note.
+import Default from '@astrojs/starlight/components/Banner.astro';
+
+const contributing = 'https://github.com/affectman/rustyshine/blob/main/CONTRIBUTING.md';
+const notes: Record<string, string> = {
+	zh: `本页由 AI 从英文翻译而来。发现错误？欢迎<a href="${contributing}">提交更正</a>。`,
+	ja: `このページは英語から AI で翻訳されています。誤りを見つけたら<a href="${contributing}">修正をお寄せください</a>。`,
+	es: `Esta página se tradujo del inglés con IA. Si encuentras un error, <a href="${contributing}">envía una corrección</a>.`,
+	de: `Diese Seite wurde mit KI aus dem Englischen übersetzt. Fehler gefunden? <a href="${contributing}">Korrekturen sind willkommen</a>.`,
+};
+const { locale, isFallback } = Astro.locals.starlightRoute;
+const note = !isFallback && locale ? notes[locale] : undefined;
+---
+
+{note && <div class="rs-translation-note" data-pagefind-ignore set:html={note} />}
+<Default />
+
+<style>
+	.rs-translation-note {
+		padding: 0.5rem var(--sl-nav-pad-x);
+		background-color: var(--sl-color-gray-6);
+		color: var(--sl-color-gray-2);
+		font-size: var(--sl-text-sm);
+		line-height: var(--sl-line-height-headings);
+		text-align: center;
+		text-wrap: balance;
+	}
+	.rs-translation-note :global(a) {
+		color: var(--rs-accent, var(--sl-color-text-accent));
+	}
+</style>

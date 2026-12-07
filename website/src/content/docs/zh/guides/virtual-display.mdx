@@ -1,0 +1,81 @@
+---
+title: 虚拟显示器
+description: 串流期间提供一块符合客户端模式的显示器——例如为 MacBook 提供 120 Hz 的 3024 × 1964——结束后恢复显示器布局。
+sidebar:
+  order: 1
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+主机的物理显示器很少与客户端的屏幕一致：电脑是 144 Hz 的 2560 × 1440，MacBook 是 120 Hz 的 3024 × 1964。照原样串流时画面会被缩放，文字也会变得不清晰。虚拟显示器可以解决这个问题：串流期间，Windows 会多出一块显示器，模式正好是客户端请求的那种。
+
+## 开启方法
+
+<Steps>
+
+1. 用 `Rustyshine-Setup.exe` 安装 Rustyshine——它会安装 Rustyshine Virtual Display 驱动。
+2. 在 **Home** 上打开该设备，开启 **Use a virtual display**。
+3. 重新连接。
+
+</Steps>
+
+## 串流期间会发生什么
+
+- 出现一块与客户端分辨率和刷新率一致的显示器。小数刷新率也是精确的：驱动会构造时序，使 Windows 显示的正好是请求的刷新率。
+- 该显示器成为主显示器，并运行在负责编码串流的显卡上。
+- 串流结束、连接中断或主机故障后，该显示器会消失，之前的显示器布局会恢复。
+- 如果客户端请求了 HDR，主机会为这块显示器开启 HDR。这需要 Windows 11 22H2 或更高版本，以及支持 HEVC Main10 的编码器。会话结束后，显示器会连同该设置一起移除。
+
+## 配置中的设置
+
+### 使用虚拟显示器
+
+<Setting id="device.virtual_monitor">
+在该设备串流期间提供一块符合客户端模式的 Rustyshine 显示器。
+</Setting>
+
+### 关闭物理显示器
+
+<Setting id="device.exclusive">
+会话期间只保留虚拟显示器；物理显示器会关闭。适合没人坐在电脑前、又不希望窗口散落在多块显示器上的情况。只能与虚拟显示器一起使用。
+</Setting>
+
+### 匹配 Moonlight 的分辨率和刷新率
+
+<Setting id="device.match_mode">
+不使用虚拟显示器的替代方案：主机把**物理**显示器切换到客户端请求的模式。如果显示器不支持该模式，面板会说明原因。
+</Setting>
+
+## 不使用安装程序
+
+ZIP 中的便携版主机只有在驱动已安装、并且主机以管理员身份运行时才会使用虚拟显示器。更简单的做法是用 Setup 安装一次 Rustyshine。
+
+## 登录界面
+
+一次串流只有一块虚拟显示器。电脑锁定和解锁时它会保留，客户端断开时会被移除。
+
+如果串流从你的会话的锁屏界面开始，并且屏幕是一块较低分辨率的单显示器，那么虚拟显示器在你输入密码时就已经连接好了。如果驱动不可用或者有多块物理显示器处于活动状态，则使用当前的主屏幕。
+
+重启后以及关闭 RDP 后，显示器在登录界面上就已经连接好了。输入密码后，Windows 会把控制台转移到你的会话，而此时出现或消失的显示器可能会让电脑在重启前都没有可用的屏幕。因此在控制台转移期间不会改动显示器，桌面会在同一块显示器上打开。如果关闭了[“Stream display on the sign-in screen”](/zh/reference/experiments/)，登录界面会以 Windows 当前的分辨率串流，显示器会在登录几秒后才连接。参见 [Windows 登录](/zh/guides/windows-login/)。
+
+## 如果显示器布局没有恢复
+
+在 **Settings → Display and audio** 中点击 **Restore my displays**。该按钮会结束当前的串流。如果物理控制台不可用（例如 RDP 会话处于打开状态），恢复会在你退出 RDP 后继续。主机没有运行时，可以用下面的命令完成同样的操作：
+
+```powershell
+.\rustyshine.exe restore-displays --wait
+```
+
+## 驱动证书和 SudoVDA
+
+安装程序会把发布者证书 `CN=Rustyshine Driver Publisher` 添加到 Windows 的 **Root** 和 **TrustedPublisher** 存储中。这个证书只用于签名 Rustyshine 的驱动——虚拟显示器和虚拟手柄。卸载 Rustyshine 会移除这两个驱动和该证书。
+
+早期 Rustyshine 版本安装的 SudoVDA，会在新驱动正常工作后由安装程序移除。来自 Apollo 或手动安装的 SudoVDA 会保留——Rustyshine 不使用它。可以用 `rustyshine.exe setup remove-sudovda` 移除。
+
+<Aside type="note" title="驱动的限制">
+最多同时四块虚拟显示器。模式从 64 × 64 到 7680 × 4320，最高 240 Hz，边长须为偶数。驱动的工作原理见[驱动](/zh/dev/drivers/)。
+</Aside>

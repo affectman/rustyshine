@@ -1,0 +1,33 @@
+---
+title: 与 Sunshine 共存
+description: 如何在装有 Sunshine 或其他 GameStream 主机的同一台电脑上运行 Rustyshine。
+sidebar:
+  order: 10
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Sunshine 和 Rustyshine 默认监听相同的端口。要同时运行两者，请给 Rustyshine 另一个端口范围：每个串流端口和面板端口都从**基础端口**算起，并随之移动。
+
+## 示例
+
+```powershell
+.\rustyshine.exe --port 48989
+```
+
+- 在 Moonlight 中按 `电脑地址:48989` 添加电脑。
+- 本地面板的链接会指向端口 `48990`。
+- 其他端口也会平移相同的数值——参见[端口表](/zh/reference/network-ports/)。
+
+要永久更改基础端口，请使用 **Settings → Network → Base port**（Manual 模式）；保存并重启主机后生效。
+
+## 主机如何选择端口
+
+- `--bind` 和 `--port` 只对本次启动有效，并且优先于面板中保存的设置。
+- 如果参数设置了不同的地址或端口，在面板中做的更改会等待检查。下次不带参数启动时，主机会测试已保存的设置，要么确认新的范围，要么回到之前的范围。
+- 如果重启时面板中选择的范围被占用，主机会尝试之前确认过的配置。
+- 在服务模式下，面板保留安装时选择的端口。你可以在安装时直接设置：`Rustyshine-Setup.exe setup install --port 48989`。
+
+<Aside type="note">
+Sunshine 和 Rustyshine 的配对相互独立。与 Sunshine 配对过的设备需要单独与 Rustyshine 配对。
+</Aside>

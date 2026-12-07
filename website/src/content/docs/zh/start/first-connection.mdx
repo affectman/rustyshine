@@ -1,0 +1,57 @@
+---
+title: 首次连接
+description: 打开面板，用 PIN 配对设备，然后在 Moonlight 中启动 Desktop。
+sidebar:
+  order: 4
+---
+
+import { Tabs, TabItem, Steps, Aside } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+<Steps>
+
+1. **在主机上打开面板。**
+
+	<Tabs syncKey="os">
+	<TabItem label="Windows" icon="seti:windows">
+	点击托盘中的 Rustyshine 图标，选择 **Open panel**。
+	</TabItem>
+	<TabItem label="macOS" icon="apple">
+	点按菜单栏中的 Rustyshine 图标，选择 **Open Rustyshine Panel**。
+	</TabItem>
+	<TabItem label="Linux" icon="linux">
+	打开配置文件夹中的 `panel-url` 文件，把链接复制到浏览器的地址栏。标准安装下该文件是 `$XDG_DATA_HOME/Rustyshine/panel-url` 或 `~/.local/share/Rustyshine/panel-url`。主机每次启动都会更新这个链接。
+	</TabItem>
+	</Tabs>
+
+2. **让设备处于同一网络。** 在 Moonlight 的电脑列表中选择 **Rustyshine**。如果列表里没有，就按 IP 地址添加这台电脑：地址以大号字显示在面板主页上。
+
+3. **确认 PIN。** Moonlight 会显示四位数字，面板会自动在 **Home** 上打开请求。输入这些数字并点击 **Confirm PIN**。如果请求不是来自你的设备，请点击 **Decline**。
+
+	<Screenshot name="pairing" alt="配对请求：四个 PIN 输入框和 Confirm PIN 按钮" example />
+
+4. **打开 Desktop。** 第一次检查时，请在 Moonlight 中选择 H.264、SDR、立体声以及 1080p 60 帧。移动鼠标、打开一个窗口、播放一段声音。在 Windows 上，[目录](/zh/panel/games/)中的游戏也会出现在 Moonlight 中。
+
+</Steps>
+
+之后的连接使用已保存的配对，无需 PIN。设备会出现在 Home 的 **Devices** 一行中。在那里可以给它起一个好记的名字、选择预设和屏幕，或者撤销它的访问权限。
+
+<Aside type="tip" title="能正常工作之后">
+一次提高一档分辨率、帧率和编解码器。如果出了问题，先查看[按症状排查](/zh/troubleshooting/)。
+</Aside>
+
+## 首次运行向导
+
+新安装时，面板会先显示一个三步的简短向导：
+
+1. **Meet your computer**：显卡及驱动、显示器、网络、CPU 和虚拟显示器。你可以在这里启动[编码器测试](/zh/panel/quality/#编码器测试)。
+2. **How to stream**：推荐的预设已经选好，旁边写着原因。
+3. **Connect a device**：电脑的地址以及 Rustylight 和 Moonlight 的操作步骤。当设备请求 PIN 时，这一步会变成四位数字的输入界面。
+
+<Screenshot name="welcome" alt="首次运行向导：Meet your computer 步骤，显示显卡、显示器和网络" example />
+
+在任何一步都可以用 **Skip setup** 离开向导。已有设置或已配对设备的安装不会看到它。要再次打开向导，在面板地址末尾加上 `#welcome`。
+
+## 使用 Rustylight
+
+[Rustylight](https://github.com/affectman/rustylight) 的配对方式相同。如果开启了[远程面板](/zh/panel/remote-panel/)，它会在 PIN 旁边显示一个二维码。用手机扫码即可打开已填好 PIN 的面板：登录后点击 **Confirm PIN**。

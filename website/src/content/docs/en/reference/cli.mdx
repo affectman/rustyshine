@@ -1,0 +1,115 @@
+---
+title: Command line
+description: rustyshine arguments, the displays, probe, diagnostics, restore-displays and setup commands, and the Startup.ps1 script.
+sidebar:
+  order: 5
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Usually Rustyshine starts without arguments: from the tray, the menu or the service. Arguments are for a non-standard port, a separate profile, measuring the encoder and installing the service from a script.
+
+## Starting the host
+
+```text
+rustyshine [--bind IPv4|IPv6] [--port 47989] [--data-dir PATH]
+```
+
+| Argument | What it does |
+|---|---|
+| `--bind ADDR` | The interface for this start. Wins over the panel's value |
+| `--port N` | The base port for this start, 1029–65514. Wins over the panel's value |
+| `--data-dir PATH` | Another profile folder instead of the standard one |
+
+For `--data-dir`, choose a folder in your home directory. On Linux and macOS an existing folder must have `0700` permissions, and its parent folders must not be writable by other users. On Windows access to an existing folder must be limited to the owner, SYSTEM and local administrators. The host prints the path of the `panel-url` file in the console.
+
+## Commands on every system
+
+| Command | What it does |
+|---|---|
+| `rustyshine displays` | Prints the display ids — the same as in **Physical display** |
+| `rustyshine --help` | Short help. Must be the first argument |
+
+## Windows commands
+
+### restore-displays
+
+```powershell
+.\rustyshine.exe restore-displays [--wait]
+```
+
+Brings back the display layout from the journal if a stream changed it and the host had no chance to restore it. With `--wait` it waits until the physical console is free, for example until RDP ends.
+
+### probe
+
+```powershell
+.\rustyshine.exe probe <h264|hevc|av1> <1080p60|1440p120|2160p60|WIDTHxHEIGHT@FPS> [--virtual|--virtual-only] [--output FILE] [--encoder NVENC|AMF|QSV] [--bitrate MBPS] [--amf-query-ms 0..20]
+```
+
+Captures and encodes this computer's desktop for three seconds and prints the time from capturing a frame to a finished bitstream: the median, p95 and p99. No client and no network take part. The `desktop_updates` field counts encoded frames whose content changed.
+
+The mode is a name (`720p`, `1080p`, `1440p` or `2160p` with a frame rate: `1440p120`, `2160p60`) or is spelled out: `2560x1600@120`. The size goes up to 3840×2160 and the rate up to 120.
+
+The first lines of the output are the Rustyshine version and every graphics card with its driver version. Attach them to a problem report together with the result.
+
+| Argument | What it does |
+|---|---|
+| `--virtual` | Measure on a virtual display, as with the virtual display turned on in a profile |
+| `--virtual-only` | The same, but the physical displays turn off for the measurement |
+| `--output FILE` | Write the bitstream to a new file |
+| `--encoder` | Choose the encoder instead of the automatic one |
+| `--bitrate N` | The bitrate in Mbps, 1 to 250. 30 by default |
+| `--amf-query-ms N` | AMD only: ask the driver for a QueryTimeout of N ms for this run and check the value applied. Implies `--encoder AMF` |
+
+### diagnostics
+
+```powershell
+.\rustyshine.exe diagnostics [--output FOLDER] [--gui]
+```
+
+Puts the logs of every Rustyshine process, the settings, the hardware passport, the state of the running host, the installer's receipts and the Windows events of the last 48 hours into one ZIP. The archive goes to the desktop unless `--output` names another folder. The host key, the list of paired devices and the panel's keys never go in. What goes in is listed on [Testing and reports](/en/troubleshooting/testing/#what-is-in-the-archive).
+
+The service logs and the profile of an installed host need administrator rights. Without them the command collects what the owner can read and says so in `MANIFEST.txt`. With `--gui` it asks for the rights through UAC itself, answers in windows and shows the archive in Explorer: that is how **Collect diagnostics…** in the tray menu starts it.
+
+### setup
+
+Installer commands. `Rustyshine-Setup.exe` without arguments (a double-click, for example) starts the normal installation.
+
+| Command | What it does |
+|---|---|
+| `setup install [--gui] [--bind ADDR] [--port N] [--no-virtual-display]` | Install or update the services. `--gui` asks for elevation through UAC. `--no-virtual-display` skips the virtual display driver |
+| `setup uninstall [--gui]` | Remove the services. The profile stays |
+| `setup verify` | Check the embedded package |
+| `setup remove-sudovda [--gui]` | Remove the third-party SudoVDA driver |
+| `setup version` | Print the version as `version+commit` |
+| `setup keygen <file>` | Create a DPAPI-protected release signing key. See [Release and signing](/en/dev/release/) |
+| `setup pack --payload F --out F [--key F]` | Build `Rustyshine-Setup.exe` from a package |
+
+### --console-host
+
+```powershell
+.\rustyshine.exe --console-host [--bind ADDR] [--port N] [--data-dir PATH]
+```
+
+A host that exits when its session leaves the physical console. The `Startup.ps1 Console` task starts it.
+
+<Aside type="note">
+`rustyshine.exe` also has internal roles (`--network-service`, `--console-worker` and others): the services start them, not people. They are not described here.
+</Aside>
+
+## Startup.ps1
+
+Automatic start on Windows without the installer. It is in the `Rustyshine-windows-x64.zip` archive.
+
+```powershell
+.\Startup.ps1 [-Mode Enable|Disable|Console|Service] [-BindAddress IPv4] [-Port 1029..65514] [-WhatIf] [-Confirm]
+```
+
+| Mode | What it does |
+|---|---|
+| `Enable` (default) | Adds Rustyshine to `HKCU\…\Run`: the host starts at sign-in |
+| `Console` | Creates the Task Scheduler task `Rustyshine-Console-<SID>`: `--console-host` on sign-in, console connect and unlock, with a 5 s delay |
+| `Service` | The old service install through `ConsoleService.ps1`. Use `Rustyshine-Setup.exe` instead |
+| `Disable` | Removes the start-up entry and the task, disables the services |
+
+`-BindAddress` accepts IPv4 only. `--bind` and `--port` go to the host only if you set them explicitly.

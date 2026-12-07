@@ -1,0 +1,2 @@
+# The restructure ratchet: a new function longer than this fails the gate.
+too-many-lines-threshold = 150

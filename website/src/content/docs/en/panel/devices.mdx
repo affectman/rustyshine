@@ -1,0 +1,54 @@
+---
+title: Devices and profiles
+description: Settings of your own for each paired device — screen, preset, input, encoding — and how they inherit the host settings.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+Every paired device has a profile. By default it is empty and takes everything from the host settings. A value set in the profile applies only to that device: for example, the MacBook gets a 3024 × 1964 virtual display, and the TV gets the physical screen and a bitrate ceiling.
+
+## Opening a profile
+
+On **Home**, click the device's tile.
+
+- **Simple**: preset, screen, name and **Revoke access**.
+- **Manual**: the whole profile, as in the screenshot.
+
+<Screenshot name="device" alt="Device profile in Manual mode: name, virtual display, physical display and switches" example />
+
+**Save profile** saves it; it applies from that device's next connection.
+
+## What a profile holds
+
+| Group | Settings |
+|---|---|
+| Screen | Device name, virtual display, physical display, turning off physical displays, Moonlight's mode on the physical display |
+| Behaviour | Idle saving, Xbox for XInput games |
+| Device audio, input and network | Audio source, keyboard, mouse, gamepad, bitrate limit, FEC |
+| Encoding (Windows) | Encoder, NVENC overrides, NVENC input format, NV12 preparation |
+| Extensions (Windows) | Adaptive bitrate, shared clipboard, client microphone |
+
+Each field is described in the [device profile reference](/en/reference/device-profile/).
+
+## Inheritance
+
+An empty field inherits the host setting. The panel shows it as **Inherit (currently: …)**, with the host's current value in brackets. If you later change the host setting, a device with an empty field gets the new value, and a device with its own value does not.
+
+**Copy settings from…** copies another device's profile — handy for a second client of the same kind.
+
+## Revoking access
+
+**Revoke access** removes the pairing. If the device is streaming at that moment, its stream ends. To connect again, the device has to pair with a PIN once more.
+
+## If a profile is broken
+
+Profiles are kept in `devices.json` in the host's profile folder. If a profile has an error, say after editing by hand, the host refuses connections from that device and shows the reason on its tile. Other devices connect as usual.
+
+Open the device in Manual mode, fix the marked field and save. The file format is in the [reference](/en/reference/config-files/#devicesjson).
+
+<Aside type="note">
+The host recognises a device by the client's certificate, not by its IP address. The profile stays even if the device's address changes.
+</Aside>

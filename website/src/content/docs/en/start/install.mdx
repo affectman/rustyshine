@@ -1,0 +1,112 @@
+---
+title: Install
+description: Which file to download for Windows, macOS or Linux, how to start the host and how to start it automatically.
+sidebar:
+  order: 3
+---
+
+import { Tabs, TabItem, Steps, Aside } from '@astrojs/starlight/components';
+
+Releases are on [GitHub Releases](https://github.com/affectman/rustyshine/releases). Next to the files there is `manifest.json` with SHA-256 checksums, to verify a downloaded archive.
+
+| Where the host will run | File | What to start |
+|---|---|---|
+| Windows, as a service (recommended) | `Rustyshine-Setup.exe` | The installer itself |
+| Windows, without installing | `Rustyshine-windows-x64.zip` | `rustyshine.exe` from the archive |
+| macOS on Apple Silicon | `Rustyshine-macos-arm64.zip` | `Rustyshine.app` |
+| Linux x86-64 | `Rustyshine-linux-x64.tar.gz` | `./Rustyshine/rustyshine` |
+
+Pick the host system. The tabs switch together on every page.
+
+<Aside type="note" title="Tray and menu bar language">
+The tray menu on Windows and the menu bar menu on macOS follow the language of the system: Russian on a Russian system, English everywhere else. This guide quotes the English names.
+</Aside>
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+### Install as a service
+
+You need this to connect to the Windows sign-in screen, after a reboot and after closing RDP. It also installs both drivers: the virtual display and the virtual gamepads.
+
+<Steps>
+
+1. Sign in to Windows as the owner and run `Rustyshine-Setup.exe`.
+2. Approve the administrator prompt.
+3. Wait for it to finish. The Rustyshine icon appears next to the clock, sometimes in the hidden icons menu **^**.
+
+</Steps>
+
+The installer:
+
+- registers the `RustyshineConsole` and `RustyshineNetwork` services, which start with Windows and after a failure;
+- moves the profile (settings and pairings) to `%ProgramFiles%\Rustyshine\profile`;
+- installs the Rustyshine Virtual Display and Rustyshine Virtual Gamepads drivers and their publisher certificate `CN=Rustyshine Driver Publisher`;
+- removes SudoVDA if an earlier Rustyshine installed it;
+- adds Rustyshine to **Settings → Apps**.
+
+You can set the network interface and base port up front in an administrator terminal:
+
+```powershell
+.\Rustyshine-Setup.exe setup install --bind 192.168.1.10 --port 47989
+```
+
+If your firewall rules are tied to a program, point them at `%ProgramFiles%\Rustyshine\rustyshine.exe` for the service.
+
+### Without installing
+
+Unpack all of `Rustyshine-windows-x64.zip` and run `rustyshine.exe` after signing in to Windows. When the firewall asks for the first time, allow access on your network. Settings and pairings are kept in `%LOCALAPPDATA%\Rustyshine`.
+
+Without the installer there is no sign-in screen, and the virtual display and gamepads work only if their drivers are already installed: install Rustyshine with Setup once.
+
+### Start automatically without the service
+
+Choose one mode. Run the commands in PowerShell from the unpacked archive folder. Before switching modes, quit a manually started Rustyshine from the tray.
+
+| When you need the host | Command | What happens |
+|---|---|---|
+| After the user signs in | `.\Startup.ps1 Enable` | Rustyshine starts at the owner's next sign-in |
+| On sign-in, unlock and return to the physical console | `.\Startup.ps1 Console` | A Task Scheduler task starts the host with the owner's normal rights |
+| Already at the Windows sign-in screen | `Rustyshine-Setup.exe` | Two services, as above. `.\Startup.ps1 Service` does the same from the archive, the old way |
+| Turn automatic start off | `.\Startup.ps1 Disable` | Removes the chosen mechanism. Removing the services needs an administrator PowerShell |
+
+All `Startup.ps1` parameters are in the [command line reference](/en/reference/cli/#startupps1).
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+<Steps>
+
+1. Unpack `Rustyshine-macos-arm64.zip`, move `Rustyshine.app` to **Applications** and open it.
+2. Click the Rustyshine icon in the menu bar and choose **Allow Screen Recording and Input…**.
+3. In macOS Privacy settings, give the app **Screen Recording** and **Accessibility**.
+4. Restart Rustyshine. The control panel opens from the same menu with **Open Rustyshine Panel**.
+
+</Steps>
+
+The app is signed ad hoc, so on first launch macOS may ask you to confirm opening it in **System Settings → Privacy & Security**.
+
+<Aside>
+To connect from a Mac to another computer you do not need Rustyshine on the Mac — a Moonlight or Rustylight client is enough.
+</Aside>
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+The host needs a GNOME Wayland graphical session: it captures the screen through the `xdg-desktop-portal-gnome` portal and the user's PipeWire. On Ubuntu 24.04, install the capture and encoding components, then unpack the archive:
+
+```bash
+sudo apt install python3-gi python3-gst-1.0 gstreamer1.0-pipewire gstreamer1.0-pulseaudio \
+  gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad pulseaudio-utils
+tar -xzf Rustyshine-linux-x64.tar.gz
+./Rustyshine/rustyshine
+```
+
+Once it runs, open the panel (the link is in the `panel-url` file, see [First connection](/en/start/first-connection/)), click **Choose display in GNOME**, pick the display and allow keyboard and mouse access. You then have two minutes to open **Desktop** in Moonlight.
+
+</TabItem>
+</Tabs>
+
+## Next
+
+The host is running — go on to the [first connection](/en/start/first-connection/).

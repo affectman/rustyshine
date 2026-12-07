@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest something Rustyshine should do.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Please write in English if you can. For an open question, start a discussion instead.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: How it should work from the user's side. Name the client, the host system and the hardware if it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Workarounds you use now, or how other hosts do it.

@@ -1,0 +1,47 @@
+---
+// The site has no root language: / sends the reader to the language their browser
+// prefers, or to English, the source language. Without JavaScript the links do it.
+// A browser tag is matched by its first part, so zh-CN, zh-TW and zh all open `zh`.
+import { defaultLocale, locales } from '../locales.mjs';
+
+const entries = Object.entries(locales);
+const codes = entries.map(([code]) => code);
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+<!doctype html>
+<html lang={defaultLocale}>
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex" />
+		<title>Rustyshine</title>
+		<link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+		<script is:inline define:vars={{ codes, fallback: defaultLocale, base }}>
+			const wanted = (navigator.languages || [navigator.language || ''])
+				.map((tag) => tag.toLowerCase().split('-')[0])
+				.find((tag) => codes.includes(tag));
+			location.replace(base + (wanted || fallback) + '/');
+		</script>
+		<style>
+			body {
+				margin: 0;
+				min-height: 100vh;
+				display: grid;
+				place-items: center;
+				background: #0b0e13;
+				color: #e8e6e3;
+				font: 18px/1.5 system-ui, sans-serif;
+			}
+			a {
+				color: #ffb547;
+				margin: 0 0.75rem;
+			}
+		</style>
+	</head>
+	<body>
+		<p>
+			{entries.map(([code, { label }]) => <a href={`${base}${code}/`} hreflang={code}>{label}</a>)}
+		</p>
+	</body>
+</html>

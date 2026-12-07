@@ -1,0 +1,70 @@
+---
+title: Rustyshine
+description: Хост для Moonlight и Rustylight. Рабочий стол, игры и звук компьютера на Windows, macOS или Linux — на ноутбуке, планшете или телевизоре.
+template: splash
+hero:
+  title: Ваш компьютер на любом экране
+  tagline: Rustyshine передаёт рабочий стол, игры и системный звук в Moonlight и Rustylight. Поставьте его на компьютер, где запущены программы, и управляйте ими с ноутбука, планшета или телевизора.
+  image:
+    file: ../../../assets/screenshots/ru/home.png
+    alt: Главная панели Rustyshine — компьютер готов к подключению
+  actions:
+    - text: Установить
+      link: /ru/start/install/
+      variant: primary
+      icon: right-arrow
+    - text: Что это такое
+      link: /ru/start/overview/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import HowItWorks from '~/components/HowItWorks.astro';
+
+## С чего начать
+
+<div class="rs-paths">
+	<LinkCard title="Играть" description="Игра идёт на мощном ПК, а вы играете на MacBook или телевизоре. Каталог игр, геймпады, HDR и 120 Гц." href="/ru/start/first-connection/" />
+	<LinkCard title="Работать за удалённым ПК" description="Рабочий стол Windows с чётким текстом, вход после закрытия RDP и окна администратора." href="/ru/guides/sharp-text/" />
+	<LinkCard title="Настроить всё вручную" description="Каждый параметр кодировщика и сети: где он в панели, что меняет и когда применяется." href="/ru/reference/settings/" />
+</div>
+
+## Как это устроено
+
+<HowItWorks />
+
+Клиент выбирает разрешение, частоту кадров и кодек. Хост решает, чем кодировать, какой экран показывать и сколько добавить пакетов для восстановления потерь. Подробности — в [обзоре](/ru/start/overview/).
+
+## Что умеет
+
+<CardGrid>
+	<Card title="Сам знакомится с компьютером" icon="magnifier">
+		Паспорт видеокарты, экранов и сети, короткая проверка кодирования и пресет, подобранный по её результатам.
+	</Card>
+	<Card title="Виртуальный монитор" icon="desktop">
+		На время стрима Windows получает монитор в режиме клиента, например 3024 × 1964 при 120 Гц для MacBook. После сеанса раскладка экранов возвращается.
+	</Card>
+	<Card title="Свои геймпады" icon="puzzle">
+		Xbox Series и DualShock 4 через собственный драйвер: вибрация, датчики, тачпад и цвет световой панели. ViGEmBus не нужен.
+	</Card>
+	<Card title="Вход до рабочего стола" icon="padlock">
+		Служба Windows показывает экран входа, поэтому к ПК можно подключиться после перезагрузки или после закрытия RDP.
+	</Card>
+	<Card title="HDR10 и 4:4:4" icon="star">
+		HEVC Main10 с метаданными дисплея и HEVC 4:4:4 для чёткого текста — на совместимых видеокартах NVIDIA.
+	</Card>
+	<Card title="Одна панель на всё" icon="setting">
+		Сопряжение по PIN, пресеты для каждого устройства, каталог игр и диагностика сеанса. Режим «Просто» для всех, «Вручную» — для тех, кто настраивает.
+	</Card>
+</CardGrid>
+
+## Где работает
+
+| | Windows 11 x64 | macOS 13+ на Apple Silicon | Ubuntu 24.04, GNOME Wayland |
+|---|---|---|---|
+| Рабочий стол, звук, клавиатура и мышь | Да | Да | Да |
+| Кодирование | NVIDIA NVENC, AMD AMF, Intel Quick Sync | VideoToolbox | VA-API, NVENC или OpenH264 |
+| Кодеки | H.264, HEVC, AV1, HDR10, 4:4:4 | H.264 | H.264 |
+| Каталог игр, геймпады, виртуальный монитор | Да | — | — |
+
+Подробная таблица — в разделе [Совместимость](/ru/start/requirements/).

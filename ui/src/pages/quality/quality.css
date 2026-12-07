@@ -1,0 +1,246 @@
+/* The passport reads like a spec sheet under one huge GPU name. */
+.passport {
+  display: grid;
+  gap: 28px;
+  padding-top: 24px;
+}
+.passport-gpu {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.gpu-name {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(40px, 6.2vw, 84px);
+  line-height: 0.95;
+  color: var(--strong);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  animation: rise var(--move) var(--ease) both;
+}
+.gpu-meta {
+  color: var(--label);
+  font-size: 18px;
+}
+.passport .chips {
+  margin-top: 6px;
+}
+.spec {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 48px;
+  margin: 8px 0 0;
+  border-top: 1px solid var(--line);
+}
+.spec-row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 16px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.spec-row dt {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--muted);
+}
+.spec-row dt .icon {
+  color: var(--dim);
+  margin-top: 1px;
+}
+.spec-row dd {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+.spec-line {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.spec-line strong {
+  color: var(--strong);
+  font-weight: 600;
+}
+
+/* Encoder test. */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 72ch;
+  padding: 14px 18px;
+  border-radius: var(--r-control);
+  background: #ffb54714;
+  color: var(--warn-text);
+}
+.notice .icon {
+  margin-top: 2px;
+}
+.test-table {
+  width: 100%;
+  max-width: 920px;
+  border-collapse: collapse;
+}
+.test-table thead th {
+  padding: 0 0 10px;
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 400;
+  text-align: left;
+}
+.test-table tbody th,
+.test-table td {
+  padding: 14px 16px 14px 0;
+  border-top: 1px solid var(--line);
+  vertical-align: middle;
+  text-align: left;
+}
+.test-mode {
+  display: block;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 24px;
+  line-height: 1.1;
+  color: var(--strong);
+}
+.test-detail {
+  display: block;
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 400;
+}
+.test-value {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 30px;
+  color: var(--strong);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.test-value .dim {
+  font-weight: 600;
+  font-size: 20px;
+}
+.test-bar {
+  width: 40%;
+  min-width: 140px;
+}
+.test-verdict {
+  display: block;
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--ok-text);
+}
+tr.tight .test-verdict {
+  color: var(--warn-text);
+}
+tr.over .test-verdict {
+  color: var(--live-text);
+}
+.bar {
+  position: relative;
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+.bar-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: var(--ok);
+  transform-origin: left;
+  transform: scaleX(var(--fill, 0));
+  transition: transform 500ms var(--ease);
+}
+tr.tight .bar-fill {
+  background: var(--accent);
+}
+tr.over .bar-fill {
+  background: var(--live);
+}
+.bar.progress .bar-fill {
+  background: var(--accent);
+}
+.test-progress {
+  display: grid;
+  gap: 12px;
+  max-width: 720px;
+}
+.test-progress-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--strong);
+}
+.test-progress-head .dim {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.device-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: 0 48px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.device-preset {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.device-preset-name {
+  font-weight: 600;
+  color: var(--strong);
+  overflow-wrap: anywhere;
+}
+.device-preset select {
+  width: min(260px, 55%);
+  flex: none;
+}
+
+@media (max-width: 960px) {
+  .spec {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .spec-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .test-table thead {
+    display: none;
+  }
+  .test-table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    border-top: 1px solid var(--line);
+    padding: 12px 0;
+  }
+  .test-table tbody th,
+  .test-table td {
+    border: 0;
+    padding: 2px 0;
+  }
+  .test-bar {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .device-preset {
+    flex-wrap: wrap;
+  }
+  .device-preset select {
+    width: 100%;
+  }
+}

@@ -1,0 +1,44 @@
+---
+title: Сторонние компоненты
+description: Чем пользуется Rustyshine и под какими лицензиями распространяются сторонние части.
+sidebar:
+  order: 3
+---
+
+## Лицензия Rustyshine
+
+Rustyshine — свободная программа под [GNU General Public License версии 3](https://github.com/affectman/rustyshine/blob/main/LICENSE), только этой версии (GPL-3.0-only). Её можно использовать, изучать, менять и распространять. Если вы распространяете изменённую версию, вместе с ней передаются её исходники под той же лицензией. Клиент [Rustylight](https://github.com/affectman/rustylight) — под той же лицензией.
+
+Rustyshine не связан с NVIDIA и проектом Moonlight и не одобрен ими. GameStream — товарный знак NVIDIA Corporation; Moonlight упоминается только для описания совместимости.
+
+## Лицензии сторонних частей
+
+Полный текст с лицензиями лежит в файле [`THIRD-PARTY.md`](https://github.com/affectman/rustyshine/blob/main/THIRD-PARTY.md), он входит в каждый архив выпуска. Лицензии зависимостей Rust — в папке `licenses` архива (на macOS — внутри `Contents/Resources`), точные версии — в `Cargo.lock`.
+
+## Протокол
+
+Rustyshine реализует серверную сторону протокола GameStream для клиентов Moonlight. Менеджер сеансов, транспорт управления и коррекция ошибок — собственный код Rustyshine, поддерживающий операции ENet, которые использует канал управления. Moonlight Qt используется в тестах совместимости. Источники сведений о протоколе — [Moonlight](https://github.com/moonlight-stream/moonlight-common-c), [формат ENet](https://github.com/lsalzman/enet/blob/master/include/enet/protocol.h), [Sunshine](https://github.com/SunshineStream/Sunshine) и [Moonshine](https://github.com/hgaiser/moonshine).
+
+## Компоненты
+
+| Что | Чем | Лицензия |
+|---|---|---|
+| TLS и криптография | rustls, ring, AWS-LC, RustCrypto | Лицензии крейтов, в папке `licenses` |
+| Звук | Opus и его привязки к Rust | Там же |
+| Захват, устройства и ввод Windows | Крейты `windows` и `wasapi` | Там же |
+| NVIDIA NVENC | Объявления из `nvEncodeAPI.h` с уведомлением NVIDIA; сам кодировщик — из установленного драйвера | Уведомление в заголовке |
+| AMD AMF 1.5.2, Intel oneVPL 2.15.0 | Объявления SDK | Исходные уведомления в архиве Windows |
+| macOS | ScreenCaptureKit, VideoToolbox, CoreGraphics | Системные API |
+| Linux | Порталы XDG, PipeWire, PyGObject, GStreamer, VA-API и OpenH264 через плагины GStreamer | Ставятся из дистрибутива отдельно |
+| Отчёты DualShock 4 | Дескриптор и фича-отчёты из ViGEmBus | BSD 3-Clause, © Nefarius Software Solutions e.U. |
+| Шрифты панели и сайта | Fira Sans и Fira Sans Extra Condensed | SIL Open Font License 1.1 |
+| Панель | React, React DOM, Scheduler | MIT, © Meta Platforms, Inc. |
+| Виртуальный микрофон | VB-CABLE от VB-Audio, скачивается и ставится только по кнопке владельца, в Rustyshine не входит | Donationware, собственная лицензия (www.vb-cable.com) |
+
+## Драйверы
+
+**Rustyshine Virtual Display** и **Rustyshine Virtual Gamepads** — часть Rustyshine. Они собраны с заголовками и библиотеками Windows Driver Kit 10.0.26100, которые не распространяются. Каталоги и DLL подписаны сертификатом `CN=Rustyshine Driver Publisher`, его открытый сертификат лежит в архиве, отпечаток SHA-1 — `06B2E8365F8DCC0BB7950CFE80EAEE150E393F8A`. Прежние выпуски содержали SudoVDA и полагались на ViGEmBus; теперь они не нужны.
+
+## Сайт документации
+
+Сайт собран на [Astro](https://astro.build/) и [Starlight](https://starlight.astro.build/) (MIT). Поиск — [Pagefind](https://pagefind.app/) (MIT).

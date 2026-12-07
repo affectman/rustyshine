@@ -1,0 +1,67 @@
+---
+title: Release and signing
+description: The service update signing key, signing in CI, cross-building macOS on Windows and building Linux in a container.
+sidebar:
+  order: 6
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Release key
+
+The Windows service installs an update without UAC only if the installer is signed with a trusted Ed25519 key and its build number is higher than the installed one.
+
+1. Create a key: `rustyshine.exe setup keygen <file>`. The private part is encrypted with DPAPI for the current user.
+2. Add the public part to `src/platform/windows/setup/release-keys.txt`.
+3. `scripts/package.ps1` signs the installer with the key from `%APPDATA%\Rustyshine-release\release-key.dpapi` or from the file given in `-SigningKey`.
+
+<Aside type="danger" title="The key grants SYSTEM">
+A program that can reach the release key can sign its own package, and the service will install it with SYSTEM rights. Keep the key only on a trusted machine. Brokers of earlier versions get the updated key list through a release signed with the previous key, or through an install approved by an administrator.
+</Aside>
+
+## Signing in CI
+
+1. Check the public part of a separate key and add it to `release-keys.txt`.
+2. Allow only trusted users to create `preview-*` tags.
+3. In the `release-signing` environment allow only `preview-*` tags, and add the secret `RUSTYSHINE_CI_SIGNING_KEY` — an Ed25519 PKCS#8 DER key in hex.
+4. Turn on the repository variable `RUSTYSHINE_CI_SIGN_PREVIEWS=1`.
+
+A separate runner signs with the system OpenSSL and `sign-windows.ps1`. The downloaded installer is handled as data, and the secret is available to that step only.
+
+## macOS from Windows
+
+`scripts/release/build-macos.ps1` builds the Apple Silicon version on Windows: C and C++ through Zig, Mach-O linking through Clang and LLD, macOS 13 as the minimum system.
+
+```powershell
+$root = 'C:/build-tools'   # wherever the tools are unpacked
+$tools = @{
+    Sdk = "$root/MacOSX14.5.sdk"
+    Zig = "$root/zig/zig.exe"
+    Clang = "$root/llvm/bin/clang.exe"
+    CMake = "$root/cmake/bin/cmake.exe"
+    Ninja = "$root/ninja/ninja.exe"
+}
+./scripts/release/build-macos.ps1 @tools -Package `
+    -Bash 'C:/Program Files/Git/bin/bash.exe' `
+    -Rcodesign "$root/apple-codesign/rcodesign.exe"
+```
+
+You need the Rust target `aarch64-apple-darwin`, Zig 0.14.1, a macOS SDK (14.5 is tested) and LLVM Clang. `-CheckOnly` only checks the inputs, `-Offline` cuts Cargo off from the registry. The app is signed ad hoc. Check the result on a real Mac.
+
+## Linux in a container
+
+```powershell
+./scripts/release/build-linux.ps1 -Image rustyshine-builder:local -OutputDirectory target/release-linux
+```
+
+The script builds exactly `HEAD`. The panel is built on the host from a separate copy of the same commit, then the bundle and the panel go into a fresh container, read-only. You provide the `linux/amd64` image: Rust from `rust-toolchain.toml`, C/C++, CMake, Git, Python 3, Bash, tar. The container is removed after the build.
+
+Wrapper tests: `python scripts/release/test_release.py`.
+
+## What a release contains
+
+- `Rustyshine-Setup.exe`: the Windows service installer and updater, signed with the release key. Inside are the display and gamepad drivers signed by `CN=Rustyshine Driver Publisher`.
+- `Rustyshine-windows-x64.zip`, `Rustyshine-macos-arm64.zip`, `Rustyshine-linux-x64.tar.gz`.
+- `manifest.json` with SHA-256 checksums.
+
+The archives include `README.md` with its panel screenshot, `LICENSE`, `THIRD-PARTY.md` and the Rust dependency licences in the `licenses` folder.

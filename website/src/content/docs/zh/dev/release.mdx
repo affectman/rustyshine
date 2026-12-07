@@ -1,0 +1,67 @@
+---
+title: 发布与签名
+description: 服务更新的签名密钥、在 CI 中签名、在 Windows 上交叉构建 macOS 版本，以及在容器中构建 Linux 版本。
+sidebar:
+  order: 6
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## 发布密钥
+
+只有当安装程序由受信任的 Ed25519 密钥签名、并且构建号高于已安装的版本时，Windows 服务才会在不弹出 UAC 的情况下安装更新。
+
+1. 创建密钥：`rustyshine.exe setup keygen <file>`。私钥部分会用 DPAPI 为当前用户加密。
+2. 把公钥部分添加到 `src/platform/windows/setup/release-keys.txt`。
+3. `scripts/package.ps1` 会用 `%APPDATA%\Rustyshine-release\release-key.dpapi` 中的密钥，或者用 `-SigningKey` 指定的文件中的密钥为安装程序签名。
+
+<Aside type="danger" title="该密钥等同于 SYSTEM 权限">
+能拿到发布密钥的程序可以为自己的软件包签名，而服务会以 SYSTEM 权限安装它。请只在可信的机器上保存该密钥。早期版本的代理会通过用之前的密钥签名的发布版本，或者通过管理员确认的安装，获得更新后的密钥列表。
+</Aside>
+
+## 在 CI 中签名
+
+1. 检查一个单独密钥的公钥部分，并把它添加到 `release-keys.txt`。
+2. 只允许受信任的用户创建 `preview-*` 标签。
+3. 在 `release-signing` 环境中只允许 `preview-*` 标签，并添加机密 `RUSTYSHINE_CI_SIGNING_KEY`——十六进制的 Ed25519 PKCS#8 DER 密钥。
+4. 开启仓库变量 `RUSTYSHINE_CI_SIGN_PREVIEWS=1`。
+
+一个单独的运行器会用系统的 OpenSSL 和 `sign-windows.ps1` 进行签名。下载的安装程序作为数据处理，机密只对这一步可用。
+
+## 在 Windows 上构建 macOS 版本
+
+`scripts/release/build-macos.ps1` 在 Windows 上构建 Apple Silicon 版本：C 和 C++ 通过 Zig 编译，Mach-O 链接通过 Clang 和 LLD，最低系统版本为 macOS 13。
+
+```powershell
+$root = 'C:/build-tools'   # 工具解压到的位置
+$tools = @{
+    Sdk = "$root/MacOSX14.5.sdk"
+    Zig = "$root/zig/zig.exe"
+    Clang = "$root/llvm/bin/clang.exe"
+    CMake = "$root/cmake/bin/cmake.exe"
+    Ninja = "$root/ninja/ninja.exe"
+}
+./scripts/release/build-macos.ps1 @tools -Package `
+    -Bash 'C:/Program Files/Git/bin/bash.exe' `
+    -Rcodesign "$root/apple-codesign/rcodesign.exe"
+```
+
+你需要 Rust 目标 `aarch64-apple-darwin`、Zig 0.14.1、macOS SDK（已测试 14.5）和 LLVM Clang。`-CheckOnly` 只检查输入，`-Offline` 让 Cargo 不访问注册表。应用采用临时签名（ad hoc）。请在真正的 Mac 上检查结果。
+
+## 在容器中构建 Linux 版本
+
+```powershell
+./scripts/release/build-linux.ps1 -Image rustyshine-builder:local -OutputDirectory target/release-linux
+```
+
+该脚本恰好构建 `HEAD`。面板在主机上从同一提交的单独副本构建，然后打包好的源码和面板以只读方式送入一个全新的容器。`linux/amd64` 镜像由你提供：包含 `rust-toolchain.toml` 指定的 Rust、C/C++、CMake、Git、Python 3、Bash 和 tar。构建结束后容器会被删除。
+
+封装脚本的测试：`python scripts/release/test_release.py`。
+
+## 发布版本包含什么
+
+- `Rustyshine-Setup.exe`：Windows 服务的安装和更新程序，用发布密钥签名。其中包含由 `CN=Rustyshine Driver Publisher` 签名的显示器和手柄驱动。
+- `Rustyshine-windows-x64.zip`、`Rustyshine-macos-arm64.zip`、`Rustyshine-linux-x64.tar.gz`。
+- 带 SHA-256 校验和的 `manifest.json`。
+
+压缩包中包含带面板截图的 `README.md`、`LICENSE`、`THIRD-PARTY.md`，以及 `licenses` 文件夹中 Rust 依赖的许可证。

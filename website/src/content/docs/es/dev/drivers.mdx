@@ -1,0 +1,73 @@
+---
+title: Controladores
+description: Cómo funcionan los controladores Rustyshine Virtual Display y Rustyshine Virtual Gamepads, sus protocolos, la compilación y la firma de laboratorio.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Rustyshine tiene dos controladores propios para Windows 11 x64. La lógica de ambos está escrita en Rust; una capa en C++, `wdk.cpp`, llama a WDF a través de las cabeceras del WDK. La versión de cada controlador se fija solo en su `Cargo.toml`: de ahí salen `DriverVer`, el recurso VERSIONINFO y la respuesta a `QUERY`. Ambos están firmados con el certificado `CN=Rustyshine Driver Publisher`.
+
+## Pantalla virtual
+
+`drivers/vdisplay` es un controlador UMDF de IddCx.
+
+**Qué ve Windows.** Tras la instalación, el adaptador `Root\RustyshineVDisplay` no crea ninguna pantalla. Las pantallas `RSV0002` aparecen solo con una reserva, como mucho cuatro a la vez. La pantalla persistente `RSV0001`, base para un equipo sin pantalla física, solo se crea con el DWORD `PersistentMonitor=1` en la clave de hardware del dispositivo. HDR10 está activado por defecto si el sistema tiene el DDI de IddCx 1.10; SDR o HDR se elige en cada reserva.
+
+**Modos y EDID.** IddCx siempre obtiene la lista de modos analizando el EDID de la pantalla, así que el controlador nunca publica modos que no estén en la descripción. El catálogo tiene 25 modos SDR en 16:9 y 16:10, hasta 1080p240, 3440 × 1440 a 100 Hz y 4K120. El controlador construye el modo del cliente con CVT-RB v2 y elige la temporización para que la frecuencia en Windows sea exactamente la pedida, también las fraccionarias. Un modo que no cabe en un DTD (más de 4095 píxeles por lado o 655,35 MHz) va en un bloque DisplayID 2.0 Type VII; así se envían 3024 × 1964 a 120 Hz y 4K120. Límites: de 64 × 64 a 7680 × 4320, hasta 240 Hz, lados pares.
+
+**Protocolo de reservas.** La interfaz `{c1fd9fa0-3c27-4ca2-be83-14ad0b09e8b8}` solo está abierta para SYSTEM y los administradores.
+
+| Comando | Código | Qué hace |
+|---|---|---|
+| ACQUIRE v1/v2 | `0x22e400` | Reserva una pantalla. v2 lleva el modo del cliente y el LUID de la GPU de renderizado |
+| RENEW | `0x22e404` | Renueva la reserva |
+| RELEASE | `0x22e408` | Devuelve la pantalla |
+| QUERY | `0x22e40c` | Versión, indicadores, número de ranuras, límites de los modos |
+
+Una reserva caduca a los 10 segundos sin renovarse, y cerrar el identificador la cancela al instante. Por eso la pantalla desaparece tanto tras un final normal de la transmisión como tras un fallo del host. La GPU de renderizado se fija para todo el adaptador; mientras siga viva una reserva con otra preferencia, una nueva recibe `ERROR_SHARING_VIOLATION`.
+
+## Mandos virtuales
+
+`drivers/vgamepad` es un controlador UMDF sobre el Virtual HID Framework (VHF) integrado en Windows. El protocolo de control y los informes HID de ambos mandos están en el crate compartido `drivers/gamepad-wire`, que también usa el host.
+
+**Por qué en modo de usuario.** Con Secure Boot, un controlador de kernel solo se carga con la firma de Microsoft. Por eso el controlador funciona en modo de usuario, y `vhf.sys`, `hidclass` y `xinputhid` son controladores del propio Windows. Un mando Xbox 360 real no se puede hacer así: lo atiende `xusb22.sys` sobre USB, y VHF solo crea dispositivos HID.
+
+**Qué ve Windows.** Tras la instalación, el dispositivo `Root\RustyshineGamepad` no crea ningún mando; aparecen con un comando `PLUG`, hasta 16 a la vez.
+
+- **Xbox**: un dispositivo HID Xbox Wireless Controller por Bluetooth (045E:0B13) con el descriptor de un mando real. Lo toma el `xinputhid.sys` integrado. Durante los primeros 1,5 s el controlador repite el estado cada 10 ms para que `xinputhid` no pierda un botón pulsado en el momento de la conexión.
+- **DS4**: un DualShock 4 con cable (054C:05C4): un descriptor de 467 bytes, respuestas a los 43 informes de características y el estado repetido cada 4 ms con su propio reloj.
+
+**Protocolo de control.** La interfaz `{1d5d2e82-e546-47b6-aec9-45f94d135c9d}`. Los mandos pertenecen al identificador que abrió la interfaz: cerrarlo o que el proceso falle los elimina.
+
+| Comando | Código | Qué hace |
+|---|---|---|
+| QUERY | `0x22e440` | Versión, ranuras, perfiles |
+| PLUG | `0x22e444` | Conecta un mando Xbox o DS4 con una dirección de mando |
+| UNPLUG | `0x22e448` | Desconecta |
+| REPORT | `0x22e44c` | Un informe de entrada |
+| FEEDBACK | `0x22e450` | Espera el informe de salida del juego: vibración, color |
+
+La dirección del mando fija su nombre en el sistema, así que los juegos y Steam recuerdan sus ajustes entre sesiones. La cola de informes conserva en orden los cambios de los botones y guarda como mucho 256 informes.
+
+## Compilación
+
+Necesitas el Rust de la raíz del repositorio, MSVC x64, Windows SDK `10.0.26100.0` y el [NuGet del WDK `10.0.26100.6584`](https://www.nuget.org/packages/Microsoft.Windows.WDK.x64/10.0.26100.6584). Descomprime el paquete NuGet y pasa la ruta de su carpeta `c`.
+
+```powershell
+cargo test --locked                       # la lógica, sin el WDK
+$env:RUSTYSHINE_WDK_ROOT = 'C:/WDK-extracted/c'
+cargo clippy --locked --features driver --all-targets -- -D warnings
+./Build.ps1 -WdkRoot 'C:/WDK-extracted/c' -ValidateOnly
+```
+
+El `Build.ps1` de la carpeta de cada controlador compila la DLL, fija `DriverVer` con `stampinf`, comprueba el INF con InfVerif y construye el catálogo con Inf2Cat. Con `-SigningThumbprint` firma la DLL y el catálogo, y con `-TimestampUrl` añade una marca de tiempo. Para una versión, `scripts/build-drivers.ps1` compila ambos controladores.
+
+## Firma de laboratorio
+
+Para probar en una máquina virtual, el paquete se firma con un certificado autofirmado temporal, importado en los almacenes **Root** y **TrustedPublisher** del invitado. Después `Lab.ps1` instala el dispositivo y ejecuta las comprobaciones: `Lab.ps1 Smoke` para la pantalla, `pad.exe xbox` y `pad.exe ds4` para los mandos. Paso a paso en `drivers/vdisplay/README.md` y `drivers/vgamepad/README.md`.
+
+<Aside type="note" title="Diagnóstico">
+Ambos controladores escriben los estados de WDF, IddCx y VHF, los perfiles elegidos y las causas de error en sus propios proveedores de ETW. No hay eventos por fotograma ni por informe.
+</Aside>

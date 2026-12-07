@@ -1,0 +1,117 @@
+---
+title: Documentation and translations
+description: How this site is built, how to run it, and how to add a page, a setting or a new language.
+sidebar:
+  order: 7
+---
+
+import { Steps, Aside, FileTree } from '@astrojs/starlight/components';
+
+The site is built with [Astro Starlight](https://starlight.astro.build/) and lives in the `website/` folder. English is the source language. Russian, Chinese (Simplified), Japanese, Spanish and German are translations of it.
+
+## Running it
+
+```bash
+cd website
+npm ci
+npm run dev       # http://localhost:4321 with reload on edit
+npm run check     # code reconciliation, translation check and a full build
+npm run preview   # look at the built site
+```
+
+`npm run check` fails if:
+
+- the code gained a setting the reference does not have, or a panel label changed (`scripts/check-reference.mjs`);
+- a language lacks interface strings (`scripts/i18n-status.mjs --strict`);
+- the site has a broken link or anchor — `starlight-links-validator` checks that during the build.
+
+## Where things are
+
+<FileTree>
+- website/
+  - astro.config.mjs
+  - src/
+    - locales.mjs the list of languages
+    - sidebar.mjs sidebar groups
+    - i18n-strings.mjs names of the rs.* interface strings
+    - content/
+      - docs/
+        - en/ source pages
+        - ru/ zh/ ja/ es/ de/ translations
+      - i18n/
+        - en.json interface strings and sidebar group names
+        - ru.json zh.json ja.json es.json de.json
+    - data/
+      - settings.mjs facts about every setting
+    - components/ Setting, Screenshot, Platforms, Hero, HowItWorks
+    - lib/base-links.mjs the base folder in front of page links
+    - assets/screenshots/ panel screenshots by language
+  - scripts/
+    - check-reference.mjs
+    - i18n-status.mjs
+    - screenshots.py
+</FileTree>
+
+## Adding a page
+
+Create an `.mdx` file in the right group under `src/content/docs/en/<group>/`. `sidebar.order` in the frontmatter sets its place in the menu. Write links from the language root: `/en/guides/hdr/`. Then add translations with the same file name under `src/content/docs/<language>/…`, with links from their own language root (`/de/guides/hdr/`).
+
+## Describing a setting
+
+<Steps>
+
+1. Add an entry to `src/data/settings.mjs`: the file and JSON path, the default, the accepted values, the OS, the panel mode, when it takes effect, the section and the label **exactly as the panel's source string has it** (the panel's strings are written in Russian in the code).
+2. On the reference page, add a heading and a card:
+
+	```mdx
+	### Video redundancy (FEC), %
+
+	<Setting id="stream.fec_percent">
+	What the setting does and when to change it.
+	</Setting>
+	```
+
+3. Repeat in every language: the card takes the facts from the data, only the description needs translating.
+
+</Steps>
+
+The card takes the English label from `ui/src/shared/i18n/en.json` — the same dictionary the panel uses. So the label on the site always matches what the user sees.
+
+## Adding a language
+
+<Steps>
+
+1. Add a line to `src/locales.mjs`, for example `fr: { label: 'Français', lang: 'fr' }`. The key is matched against the first part of the browser's language tag, which is why Chinese is `zh` with `lang: 'zh-CN'`.
+2. Copy `src/content/i18n/en.json` to `fr.json` and translate the strings.
+3. Translate pages from `src/content/docs/en/` into `src/content/docs/fr/` with the same file names — in any order and amount.
+
+</Steps>
+
+Until a page is translated, the site shows the English text with a note that no translation exists yet. Starlight's built-in interface — search, menus, buttons — is already translated into some thirty languages. Without its own `src/assets/screenshots/fr/` folder a language uses the English screenshots.
+
+The panel itself speaks only Russian and English so far. So panel labels on the pages of every other language show in English — as a user with a browser in that language will see them.
+
+The translations into Chinese, Japanese, Spanish and German were made with AI and say so at the top of each page. Corrections are welcome as pull requests.
+
+## Keeping translations current
+
+```bash
+node scripts/i18n-status.mjs
+```
+
+The script prints, for each language, untranslated pages and **outdated** translations — those whose English page changed in git after the translation. Catch up on outdated ones before a release.
+
+## Screenshots
+
+Panel screenshots come from the test fixture `ui/tests/panel_fixture.py`, without a real host:
+
+```bash
+npm --prefix ui run build
+python website/scripts/screenshots.py
+```
+
+The script shoots every scene in every panel language and puts the PNGs in `src/assets/screenshots/<language>/`. Scenes with measurements (a running stream) are not shot: they would show made-up numbers.
+
+<Aside type="note" title="Publishing">
+The site is static: `npm run build` produces the `dist/` folder, which any static host can serve. `.github/workflows/pages.yml` publishes it to GitHub Pages at https://affectman.github.io/rustyshine/. `DOCS_SITE` sets the origin and `DOCS_BASE` the folder, for example `DOCS_SITE=https://affectman.github.io DOCS_BASE=/rustyshine/ npm run build`; without them the site is built for the root of a domain.
+</Aside>

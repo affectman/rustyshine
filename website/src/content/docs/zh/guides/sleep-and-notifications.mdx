@@ -1,0 +1,35 @@
+---
+title: 睡眠、空闲与通知
+description: 为什么会话期间电脑不会睡眠，如何在静止屏幕上节省带宽，以及托盘会告诉你什么。
+sidebar:
+  order: 12
+---
+
+import Setting from '~/components/Setting.astro';
+
+## 睡眠
+
+当客户端已连接时，以及主机等待其重新连接的额外一分钟内，电脑不会进入睡眠——即使客户端只是在看、什么都没按。会话结束后，常规的电源设置会重新生效。
+
+| 系统 | 方式 | 如何检查 |
+|---|---|---|
+| Windows | 电源请求 | `powercfg /requests` |
+| macOS | IOKit 断言 | `pmset -g assertions` |
+| Linux | `systemd-inhibit` 锁 | `systemd-inhibit --list` |
+
+## 空闲节省
+
+<Setting id="device.desktop_idle">
+节省带宽并减轻 Windows 编码器的负载。桌面静止 250 毫秒后，或目录中的游戏静止 3 秒后，主机会降到每秒约 5 帧。
+
+在 Desktop 中启动时，游戏的阈值适用于获得焦点的目录应用，或被捕获显示器上的全屏窗口。新的画面、键盘、鼠标或手柄操作，或关键帧请求都会立即恢复正常帧率。默认关闭；Text and work 预设会为设备开启它。
+</Setting>
+
+## 托盘通知
+
+Windows 托盘中的 Rustyshine 图标会告诉你：
+
+- 有设备加入串流时；
+- 有新设备请求配对并等待 PIN 时。
+
+点击通知会打开面板。如果配对请求不是来自你的设备，请在面板中拒绝它。

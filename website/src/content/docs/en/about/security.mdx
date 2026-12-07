@@ -1,0 +1,54 @@
+---
+title: Security
+description: Who can connect to the host and control it, and how the stream, the panel, game launches and updates are protected.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The host gives a remote device the computer's keyboard and mouse. So every right in Rustyshine is granted explicitly and is narrow by default.
+
+## Who can connect
+
+- **PIN pairing.** A new device is approved with four digits in the host's panel. After a declined request the host waits before accepting the next one.
+- **Certificates.** The host presents a self-signed RSA certificate and lets in only clients whose certificate fingerprints were saved at pairing (`trust.toml`). A device is recognised by its certificate, not its IP address.
+- **Revoking.** **Revoke access** in a device profile removes the pairing and ends its stream.
+
+## The stream
+
+- **UDP bound to the session.** Like Sunshine, the host binds video, audio and control to the session with the `X-SS-Ping-Payload` and `X-SS-Connect-Data` extensions. Another device on the network cannot hijack the video or cut the stream with forged packets. A client without these extensions connects, but without that protection — the host logs it.
+- **Encryption.** For [direct streaming from the internet](/en/guides/outside-home/#direct-streaming-from-the-internet) the client must encrypt RTSP, video and audio.
+- **Robust parsing.** The network protocol parsers are fuzzed.
+
+## The panel
+
+- **The local panel** listens only on loopback (`127.0.0.1`). Its link carries an access key that changes on every host start.
+- **The remote panel** is off by default. It runs only over HTTPS and only on a private LAN or VPN address. The owner password is 12–128 characters, stored as salted PBKDF2-HMAC-SHA256 with 600,000 iterations. After three wrong passwords in a row the wait before the next attempt grows, and the whole host checks at most one password per second. The session is a `__Host-` cookie with `Secure`, `HttpOnly` and `SameSite=Strict`, valid for 8 hours.
+- **Strict CSP.** The panel page loads only its own files: no inline scripts or styles, no `data:`.
+
+## What a remote user can do
+
+- **Launching games**: only from the catalog, and only after approval in the local panel on the PC itself. Any change of path, arguments or working folder needs a new approval. The network service runs under a separate account and cannot swap the program being started.
+- **Administrator windows** are out of reach of remote input by default. The right is granted in the local panel with a UAC confirmation and withdrawn at once.
+- **The clipboard** is off by default. The Windows sign-in screen does not take part in the exchange.
+- **File transfer** needs a shortcut pressed on the host's keyboard and the receiver's confirmation. Windows marks a received file as downloaded from the internet.
+- **The client microphone** is off by default and does not open on the lock screen.
+
+## The profile
+
+The profile folder is accessible only to the owner: `0700` on Linux and macOS; the owner, SYSTEM and administrators on Windows. The host checks the permissions at start. The `host.lock` file stops two hosts opening one profile.
+
+<Aside type="caution">
+`host-key.pem`, `panel-access.json`, `trust.toml` and `panel-url` give access to the host. Do not attach them to bug reports.
+</Aside>
+
+## Updates and drivers
+
+- **Signed updates.** The Windows service installs an update without UAC only if the installer is signed with a trusted Ed25519 release key and its build number is higher than the installed one. If the host does not respond after the update, the installer brings back the previous version.
+- **Driver certificate.** The `CN=Rustyshine Driver Publisher` certificate (SHA-1 thumbprint `06B2E8365F8DCC0BB7950CFE80EAEE150E393F8A`) is added to the Root and TrustedPublisher stores. It signs only Rustyshine's drivers. Uninstalling Rustyshine removes it together with the drivers.
+- **Driver interfaces.** Only SYSTEM and administrators can lease a virtual display.
+
+## Reporting a vulnerability
+
+Report security problems privately through GitHub: the repository's **Security** tab → **Report a vulnerability**. Please do not open a public issue for them. What is in scope and how reports are handled is in [`SECURITY.md`](https://github.com/affectman/rustyshine/blob/main/SECURITY.md).

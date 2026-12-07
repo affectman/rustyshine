@@ -1,0 +1,94 @@
+---
+title: Rustylight features
+description: Clipboard, file transfer, session handoff, screen choice, microphone, latency measurement and adaptive bitrate — what Rustyshine gives the Rustylight client.
+sidebar:
+  order: 11
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+[Rustylight](https://github.com/affectman/rustylight) is the client from the same family as Rustyshine. With a Windows host it gets features beyond GameStream. Moonlight and Sunshine do not see them: the host announces them only to paired clients, and the client enables only what both sides allow.
+
+All of them are set in **Settings → Rustylight features** (Manual mode) and apply from the next connection. Adaptive bitrate, the clipboard and the microphone can be overridden for a single device.
+
+### Adaptive bitrate
+
+<Setting id="extensions.adaptive_bitrate">
+On packet loss or growing latency the host lowers the bitrate below the device limit, temporarily doubles FEC, and smoothly brings the bitrate back after 5 seconds without loss. NVIDIA NVENC changes the bitrate without a keyframe. AMD and Intel keep the original bitrate.
+</Setting>
+
+### Shared clipboard
+
+<Setting id="extensions.clipboard">
+Text up to 256 KiB and PNG images up to 32 MiB copied on one side appear on the other. Off by default: clipboards hold passwords. The Windows sign-in screen does not take part in the exchange.
+</Setting>
+
+### Latency measurement
+
+<Setting id="extensions.latency_probe">
+The client measures the time from a key press to the first changed frame.
+</Setting>
+
+### Move sessions between devices
+
+<Setting id="extensions.session_takeover">
+Another paired device continues the running game without restarting it. The first device gets a notice and does not try to reconnect.
+</Setting>
+
+### Display selection from the client
+
+<Setting id="extensions.display_select">
+The client switches capture between the host's active displays right during the stream. The display layout does not change.
+</Setting>
+
+### Restart the PC from the client
+
+<Setting id="extensions.remote_restart">
+A paired device restarts the PC with a command from Rustylight. It is the way out when the desktop cannot be reached and RDP does not connect: the Rustyshine services usually still run then. Windows closes programs by force, and unsaved data is lost. If Windows has not restarted in two minutes, the service restarts it without ending the sessions. The device gets no new rights: the sign-in screen offers a restart to anyone who sees it.
+</Setting>
+
+### Client microphone
+
+<Setting id="extensions.microphone_output">
+The output device on the host where the client's voice plays. An empty value turns the microphone off. The microphone does not open on the lock screen.
+</Setting>
+
+For programs to see the voice as a microphone, a virtual cable is needed: what plays into its input comes out of its microphone. Rustyshine cannot install a sound driver of its own, because Windows loads such a driver only with Microsoft's signature. So the host installs [VB-CABLE](https://vb-cable.com) by VB-Audio.
+
+<Steps>
+
+1. In the local panel, opened from the Windows tray, click **Install the virtual microphone** and approve the Windows prompt.
+2. Rustyshine downloads a checked release of the package from vb-audio.com, compares its SHA-256 and runs the VB-CABLE setup. If Windows moved the default sound to the cable, the host puts the previous devices back.
+3. The cable's devices are named **Rustyshine Microphone Input** and **Rustyshine Microphone** (in Russian Windows, «Вход микрофона Rustyshine» and «Микрофон Rustyshine»). The client microphone goes into the input right away.
+4. In Discord and other programs, choose **Rustyshine Microphone** as the microphone.
+
+</Steps>
+
+The host does not rename a VB-CABLE that was already installed: choose it with **Use the virtual microphone**. The cable uninstalls like any program: **Settings → Apps → VBCABLE, The Virtual Audio Cable**. VB-CABLE is donationware: if you find it useful, support its author at vb-cable.com.
+
+If Windows plays its default sound into the cable, the panel warns you: the client's voice would mix with the game. Choose other speakers in the Windows sound settings.
+
+## File transfer
+
+A paired client and Windows can hand each other a file of up to 256 MiB. The receiver chooses where to save it and confirms. Transfer works on the owner's open desktop if the client supports it, and is turned off together with the clipboard in the device profile.
+
+- **Host to client.** Press **Ctrl+Alt+Shift+F** on the host's keyboard, choose a file and press the shortcut again in the confirmation window.
+- **Client to host.** A notification appears on the host. Activate it, press the same shortcut, choose where to save and confirm the path shown.
+
+Transfer needs the host's keyboard. Windows marks a received file as downloaded from the internet. Locking the desktop or ending the session cancels the current transfer.
+
+## HDR on a virtual display
+
+If Rustylight asked for HDR and the device profile uses a [virtual display](/en/guides/virtual-display/), the host turns HDR on for that display. That needs Windows 11 22H2 or later and an encoder with HEVC Main10.
+
+## QR code for pairing
+
+When the [remote panel](/en/panel/remote-panel/) is on, Rustylight shows a QR code next to the PIN. It opens the panel on a phone with the PIN filled in.
+
+<Aside type="note">
+Rustylight features work only with a Windows host for now. On macOS and Linux the host does not announce them.
+</Aside>

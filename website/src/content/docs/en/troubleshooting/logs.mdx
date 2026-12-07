@@ -1,0 +1,88 @@
+---
+title: Logs
+description: Where the host's logs are, how to turn on a detailed log, and what to attach to a problem report.
+sidebar:
+  order: 2
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+The simplest way to get every log at once: the Rustyshine tray icon → **Collect diagnostics…**. The archive appears on the desktop. What it holds and how to send it is on [Testing and reports](/en/troubleshooting/testing/#how-to-collect-the-data).
+
+| Mode | Where the logs are |
+|---|---|
+| Service: broker and sign-in screen capture | `%ProgramData%\Rustyshine\service-logs\system\` |
+| Service: network | `%ProgramData%\Rustyshine\service-logs\network\` |
+| Owner's processes: the host without installation, panel, input, desktop capture | `%LOCALAPPDATA%\Rustyshine\logs\` |
+| Earlier versions | `%ProgramData%\Rustyshine\logs\` |
+
+Every process has its own file, `role-PID.log`, such as `host-1234.log` or `network-5678.log`. A file rotates at 4 MiB and the process keeps three earlier copies (`.log.1` is the newest). Logs older than 14 days are deleted.
+
+Logs in `%ProgramData%` are readable only as administrator. Do not open that folder in Explorer: its "Continue" button gives your account access to it, and the next update rolls back. The diagnostics archive reads the logs without changing any permissions.
+
+A host started without installation logs both to its file and to the console: run `rustyshine.exe` from PowerShell to see it live. A host with a profile folder of its own (`--data-dir`) logs to the console only.
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+The host logs to the console. Start it from Terminal:
+
+```bash
+/Applications/Rustyshine.app/Contents/MacOS/rustyshine
+```
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+The host logs to the console it was started from:
+
+```bash
+./Rustyshine/rustyshine 2>&1 | tee rustyshine.log
+```
+
+</TabItem>
+</Tabs>
+
+## Detailed log
+
+On Windows the log file is detailed already: it takes Rustyshine's own debug messages, while the console gets `info` and above. Debug messages are few, and none is written per frame.
+
+The `RUST_LOG` variable replaces the level for both the console and the file:
+
+```powershell
+$env:RUST_LOG = 'debug'; .\rustyshine.exe
+```
+
+## What is worth finding in a log
+
+Many log messages are in Russian; the table gives their meaning.
+
+| Line | What it means |
+|---|---|
+| `Rustyshine 1.5.0+…` | The first line of every process: the version and commit of the build |
+| `Windows modules: …` | Which modules the Windows host was built with |
+| `Stream negotiated: …` | What the client asked for: size, frame rate, codec, bitrate, FEC, colour |
+| `Stream ended: …` | The session in one line: how long it ran, the encoder, frame counters and the last measurements |
+| `AMF H.264 encoder opened: …`, `AMF HEVC encoder opened: …` | AMD: the AMF runtime version and what the encoder accepted — profile, level, mode, VBV |
+| `input=BGRA` or `input=NV12` | Which NVENC input opened in the session |
+| «не поддерживает привязку UDP к сеансу» | "does not support binding UDP to the session": a client without the `X-SS-*` extensions — update Moonlight |
+| «Эксперименты сброшены» | "Experiments reset": an experiment in `settings.json` was out of range, and all experiments went back to their defaults |
+
+## What to attach to a problem report
+
+On Windows: the diagnostics archive and a description following the template on [Testing and reports](/en/troubleshooting/testing/#what-to-write). The version, GPU, driver, settings and logs are in the archive already.
+
+On macOS and Linux:
+
+- the host and client versions;
+- the host system, GPU and driver — a screenshot of the **Quality** tab is simplest;
+- what the client asked for: resolution, frame rate, codec, HDR;
+- the log from the time of the problem;
+- the client's statistics, if the problem is smoothness.
+
+<Aside type="caution">
+Do not attach `host-key.pem`, `panel-access.json`, `trust.toml` or `panel-url`: they give access to the host.
+</Aside>

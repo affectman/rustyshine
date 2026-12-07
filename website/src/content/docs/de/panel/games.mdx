@@ -1,0 +1,51 @@
+---
+title: Spielekatalog
+description: Wie du unter Windows ein Spiel für Moonlight hinzufügst, seinen Start am PC freigibst und ihm ein Cover gibst.
+sidebar:
+  order: 5
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Screenshot from '~/components/Screenshot.astro';
+
+<Platforms os="windows" />
+
+Moonlight zeigt **Desktop**, den ganzen Desktop, und die Spiele aus dem Katalog des Hosts. Wählst du ein Spiel, startet der Host es und streamt den Bildschirm, auf dem es läuft.
+
+<Screenshot name="games" alt="Der Tab Games: Desktop und ein Spiel, die Schaltfläche Add game" example />
+
+## Ein Spiel hinzufügen
+
+<Steps>
+
+1. Klicke auf dem Tab **Games** auf **Add game**.
+2. Gib den Namen, den vollständigen Pfad zur EXE, den Arbeitsordner und die Argumente ein. Jedes Argument steht in einer eigenen Zeile. Standardmäßig ist der Arbeitsordner der Ordner der EXE.
+3. Speichere.
+4. **Gib den Start an diesem PC frei.** Öffne das lokale Panel am Computer selbst, klicke auf **Approve launch**, prüfe Name, Pfad, Argumente und Arbeitsordner und klicke auf **Allow launch**.
+
+</Steps>
+
+Jetzt lässt sich das Spiel aus Moonlight öffnen. Der Katalog fasst bis zu 100 Spiele; ein Name hat höchstens 128 Zeichen.
+
+## Warum eine Freigabe
+
+Ein Programm über das Netzwerk zu starten, ist ein gefährliches Recht. Deshalb brauchen neue und geänderte Einträge, auch solche aus dem [entfernten Panel](/de/panel/remote-panel/), eine Freigabe im lokalen Panel des Besitzers. Bis das Spiel freigegeben ist, bekommt Moonlight den Fehler «Игра не подтверждена на этом ПК» (Das Spiel ist an diesem PC nicht freigegeben).
+
+Im Dienstmodus startet der Host nur Spiele, die im Panel **an diesem PC** gespeichert wurden. Der Netzwerkdienst läuft unter einem eigenen Konto und kann das gestartete Programm nicht austauschen.
+
+<Aside type="caution" title="Nach einem Update">
+Nach einem Update von einer Version ohne Freigabeschritt gib jedes benötigte Spiel einmal erneut frei.
+</Aside>
+
+## Welche Rechte das Spiel bekommt
+
+Das Spiel startet mit den normalen Rechten des Besitzers des Computers, auch wenn entfernte Eingaben [Administratorfenster](/de/guides/admin-windows/) steuern dürfen. Danach verwaltet Windows den Spielprozess wie jedes andere Programm.
+
+## Ein kurzer Verbindungsabbruch
+
+Bricht die Verbindung kurz ab, lässt der Host gedrückte Tasten los und hält Spiel und Bildschirm 60 Sekunden lang für denselben Client bereit. Um zurückzukehren, wähle in Moonlight das Fortsetzen des aktuellen Spiels. Endet die Sitzung, wird der Zugriff widerrufen oder sind die 60 Sekunden um, stellt der Host die Bildschirme wieder her.
+
+## Cover
+
+Jedes Spiel im Katalog zeigt den Namen seiner Cover-Datei, `covers/<ID>.png`. Speichere ein PNG von bis zu 512 KiB unter diesem Pfad im [Rustyshine-Profil](/de/reference/files/), und gekoppelte Clients zeigen das Cover. Ohne Datei zeichnet das Panel eine Kachel mit dem Anfangsbuchstaben.

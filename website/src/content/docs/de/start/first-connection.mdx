@@ -1,0 +1,57 @@
+---
+title: Erste Verbindung
+description: Panel öffnen, ein Gerät per PIN koppeln und in Moonlight Desktop starten.
+sidebar:
+  order: 4
+---
+
+import { Tabs, TabItem, Steps, Aside } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+<Steps>
+
+1. **Öffne das Panel auf dem Host.**
+
+	<Tabs syncKey="os">
+	<TabItem label="Windows" icon="seti:windows">
+	Klicke auf das Rustyshine-Symbol im Infobereich und wähle **Open panel**.
+	</TabItem>
+	<TabItem label="macOS" icon="apple">
+	Klicke auf das Rustyshine-Symbol in der Menüleiste und wähle **Open Rustyshine Panel**.
+	</TabItem>
+	<TabItem label="Linux" icon="linux">
+	Öffne die Datei `panel-url` im Profilordner und kopiere den Link in die Adressleiste des Browsers. Bei einer Standardeinrichtung ist die Datei `$XDG_DATA_HOME/Rustyshine/panel-url` oder `~/.local/share/Rustyshine/panel-url`. Der Host erneuert den Link bei jedem Start.
+	</TabItem>
+	</Tabs>
+
+2. **Bringe die Geräte ins selbe Netzwerk.** Wähle in Moonlight **Rustyshine** in der Liste der Computer. Fehlt er dort, füge den Computer per IP-Adresse hinzu: Sie steht in großer Schrift auf der Startseite des Panels.
+
+3. **Bestätige die PIN.** Moonlight zeigt vier Ziffern, und das Panel öffnet die Anfrage von selbst auf **Home**. Gib die Ziffern ein und klicke auf **Confirm PIN**. Kommt die Anfrage nicht von deinem Gerät, klicke auf **Decline**.
+
+	<Screenshot name="pairing" alt="Kopplungsanfrage: vier PIN-Felder und die Schaltfläche Confirm PIN" example />
+
+4. **Öffne Desktop.** Für die erste Prüfung wähle in Moonlight H.264, SDR, Stereo und 1080p mit 60 Bildern pro Sekunde. Bewege die Maus, öffne ein Fenster, spiele einen Ton ab. Unter Windows erscheinen auch die Spiele aus dem [Katalog](/de/panel/games/) in Moonlight.
+
+</Steps>
+
+Spätere Verbindungen nutzen die gespeicherte Kopplung: Eine PIN ist nicht nötig. Das Gerät erscheint in der Zeile **Devices** auf Home. Dort kannst du ihm einen leicht erkennbaren Namen geben, eine Voreinstellung und einen Bildschirm wählen oder seinen Zugriff widerrufen.
+
+<Aside type="tip" title="Wenn es läuft">
+Erhöhe Auflösung, Bildrate und Codec Schritt für Schritt. Wenn etwas schiefgeht, sieh zuerst in die [Fehlerbehebung nach Symptom](/de/troubleshooting/).
+</Aside>
+
+## Einrichtungsassistent
+
+Bei einer neuen Installation zeigt das Panel zuerst einen kurzen Assistenten in drei Schritten:
+
+1. **Meet your computer**: GPU und Treiber, Bildschirm, Netzwerk, CPU und virtueller Monitor. Hier kannst du den [Encoder-Test](/de/panel/quality/#encoder-test) starten.
+2. **How to stream**: Die empfohlene Voreinstellung ist schon gewählt, mit der Begründung daneben.
+3. **Connect a device**: die Adresse des Computers und die Schritte für Rustylight und Moonlight. Fragt das Gerät nach einer PIN, wird der Schritt zur Eingabe der vier Ziffern.
+
+<Screenshot name="welcome" alt="Einrichtungsassistent: der Schritt Meet your computer mit GPU, Bildschirm und Netzwerk" example />
+
+Du kannst den Assistenten in jedem Schritt mit **Skip setup** verlassen. Installationen, die schon Einstellungen oder gekoppelte Geräte hatten, sehen ihn nicht. Um ihn wieder zu öffnen, hänge `#welcome` an das Ende der Panel-Adresse.
+
+## Mit Rustylight
+
+[Rustylight](https://github.com/affectman/rustylight) koppelt sich genauso. Ist das [entfernte Panel](/de/panel/remote-panel/) eingeschaltet, zeigt es neben der PIN einen QR-Code. Der Code öffnet das Panel auf einem Smartphone mit bereits ausgefüllter PIN: Melde dich an und klicke auf **Confirm PIN**.

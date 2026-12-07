@@ -1,0 +1,53 @@
+---
+title: Lab
+description: A virtual machine that installs a build by itself and checks gamepads, input and the picture through a real stream.
+sidebar:
+  order: 5
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Runs that need a Windows desktop and a real stream happen without a person on the Hyper-V VM `Rustyshine-Win11-Lab`. One command installs a build, checks the gamepad driver the way games see it, and runs end-to-end scenarios over the network: client → host in the VM → game → feedback to the client.
+
+```powershell
+# Full cycle: a clean install and an update from a release, each from its own VM snapshot.
+pwsh -File scripts/lab/Test-LabCycle.ps1 -Setup target/preview-x/Rustyshine-Setup.exe
+
+pwsh -File scripts/lab/Test-Lab.ps1                         # check what is already installed
+pwsh -File scripts/lab/Test-Lab.ps1 -Setup <Setup.exe>      # install on top and check
+pwsh -File scripts/lab/Test-Lab.ps1 -Checkpoint lab-clean -Setup <Setup.exe>
+```
+
+The exit code is 0 only when every step is green. The report goes to `target/lab/<time>/`: `summary.json`, scenario reports, frames from the stream and a screenshot of the guest desktop.
+
+## Scenarios
+
+Each scenario is a handshake: the client repeats a marked state, a probe in the guest sees it and answers with feedback that only this state explains. The clocks of the two machines play no part.
+
+| Scenario | What it checks |
+|---|---|
+| Xbox | A mark in XInput → rumble, a button and trigger combination → a different rumble, unplugging |
+| DS4 | Sensors at 250 Hz, cross, battery, a touch, tilt → light bar colour, release → motors, unplugging |
+| Keyboard and mouse | Text, Enter, Unicode (`Привет 🎮`), movement, right click, wheel, a middle click at a point — a check of coordinate mapping through the black bars |
+| Picture, H.264 and HEVC | A pattern of four quadrants and a square that changes colour on space. 40 presses, p50/p95/maximum from press to frame, threshold 500 ms. A stretched picture fails |
+
+The client is `labclient`, a headless Moonlight on the Rustylight core. The probes run with an ordinary user token, like a game.
+
+## VM snapshots
+
+| Snapshot | What is inside |
+|---|---|
+| `lab-clean` | Windows, the `rslab` user with auto sign-in, the lab tools. No Rustyshine at all |
+| `lab-release-1.0.1` | The same plus an earlier release, Rustyshine 1.0.1 |
+
+Hyper-V does not snapshot a VM with a GPU-P adapter, so `Save-LabCheckpoint` and `Restore-LabCheckpoint` remove the adapter for the operation and put it back.
+
+## Limits
+
+- VM snapshots are available only to members of the "Hyper-V Administrators" group, and only after signing in to Windows again.
+- The guest is Windows 11 Enterprise Evaluation; the evaluation period is limited.
+- Steam, games with anti-cheat, real controllers and the Mac are checked by hand.
+
+<Aside type="note">
+Preparing the VM, building the tools and recreating snapshots are described in `scripts/lab/README.md`.
+</Aside>

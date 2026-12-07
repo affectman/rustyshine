@@ -1,0 +1,78 @@
+---
+title: Aus dem Quellcode bauen
+description: Was du installierst und welcher Befehl Rustyshine unter Windows, macOS und Linux baut.
+sidebar:
+  order: 1
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+Du brauchst stabiles Rust (die Version ist in `rust-toolchain.toml` festgelegt), CMake, Python 3, Node.js 22.12+ und npm. Cargo baut das React-Panel aus `ui/` selbst und bettet es in die ausführbare Datei ein, ein fertiges Paket braucht also kein Node.js.
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+**Werkzeuge:** Visual Studio Build Tools mit C++ und dem Windows SDK, LLVM mit `libclang.dll`, das Rust-Target `x86_64-pc-windows-msvc`.
+
+```powershell
+# in der Developer PowerShell, im Wurzelverzeichnis des Repositorys
+.\scripts\package.ps1
+```
+
+Das Skript legt `Rustyshine-windows-x64.zip` und `Rustyshine-Setup.exe` in `target/package/` ab.
+
+- Cursor, D3D11-Umwandlung, die Adapter für NVENC, AMF und Quick Sync sowie der Dienst sind in Rust geschrieben. Die Anbindungen an die GPU-Treiber werden aus SDK-Headern im Repository erzeugt.
+- Liegt LLVM außerhalb des PATH, setze `LIBCLANG_PATH` auf den Ordner von `libclang.dll`.
+- HLSL wird mit `fxc.exe` aus dem PATH oder dem installierten Windows SDK kompiliert. `RUSTYSHINE_FXC` setzt einen anderen Pfad.
+- Das Installationsprogramm wird mit dem Release-Schlüssel signiert — siehe [Versionen und Signatur](/de/dev/release/). Ohne Schlüssel baut es trotzdem, aktualisiert den Dienst aber nur mit einer UAC-Bestätigung.
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+**Werkzeuge:** Xcode Command Line Tools auf Apple Silicon.
+
+```bash
+bash scripts/package-macos.sh
+```
+
+Das Skript prüft die Architektur, signiert die App lokal und legt `Rustyshine-macos-arm64.zip` in `target/package/` ab.
+
+Die macOS-Version lässt sich auch unter Windows bauen — als Cross-Build über Zig und das macOS SDK. Siehe [Versionen und Signatur](/de/dev/release/#macos-unter-windows).
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+**Werkzeuge:** C- und C++-Compiler.
+
+```bash
+bash scripts/package-linux.sh
+```
+
+`Rustyshine-linux-x64.tar.gz` erscheint in `target/package/`. Für einen reproduzierbaren Build von genau `HEAD` in einem Container gibt es `scripts/release/build-linux.ps1` — siehe [Versionen und Signatur](/de/dev/release/#linux-in-einem-container).
+
+</TabItem>
+</Tabs>
+
+## Nur das Panel
+
+Für die Arbeit an der Oberfläche:
+
+```bash
+cd ui
+npm ci
+npm run build
+```
+
+Der Befehl prüft die TypeScript-Typen und erstellt einen Produktions-Build mit Vite. Die Quellen des Panels sind in die Schichten `app`, `pages`, `widgets`, `features`, `entities` und `shared` aufgeteilt. Siehe [Aufbau des Codes](/de/dev/architecture/#panel).
+
+## Nur der Host
+
+```powershell
+cargo build --release --locked
+.\target\release\rustyshine.exe displays
+.\target\release\rustyshine.exe probe hevc 1440p120
+```
+
+<Aside type="note">
+Die Treiber für den virtuellen Monitor und die Gamepads werden separat mit dem WDK gebaut. Siehe [Treiber](/de/dev/drivers/#build).
+</Aside>

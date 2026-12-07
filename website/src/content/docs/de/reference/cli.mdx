@@ -1,0 +1,115 @@
+---
+title: Befehlszeile
+description: Die Argumente von rustyshine, die Befehle displays, probe, diagnostics, restore-displays und setup sowie das Skript Startup.ps1.
+sidebar:
+  order: 5
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Normalerweise startet Rustyshine ohne Argumente: aus dem Infobereich, dem Menü oder dem Dienst. Argumente sind für einen abweichenden Port, ein eigenes Profil, das Messen des Encoders und die Installation des Dienstes aus einem Skript.
+
+## Den Host starten
+
+```text
+rustyshine [--bind IPv4|IPv6] [--port 47989] [--data-dir PATH]
+```
+
+| Argument | Was es tut |
+|---|---|
+| `--bind ADDR` | Die Schnittstelle für diesen Start. Hat Vorrang vor dem Wert im Panel |
+| `--port N` | Der Basisport für diesen Start, 1029–65514. Hat Vorrang vor dem Wert im Panel |
+| `--data-dir PATH` | Ein anderer Profilordner statt des Standardordners |
+
+Wähle für `--data-dir` einen Ordner in deinem Benutzerverzeichnis. Unter Linux und macOS muss ein vorhandener Ordner die Rechte `0700` haben, und seine übergeordneten Ordner dürfen für andere Benutzer nicht beschreibbar sein. Unter Windows muss der Zugriff auf einen vorhandenen Ordner auf den Besitzer, SYSTEM und lokale Administratoren beschränkt sein. Der Host gibt den Pfad der Datei `panel-url` in der Konsole aus.
+
+## Befehle auf jedem System
+
+| Befehl | Was er tut |
+|---|---|
+| `rustyshine displays` | Gibt die Kennungen der Monitore aus — dieselben wie in **Physical display** |
+| `rustyshine --help` | Kurze Hilfe. Muss das erste Argument sein |
+
+## Windows-Befehle
+
+### restore-displays
+
+```powershell
+.\rustyshine.exe restore-displays [--wait]
+```
+
+Holt die Bildschirmanordnung aus dem Protokoll zurück, wenn ein Stream sie geändert hat und der Host keine Gelegenheit hatte, sie wiederherzustellen. Mit `--wait` wartet er, bis die physische Konsole frei ist, zum Beispiel bis RDP endet.
+
+### probe
+
+```powershell
+.\rustyshine.exe probe <h264|hevc|av1> <1080p60|1440p120|2160p60|WIDTHxHEIGHT@FPS> [--virtual|--virtual-only] [--output FILE] [--encoder NVENC|AMF|QSV] [--bitrate MBPS] [--amf-query-ms 0..20]
+```
+
+Nimmt den Desktop dieses Computers drei Sekunden lang auf, kodiert ihn und gibt die Zeit von der Aufnahme eines Bildes bis zum fertigen Bitstrom aus: Median, p95 und p99. Weder Client noch Netzwerk sind beteiligt. Das Feld `desktop_updates` zählt kodierte Bilder, deren Inhalt sich geändert hat.
+
+Der Modus ist ein Name (`720p`, `1080p`, `1440p` oder `2160p` mit einer Bildrate: `1440p120`, `2160p60`) oder wird ausgeschrieben: `2560x1600@120`. Die Größe reicht bis 3840×2160, die Rate bis 120.
+
+Die ersten Zeilen der Ausgabe sind die Rustyshine-Version und jede Grafikkarte mit ihrer Treiberversion. Hänge sie zusammen mit dem Ergebnis an eine Fehlermeldung an.
+
+| Argument | Was es tut |
+|---|---|
+| `--virtual` | Auf einem virtuellen Monitor messen, wie mit eingeschaltetem virtuellem Monitor in einem Profil |
+| `--virtual-only` | Dasselbe, aber die physischen Monitore gehen für die Messung aus |
+| `--output FILE` | Den Bitstrom in eine neue Datei schreiben |
+| `--encoder` | Den Encoder wählen statt des automatischen |
+| `--bitrate N` | Die Bitrate in Mbit/s, 1 bis 250. Standardmäßig 30 |
+| `--amf-query-ms N` | Nur AMD: den Treiber für diesen Lauf um ein QueryTimeout von N ms bitten und den angewandten Wert prüfen. Impliziert `--encoder AMF` |
+
+### diagnostics
+
+```powershell
+.\rustyshine.exe diagnostics [--output FOLDER] [--gui]
+```
+
+Packt die Protokolle aller Rustyshine-Prozesse, die Einstellungen, den Hardware-Steckbrief, den Zustand des laufenden Hosts, die Belege des Installationsprogramms und die Windows-Ereignisse der letzten 48 Stunden in ein ZIP. Das Archiv landet auf dem Desktop, sofern `--output` keinen anderen Ordner nennt. Der Host-Schlüssel, die Liste gekoppelter Geräte und die Schlüssel des Panels kommen nie hinein. Was hineinkommt, steht unter [Tests und Berichte](/de/troubleshooting/testing/#was-im-archiv-steckt).
+
+Die Dienstprotokolle und das Profil eines installierten Hosts brauchen Administratorrechte. Ohne sie sammelt der Befehl, was der Besitzer lesen kann, und vermerkt das in `MANIFEST.txt`. Mit `--gui` fragt er selbst über UAC nach den Rechten, antwortet in Fenstern und zeigt das Archiv im Explorer: So startet ihn **Collect diagnostics…** im Menü des Infobereichs.
+
+### setup
+
+Befehle des Installationsprogramms. `Rustyshine-Setup.exe` ohne Argumente (etwa per Doppelklick) startet die normale Installation.
+
+| Befehl | Was er tut |
+|---|---|
+| `setup install [--gui] [--bind ADDR] [--port N] [--no-virtual-display]` | Die Dienste installieren oder aktualisieren. `--gui` fragt über UAC nach erhöhten Rechten. `--no-virtual-display` lässt den Treiber für den virtuellen Monitor aus |
+| `setup uninstall [--gui]` | Die Dienste entfernen. Das Profil bleibt |
+| `setup verify` | Das eingebettete Paket prüfen |
+| `setup remove-sudovda [--gui]` | Den SudoVDA-Treiber eines Drittanbieters entfernen |
+| `setup version` | Die Version als `version+commit` ausgeben |
+| `setup keygen <file>` | Einen mit DPAPI geschützten Schlüssel zum Signieren von Versionen erzeugen. Siehe [Versionen und Signatur](/de/dev/release/) |
+| `setup pack --payload F --out F [--key F]` | `Rustyshine-Setup.exe` aus einem Paket bauen |
+
+### --console-host
+
+```powershell
+.\rustyshine.exe --console-host [--bind ADDR] [--port N] [--data-dir PATH]
+```
+
+Ein Host, der sich beendet, wenn seine Sitzung die physische Konsole verlässt. Die Aufgabe `Startup.ps1 Console` startet ihn.
+
+<Aside type="note">
+`rustyshine.exe` hat auch interne Rollen (`--network-service`, `--console-worker` und andere): Die Dienste starten sie, nicht Menschen. Sie werden hier nicht beschrieben.
+</Aside>
+
+## Startup.ps1
+
+Automatischer Start unter Windows ohne das Installationsprogramm. Es liegt im Archiv `Rustyshine-windows-x64.zip`.
+
+```powershell
+.\Startup.ps1 [-Mode Enable|Disable|Console|Service] [-BindAddress IPv4] [-Port 1029..65514] [-WhatIf] [-Confirm]
+```
+
+| Modus | Was er tut |
+|---|---|
+| `Enable` (Standard) | Fügt Rustyshine zu `HKCU\…\Run` hinzu: Der Host startet bei der Anmeldung |
+| `Console` | Legt die Aufgabe `Rustyshine-Console-<SID>` in der Aufgabenplanung an: `--console-host` bei Anmeldung, Verbinden der Konsole und Entsperren, mit 5 s Verzögerung |
+| `Service` | Die alte Dienstinstallation über `ConsoleService.ps1`. Nutze stattdessen `Rustyshine-Setup.exe` |
+| `Disable` | Entfernt den Autostart-Eintrag und die Aufgabe, deaktiviert die Dienste |
+
+`-BindAddress` nimmt nur IPv4 an. `--bind` und `--port` gehen nur an den Host, wenn du sie ausdrücklich setzt.

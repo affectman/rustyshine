@@ -1,0 +1,53 @@
+---
+title: 手柄
+description: 通过 Rustyshine 自己的驱动在 Windows 主机上使用 Xbox Series 和 DualShock 4——振动、体感、触摸板和灯条。
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+把手柄连接到运行 Moonlight 或 Rustylight 的设备上，然后开始串流。主机会在 Windows 上创建一个虚拟手柄，游戏会把它当作普通的有线或无线手柄。
+
+`Rustyshine-Setup.exe` 会安装 Rustyshine Virtual Gamepads 驱动。不再需要 ViGEmBus：如果你只是为了 Rustyshine 才安装它的，可以将其移除。ZIP 中的便携版主机也需要这个驱动——用 Setup 安装一次 Rustyshine，之后任何已登录的用户都可以使用手柄。
+
+## 游戏看到的是哪种手柄
+
+| 客户端上的手柄 | Windows 如何识别 | 可用功能 |
+|---|---|---|
+| PlayStation 手柄，或任何带体感传感器或触摸板的手柄 | 有线 **DualShock 4** | 按键和摇杆、倾斜、触摸板触摸、客户端的电量、振动；灯条颜色会回传到客户端的手柄 |
+| 其他所有手柄 | **Xbox Wireless Controller**（Xbox Series） | XInput、Windows.Gaming.Input、GameInput 和 DirectInput；握把振动，以及在客户端支持时的扳机振动 |
+
+Xbox 手柄由 Windows 内置的 `xinputhid` 驱动提供支持，因此游戏可以通过所有游戏 API 识别它。DualShock 4 像真手柄一样以 250 Hz 运行，Steam、SDL 和支持 DS4 的游戏都能识别它。
+
+玩家编号由 Windows 分配。同一个客户端手柄在系统中会得到相同的名称，因此 Steam 和游戏能在会话之间记住它的设置。最多同时 16 个手柄。
+
+## 设置
+
+### 手柄
+
+<Setting id="stream.gamepad">
+允许已配对设备的手柄。如果不希望客户端的手柄控制主机，请关闭它。只有安装了手柄驱动时才会显示这个开关。设备配置可以为单个设备覆盖它。
+</Setting>
+
+### 对 XInput 游戏始终模拟 Xbox
+
+<Setting id="device.force_xbox">
+有些游戏只认 XInput，看不到 DualShock 4。对于这些游戏，请在设备配置中开启此项并重新连接：该客户端的任何手柄都会变成 Xbox 手柄。
+</Setting>
+
+## 与真实手柄的区别
+
+- 当前的配置不支持 DualSense 自适应扳机。
+- 对于 Xbox 手柄，`XInputGetBatteryInformation` 会回答“没有电池”：蓝牙版 Xbox Series 的描述符中没有电池报告。
+- DS4 出现时，Windows GameInput 服务本身会停止马达并关闭灯条。真实手柄也会这样。
+- 内核级反作弊会看到虚拟设备，就像它们看到 ViGEmBus 一样。
+- 不支持 ARM64。
+
+<Aside type="note">
+该驱动运行在用户模式下，基于 Windows 内置的 Virtual HID Framework，并用 `CN=Rustyshine Driver Publisher` 证书签名。因此它不需要测试模式，在开启 Secure Boot 时也能工作。详见[驱动](/zh/dev/drivers/#虚拟手柄)。
+</Aside>

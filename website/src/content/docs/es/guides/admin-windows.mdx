@@ -1,0 +1,49 @@
+---
+title: Ventanas de administrador
+description: Por qué el ratón se queda congelado sobre una ventana que se ejecuta como administrador y cómo dejar que la entrada remota controle esas ventanas.
+sidebar:
+  order: 7
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+Windows no deja que un proceso normal envíe entrada a una ventana con privilegios elevados. Se nota así: el cursor de Moonlight se detiene en cuanto el foco pasa a AIDA64, al Administrador de tareas o a un PowerShell ejecutado como administrador.
+
+## Salida rápida
+
+Pulsa **Win+D** para volver al escritorio. Para ello, Moonlight tiene que pasar los atajos del sistema al host.
+
+## Solución permanente
+
+<Steps>
+
+1. Instala Rustyshine como servicio con `Rustyshine-Setup.exe`.
+2. Abre el panel **desde la bandeja del propietario** en el propio PC.
+3. **Settings → Input and rights → Windows session permissions**: elige **Administrator** y pulsa **Save**.
+4. Acepta la solicitud de UAC en el PC.
+5. Vuelve a conectar Moonlight.
+
+</Steps>
+
+Ahora el ratón y el teclado de los dispositivos emparejados controlan las ventanas con privilegios elevados en el escritorio desbloqueado del propietario.
+
+### Modo de entrada remota
+
+<Setting id="session_access">
+- **Standard user** (`standard`): el valor predeterminado. La entrada no llega a las ventanas de administrador.
+- **Administrator** (`administrator`): la entrada también llega a las ventanas con privilegios elevados.
+
+La elección es común para todo el host y se mantiene tras un reinicio. Volver a «Standard user» retira al instante el permiso de entrada elevada, también en la sesión actual. La elección solo está disponible en modo servicio y solo en el panel local.
+</Setting>
+
+<Aside type="caution">
+El permiso Administrator abarca todos los dispositivos emparejados. Los juegos del catálogo se siguen iniciando con permisos normales.
+</Aside>
+
+## Cliente en un Mac
+
+Cómo pasar la tecla ⌘ y los atajos del sistema a Windows está en [Cliente en un Mac](/es/guides/mac-client/).

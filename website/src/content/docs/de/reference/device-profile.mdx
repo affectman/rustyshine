@@ -1,0 +1,155 @@
+---
+title: Geräteprofil
+description: Jede Einstellung im Profil eines gekoppelten Geräts — Bildschirm, Verhalten, Ton, Eingabe, Qualität, Kodierung und Erweiterungen.
+sidebar:
+  order: 2
+tableOfContents:
+  maxHeadingLevel: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+Ein Profil liegt in `devices.json` unter der Kennung des Geräts und öffnet sich auf **Home**, wenn du auf die Kachel des Geräts klickst. `null` in einem Feld bedeutet „wie beim Host“: Das Gerät erbt die gemeinsame [Host-Einstellung](/de/reference/settings/). Wie die Vererbung funktioniert, steht unter [Geräte und Profile](/de/panel/devices/#vererbung).
+
+## Bildschirm
+
+### Gerätename
+
+<Setting id="device.name">
+Ein leicht erkennbarer Name auf der Kachel und in Benachrichtigungen. Bis zu 64 Zeichen, keine Steuerzeichen.
+</Setting>
+
+### Einen virtuellen Monitor verwenden
+
+<Setting id="device.virtual_monitor">
+Ein Rustyshine Virtual Display im Modus des Clients für die Dauer des Streams. Braucht den Treiber, den Setup installiert. Siehe [Virtueller Monitor](/de/guides/virtual-display/).
+</Setting>
+
+### Physischer Monitor für dieses Gerät
+
+<Setting id="device.display">
+Der Bildschirm des Hosts für dieses Gerät. Ein leerer Wert bedeutet die gemeinsame Einstellung **Physical display**.
+</Setting>
+
+### Physische Monitore abschalten
+
+<Setting id="device.exclusive">
+Für die Sitzung bleibt nur der virtuelle Monitor. Funktioniert zusammen mit dem virtuellen Monitor.
+</Setting>
+
+### Auflösung und Bildwiederholrate von Moonlight übernehmen
+
+<Setting id="device.match_mode">
+Schaltet den physischen Monitor in den Modus, den der Client verlangt hat. Nach der Sitzung kehrt der Modus zurück. Unterstützt der Monitor die Anforderung nicht, zeigt das Panel den Grund.
+</Setting>
+
+## Verhalten
+
+### Bandbreite und GPU-Leistung sparen, wenn Desktop oder Spiele ruhen
+
+<Setting id="device.desktop_idle">
+Auf einem ruhigen Desktop nach 250 ms, in einem Katalogspiel nach 3 s geht der Host auf etwa 5 Bilder pro Sekunde herunter. Jede Bildänderung, Eingabe oder Keyframe-Anforderung bringt die normale Rate zurück. Siehe [Ruhezustand, Leerlauf und Benachrichtigungen](/de/guides/sleep-and-notifications/#sparen-im-leerlauf).
+</Setting>
+
+### Für XInput-Spiele immer Xbox emulieren
+
+<Setting id="device.force_xbox">
+Jeder Controller des Clients wird zu einem Xbox Wireless Controller statt eines DualShock 4. Für Spiele, die nur XInput verstehen. Siehe [Gamepads](/de/guides/gamepads/).
+</Setting>
+
+## Audio, Eingabe und Netzwerk des Geräts
+
+### Audioquelle
+
+<Setting id="device.audio_output">
+Die eigene Audioausgabe dieses Geräts. `null` bedeutet wie beim Host, `""` die Standardausgabe des Systems. Gib im Dienstmodus für 5.1 und 7.1 die Ausgabe ausdrücklich an.
+</Setting>
+
+### Tastatur
+
+<Setting id="device.keyboard">
+Erlaubt oder verweigert die Tastatur dieses Geräts.
+</Setting>
+
+### Maus
+
+<Setting id="device.mouse">
+Erlaubt oder verweigert Maus, Stift und Touch dieses Geräts.
+</Setting>
+
+### Gamepad
+
+<Setting id="device.gamepad">
+Erlaubt oder verweigert die Gamepads dieses Geräts.
+</Setting>
+
+### Video-Bitrate-Grenze, Mbit/s
+
+<Setting id="device.bitrate_limit_mbps">
+Die Bitrate-Obergrenze für dieses Gerät. 0 hebt die Grenze auf. Begrenze zum Beispiel ein Gerät im WLAN und lass dem per Kabel verbundenen PC seine Bitrate.
+</Setting>
+
+### Video-Redundanz (FEC), %
+
+<Setting id="device.fec_percent">
+Der Anteil der Fehlerkorrekturpakete für dieses Gerät.
+</Setting>
+
+## Kodierung
+
+### Encoder
+
+<Setting id="device.windows_encoder">
+Der eigene Windows-Encoder dieses Geräts.
+</Setting>
+
+### NVENC-Optionen abweichend setzen
+
+<Setting id="device.nvenc">
+Eingeschaltet bekommt das Gerät einen eigenen Satz: Leistungs-Preset, Durchgänge, Spatial AQ und VBV-Vergrößerung. Der Satz ersetzt die gemeinsamen NVENC-Einstellungen als Ganzes, nicht Feld für Feld.
+</Setting>
+
+### NVENC-Eingabeformat
+
+<Setting id="device.nvenc_input">
+NV12 oder BGRA für dieses Gerät. Siehe [Scharfe Schrift](/de/guides/sharp-text/).
+</Setting>
+
+### NV12-Vorbereitung
+
+<Setting id="device.nvenc_nv12">
+Videoprozessor, asynchroner Videoprozessor oder Shader für dieses Gerät.
+</Setting>
+
+### AMD-AMF-Optionen abweichend setzen
+
+<Setting id="device.amf">
+Eingeschaltet bekommt das Gerät einen eigenen Satz für den AMD-Encoder: Encoder-Modus und adaptive Quantisierung. Der Satz ersetzt die gemeinsamen AMF-Einstellungen als Ganzes, nicht Feld für Feld. Der Block erscheint auf einem Computer mit AMD-Grafikkarte.
+</Setting>
+
+## Erweiterungen
+
+Diese gelten nur für den Client Rustylight. Siehe [Funktionen von Rustylight](/de/guides/rustylight/).
+
+### Adaptive Bitrate
+
+<Setting id="device.adaptive_bitrate">
+Schaltet die adaptive Bitrate für dieses Gerät ein oder aus.
+</Setting>
+
+### Gemeinsame Zwischenablage
+
+<Setting id="device.clipboard">
+Schaltet die Zwischenablage für dieses Gerät ein oder aus. Ausdrücklich abgeschaltet (`false`) ist auch die Dateiübertragung aus.
+</Setting>
+
+### Client-Mikrofon
+
+<Setting id="device.microphone_output">
+Das eigene Ausgabegerät dieses Clients für seine Stimme. `""` schaltet das Mikrofon für ihn ab.
+</Setting>
+
+<Aside type="tip" title="Gerätevoreinstellung">
+Auf dem Tab [Quality](/de/panel/quality/#voreinstellungen-pro-gerät) kann ein Gerät eine Voreinstellung bekommen. Sie schreibt sechs Felder auf einmal: Bitrate-Grenze, FEC, adaptive Bitrate, NVENC-Optionen, Eingabeformat und NV12-Vorbereitung.
+</Aside>

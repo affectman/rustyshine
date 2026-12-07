@@ -1,0 +1,53 @@
+---
+title: ラボ
+description: ビルドを自分でインストールし、本物のストリームでゲームパッド、入力、映像を確認する仮想マシン。
+sidebar:
+  order: 5
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Windows のデスクトップと本物のストリームが必要な実行は、Hyper-V の仮想マシン `Rustyshine-Win11-Lab` で人の手を借りずに行います。1 つのコマンドでビルドをインストールし、ゲームから見えるとおりにゲームパッドのドライバーを確認し、ネットワーク越しに端から端までのシナリオ（クライアント → VM 内のホスト → ゲーム → クライアントへのフィードバック）を実行します。
+
+```powershell
+# 完全なサイクル：クリーンインストールとリリースからの更新を、それぞれ専用の VM スナップショットから。
+pwsh -File scripts/lab/Test-LabCycle.ps1 -Setup target/preview-x/Rustyshine-Setup.exe
+
+pwsh -File scripts/lab/Test-Lab.ps1                         # すでにインストールされているものを確認
+pwsh -File scripts/lab/Test-Lab.ps1 -Setup <Setup.exe>      # 上書きでインストールして確認
+pwsh -File scripts/lab/Test-Lab.ps1 -Checkpoint lab-clean -Setup <Setup.exe>
+```
+
+終了コードは、すべてのステップが成功したときだけ 0 です。レポートは `target/lab/<時刻>/` に出ます：`summary.json`、シナリオのレポート、ストリームのフレーム、ゲストのデスクトップのスクリーンショット。
+
+## シナリオ
+
+各シナリオはハンドシェイクです。クライアントが印の付いた状態を繰り返し、ゲストのプローブがそれを見て、その状態でしか説明できないフィードバックで応えます。2 台のマシンの時計は関わりません。
+
+| シナリオ | 確認すること |
+|---|---|
+| Xbox | XInput の印 → 振動、ボタンとトリガーの組み合わせ → 別の振動、取り外し |
+| DS4 | 250 Hz のセンサー、バツボタン、バッテリー、タッチ、傾き → ライトバーの色、離す → モーター、取り外し |
+| キーボードとマウス | テキスト、Enter、Unicode（`Привет 🎮`）、移動、右クリック、ホイール、ある点での中クリック。黒帯越しの座標の対応を確認します |
+| 映像、H.264 と HEVC | 4 つの象限と、スペースで色が変わる四角の模様。40 回押し、押してからフレームまでの p50/p95/最大値、しきい値は 500 ms。引き伸ばされた映像は失敗です |
+
+クライアントは `labclient` で、Rustylight のコアの上の画面のない Moonlight です。プローブはゲームと同じく、ふつうのユーザーのトークンで動きます。
+
+## VM のスナップショット
+
+| スナップショット | 中身 |
+|---|---|
+| `lab-clean` | Windows、自動サインインの `rslab` ユーザー、ラボのツール。Rustyshine はまったくありません |
+| `lab-release-1.0.1` | 同じものに、以前のリリース Rustyshine 1.0.1 を加えたもの |
+
+Hyper-V は GPU-P アダプターのある VM のスナップショットを取らないので、`Save-LabCheckpoint` と `Restore-LabCheckpoint` は操作の間アダプターを外し、あとで戻します。
+
+## 制限
+
+- VM のスナップショットは「Hyper-V Administrators」グループのメンバーだけが、しかも Windows にサインインし直した後でしか使えません。
+- ゲストは Windows 11 Enterprise Evaluation で、評価期間には限りがあります。
+- Steam、アンチチートのあるゲーム、本物のコントローラー、Mac は手で確認します。
+
+<Aside type="note">
+VM の準備、ツールのビルド、スナップショットの作り直しは `scripts/lab/README.md` で説明しています。
+</Aside>

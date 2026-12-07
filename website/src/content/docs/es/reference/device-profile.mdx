@@ -1,0 +1,155 @@
+---
+title: Perfil de dispositivo
+description: "Cada ajuste del perfil de un dispositivo emparejado: pantalla, comportamiento, sonido, entrada, calidad, codificación y extensiones."
+sidebar:
+  order: 2
+tableOfContents:
+  maxHeadingLevel: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+Un perfil se guarda en `devices.json` bajo el identificador del dispositivo y se abre en **Home** al hacer clic en la tarjeta del dispositivo. `null` en un campo significa «igual que el host»: el dispositivo hereda el [ajuste del host](/es/reference/settings/) común. Cómo funciona la herencia se explica en [Dispositivos y perfiles](/es/panel/devices/#herencia).
+
+## Pantalla
+
+### Nombre del dispositivo
+
+<Setting id="device.name">
+Un nombre fácil de reconocer en la tarjeta y en las notificaciones. Hasta 64 caracteres, sin caracteres de control.
+</Setting>
+
+### Usar una pantalla virtual
+
+<Setting id="device.virtual_monitor">
+Una Rustyshine Virtual Display en el modo del cliente mientras dura la transmisión. Necesita el controlador que instala Setup. Consulta [Pantalla virtual](/es/guides/virtual-display/).
+</Setting>
+
+### Pantalla física para este dispositivo
+
+<Setting id="device.display">
+La pantalla del host para este dispositivo. Un valor vacío significa el ajuste común **Physical display**.
+</Setting>
+
+### Apagar las pantallas físicas
+
+<Setting id="device.exclusive">
+Solo queda la pantalla virtual durante la sesión. Funciona junto con la pantalla virtual.
+</Setting>
+
+### Igualar la resolución y la frecuencia de refresco de Moonlight
+
+<Setting id="device.match_mode">
+Cambia la pantalla física al modo que pidió el cliente. Tras la sesión, el modo vuelve. Si la pantalla no admite la petición, el panel muestra por qué.
+</Setting>
+
+## Comportamiento
+
+### Ahorrar ancho de banda y energía de la GPU cuando Desktop o los juegos están en reposo
+
+<Setting id="device.desktop_idle">
+Con el escritorio quieto tras 250 ms, y en un juego del catálogo tras 3 s, el host baja a unos 5 fotogramas por segundo. Cualquier cambio de la imagen, una entrada o una solicitud de fotograma clave devuelve la frecuencia normal. Consulta [Suspensión, reposo y notificaciones](/es/guides/sleep-and-notifications/#ahorro-en-reposo).
+</Setting>
+
+### Emular siempre Xbox para los juegos XInput
+
+<Setting id="device.force_xbox">
+Cualquier mando del cliente se convierte en un Xbox Wireless Controller en lugar de un DualShock 4. Para juegos que solo entienden XInput. Consulta [Mandos](/es/guides/gamepads/).
+</Setting>
+
+## Audio, entrada y red del dispositivo
+
+### Fuente de audio
+
+<Setting id="device.audio_output">
+La salida de audio propia de este dispositivo. `null` significa igual que el host; `""`, la salida predeterminada del sistema. En modo servicio, indica la salida de forma explícita para 5.1 y 7.1.
+</Setting>
+
+### Teclado
+
+<Setting id="device.keyboard">
+Permite o deniega el teclado de este dispositivo.
+</Setting>
+
+### Ratón
+
+<Setting id="device.mouse">
+Permite o deniega el ratón, el lápiz y el tacto de este dispositivo.
+</Setting>
+
+### Mando
+
+<Setting id="device.gamepad">
+Permite o deniega los mandos de este dispositivo.
+</Setting>
+
+### Límite de la tasa de bits de vídeo, Mbps
+
+<Setting id="device.bitrate_limit_mbps">
+El techo de la tasa de bits para este dispositivo. 0 quita el límite. Por ejemplo, limita un dispositivo en Wi‑Fi y deja al PC por cable su tasa de bits.
+</Setting>
+
+### Redundancia de vídeo (FEC), %
+
+<Setting id="device.fec_percent">
+La proporción de paquetes de corrección de errores para este dispositivo.
+</Setting>
+
+## Codificación
+
+### Codificador
+
+<Setting id="device.windows_encoder">
+El codificador de Windows propio de este dispositivo.
+</Setting>
+
+### Valores propios de NVENC
+
+<Setting id="device.nvenc">
+Al activarlo, el dispositivo tiene su propio conjunto: preajuste de rendimiento, pasadas, Spatial AQ y aumento de VBV. El conjunto sustituye los ajustes comunes de NVENC en bloque, no campo a campo.
+</Setting>
+
+### Formato de entrada de NVENC
+
+<Setting id="device.nvenc_input">
+NV12 o BGRA para este dispositivo. Consulta [Texto nítido](/es/guides/sharp-text/).
+</Setting>
+
+### Preparación de NV12
+
+<Setting id="device.nvenc_nv12">
+Procesador de vídeo, procesador de vídeo asíncrono o sombreador para este dispositivo.
+</Setting>
+
+### Valores propios de AMD AMF
+
+<Setting id="device.amf">
+Al activarlo, el dispositivo tiene su propio conjunto para el codificador de AMD: el modo del codificador y la cuantización adaptativa. El conjunto sustituye los ajustes comunes de AMF en bloque, no campo a campo. El bloque aparece en un equipo con una tarjeta gráfica AMD.
+</Setting>
+
+## Extensiones
+
+Solo se aplican al cliente Rustylight. Consulta [Funciones de Rustylight](/es/guides/rustylight/).
+
+### Tasa de bits adaptativa
+
+<Setting id="device.adaptive_bitrate">
+Activa o desactiva la tasa de bits adaptativa para este dispositivo.
+</Setting>
+
+### Portapapeles compartido
+
+<Setting id="device.clipboard">
+Activa o desactiva el portapapeles para este dispositivo. Desactivarlo de forma explícita (`false`) desactiva también la transferencia de archivos.
+</Setting>
+
+### Micrófono del cliente
+
+<Setting id="device.microphone_output">
+El dispositivo de salida propio de este cliente para su voz. `""` le desactiva el micrófono.
+</Setting>
+
+<Aside type="tip" title="Preajuste del dispositivo">
+En la pestaña [Quality](/es/panel/quality/#preajustes-por-dispositivo) un dispositivo puede recibir un preajuste. Escribe seis campos a la vez: límite de la tasa de bits, FEC, tasa de bits adaptativa, opciones de NVENC, formato de entrada y preparación de NV12.
+</Aside>

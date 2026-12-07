@@ -1,0 +1,64 @@
+---
+title: Qualität und Voreinstellungen
+description: Der Steckbrief des Computers, der Encoder-Test und fünf Voreinstellungen — was jede ändert und wie der Host seine Empfehlung wählt.
+sidebar:
+  order: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+Der Tab **Quality** beginnt mit dem, was der Host über seinen Computer weiß, und endet mit der Wahl einer Voreinstellung.
+
+<Screenshot name="quality" alt="Steckbrief des Computers: GPU, Codecs, Bildschirme, Netzwerk, CPU und System" example />
+
+## Steckbrief des Computers
+
+- **GPU**: Name, Treiber, Videospeicher und was der Encoder kann: H.264, HEVC, AV1, HDR10, 4:4:4. Ein durchgestrichener Codec ist einer, den dieser Computer nicht kodiert.
+- **Bildschirme**: Auflösung und Bildwiederholrate, maximale Bildwiederholrate und HDR.
+- **Netzwerk**: Ethernet oder WLAN und die Verbindungsgeschwindigkeit.
+- **CPU, Arbeitsspeicher, System**, die Treiber für den virtuellen Monitor und die Gamepads.
+
+## Encoder-Test
+
+Verfügbar unter Windows mit NVIDIA NVENC oder AMD AMF. Rustyshine kodiert in einem eigenen Prozess ein synthetisches bewegtes Bild: Es berührt weder Bildschirme noch laufende Programme. Auf einem Computer mit einer NVIDIA- und einer AMD-Karte wird NVENC getestet.
+
+- **Was er bei NVIDIA prüft:** HEVC 1440p120 auf jedem Weg der Bildvorbereitung, eine Staffel der Presets P1–P7, AQ und den Zwei-Pass-Modus, BGRA und 4:4:4, 2160p60, H.264 und AV1, wenn die GPU es kodiert.
+- **Was er bei AMD prüft:** 1440p120 in HEVC (oder H.264, wenn es kein HEVC gibt) in dem Modus, den der Treiber wählt, dann die Modi Speed, Balanced und Quality, die adaptive Quantisierung, 1080p60 und 2160p60 sowie H.264 1440p120 zum Vergleich.
+- **Wie lange:** etwa 20 Sekunden auf einer RTX 3080 Ti, etwa 7 auf einer integrierten Radeon. Die Abbrechen-Schaltfläche und ein sich verbindender Client stoppen ihn. Während eines Streams lässt er sich nicht starten.
+- **Wohin das Ergebnis geht:** `hardware-test.json` im Profil. Nach einem Treiber-Update oder einem GPU-Wechsel wird das Ergebnis als veraltet markiert — es lohnt sich, den Test erneut laufen zu lassen.
+
+## Voreinstellungen
+
+Eine Voreinstellung ändert nur, was der Host steuert: Encoder-Einstellungen, Bildvorbereitung, FEC, die Bitrate-Obergrenze und die adaptive Bitrate. Auflösung, Bildrate und Codec wählt weiterhin der Client.
+
+| Voreinstellung | Was sie bei NVIDIA setzt | Was sie bei AMD setzt |
+|---|---|---|
+| **Games** | P3 und vom Shader vorbereitetes NV12. Hat der Test gezeigt, dass P3 nicht in ein halbes 1440p120-Bild passt, das schnellere P1 oder P2 mit dem asynchronen Videoprozessor | Den Modus Speed |
+| **Balanced** | Die Standardwerte: P3, Videoprozessor, FEC 20 %, die Bitrate des Clients. Eine neue Installation gilt als Balanced | Den vom Treiber gewählten Modus, FEC 20 %, die Bitrate des Clients |
+| **Quality** | Ein höheres Preset, Spatial AQ und VBV-Spielraum. Mit einem Testergebnis das höchste P, das in ein halbes Bild passt. 4:4:4-Farbe gibt es hier nicht: Sie funktioniert nur mit P3 | Den Modus Quality und adaptive Quantisierung. Mit einem Testergebnis den gründlichsten Modus, der in ein halbes Bild passt; ohne Ergebnis ist die Voreinstellung nicht verfügbar |
+| **Text and work** | BGRA-Eingabe (4:4:4, wenn der Client es verlangt). Für ein Gerät schaltet sie auch das Sparen im Leerlauf ein | Nicht verfügbar |
+| **Wi‑Fi** | FEC 40 %, eine Obergrenze von 40 Mbit/s (nach Verbindungsgeschwindigkeit, wenn der Host selbst im WLAN hängt), adaptive Bitrate | Dasselbe |
+
+Eine Voreinstellung schreibt drei gemeinsame Felder — `bitrate_limit_mbps`, `fec_percent`, `adaptive_bitrate` — und die Felder des Encoders, auf dem der Stream läuft: `nvenc`, `nvenc_input` und `nvenc_nv12` bei NVIDIA oder `amf` bei AMD. Die übrigen Einstellungen lässt sie unverändert, auch die Felder des anderen Encoders.
+
+## Empfehlung
+
+Der Host schlägt eine Voreinstellung anhand des Steckbriefs und des Testergebnisses vor:
+
+1. kein Hardware-Encoder oder weder NVENC noch AMF — Balanced;
+2. der Computer hängt im WLAN — Wi‑Fi;
+3. das Kodieren von 1440p120 dauert länger als drei Viertel eines Bildes, oder der Bildschirm läuft mit 100 Hz oder mehr — Games;
+4. sonst — Balanced.
+
+Das Panel schreibt die Begründung neben die Empfehlung. Eine neue Analyse ändert von sich aus nichts: Eine Voreinstellung wirkt erst, wenn du sie wählst.
+
+## Voreinstellungen pro Gerät
+
+Unter **Per device** hat jedes gekoppelte Gerät eine eigene Voreinstellung oder **Same as computer**. Eine Gerätevoreinstellung wird in seine Abweichungen in `devices.json` geschrieben. Zum Beispiel Wi‑Fi für einen Laptop im WLAN und Games für einen per Kabel verbundenen PC.
+
+Bearbeitest du dieselben Werte später von Hand, wird die Voreinstellung als geändert angezeigt. Passen die Einstellungen zu keiner Voreinstellung, zeigt das Panel eine Karte **Custom** mit einem Link zu den Kodierungseinstellungen.
+
+<Aside type="tip">
+Alles, was Voreinstellungen ändern, lässt sich auch von Hand setzen: [Kodierung](/de/reference/settings/#kodierung) und [Verbindungsqualität](/de/reference/settings/#verbindungsqualität).
+</Aside>

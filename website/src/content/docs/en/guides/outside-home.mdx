@@ -1,0 +1,60 @@
+---
+title: Away from home
+description: Connecting over a VPN, direct streaming from the internet with port forwarding or UPnP, IPv6 and wake-on-LAN.
+sidebar:
+  order: 9
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+At home Moonlight finds the host by itself through mDNS. Outside the home network there are two ways: a VPN (simpler and safer) or direct streaming from the internet.
+
+## Over a VPN
+
+<Steps>
+
+1. Connect the host and the client to the same VPN, such as WireGuard or Tailscale.
+2. In the host panel open **Settings → Network** (Manual mode) and choose the VPN interface address in **VPN address**. Save and restart the host.
+3. In Moonlight, add the computer by that address.
+
+</Steps>
+
+This also works from networks without a public IPv4 address.
+
+<Setting id="network.vpn">
+The local IPv4 address of WireGuard or Tailscale on this computer. Give Moonlight the same address. It works when the host listens on all IPv4 interfaces or on this exact address.
+</Setting>
+
+## Direct streaming from the internet
+
+<Steps>
+
+1. **Pair the device first** on the home network or over a VPN.
+2. In the panel, turn on **Direct internet streaming**, save and restart the host.
+3. The panel lists the TCP and UDP ports of the current range. Forward them on the router by hand, or turn on **Automatic port forwarding (UPnP)**.
+4. In Moonlight, add the computer by its public address.
+
+</Steps>
+
+The client must encrypt RTSP, video and audio: older clients without encryption do not connect in this mode.
+
+<Setting id="network.direct">
+Allows connections from the internet for already paired clients with encryption.
+</Setting>
+
+<Setting id="network.upnp">
+The host asks the router to open the ports while it runs and removes the rules on a normal shutdown. Needs direct streaming turned on and an IPv4 address.
+</Setting>
+
+<Aside type="caution">
+Direct streaming opens the computer's ports to the internet. If you can, use a VPN.
+</Aside>
+
+## Adding by hand, and IPv6
+
+When adding a computer in Moonlight by hand, give the address and port, such as `192.168.1.50:47989` or `[fd00::50]:47989`. By default the host listens on IPv4. For IPv6, choose a specific address or **All IPv6 interfaces** in **IP address**. Loopback, ULA and global addresses all work. The ports are listed in the [reference](/en/reference/network-ports/).
+
+## Wake-on-LAN
+
+After pairing, the client receives the MAC address of the host's network adapter and can wake it with Wake-on-LAN. The adapter (and usually the BIOS) must support waking, and the wake packet has to reach the computer — over the internet that usually takes extra router or VPN setup.

@@ -1,0 +1,49 @@
+---
+title: Measurements and acceptance
+description: How to measure smoothness, latency and recovery from loss honestly — home-network acceptance scenarios and their tools.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+When it "feels like it stutters", you need numbers. Here are the scenarios and tools used to check Rustyshine on a home network.
+
+## Tools
+
+| Tool | Where | What it measures |
+|---|---|---|
+| Moonlight statistics | Client | Frames received, decoded and displayed, network loss, display queue |
+| The panel's Home in Manual mode | Host | Send rate, p95 from the source timestamp to the last UDP send, errors and skips, data and FEC packets |
+| `rustyshine.exe probe` | Host, Windows | Time from capture to a finished bitstream, without the network. See [Command line](/en/reference/cli/#probe) |
+| `Measure-Lan.ps1` | Host, Windows | CPU, GPU and NVENC load every second, frame intervals via PresentMon, Rustyshine session figures. Result: `summary.json` |
+| `Measure-Input.ps1` | Host, Windows | Input response via ETW (`-Seconds 300`), video frame preparation stages (`-VideoStages`), the send queue (`-VideoQueue`) |
+| `moonlight_report.py` | Any computer | Joins the Moonlight log with the host measurement and flags windows where decoding or display falls below 90 % of the target rate |
+| `scripts/verify-moonlight.py` | Host, Windows | End-to-end check with Moonlight Qt: pairing, game launch, reconnect, revoking access |
+
+The scripts are in the Windows archive and in the repository's `scripts/` folder.
+
+## Scenarios
+
+- **Windows sign-in after closing RDP**: the sign-in screen inside the stream, wrong and right passwords, lock, signing in to another account, revoking a device.
+- **Desktop between two devices**: Windows → Mac, Mac → Windows, Linux → Moonlight: separate audio channels, typing, a held modifier, clicks in the corners, a connection drop of a few seconds.
+- **Picture recovery**: automatic FEC tests against Moonlight's independent decoder (nanors) and FFmpeg: packet loss, reordering, several frames lost in a row, a keyframe request.
+- **Comparison with Sunshine**: one PC, one Mac, one network path, identical modes, three five-minute runs on each host, alternating.
+- **Frame preparation time**: the capture, cursor, conversion and NVENC stages of every frame.
+- **One-hour run**: a gamepad on the Mac, an hour of play, a connection drop with a key held, the 60-second reservation expiring, a display without a cable, physical and virtual outputs, a clean install.
+
+## Rules for an honest measurement
+
+- Compare identical modes: resolution, frame rate, codec, bitrate, scaling and scene.
+- Alternate the builds or hosts being compared instead of running them back to back.
+- Write down the conditions: host and client versions, GPU, the client display's refresh rate, the network type.
+- Time to the UDP send is only part of the path. Measure the full latency from a press to the picture with a high-speed camera: the press indicator and the client screen in one shot.
+- At 120 frames per second the frame budget is 8.33 ms. The sum of p95s of different stages is not the p95 of a frame: take a slow frame apart by all its rows.
+
+<Aside type="note">
+Displaying 120 frames per second needs a client display of 120 Hz or more. On a 60 Hz display you can check only decoding at 120 frames per second.
+</Aside>
+
+## Automated lab
+
+For developers there is a virtual machine that installs a build, pairs a synthetic client and checks gamepads, input and the picture without a person. See [Lab](/en/dev/lab/).

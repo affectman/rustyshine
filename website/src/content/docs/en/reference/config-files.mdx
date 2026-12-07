@@ -1,0 +1,108 @@
+---
+title: Settings files
+description: The formats of settings.json, devices.json and network.json, required fields and rules for editing by hand.
+sidebar:
+  order: 8
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The panel writes all settings itself, and usually you never need to open these files. Editing by hand is useful to move settings to another computer or to set something the panel of your OS does not offer. The files are in the [profile folder](/en/reference/files/#profile-folder).
+
+<Aside type="caution" title="Before editing">
+Quit the host: it reads the files at start, and the panel overwrites them on save. Keep a copy of the file. You can leave out default values — the host fills them in.
+</Aside>
+
+## settings.json
+
+The host's shared settings. Each field is described in the [settings reference](/en/reference/settings/).
+
+```json
+{
+  "display": "",
+  "games": [
+    {
+      "name": "World of Warcraft",
+      "executable": "C:\\Games\\World of Warcraft\\_retail_\\Wow.exe",
+      "args": [],
+      "working_directory": null
+    }
+  ],
+  "audio_output": "",
+  "stream": {
+    "bitrate_limit_mbps": 0,
+    "fec_percent": 20,
+    "keyboard": true,
+    "mouse": true,
+    "gamepad": true,
+    "linux_encoder": "auto",
+    "windows_encoder": "auto",
+    "nvenc": { "preset": null, "passes": "auto", "spatial_aq": null, "vbv_increase": 0 }
+  },
+  "nvenc_input": "bgra",
+  "extensions": { "clipboard": true },
+  "experiments": { "realtime_threads": true }
+}
+```
+
+- **Required fields**: `display` and `games`, even if empty. Without them the file does not load.
+- `stream`, `extensions`, `experiments` and `nvenc` refuse unknown fields: a typo in a name is a load error. Missing fields take their defaults.
+- The host does not write `nvenc_input`, `nvenc_nv12`, `extensions` and `experiments` while they equal the defaults.
+- If an experiment is out of range, the host resets **all** experiments to their defaults on load and logs it, but still starts.
+- A game: `executable` is an absolute path to an existing EXE, `args` an array of strings, `working_directory` an absolute path or `null`. A game added by hand still needs [approval in the local panel](/en/panel/games/#why-approval).
+
+## devices.json
+
+Profiles of paired devices. The key is the device id, the value its profile. Each field is described in the [device profile reference](/en/reference/device-profile/).
+
+```json
+{
+  "3f9c…e1": {
+    "display": "",
+    "name": "MacBook",
+    "virtual_monitor": true,
+    "exclusive": false,
+    "match_mode": false,
+    "force_xbox": false,
+    "desktop_idle": true,
+    "audio_output": null,
+    "keyboard": null,
+    "mouse": null,
+    "gamepad": null,
+    "bitrate_limit_mbps": null,
+    "fec_percent": null,
+    "nvenc_input": "bgra"
+  }
+}
+```
+
+- `null` means inherit the host setting.
+- The fields from `audio_output` to `fec_percent` are written even when `null`. The fields after them (`windows_encoder`, `nvenc`, `nvenc_input`, `nvenc_nv12`, `adaptive_bitrate`, `clipboard`, `microphone_output`) are written only when set.
+- `nvenc` in a profile replaces the shared NVENC settings as a whole.
+- Unknown fields in a profile are ignored. The obsolete `virtual_monitor_backend` is dropped.
+- **An error in one profile** does not affect the others: the host keeps the unreadable entry as it is, refuses that device and shows the reason in the panel. See [Devices and profiles](/en/panel/devices/#if-a-profile-is-broken).
+
+## network.json
+
+Network settings in two versions: confirmed and waiting for a check.
+
+```json
+{
+  "confirmed": {
+    "bind": "0.0.0.0",
+    "base": 47989,
+    "vpn": null,
+    "direct": false,
+    "upnp": false
+  },
+  "pending": null
+}
+```
+
+- `confirmed` is the range the host has already started with successfully.
+- `pending` holds changes saved in the panel. At the next start the host tests them: if everything works they become `confirmed`; if not, the host goes back to `confirmed`.
+- `base` is 1029 to 65514. `upnp` works only with `direct` and an IPv4 address.
+
+## Other files
+
+Do not edit `panel-access.json`, `trust.toml`, keys and certificates by hand. What they are for is on [Files and folders](/en/reference/files/).

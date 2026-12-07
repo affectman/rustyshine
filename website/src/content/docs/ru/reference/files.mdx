@@ -1,0 +1,68 @@
+---
+title: Файлы и каталоги
+description: Где Rustyshine хранит настройки, сопряжения, сертификаты и журналы на каждой системе.
+sidebar:
+  order: 7
+---
+
+import { Aside, FileTree } from '@astrojs/starlight/components';
+
+## Каталог профиля
+
+Профиль — папка с настройками, сопряжениями и ключами хоста.
+
+| Запуск | Путь |
+|---|---|
+| Windows, обычный запуск | `%LOCALAPPDATA%\Rustyshine` |
+| Windows, служба | `%ProgramFiles%\Rustyshine\profile` |
+| macOS | `~/Library/Application Support/Rustyshine` |
+| Linux | `$XDG_DATA_HOME/Rustyshine` или `~/.local/share/Rustyshine` |
+| Любая система с `--data-dir` | Указанная папка |
+
+Профиль защищён: на Linux и macOS папка должна иметь права `0700`, на Windows — быть доступна только владельцу, SYSTEM и администраторам. Хост проверяет это при запуске.
+
+## Что лежит в профиле
+
+<FileTree>
+- settings.json настройки хоста и каталог игр
+- devices.json профили сопряжённых устройств
+- network.json адрес, порты, VPN, прямой стрим
+- panel-access.json удалённая панель: адрес, хеш пароля, сертификат
+- trust.toml идентификатор хоста и сертификаты сопряжённых клиентов
+- host.pem сертификат GameStream
+- host-key.pem закрытый ключ GameStream
+- host.lock не даёт двум хостам открыть один профиль
+- hardware-test.json результат проверки кодирования
+- panel-url ссылка на локальную панель, обновляется при запуске
+- game-consents.json подтверждённые запуски игр
+- covers/
+  - 1.png обложка игры с ID 1
+</FileTree>
+
+В режиме службы подтверждения игр хранятся в `service-game-consents.json`. Форматы трёх файлов настроек описаны на странице [Файлы настроек](/ru/reference/config-files/).
+
+<Aside type="caution" title="Что не пересылать">
+`host-key.pem`, `panel-access.json`, `trust.toml` и `panel-url` дают доступ к хосту. Не прикладывайте их к сообщениям об ошибках и не выкладывайте в открытый доступ.
+</Aside>
+
+## Windows: вне профиля
+
+| Где | Что |
+|---|---|
+| `%LOCALAPPDATA%\Rustyshine\display-state\` | Журнал раскладки экранов для восстановления после стрима |
+| `%LOCALAPPDATA%\Rustyshine\audio-state\` | Прежнее состояние выходов звука, чтобы вернуть его после сеанса |
+| `%ProgramFiles%\Rustyshine\` | Установленная программа, `release-*.json` с квитанциями обновлений, `rollback-*` с копиями для отката, `owner.sid`, `virtual-display.json` |
+| `HKLM\SOFTWARE\Rustyshine\Console\ApprovedInputOwner` | [Режим удалённого ввода](/ru/guides/admin-windows/) в режиме службы |
+
+## Журналы
+
+Все процессы пишут журнал в стандартный поток ошибок. На Windows роли службы ещё и пишут файлы: по 1 МиБ с ротацией (старый файл становится `.log.1`), хранятся 14 дней.
+
+| Где | Что |
+|---|---|
+| `%ProgramData%\Rustyshine\service-logs\system\` | Брокер и захват экрана входа: `console-*`, `worker-*` |
+| `%ProgramData%\Rustyshine\service-logs\network\` | Сетевая служба: `network-<pid>.log` |
+| `%LOCALAPPDATA%\Rustyshine\logs\` | Процессы владельца: панель, ввод, права сеанса, захват на рабочем столе |
+| `%ProgramData%\Rustyshine\logs\` | Журналы прежних версий |
+
+Журналы в `%ProgramData%` открываются от имени администратора. На macOS и Linux журнал идёт только в консоль, из которой запущен хост. Что смотреть в журналах — на странице [Журналы](/ru/troubleshooting/logs/).

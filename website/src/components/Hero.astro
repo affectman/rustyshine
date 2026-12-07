@@ -1,0 +1,119 @@
+---
+// The front page's opening: the subject in the panel's condensed capitals, a short
+// promise, the two actions, and the panel itself in a window frame.
+import { Image } from 'astro:assets';
+import { LinkButton } from '@astrojs/starlight/components';
+import { withBase } from '../lib/base-links.mjs';
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, image, actions = [] } = data.hero || {};
+// Starlight's own page title id (dist/constants.js): skip links and the TOC point at it.
+const PAGE_TITLE_ID = '_top';
+const shot = image && 'file' in image ? image.file : undefined;
+---
+
+<div class="rs-hero">
+	<div class="copy">
+		<svg class="mark" viewBox="0 0 30 30" width="44" height="44" aria-hidden="true">
+			<path d="M4 22L15 6l11 16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+		</svg>
+		<h1 id={PAGE_TITLE_ID} data-page-title set:html={title} />
+		{tagline && <p class="tagline" set:html={tagline} />}
+		{actions.length > 0 && (
+			<div class="actions">
+				{actions.map(({ attrs: { class: className, ...attrs } = {}, icon, link: href, text, variant }) => (
+					<LinkButton href={withBase(href)} {variant} icon={icon?.name} class:list={[className]} {...attrs}>
+						{text}
+					</LinkButton>
+				))}
+			</div>
+		)}
+	</div>
+	{shot && (
+		<div class="window" aria-hidden={image.alt ? undefined : 'true'}>
+			<div class="bar"><i></i><i></i><i></i></div>
+			<Image src={shot} alt={image.alt || ''} widths={[640, 960, 1280]} sizes="(min-width: 60rem) 36rem, 100vw" loading="eager" fetchpriority="high" />
+		</div>
+	)}
+</div>
+
+<style>
+	.rs-hero {
+		display: grid;
+		gap: 2.5rem;
+		align-items: center;
+		padding-block: clamp(1.5rem, 6vmin, 4.5rem) 1rem;
+	}
+	.copy {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 1.1rem;
+		min-width: 0;
+	}
+	.mark {
+		color: var(--rs-accent);
+	}
+	:global([data-theme='light']) .mark {
+		color: #c27a12;
+	}
+	h1 {
+		margin: 0;
+		font-family: var(--rs-display);
+		font-weight: 700;
+		font-size: clamp(2.6rem, 7.2vw, 5.4rem);
+		line-height: 0.92;
+		letter-spacing: 0;
+		text-transform: uppercase;
+		color: var(--sl-color-white);
+		text-wrap: balance;
+	}
+	.tagline {
+		margin: 0;
+		max-width: 34rem;
+		font-size: clamp(1.05rem, 1.6vw, 1.25rem);
+		line-height: 1.5;
+		color: var(--sl-color-gray-2);
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem 1.25rem;
+		margin-top: 0.5rem;
+	}
+	.window {
+		border-radius: 14px;
+		background: var(--rs-surface);
+		box-shadow: 0 24px 60px #000000a6;
+		overflow: hidden;
+		outline: 1px solid var(--sl-color-hairline-light);
+		outline-offset: -1px;
+		min-width: 0;
+	}
+	:global([data-theme='light']) .window {
+		box-shadow: 0 2px 4px #0b0e131a, 0 20px 48px #0b0e1326;
+	}
+	.bar {
+		display: flex;
+		gap: 6px;
+		padding: 10px 12px;
+		background: #0f1319;
+	}
+	.bar i {
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		background: #2a3140;
+	}
+	.window :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+	@media (min-width: 60rem) {
+		.rs-hero {
+			grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+			gap: 3.5rem;
+		}
+	}
+</style>

@@ -1,0 +1,59 @@
+---
+title: How the panel works
+description: Where to open the control panel, how Simple and Manual modes differ, and how to find any setting.
+sidebar:
+  order: 1
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+The control panel is a web page served by the host itself. It looks and works like the Rustylight client. There is nothing extra to install.
+
+## How to open it
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+Rustyshine icon in the tray → **Open panel**. In service mode the tray runs in the owner's session, including an unlocked RDP session.
+</TabItem>
+<TabItem label="macOS" icon="apple">
+Rustyshine icon in the menu bar → **Open Rustyshine Panel**.
+</TabItem>
+<TabItem label="Linux" icon="linux">
+The link is in the `panel-url` file in the profile folder: `$XDG_DATA_HOME/Rustyshine/panel-url` or `~/.local/share/Rustyshine/panel-url`. With `--data-dir` the path to the file is printed in the console.
+</TabItem>
+</Tabs>
+
+The local link looks like `http://127.0.0.1:47990/#access=…`. It works only on this computer and carries a private key that the host changes on every start. Do not share it. To manage the host from a phone or another computer, turn on the [remote panel](/en/panel/remote-panel/).
+
+## Tabs
+
+| Tab | What is there |
+|---|---|
+| **Home** | What the host is doing now: waiting, a PIN request or a running stream. Paired devices below. [More](/en/panel/home/) |
+| **Quality** | The computer passport, the encoder test and presets. [More](/en/panel/quality/) |
+| **Games** | The game catalog for Moonlight, Windows only. [More](/en/panel/games/) |
+| **Settings** | All host settings by section, with search. [Reference](/en/reference/settings/) |
+
+## Simple and Manual
+
+The **Simple | Manual** switch is at the top right. The browser remembers your choice.
+
+- **Simple** is for those who want to install it and have it work. You see presets, the computer passport and the basic sections: "Display and audio", "Input and rights" and "Network" (read-only).
+- **Manual** shows every encoder, connection quality, Rustylight, remote management setting, the experiments and diagnostics. Session details appear on Home under the devices, and a device profile opens in full.
+
+<Screenshot name="settings-simple" alt="Settings in Simple mode: three sections on the left and search" example />
+
+## Searching settings
+
+**Settings** has search on the left. It finds a setting even in a section hidden in Simple mode and offers to switch to Manual.
+
+Each section has its own address: `#settings/display`, `#settings/input`, `#settings/encoding`, `#settings/connection`, `#settings/rustylight`, `#settings/network`, `#settings/remote`, `#settings/experiments`, `#settings/diagnostics`. You can bookmark it.
+
+## Language
+
+Next to the mode switch you choose the language: Russian or English. By default the panel follows the browser: Russian for a Russian browser, English for everything else. The browser remembers your choice.
+
+<Aside type="note" title="When changes take effect">
+Almost everything you change applies from the client's next connection. Exceptions: the audio source on Windows changes immediately, network settings after the host restarts. Each setting says so in the [reference](/en/reference/settings/).
+</Aside>

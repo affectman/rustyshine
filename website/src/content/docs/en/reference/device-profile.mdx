@@ -1,0 +1,155 @@
+---
+title: Device profile
+description: Every setting of a paired device's profile — screen, behaviour, sound, input, quality, encoding and extensions.
+sidebar:
+  order: 2
+tableOfContents:
+  maxHeadingLevel: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+A profile is kept in `devices.json` under the device's id and opens on **Home** when you click the device's tile. `null` in a field means "same as the host": the device inherits the shared [host setting](/en/reference/settings/). How inheritance works is under [Devices and profiles](/en/panel/devices/#inheritance).
+
+## Screen
+
+### Device name
+
+<Setting id="device.name">
+A friendly name on the tile and in notifications. Up to 64 characters, no control characters.
+</Setting>
+
+### Use a virtual display
+
+<Setting id="device.virtual_monitor">
+A Rustyshine Virtual Display in the client's mode for the length of the stream. Needs the driver Setup installs. See [Virtual display](/en/guides/virtual-display/).
+</Setting>
+
+### Physical display for this device
+
+<Setting id="device.display">
+The host screen for this device. An empty value means the shared **Physical display** setting.
+</Setting>
+
+### Turn off physical displays
+
+<Setting id="device.exclusive">
+Only the virtual display stays for the session. Works together with the virtual display.
+</Setting>
+
+### Match Moonlight resolution and refresh rate
+
+<Setting id="device.match_mode">
+Switch the physical display to the mode the client asked for. After the session the mode comes back. If the display does not support the request, the panel shows why.
+</Setting>
+
+## Behaviour
+
+### Save bandwidth and GPU power when Desktop or games are idle
+
+<Setting id="device.desktop_idle">
+On a still desktop after 250 ms, in a catalog game after 3 s, the host drops to about 5 frames per second. Any change of the picture, input or a keyframe request brings the normal rate back. See [Sleep, idle and notifications](/en/guides/sleep-and-notifications/#idle-saving).
+</Setting>
+
+### Always emulate Xbox for XInput games
+
+<Setting id="device.force_xbox">
+Any controller of the client becomes an Xbox Wireless Controller instead of a DualShock 4. For games that understand only XInput. See [Gamepads](/en/guides/gamepads/).
+</Setting>
+
+## Device audio, input and network
+
+### Audio source
+
+<Setting id="device.audio_output">
+This device's own audio output. `null` means same as the host, `""` the system default output. In service mode, name the output explicitly for 5.1 and 7.1.
+</Setting>
+
+### Keyboard
+
+<Setting id="device.keyboard">
+Allow or deny this device's keyboard.
+</Setting>
+
+### Mouse
+
+<Setting id="device.mouse">
+Allow or deny this device's mouse, pen and touch.
+</Setting>
+
+### Gamepad
+
+<Setting id="device.gamepad">
+Allow or deny this device's gamepads.
+</Setting>
+
+### Video bitrate limit, Mbps
+
+<Setting id="device.bitrate_limit_mbps">
+The bitrate ceiling for this device. 0 removes the limit. For example, limit a device on Wi‑Fi and leave the wired PC its bitrate.
+</Setting>
+
+### Video redundancy (FEC), %
+
+<Setting id="device.fec_percent">
+The share of error-correction packets for this device.
+</Setting>
+
+## Encoding
+
+### Encoder
+
+<Setting id="device.windows_encoder">
+This device's own Windows encoder.
+</Setting>
+
+### Override NVENC options
+
+<Setting id="device.nvenc">
+When on, the device gets its own set: performance preset, passes, Spatial AQ and VBV increase. The set replaces the shared NVENC settings as a whole, not field by field.
+</Setting>
+
+### NVENC input format
+
+<Setting id="device.nvenc_input">
+NV12 or BGRA for this device. See [Sharp text](/en/guides/sharp-text/).
+</Setting>
+
+### NV12 preparation
+
+<Setting id="device.nvenc_nv12">
+Video processor, asynchronous video processor or shader for this device.
+</Setting>
+
+### Override AMD AMF options
+
+<Setting id="device.amf">
+When on, the device gets its own set for the AMD encoder: the encoder mode and adaptive quantization. The set replaces the shared AMF settings as a whole, not field by field. The block shows on a computer with an AMD graphics card.
+</Setting>
+
+## Extensions
+
+These apply only to the Rustylight client. See [Rustylight features](/en/guides/rustylight/).
+
+### Adaptive bitrate
+
+<Setting id="device.adaptive_bitrate">
+Turn adaptive bitrate on or off for this device.
+</Setting>
+
+### Shared clipboard
+
+<Setting id="device.clipboard">
+Turn the clipboard on or off for this device. Turning it off explicitly (`false`) turns file transfer off as well.
+</Setting>
+
+### Client microphone
+
+<Setting id="device.microphone_output">
+This client's own output device for its voice. `""` turns the microphone off for it.
+</Setting>
+
+<Aside type="tip" title="Device preset">
+On the [Quality](/en/panel/quality/#per-device-presets) tab a device can get a preset. It writes six fields at once: bitrate limit, FEC, adaptive bitrate, NVENC options, input format and NV12 preparation.
+</Aside>

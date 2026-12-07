@@ -1,0 +1,231 @@
+---
+title: ホストの設定
+description: パネルの Settings にあるすべての設定 — 場所、何を変えるか、既定値、取りうる値、反映のタイミング。
+sidebar:
+  order: 1
+tableOfContents:
+  maxHeadingLevel: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+import Screenshot from '~/components/Screenshot.astro';
+
+これらはホストの共通設定です。デバイスの[デバイスプロファイル](/ja/reference/device-profile/)が独自の値を設定するまで、すべてのデバイスに適用されます。セクションはパネルの順に並んでいます。
+
+設定ごとにカードがあります：
+
+- **パネルでの場所**：どこにあり、どのモードで表示されるか；
+- **保存先**：プロファイルのファイル内のパス（[設定ファイル](/ja/reference/config-files/)を参照）；
+- **既定値**と**値**：JSON での書き方；
+- **OS**：どのホストで効果があるか；
+- **反映のタイミング**：すぐに、次の接続から、または再起動の後。
+
+<Screenshot name="settings-encoding" alt="Manual モードの設定、Encoding セクション：エンコーダーと NVIDIA NVENC" example />
+
+## 表示とオーディオ
+
+### 物理ディスプレイ
+
+<Setting id="display">
+独自に選んでいないデバイスに見える画面。空の値はプライマリディスプレイを意味します。`rustyshine displays` コマンドでディスプレイの ID を表示できます。Linux では **Choose display in GNOME** から GNOME のダイアログで画面を選び、ファイルには `portal` と記録されます。
+</Setting>
+
+### 音声ソース
+
+<Setting id="audio_output">
+クライアントに音を送る出力。空の値は **System default**（Windows の既定の出力）を意味します。[サウンド](/ja/guides/audio/)をご覧ください。
+</Setting>
+
+### セクションのボタン
+
+- **Restore my displays**（Windows）：ストリームが変えたディスプレイの配置を戻します。現在のストリームは終了します。
+- **Reset the display journal**（Windows）：配置の記録をアーカイブし、それによる復元をやめます。ディスプレイを交換した後など、保存された配置が古くなったときに必要です。
+- **Choose display in GNOME**（Linux）：ディスプレイを選ぶためのシステムのダイアログを開きます。
+
+## 入力と権限
+
+### キーボード
+
+<Setting id="stream.keyboard">
+ペアリング済みデバイスのキーボードを許可します。Unicode のテキスト入力も含みます。
+</Setting>
+
+### マウス
+
+<Setting id="stream.mouse">
+ペアリング済みデバイスのマウス、ホイール、ペン、タッチを許可します。
+</Setting>
+
+### ゲームパッド
+
+<Setting id="stream.gamepad">
+ゲームパッドを許可します。このスイッチはゲームパッドのドライバーがインストールされているときだけ表示されます。[ゲームパッド](/ja/guides/gamepads/)をご覧ください。
+</Setting>
+
+### リモート入力のモード
+
+<Setting id="session_access">
+Windows セッションの権限：リモートの入力で管理者ウィンドウを操作してよいか。サービスモードのみで、ローカルパネルからだけ設定できます。詳しくは[管理者ウィンドウ](/ja/guides/admin-windows/)にあります。
+</Setting>
+
+## エンコード
+
+このセクションは Manual モードで表示されます。macOS にはありません。そこでのエンコーダーは VideoToolbox だけです。
+
+### GPU
+
+<Setting id="stream.windows_encoder">
+どの Windows のエンコーダーを使うか。**Auto** は、選んだディスプレイが接続されているアダプターを使います。別の GPU でエンコードするには、その GPU に接続されたディスプレイを選びます。
+</Setting>
+
+### Linux での H.264
+
+<Setting id="stream.linux_encoder">
+H.264 用の GStreamer 要素。**Auto** は `vah264lpenc`（VA-API の低消費電力、Ice Lake 以降の Intel）、`vah264enc`（AMD と古い Intel）、`nvh264enc`（NVIDIA）、ソフトウェアの `openh264enc` の順に試します。
+</Setting>
+
+### パフォーマンスのプリセット
+
+<Setting id="stream.nvenc.preset">
+NVIDIA NVENC のプリセット、P1〜P7。P1 がもっとも速くエンコードし、上のプリセットほど同じビットレートでより良い画質を出せますが、1 フレームあたりの時間が長くなります。**Auto**（`null`）は P3 です。BGRA 入力、NV12 シェーダー、4:4:4 は P3 でしか動きません。
+</Setting>
+
+### NVENC の入力形式
+
+<Setting id="nvenc_input">
+NV12 か BGRA。BGRA は HEVC 4:4:4 に必要で、DXGI、拡大縮小のない HEVC P3、BT.601 または BT.709 のときに使えます。それ以外ではホストは NV12 を使います。実行中のセッションの実際の形式は **Diagnostics** に表示されます。[くっきりした文字](/ja/guides/sharp-text/)をご覧ください。
+</Setting>
+
+### NV12 の準備
+
+<Setting id="nvenc_nv12">
+ホストがフレームを NV12 に変える方法：D3D11 のビデオプロセッサー（同期、処理中のフレームは 1 枚）、非同期のビデオプロセッサー（処理中のフレームは 2 枚）、または D3D11 のシェーダー。シェーダーは DXGI、HEVC P3、BT.601 または BT.709 のときに動き、それ以外ではビデオプロセッサーを使います。
+</Setting>
+
+### エンコードのパス数
+
+<Setting id="stream.nvenc.passes">
+- **Auto**（`auto`）：NVIDIA ドライバーのプリセットの設定どおり。
+- **Single**（`single`）：1 パス、もっとも速い。
+- **Two, quarter resolution**（`quarter`）：縮小したフレームで 2 パス目を行います。
+- **Two, full resolution**（`full`）：ビットの配分がもっとも良く、もっとも遅い。
+</Setting>
+
+### Spatial AQ
+
+<Setting id="stream.nvenc.spatial_aq">
+ビットレートが限られているとき、フレームの領域間でビットを配分し直します。`null` は NVIDIA ドライバーのプリセットの設定どおりという意味です。
+</Setting>
+
+### VBV バッファーの増加、%
+
+<Setting id="stream.nvenc.vbv_increase">
+VBV バッファーを 1 フレームよりどれだけ大きくするか。ホストは固定ビットレートでエンコードし、0 はちょうど 1 フレーム分のバッファーで、遅延がもっとも小さくなります。上げると、キーフレームなどでの短いビットレートの山を許せます。
+</Setting>
+
+### エンコーダーのモード
+
+<Setting id="amf.quality">
+AMD のグラフィックスカード向け：AMF エンコーダーが 1 フレームをどれだけ丁寧に処理するか。
+
+- **Speed**（`speed`）：1 フレームをもっとも速くエンコードします。
+- **Balanced**（`balanced`）：中間のモード。
+- **Quality**（`quality`）：同じビットレートでより良い画質、ただし 1 フレームあたりの時間がはっきり長くなります。
+
+**Driver default**（`null`）は、Radeon ドライバーが最小の遅延のために選ぶモードのままにします。[エンコーダーテスト](/ja/panel/quality/)で、各モードがあなたのカードでどれだけかかるかがわかります。
+</Setting>
+
+### 適応量子化（VBAQ）
+
+<Setting id="amf.vbaq">
+AMD のグラフィックスカード向け。目が劣化にもっとも気づきやすい領域（文字、顔、なめらかなグラデーション）により多くのビットを割り当てます。**Driver default**（`null`）は Radeon ドライバーの値のままにします。
+</Setting>
+
+### AV1（実験的）
+
+<Setting id="amf_av1">
+AV1 をエンコードできる AMD のグラフィックスカード（Radeon RX 7000 以降）向け。オンにするとクライアントが AV1 を選べ、オフではホストは AMD から AV1 を提示しません。Radeon からの AV1 はまだクライアントで試されていないので、既定ではオフです。NVIDIA には影響しません。NVIDIA ではカードがエンコードできれば AV1 はいつでも使えます。
+</Setting>
+
+## 接続品質
+
+### 映像のビットレートの上限、Mbps
+
+<Setting id="stream.bitrate_limit_mbps">
+映像のビットレートの上限。0 は上限なしで、Moonlight が要求したビットレートを使います。上限を設けると、ネットワーク上のほかのデバイスに帯域を残せます。
+</Setting>
+
+### 映像の冗長性（FEC）、%
+
+<Setting id="stream.fec_percent">
+映像に誤り訂正用のパケットをどれだけ追加するか。再送なしで失われたパケットを回復するのに役立ちますが、帯域を使います。有線ネットワークには 20 %、Wi‑Fi には 40 % 程度が向いています。
+</Setting>
+
+## Rustylight の機能
+
+Windows ホストのみ、Rustylight クライアントのみ。6 つのスイッチ：アダプティブビットレート、共有クリップボード、遅延の測定、セッションの移動、クライアントからのディスプレイの選択、クライアントのマイク。それぞれ [Rustylight の機能](/ja/guides/rustylight/)で説明しています。
+
+## ネットワーク
+
+Simple モードでは、このセクションはアドレスとポートだけを表示します。設定は Manual モードで変えます。保存した変更はホストの再起動を待ちます。新しい範囲が動かなければ、ホストは以前に確定した範囲に戻ります。アドレスやポートを[起動時の引数](/ja/reference/cli/)で指定している場合、そのフィールドはロックされます。
+
+### IP アドレス
+
+<Setting id="network.bind">
+ホストが接続を受け付けるインターフェース。`0.0.0.0` はすべての IPv4 インターフェース、`::` はすべての IPv6 インターフェースです。IPv6 を含め、特定のアドレスも選べます。
+</Setting>
+
+### ベースポート
+
+<Setting id="network.base">
+ストリームとパネルのポートはすべてここから数えます。[ネットワークとポート](/ja/reference/network-ports/)をご覧ください。
+</Setting>
+
+### VPN のアドレス
+
+<Setting id="network.vpn">
+このコンピューターの WireGuard または Tailscale のアドレス。[外出先から](/ja/guides/outside-home/#vpn-で)をご覧ください。
+</Setting>
+
+### インターネットからの直接ストリーミング
+
+<Setting id="network.direct">
+暗号化を使うペアリング済みのクライアントに、インターネットからの接続を許可します。[外出先から](/ja/guides/outside-home/#インターネットからの直接ストリーミング)をご覧ください。
+</Setting>
+
+### 自動ポート転送（UPnP）
+
+<Setting id="network.upnp">
+ホストが動いている間だけのルーターの一時的なルール。直接ストリーミングと IPv4 が必要です。
+</Setting>
+
+## リモート管理
+
+このセクションはローカルパネルにしかありません。2 つの設定は[リモートパネル](/ja/panel/remote-panel/#設定)で説明しています。
+
+## 実験的機能
+
+効果をまだ測定中の機能。Windows と Manual モードのみ。[実験的機能](/ja/reference/experiments/)をご覧ください。
+
+## 診断
+
+閲覧のみ。このセクションに表示されるもの：
+
+- ホストのコーデックと見つかったエンコーダー；
+- 実行中のセッションの実際の NVENC 入力；
+- 仮想ディスプレイとゲームパッドのドライバーの状態；
+- GPU と NVENC の機能の表；
+- ネットワークアダプター。
+
+## 隠れた設定
+
+### 初回起動ウィザードの完了
+
+<Setting id="onboarding_done">
+初回起動ウィザードが完了したかスキップされたことを示します。ウィザードができる前に書かれたファイルにはこれがなく、その場合ホストは起動時に判断します。すでに設定、ペアリング済みのデバイス、プロファイルがあれば、ウィザードは表示されません。もう一度開くには、パネルのアドレスに `#welcome` を付けます。
+</Setting>
+
+<Aside type="tip">
+ゲームカタログも `settings.json` の `games` 配列に保存されています。[ゲームカタログ](/ja/panel/games/)と[ファイルの形式](/ja/reference/config-files/#settingsjson)で説明しています。
+</Aside>

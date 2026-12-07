@@ -1,0 +1,61 @@
+//! Starts the GameStream engine and tells it what this host offers each device.
+use super::{network::Network, shared::Shared};
+use crate::platform::{Os, Platform};
+use anyhow::Result;
+use rustyshine_protocol::{config::Config, server::ProtocolServer};
+use std::path::Path;
+
+pub(super) fn start(dir: &Path, active: Network, shared: &Shared) -> Result<ProtocolServer> {
+    let cfg = Config {
+        name: "Rustyshine".into(),
+        address: active.bind,
+        base: active.base,
+        dir: dir.to_path_buf(),
+        applications: shared.settings.lock().unwrap().apps(),
+    };
+    let codecs = {
+        let shared = shared.clone();
+        move |owner: Option<&str>| {
+            let profile = owner.map(|id| shared.device(id)).unwrap_or_default();
+            Os::session_formats(&shared.settings_for(&profile), &profile)
+        }
+    };
+    let engine = ProtocolServer::start_with_network(
+        cfg,
+        codecs,
+        Os::controller_sensors_available,
+        Os::check_launch,
+        |_| {},
+        active.vpn,
+        active.direct,
+    )?;
+    engine.set_unicode_input_supported(Os::EXTENSIONS);
+    engine.set_key_repeat(Os::REPEATS_HELD_KEYS);
+    {
+        let settings = shared.settings.lock().unwrap();
+        engine.set_session_takeover(settings.extensions.session_takeover);
+        engine.set_stream_experiments(settings.experiments.stream());
+    }
+    engine.set_extension_policy({
+        let shared = shared.clone();
+        move |owner| {
+            let Ok(profile) = shared.session_profile(owner) else {
+                return 0;
+            };
+            shared.settings_for(&profile).extensions.mask()
+        }
+    });
+    engine.set_restart_handler(Os::restart_computer);
+    engine.set_pointer_capabilities({
+        let shared = shared.clone();
+        move |owner| {
+            shared.settings_for(&shared.device(owner)).stream.mouse
+                && Os::native_pointers_available()
+        }
+    });
+    engine.set_audio_capabilities({
+        let shared = shared.clone();
+        move |owner| Os::audio_layout(&shared.audio_selection(owner).current())
+    });
+    Ok(engine)
+}

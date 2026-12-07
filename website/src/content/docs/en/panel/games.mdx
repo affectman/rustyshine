@@ -1,0 +1,51 @@
+---
+title: Game catalog
+description: How to add a game for Moonlight on Windows, approve its launch on the PC and give it a cover.
+sidebar:
+  order: 5
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Screenshot from '~/components/Screenshot.astro';
+
+<Platforms os="windows" />
+
+Moonlight shows **Desktop**, the whole desktop, and the games from the host's catalog. When you choose a game, the host starts it and streams the screen with it.
+
+<Screenshot name="games" alt="The Games tab: Desktop and one game, the Add game button" example />
+
+## Adding a game
+
+<Steps>
+
+1. On the **Games** tab, click **Add game**.
+2. Enter the name, the full path to the EXE, the working folder and the arguments. Each argument goes on its own line. By default the working folder is the EXE's folder.
+3. Save.
+4. **Approve the launch on this PC.** Open the local panel on the computer itself, click **Approve launch**, check the name, path, arguments and working folder, and click **Allow launch**.
+
+</Steps>
+
+Now the game can be opened from Moonlight. The catalog holds up to 100 games; a name is up to 128 characters.
+
+## Why approval
+
+Starting a program over the network is a dangerous right. So new and changed entries, including those added through the [remote panel](/en/panel/remote-panel/), need approval in the owner's local panel. Until the game is approved, Moonlight gets the error «Игра не подтверждена на этом ПК» (The game is not approved on this PC).
+
+In service mode the host starts only games saved in the panel **on this PC**. The network service runs under a separate account and cannot swap the program being started.
+
+<Aside type="caution" title="After an update">
+When updating from a version that had no approval step, allow each game you need once more.
+</Aside>
+
+## Which rights the game gets
+
+The game starts with the computer owner's normal rights, even if remote input may control [administrator windows](/en/guides/admin-windows/). From then on Windows manages the game process like any other program.
+
+## A short drop in the connection
+
+If the connection drops briefly, the host releases pressed buttons and keeps the game and the screen reserved for the same client for 60 seconds. To get back, choose to resume the current game in Moonlight. When the session ends, access is revoked or the 60 seconds run out, the host restores the displays.
+
+## Covers
+
+Each game in the catalog shows its cover file name, `covers/<ID>.png`. Save a PNG of up to 512 KiB at that path inside the [Rustyshine profile](/en/reference/files/), and paired clients show the cover. Without a file the panel draws a tile with the first letter.

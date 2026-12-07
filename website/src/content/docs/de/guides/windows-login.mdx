@@ -1,0 +1,48 @@
+---
+title: Windows-Anmeldung und RDP
+description: Wie du über Moonlight zum Windows-Anmeldebildschirm kommst — nach einem Neustart oder nach dem Schließen von RDP — und was beim Sperren passiert.
+sidebar:
+  order: 6
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+
+<Platforms os="windows" />
+
+Ein normales Programm sieht nur den Desktop des angemeldeten Benutzers. Damit Moonlight den Anmeldebildschirm zeigt, muss Rustyshine als Windows-Dienst laufen. `Rustyshine-Setup.exe` installiert ihn.
+
+## Nach dem Schließen von RDP
+
+Ein häufiger Fall: Du hast über RDP am PC gearbeitet und willst jetzt mit denselben Fenstern in Moonlight weitermachen.
+
+<Steps>
+
+1. Installiere den Dienst mit `Rustyshine-Setup.exe` und erledige die erste Kopplung, während der Desktop des Besitzers offen ist. Im Dienstmodus ist der Infobereich auch in der entsperrten RDP-Sitzung des Besitzers verfügbar.
+2. Schließe das RDP-Fenster, ohne dich abzumelden: Die Windows-Sitzung muss bestehen bleiben.
+3. Öffne auf dem gekoppelten Gerät in Moonlight **Desktop**.
+4. Drücke auf dem normalen Anmeldebildschirm die Eingabetaste und tippe dein Windows-Passwort. Deine Fenster kommen zurück.
+
+</Steps>
+
+Meldest du dich während eines Streams erneut über RDP an, gibt der Host die physische Konsole frei, und der Stream stoppt. Um zu Moonlight zurückzukehren, schließe RDP und öffne **Desktop** erneut.
+
+## Nach einem Neustart
+
+Die Dienste starten mit Windows. Öffne in Moonlight **Desktop** und tippe auf dem Anmeldebildschirm das Passwort — der Desktop öffnet sich im selben Stream.
+
+Der [virtuelle Monitor](/de/guides/virtual-display/) ist nach einem Neustart und nach dem Schließen von RDP schon auf dem Anmeldebildschirm verbunden: Du tippst das Passwort in der Auflösung des Clients, und der Desktop öffnet sich auf demselben Monitor. Nach der Passworteingabe verschiebt Windows die Konsole in deine Sitzung, und der Host verbindet oder entfernt während dieses Wechsels keine Monitore.
+
+Die Einstellung [„Stream display on the sign-in screen“](/de/reference/experiments/) schaltet das ab: Der Anmeldebildschirm wird dann in der Auflösung gestreamt, in der Windows ihn zeigt, und der Monitor verbindet sich einige Sekunden nach der Anmeldung.
+
+## Sperren und ein anderes Konto
+
+- Sperren während eines Streams, auch mit **Win+L**, unterbricht ihn nicht: Der Host zeigt den Sperrbildschirm und nach der Passworteingabe wieder den Desktop. Der virtuelle Monitor bleibt derselbe.
+- Beginnt der Stream auf dem Sperrbildschirm deiner eigenen Sitzung und ist der Bildschirm ein einzelner Monitor mit geringerer Auflösung, ist der virtuelle Monitor schon zum Eintippen des Passworts verbunden.
+- Im exklusiven Modus bleiben die physischen Monitore auch auf dem Sperrbildschirm dunkel, bis der Stream endet.
+- Ein HDR-Stream zeigt den Sperrbildschirm nicht: Windows lässt ihn nicht in HDR aufnehmen. Entsperre den Computer oder verbinde dich erneut.
+- Die Anmeldung an einem **anderen** Konto beendet den Stream, bevor Windows den Desktop dieses Kontos zeigt.
+
+<Aside type="note" title="Wo das Profil des Dienstes liegt">
+Im Dienstmodus liegen Einstellungen und Kopplungen in `%ProgramFiles%\Rustyshine\profile`, nicht in `%LOCALAPPDATA%`. Die Dienstprotokolle liegen in `%ProgramData%\Rustyshine\service-logs`. Siehe [Protokolle](/de/troubleshooting/logs/).
+</Aside>

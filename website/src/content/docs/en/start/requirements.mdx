@@ -1,0 +1,50 @@
+---
+title: Compatibility
+description: What Rustyshine does on Windows, macOS and Linux, and what GPU, drivers and client it needs.
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The columns refer to the computer running **Rustyshine**. A Mac with Moonlight connected to a Windows PC gets the Windows column.
+
+| Host feature | Windows 11 x64 | macOS 13+ on Apple Silicon | Ubuntu 24.04 x86-64, GNOME Wayland |
+|---|---|---|---|
+| Desktop capture | DXGI Desktop Duplication, GDI fallback | ScreenCaptureKit | GNOME portal and PipeWire |
+| H.264 encoding | NVIDIA NVENC, AMD AMF, Intel Quick Sync | Apple VideoToolbox | VA-API, NVIDIA NVENC or software OpenH264 |
+| HEVC | NVIDIA NVENC, AMD AMF | — | — |
+| HEVC 4:4:4 SDR | NVIDIA NVENC, BGRA input and preset P3 when capture is not scaled | — | — |
+| AV1 Main 8-bit SDR | NVIDIA NVENC on a compatible GPU; AMD AMF on Radeon RX 7000 and newer as an experimental setting | — | — |
+| HDR10 (HEVC Main10) | HDR10 output turned on in Windows, DXGI or Windows Graphics Capture, and a compatible NVENC or AMF | — | — |
+| System sound, keyboard and mouse | Yes | Yes, with macOS permissions | Yes, with portal permissions |
+| Screen choice | Physical display or the virtual Rustyshine Virtual Display | Physical display | The display chosen in the GNOME dialog |
+| Games in the Moonlight catalog | Launch an EXE with arguments | Desktop only | Desktop only |
+| Virtual gamepad | Xbox Series or DualShock 4 through the Rustyshine Virtual Gamepads driver | — | — |
+| Sign-in before the desktop unlocks | In service mode | — | — |
+| Rustylight extensions | Yes | — | — |
+| 5.1 and 7.1 sound | Yes | Stereo | Stereo |
+
+## GPU and drivers
+
+The passport on the [Quality](/en/panel/quality/) tab and **Settings → Diagnostics** show which encoders the host found on this computer.
+
+- **NVIDIA NVENC** is the main path for a Windows host. Only NVENC gives 4:4:4. Keep the NVIDIA driver current.
+- **AMD AMF** encodes H.264, HEVC and HDR10 (HEVC Main10), and AV1 on Radeon RX 7000 and newer when the [experimental setting](/en/reference/settings/#av1-experimental) is on. It has settings of its own (the encoder mode and adaptive quantization), the Games and Quality presets, the encoder test in the panel and live bitrate adjustment. Keep AMD Software: Adrenalin Edition current. Connect the display to the discrete card, not to the motherboard: a screen is encoded by the card it is connected to.
+- **Intel Quick Sync** encodes H.264. It needs a compatible Intel driver and the oneVPL dispatcher (`libvpl.dll`).
+- **Linux.** VA-API needs a compatible GPU and the GStreamer element `vah264lpenc` or `vah264enc`; NVIDIA needs `nvh264enc`. Software `openh264enc` works on any computer but loads the CPU.
+- **macOS** encodes with VideoToolbox; no separate drivers are needed.
+
+## Client
+
+- **Moonlight**: use a current version. The host binds the UDP streams to the session with the `X-SS-Ping-Payload` and `X-SS-Connect-Data` extensions. An older client without them still works, but the host logs that it «не поддерживает привязку UDP к сеансу» (does not support binding UDP to the session), and the stream goes without that protection.
+- **[Rustylight](https://github.com/affectman/rustylight)**: the client from the same family. With a Windows host it gets [extra features](/en/guides/rustylight/).
+- For direct streaming from the internet the client must encrypt RTSP, video and audio. See [Away from home](/en/guides/outside-home/).
+
+## 1440p120 and above
+
+For a high frame rate, check three things at once: the refresh rate of the client's display, what its decoder can do, and the refresh rate of the host screen being captured. If the host's physical display runs at 60 Hz and the client asks for 120 Hz, give that device a [virtual display](/en/guides/virtual-display/) or matching of the display mode.
+
+<Aside type="tip" title="Sharp text and HDR">
+HEVC 4:4:4 and HDR10 have conditions: BGRA input, preset P3, a screen mode without scaling, or HDR turned on in Windows. Step by step in [Sharp text](/en/guides/sharp-text/) and [HDR10](/en/guides/hdr/).
+</Aside>

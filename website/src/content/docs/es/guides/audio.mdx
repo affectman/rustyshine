@@ -1,0 +1,52 @@
+---
+title: Sonido
+description: Fuente de audio, sonido solo en el cliente, 5.1 y 7.1, el micrófono del cliente y qué hacer cuando el sonido se corta.
+sidebar:
+  order: 5
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+Rustyshine captura el sonido del sistema del host y lo envía al cliente en Opus. En Windows puedes elegir el dispositivo, tener sonido solo en el cliente y usar sonido multicanal. En macOS y Linux el host envía estéreo.
+
+## Fuente de audio
+
+<Setting id="audio_output">
+Elige la salida en la que suena de verdad la aplicación. **System default** sigue la salida predeterminada de Windows. En Windows la elección se aplica al instante, incluso en mitad de una sesión.
+</Setting>
+
+Un dispositivo puede tener su propia fuente en su [perfil](/es/reference/device-profile/#fuente-de-audio).
+
+## Sonido solo en el cliente
+
+En Moonlight, activa **Mute host PC speakers while streaming**. El host silencia la salida de Windows capturada, pero sigue enviando el sonido al cliente. Cuando el cliente se desconecta o cambia el dispositivo, restaura el estado anterior de la salida, incluido uno silenciado. Las aplicaciones que Windows dirige a su propia salida mantienen su ruta.
+
+## 5.1 y 7.1
+
+<Steps>
+
+1. En Windows, elige una salida con una configuración de altavoces 5.1 o 7.1.
+2. En modo servicio, indica esa salida de forma explícita en los ajustes de Rustyshine o en el perfil del dispositivo; «System default» no sirve aquí.
+3. Pide 5.1 o 7.1 en el cliente.
+
+</Steps>
+
+Antes de aceptar una transmisión multicanal, el host comprueba la configuración de la salida elegida.
+
+## Micrófono del cliente
+
+Solo Rustylight con un host Windows. La voz del cliente suena en el dispositivo de salida que elijas en **Settings → Rustylight features → Client microphone**. Para que los programas del host oigan la voz como un micrófono, hace falta un cable virtual. El botón **Install the virtual microphone** de la misma sección lo instala. Después, elige **Rustyshine Microphone** como micrófono en Discord y otros programas. El micrófono no se abre en la pantalla de bloqueo. Consulta [Funciones de Rustylight](/es/guides/rustylight/#micrófono-del-cliente).
+
+## Si el sonido se corta
+
+Con sonido continuo, abre Home en modo Manual y compara dos contadores:
+
+- **Discarded audio** crece cuando la cola se desborda: el sonido llega más rápido de lo que sale;
+- **Inserted silence** crece cuando al emisor le faltan datos: la fuente entrega el sonido de forma irregular.
+
+Silencio en lugar de sonido casi siempre significa que se eligió una **Audio source** equivocada.
+
+<Aside type="tip">
+Si el juego suena por un dispositivo aparte, unos auriculares por ejemplo, elige ese dispositivo en lugar de «System default».
+</Aside>

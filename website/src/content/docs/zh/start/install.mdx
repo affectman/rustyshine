@@ -1,0 +1,112 @@
+---
+title: 安装
+description: Windows、macOS 或 Linux 分别下载哪个文件，如何启动主机，以及如何让它自动启动。
+sidebar:
+  order: 3
+---
+
+import { Tabs, TabItem, Steps, Aside } from '@astrojs/starlight/components';
+
+发布版本在 [GitHub Releases](https://github.com/affectman/rustyshine/releases) 上。文件旁边有带 SHA-256 校验和的 `manifest.json`，可用来校验下载的压缩包。
+
+| 主机运行在哪里 | 文件 | 启动什么 |
+|---|---|---|
+| Windows，作为服务（推荐） | `Rustyshine-Setup.exe` | 安装程序本身 |
+| Windows，不安装 | `Rustyshine-windows-x64.zip` | 压缩包中的 `rustyshine.exe` |
+| Apple Silicon 上的 macOS | `Rustyshine-macos-arm64.zip` | `Rustyshine.app` |
+| Linux x86-64 | `Rustyshine-linux-x64.tar.gz` | `./Rustyshine/rustyshine` |
+
+请选择主机系统。所有页面上的选项卡会一起切换。
+
+<Aside type="note" title="托盘和菜单栏的语言">
+Windows 托盘菜单和 macOS 菜单栏菜单跟随系统语言：俄语系统上显示俄语，其他系统上显示英语。本指南引用的是英文名称。
+</Aside>
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+### 作为服务安装
+
+要在 Windows 登录界面、重启后以及关闭 RDP 后连接，就需要这种方式。它还会安装两个驱动：虚拟显示器和虚拟手柄。
+
+<Steps>
+
+1. 以所有者身份登录 Windows，运行 `Rustyshine-Setup.exe`。
+2. 确认管理员权限提示。
+3. 等待完成。Rustyshine 图标会出现在时钟旁边，有时在隐藏图标菜单 **^** 中。
+
+</Steps>
+
+安装程序会：
+
+- 注册 `RustyshineConsole` 和 `RustyshineNetwork` 服务，它们随 Windows 启动，出错后也会自动重启；
+- 把配置文件夹（设置和配对）移到 `%ProgramFiles%\Rustyshine\profile`；
+- 安装 Rustyshine Virtual Display 和 Rustyshine Virtual Gamepads 驱动及其发布者证书 `CN=Rustyshine Driver Publisher`；
+- 如果早期的 Rustyshine 安装过 SudoVDA，则将其移除；
+- 把 Rustyshine 添加到 Windows 的**设置 → 应用**中。
+
+你可以事先在管理员终端中指定网络接口和基础端口：
+
+```powershell
+.\Rustyshine-Setup.exe setup install --bind 192.168.1.10 --port 47989
+```
+
+如果你的防火墙规则绑定到程序，请让服务的规则指向 `%ProgramFiles%\Rustyshine\rustyshine.exe`。
+
+### 不安装
+
+把 `Rustyshine-windows-x64.zip` 全部解压，登录 Windows 后运行 `rustyshine.exe`。防火墙第一次询问时，允许在你的网络中访问。设置和配对保存在 `%LOCALAPPDATA%\Rustyshine` 中。
+
+不用安装程序就没有登录界面，虚拟显示器和手柄也只有在其驱动已安装时才能工作：请用 Setup 安装一次 Rustyshine。
+
+### 不使用服务的自动启动
+
+选择一种方式。在解压后的压缩包文件夹中用 PowerShell 运行命令。切换方式之前，请先从托盘退出手动启动的 Rustyshine。
+
+| 何时需要主机 | 命令 | 会发生什么 |
+|---|---|---|
+| 用户登录之后 | `.\Startup.ps1 Enable` | Rustyshine 在所有者下次登录时启动 |
+| 登录、解锁以及回到物理控制台时 | `.\Startup.ps1 Console` | 任务计划程序中的任务以所有者的普通权限启动主机 |
+| 在 Windows 登录界面就需要 | `Rustyshine-Setup.exe` | 如上所述的两个服务。`.\Startup.ps1 Service` 以旧方式从压缩包做同样的事 |
+| 关闭自动启动 | `.\Startup.ps1 Disable` | 移除所选的机制。移除服务需要管理员 PowerShell |
+
+`Startup.ps1` 的所有参数见[命令行参考](/zh/reference/cli/#startupps1)。
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+<Steps>
+
+1. 解压 `Rustyshine-macos-arm64.zip`，把 `Rustyshine.app` 移到**应用程序**并打开它。
+2. 点按菜单栏中的 Rustyshine 图标，选择 **Allow Screen Recording and Input…**。
+3. 在 macOS 的隐私设置中，为该应用授予**录屏与系统录音**和**辅助功能**权限。
+4. 重新启动 Rustyshine。控制面板通过同一菜单中的 **Open Rustyshine Panel** 打开。
+
+</Steps>
+
+该应用是临时签名（ad hoc）的，所以首次启动时 macOS 可能要求你在**系统设置 → 隐私与安全性**中确认打开。
+
+<Aside>
+要从 Mac 连接到另一台电脑，Mac 上不需要 Rustyshine——有 Moonlight 或 Rustylight 客户端就够了。
+</Aside>
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+主机需要 GNOME Wayland 图形会话：它通过 `xdg-desktop-portal-gnome` 门户和用户的 PipeWire 捕获屏幕。在 Ubuntu 24.04 上安装捕获和编码组件，然后解压压缩包：
+
+```bash
+sudo apt install python3-gi python3-gst-1.0 gstreamer1.0-pipewire gstreamer1.0-pulseaudio \
+  gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad pulseaudio-utils
+tar -xzf Rustyshine-linux-x64.tar.gz
+./Rustyshine/rustyshine
+```
+
+运行后打开面板（链接在 `panel-url` 文件中，参见[首次连接](/zh/start/first-connection/)），点击 **Choose display in GNOME**，选择显示器并允许键盘和鼠标访问。之后你有两分钟时间在 Moonlight 中打开 **Desktop**。
+
+</TabItem>
+</Tabs>
+
+## 下一步
+
+主机已在运行——继续进行[首次连接](/zh/start/first-connection/)。

@@ -1,0 +1,43 @@
+---
+title: Was Rustyshine ist
+description: Ein Host für Moonlight und Rustylight — was er tut, wer was entscheidet und worin er sich von einfacher Bildschirmfreigabe unterscheidet.
+sidebar:
+  order: 1
+---
+
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+import HowItWorks from '~/components/HowItWorks.astro';
+
+Rustyshine ist ein **Host**: ein Programm auf dem Computer, auf dem deine Programme und Spiele laufen. Er nimmt Bild und Ton auf, kodiert sie auf der GPU und schickt sie über das Netzwerk. Auf einem anderen Gerät zeigt ein **Client** das Bild: [Moonlight](https://moonlight-stream.org/) oder [Rustylight](https://github.com/affectman/rustylight), der Schwester-Client von Rustyshine. Tastatur, Maus und Gamepad des Clients steuern den Computer, als wären sie direkt angeschlossen.
+
+Ein typischer Aufbau: Das Spiel läuft auf einem Windows-PC mit leistungsstarker GPU, und du spielst auf einem MacBook in einem anderen Zimmer. Später setzt du dich an den PC selbst, und dort sind dieselben Fenster geöffnet.
+
+<HowItWorks />
+
+## Host und Client
+
+Alles, was diese Dokumentation über Funktionen sagt, gilt für **den Computer, auf dem Rustyshine läuft**. Verbindet sich ein Mac mit einem Windows-PC, gelten die Windows-Funktionen: HEVC, HDR, Gamepads, der virtuelle Monitor. Der Mac ist hier nur der Client, und Moonlight genügt ihm.
+
+| Wer | Entscheidet |
+|---|---|
+| Client (Moonlight, Rustylight) | Auflösung, Bildrate, Codec, angeforderte Bitrate, HDR und 5.1/7.1-Ton |
+| Host (Rustyshine) | Womit kodiert wird, die Encoder-Einstellungen, den Anteil der Pakete zur Verlustkorrektur (FEC), die Bitrate-Obergrenze, die adaptive Bitrate, welcher Bildschirm gezeigt wird, Eingaberechte, die Audioquelle, das Netzwerk und den Spielekatalog |
+
+Die Host-Einstellungen werden im [Panel](/de/panel/overview/) geändert, einer Webseite, die der Host selbst ausliefert. Die meisten Änderungen wirken ab der nächsten Verbindung des Clients.
+
+## Was Moonlight bekommt und was Rustylight bekommt
+
+Rustyshine spricht das GameStream-Protokoll, deshalb funktioniert das normale Moonlight auf jeder Plattform damit. Der Client Rustylight bekommt von einem Windows-Host einige zusätzliche Funktionen: eine gemeinsame Zwischenablage, Dateiübertragung, das Verschieben einer Sitzung zwischen Geräten, den Bildschirmwechsel während eines Streams, ein Mikrofon und die Latenzmessung. Moonlight sieht davon nichts: Der Host bietet sie nur gekoppelten Rustylight-Clients an. Siehe die [Rustylight-Anleitung](/de/guides/rustylight/).
+
+## Gut vorab zu wissen
+
+- **Kopplung per PIN.** Ein neues Gerät wird einmal mit vier Ziffern im Panel des Hosts bestätigt. Danach erkennt der Host es an seinem Zertifikat, auch wenn sich die IP-Adresse des Clients ändert.
+- **Schutz des Streams.** Wie Sunshine bindet der Host die UDP-Streams mit den Erweiterungen `X-SS-Ping-Payload` und `X-SS-Connect-Data` an die Sitzung. Ein anderes Gerät im Netzwerk kann das Video nicht mit gefälschten Paketen kapern oder den Stream abbrechen. Ein altes Moonlight ohne diese Erweiterungen verbindet sich weiterhin, aber ohne diesen Schutz.
+- **Nur der Besitzer sieht das Panel.** Der Link zum lokalen Panel enthält einen privaten Schlüssel und öffnet sich auf dem Computer selbst. Das entfernte Panel wird gesondert eingeschaltet, über HTTPS mit Passwort. Siehe [Sicherheit](/de/about/security/).
+
+## Weiter
+
+<CardGrid>
+	<LinkCard title="Kompatibilität" description="Was unter Windows, macOS und Linux unterstützt wird." href="/de/start/requirements/" />
+	<LinkCard title="Installation" description="Welche Datei du herunterlädst und wie du den Host startest." href="/de/start/install/" />
+</CardGrid>

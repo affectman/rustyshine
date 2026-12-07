@@ -1,0 +1,68 @@
+---
+title: Dateien und Ordner
+description: Wo Rustyshine auf jedem System Einstellungen, Kopplungen, Zertifikate und Protokolle ablegt.
+sidebar:
+  order: 7
+---
+
+import { Aside, FileTree } from '@astrojs/starlight/components';
+
+## Profilordner
+
+Das Profil ist der Ordner mit den Einstellungen, Kopplungen und Schlüsseln des Hosts.
+
+| Start | Pfad |
+|---|---|
+| Windows, normaler Start | `%LOCALAPPDATA%\Rustyshine` |
+| Windows, Dienst | `%ProgramFiles%\Rustyshine\profile` |
+| macOS | `~/Library/Application Support/Rustyshine` |
+| Linux | `$XDG_DATA_HOME/Rustyshine` oder `~/.local/share/Rustyshine` |
+| Jedes System mit `--data-dir` | Der angegebene Ordner |
+
+Das Profil ist geschützt: Unter Linux und macOS muss der Ordner die Rechte `0700` haben, unter Windows dürfen nur der Besitzer, SYSTEM und Administratoren zugreifen. Der Host prüft das beim Start.
+
+## Was im Profil liegt
+
+<FileTree>
+- settings.json Host-Einstellungen und Spielekatalog
+- devices.json Profile gekoppelter Geräte
+- network.json Adresse, Ports, VPN, direktes Streaming
+- panel-access.json entferntes Panel: Adresse, Passwort-Hash, Zertifikat
+- trust.toml Host-Kennung und Zertifikate gekoppelter Clients
+- host.pem GameStream-Zertifikat
+- host-key.pem privater GameStream-Schlüssel
+- host.lock verhindert, dass zwei Hosts dasselbe Profil öffnen
+- hardware-test.json Ergebnis des Encoder-Tests
+- panel-url Link zum lokalen Panel, bei jedem Start erneuert
+- game-consents.json freigegebene Spielstarts
+- covers/
+  - 1.png Cover des Spiels mit ID 1
+</FileTree>
+
+Im Dienstmodus liegen die Spielfreigaben in `service-game-consents.json`. Die Formate der drei Einstellungsdateien stehen unter [Einstellungsdateien](/de/reference/config-files/).
+
+<Aside type="caution" title="Was du nicht weitergeben solltest">
+`host-key.pem`, `panel-access.json`, `trust.toml` und `panel-url` geben Zugriff auf den Host. Hänge sie nicht an Fehlerberichte an und veröffentliche sie nicht.
+</Aside>
+
+## Windows: außerhalb des Profils
+
+| Wo | Was |
+|---|---|
+| `%LOCALAPPDATA%\Rustyshine\display-state\` | Das Protokoll der Bildschirmanordnung zur Wiederherstellung nach einem Stream |
+| `%LOCALAPPDATA%\Rustyshine\audio-state\` | Der vorige Zustand der Audioausgaben, um ihn nach einer Sitzung zurückzuholen |
+| `%ProgramFiles%\Rustyshine\` | Das installierte Programm, die Update-Belege `release-*.json`, die Kopien `rollback-*` zum Zurücksetzen, `owner.sid`, `virtual-display.json` |
+| `HKLM\SOFTWARE\Rustyshine\Console\ApprovedInputOwner` | Der [Modus für entfernte Eingaben](/de/guides/admin-windows/) im Dienstmodus |
+
+## Protokolle
+
+Jeder Prozess schreibt sein Protokoll auf die Standardfehlerausgabe. Unter Windows schreiben die Dienstrollen zusätzlich Dateien: je 1 MiB mit Rotation (die alte Datei wird zu `.log.1`), 14 Tage aufbewahrt.
+
+| Wo | Was |
+|---|---|
+| `%ProgramData%\Rustyshine\service-logs\system\` | Der Broker und die Aufnahme des Anmeldebildschirms: `console-*`, `worker-*` |
+| `%ProgramData%\Rustyshine\service-logs\network\` | Der Netzwerkdienst: `network-<pid>.log` |
+| `%LOCALAPPDATA%\Rustyshine\logs\` | Die Prozesse des Besitzers: Panel, Eingabe, Sitzungsrechte, Desktop-Aufnahme |
+| `%ProgramData%\Rustyshine\logs\` | Protokolle früherer Versionen |
+
+Protokolle in `%ProgramData%` öffnest du als Administrator. Unter macOS und Linux geht das Protokoll nur in die Konsole, aus der der Host gestartet wurde. Wonach du in Protokollen suchst, steht unter [Protokolle](/de/troubleshooting/logs/).

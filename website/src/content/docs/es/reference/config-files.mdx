@@ -1,0 +1,108 @@
+---
+title: Archivos de ajustes
+description: Los formatos de settings.json, devices.json y network.json, los campos obligatorios y las reglas para editarlos a mano.
+sidebar:
+  order: 8
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+El panel escribe todos los ajustes por sí solo y normalmente no hace falta abrir estos archivos. Editarlos a mano sirve para llevar los ajustes a otro equipo o para fijar algo que el panel de tu sistema no ofrece. Los archivos están en la [carpeta del perfil](/es/reference/files/#carpeta-del-perfil).
+
+<Aside type="caution" title="Antes de editar">
+Cierra el host: lee los archivos al iniciarse y el panel los sobrescribe al guardar. Guarda una copia del archivo. Puedes omitir los valores predeterminados: el host los completa.
+</Aside>
+
+## settings.json
+
+Los ajustes comunes del host. Cada campo se describe en la [referencia de ajustes](/es/reference/settings/).
+
+```json
+{
+  "display": "",
+  "games": [
+    {
+      "name": "World of Warcraft",
+      "executable": "C:\\Games\\World of Warcraft\\_retail_\\Wow.exe",
+      "args": [],
+      "working_directory": null
+    }
+  ],
+  "audio_output": "",
+  "stream": {
+    "bitrate_limit_mbps": 0,
+    "fec_percent": 20,
+    "keyboard": true,
+    "mouse": true,
+    "gamepad": true,
+    "linux_encoder": "auto",
+    "windows_encoder": "auto",
+    "nvenc": { "preset": null, "passes": "auto", "spatial_aq": null, "vbv_increase": 0 }
+  },
+  "nvenc_input": "bgra",
+  "extensions": { "clipboard": true },
+  "experiments": { "realtime_threads": true }
+}
+```
+
+- **Campos obligatorios**: `display` y `games`, aunque estén vacíos. Sin ellos el archivo no se carga.
+- `stream`, `extensions`, `experiments` y `nvenc` rechazan los campos desconocidos: una errata en un nombre es un error de carga. Los campos que faltan toman sus valores predeterminados.
+- El host no escribe `nvenc_input`, `nvenc_nv12`, `extensions` ni `experiments` mientras sean iguales a los predeterminados.
+- Si un experimento está fuera de rango, el host restablece **todos** los experimentos a sus valores predeterminados al cargar y lo anota en el registro, pero se inicia igualmente.
+- Un juego: `executable` es una ruta absoluta a un EXE existente, `args` un array de cadenas, `working_directory` una ruta absoluta o `null`. Un juego añadido a mano también necesita [aprobación en el panel local](/es/panel/games/#por-qué-hace-falta-aprobación).
+
+## devices.json
+
+Los perfiles de los dispositivos emparejados. La clave es el identificador del dispositivo y el valor, su perfil. Cada campo se describe en la [referencia del perfil de dispositivo](/es/reference/device-profile/).
+
+```json
+{
+  "3f9c…e1": {
+    "display": "",
+    "name": "MacBook",
+    "virtual_monitor": true,
+    "exclusive": false,
+    "match_mode": false,
+    "force_xbox": false,
+    "desktop_idle": true,
+    "audio_output": null,
+    "keyboard": null,
+    "mouse": null,
+    "gamepad": null,
+    "bitrate_limit_mbps": null,
+    "fec_percent": null,
+    "nvenc_input": "bgra"
+  }
+}
+```
+
+- `null` significa heredar el ajuste del host.
+- Los campos de `audio_output` a `fec_percent` se escriben aunque sean `null`. Los siguientes (`windows_encoder`, `nvenc`, `nvenc_input`, `nvenc_nv12`, `adaptive_bitrate`, `clipboard`, `microphone_output`) solo se escriben cuando tienen valor.
+- `nvenc` en un perfil sustituye en bloque los ajustes comunes de NVENC.
+- Los campos desconocidos de un perfil se ignoran. El obsoleto `virtual_monitor_backend` se descarta.
+- **Un error en un perfil** no afecta a los demás: el host conserva tal cual la entrada que no puede leer, rechaza ese dispositivo y muestra el motivo en el panel. Consulta [Dispositivos y perfiles](/es/panel/devices/#si-un-perfil-está-roto).
+
+## network.json
+
+Los ajustes de red en dos versiones: la confirmada y la que espera una comprobación.
+
+```json
+{
+  "confirmed": {
+    "bind": "0.0.0.0",
+    "base": 47989,
+    "vpn": null,
+    "direct": false,
+    "upnp": false
+  },
+  "pending": null
+}
+```
+
+- `confirmed` es el rango con el que el host ya se ha iniciado correctamente.
+- `pending` guarda los cambios guardados en el panel. En el siguiente inicio el host los prueba: si todo funciona, pasan a `confirmed`; si no, el host vuelve a `confirmed`.
+- `base` va de 1029 a 65514. `upnp` solo funciona con `direct` y una dirección IPv4.
+
+## Otros archivos
+
+No edites a mano `panel-access.json`, `trust.toml`, las claves ni los certificados. Para qué sirven está en [Archivos y carpetas](/es/reference/files/).

@@ -1,0 +1,62 @@
+---
+title: 更新与卸载
+description: 如何在不弹出 UAC 的情况下更新 Windows 服务、设置会怎样，以及如何移除 Rustyshine。
+sidebar:
+  order: 5
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+### 服务
+
+运行新的 `Rustyshine-Setup.exe`，它会原地更新现有安装。
+
+- **不会请求提权。** 用发布密钥签名的安装程序在更新服务时不需要 UAC。服务自己会检查签名和构建号，并拒绝比已安装版本更旧的构建。未签名的安装程序（例如本地构建且没有密钥的）会请求管理员权限。
+- **配对和设置会保留。**
+- **串流期间不更新。** Moonlight 正在串流时，更新不会开始。新的虚拟显示器驱动会在使用它的串流结束后安装。
+- **回滚。** 如果更新后主机没有响应，安装程序会恢复之前的版本。
+- **回执。** 每次运行都会在 `%ProgramFiles%\Rustyshine` 中留下一个 `release-*.json` 文件。
+
+只有带 UAC 确认的 `setup install --gui` 才会重新安装相同版本：服务只接受严格更新的构建号。
+
+<Aside type="caution" title="如果服务来自非常旧的版本">
+在修复 Setup 映像检查之前的版本中，服务代理不会自行接受新的安装程序。请从可信的发布版本下载修复后的安装程序，在所有者的会话中运行 `.\Rustyshine-Setup.exe setup install --gui` 并确认 UAC。这会替换代理，之后的更新就会照常进行。
+</Aside>
+
+### 不安装的方式
+
+从托盘退出主机，把新的压缩包解压到同一个文件夹。
+
+### 从服务改回普通启动
+
+使用标准配置文件第一次普通启动时，主机会把当前的设置和受信任设备移回 `%LOCALAPPDATA%\Rustyshine`。如果之后再次安装服务，请在本地面板中重新允许管理员输入。
+
+### 卸载
+
+Windows 的**设置 → 应用 → Rustyshine**。服务、两个驱动以及驱动发布者证书都会被移除。配置文件会保留，以便普通启动时使用。
+
+在命令行中，`rustyshine.exe setup uninstall --gui` 的作用相同。由 Rustyshine 以外的程序（例如 Apollo）安装的 SudoVDA 会保留。如果不需要，可以用 `rustyshine.exe setup remove-sudovda` 移除。
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+从菜单栏退出 Rustyshine，用新版本替换**应用程序**中的 `Rustyshine.app`。macOS 可能会再次请求录屏和辅助功能权限。
+
+要卸载，把应用移到废纸篓。设置和配对位于 `~/Library/Application Support/Rustyshine`——如果不再需要，删除该文件夹即可。
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+退出主机，把新的压缩包解压覆盖旧文件夹。
+
+要卸载，删除程序文件夹。设置和配对位于 `$XDG_DATA_HOME/Rustyshine` 或 `~/.local/share/Rustyshine`。
+
+</TabItem>
+</Tabs>
+
+## 发布说明中要看什么
+
+更新前，请阅读[更新日志](/zh/about/changelog/)中该版本的“更新之前”部分。它会说明更新时哪些会自动改变——新驱动、默认值变化的设置——以及哪些需要你动手。

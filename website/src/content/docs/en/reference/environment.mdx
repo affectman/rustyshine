@@ -1,0 +1,39 @@
+---
+title: Environment variables
+description: Variables the host reads at run time, and build variables.
+sidebar:
+  order: 6
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## At run time
+
+These variables turn [experiments](/en/reference/experiments/) on around the panel — for bench runs. For everyday use the panel is handier: its setting reaches both the network service and the capture process, while an environment variable does not reach them in service mode.
+
+| Variable | What it does |
+|---|---|
+| `RUSTYSHINE_NVENC_RFI=1` | Turns on reference frame invalidation (RFI) |
+| `RUSTYSHINE_VIDEO_PACING=1` | Turns on video send pacing |
+| `RUSTYSHINE_VIDEO_SEGMENTED=1` | Turns on batched video sending |
+| `RUSTYSHINE_NV12_FUSED_CURSOR=1` | Turns on the cursor in the NV12 shader |
+| `RUSTYSHINE_REALTIME_THREADS=1` | Turns on stream thread priority |
+| `RUSTYSHINE_PRESENT_PHASE=1` | Turns on capture on screen composition |
+| `RUSTYSHINE_NVENC_GPU_PRIORITY=N` | Capture GPU priority from −7 to 7. Replaces the value from the settings |
+| `RUST_LOG` | Log filter, `info` by default. For example, `RUST_LOG=debug` |
+
+<Aside type="caution">
+Variables set to `=1` only **turn on**. They cannot turn off something that is on by default or in the settings.
+</Aside>
+
+## Build
+
+| Variable | What it does |
+|---|---|
+| `LIBCLANG_PATH` | The folder of `libclang.dll`, if LLVM is installed outside PATH |
+| `RUSTYSHINE_FXC` | The path to the HLSL compiler `fxc.exe`, if it is not in PATH or the Windows SDK |
+| `RUSTYSHINE_BUILD_LABEL` | A build label instead of the short commit hash. A local build of an uncommitted tree needs it so it does not pass itself off as the release built from the same commit |
+| `RUSTYSHINE_BUILD_SERIAL` | A build number instead of the commit time. The service uses it to decide whether an update is newer: it refuses an older one |
+| `RUSTYSHINE_WDK_ROOT` | The `c` folder of the unpacked WDK NuGet — for building the drivers |
+
+See [Building from source](/en/dev/build/).

@@ -1,0 +1,5 @@
+# The driver publisher certificate is DER, committed byte for byte.
+drivers/vdisplay/*.cer binary
+*.sh text eol=lf
+# Seed inputs are exact wire bytes: HTTP, RTSP and SDP need their CRLF.
+fuzz/seeds/** binary

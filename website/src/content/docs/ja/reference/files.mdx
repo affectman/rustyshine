@@ -1,0 +1,68 @@
+---
+title: ファイルとフォルダー
+description: Rustyshine が各システムで設定、ペアリング、証明書、ログをどこに保存するか。
+sidebar:
+  order: 7
+---
+
+import { Aside, FileTree } from '@astrojs/starlight/components';
+
+## プロファイルフォルダー
+
+プロファイルは、ホストの設定、ペアリング、鍵の入ったフォルダーです。
+
+| 起動のしかた | パス |
+|---|---|
+| Windows、ふつうの起動 | `%LOCALAPPDATA%\Rustyshine` |
+| Windows、サービス | `%ProgramFiles%\Rustyshine\profile` |
+| macOS | `~/Library/Application Support/Rustyshine` |
+| Linux | `$XDG_DATA_HOME/Rustyshine` または `~/.local/share/Rustyshine` |
+| どのシステムでも `--data-dir` を使う場合 | 指定したフォルダー |
+
+プロファイルは保護されています。Linux と macOS ではフォルダーの権限が `0700` でなければならず、Windows では所有者、SYSTEM、管理者だけがアクセスできます。ホストは起動時にこれを確認します。
+
+## プロファイルの中身
+
+<FileTree>
+- settings.json ホストの設定とゲームカタログ
+- devices.json ペアリング済みデバイスのプロファイル
+- network.json アドレス、ポート、VPN、直接ストリーミング
+- panel-access.json リモートパネル：アドレス、パスワードのハッシュ、証明書
+- trust.toml ホストの ID とペアリング済みクライアントの証明書
+- host.pem GameStream の証明書
+- host-key.pem GameStream の秘密鍵
+- host.lock 2 つのホストが同じプロファイルを開くのを防ぐ
+- hardware-test.json エンコーダーテストの結果
+- panel-url ローカルパネルへのリンク、起動のたびに更新
+- game-consents.json 承認されたゲームの起動
+- covers/
+  - 1.png ID 1 のゲームのカバー
+</FileTree>
+
+サービスモードでは、ゲームの承認は `service-game-consents.json` に保存されます。3 つの設定ファイルの形式は[設定ファイル](/ja/reference/config-files/)にあります。
+
+<Aside type="caution" title="共有してはいけないもの">
+`host-key.pem`、`panel-access.json`、`trust.toml`、`panel-url` があればホストにアクセスできます。不具合の報告に添付したり、公開したりしないでください。
+</Aside>
+
+## Windows：プロファイルの外
+
+| 場所 | 内容 |
+|---|---|
+| `%LOCALAPPDATA%\Rustyshine\display-state\` | ストリームの後に復元するためのディスプレイの配置の記録 |
+| `%LOCALAPPDATA%\Rustyshine\audio-state\` | セッションの後に戻すための、音声出力の以前の状態 |
+| `%ProgramFiles%\Rustyshine\` | インストールされたプログラム、更新の記録 `release-*.json`、ロールバック用のコピー `rollback-*`、`owner.sid`、`virtual-display.json` |
+| `HKLM\SOFTWARE\Rustyshine\Console\ApprovedInputOwner` | サービスモードでの[リモート入力のモード](/ja/guides/admin-windows/) |
+
+## ログ
+
+どのプロセスも標準エラーにログを書きます。Windows では、サービスの各ロールがファイルにも書きます。それぞれ 1 MiB でローテーション（古いファイルは `.log.1` になる）し、14 日間保存します。
+
+| 場所 | 内容 |
+|---|---|
+| `%ProgramData%\Rustyshine\service-logs\system\` | ブローカーとサインイン画面のキャプチャ：`console-*`、`worker-*` |
+| `%ProgramData%\Rustyshine\service-logs\network\` | ネットワークサービス：`network-<pid>.log` |
+| `%LOCALAPPDATA%\Rustyshine\logs\` | 所有者のプロセス：パネル、入力、セッションの権限、デスクトップのキャプチャ |
+| `%ProgramData%\Rustyshine\logs\` | 以前のバージョンのログ |
+
+`%ProgramData%` のログは管理者として開きます。macOS と Linux では、ログはホストを起動したコンソールにだけ出ます。ログで何を探すかは[ログ](/ja/troubleshooting/logs/)にあります。

@@ -1,0 +1,61 @@
+---
+title: Sharp text and 4:4:4
+description: How to make desktop text crisp — resolution without scaling, BGRA input and HEVC 4:4:4.
+sidebar:
+  order: 3
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+Games need smoothness; work needs letters that do not blur. Two things blur text: **scaling** (the host's picture is stretched to the client's screen) and **4:2:0 chroma subsampling** (ordinary video stores colour at a quarter of the resolution, so the coloured edges of letters smear).
+
+## Step 1. Matching resolutions
+
+Compare what Moonlight asks for with the mode the host screen runs in. If they differ, choose one of two for the device:
+
+- a [virtual display](/en/guides/virtual-display/): Windows gets a display in exactly the client's mode;
+- **Match Moonlight resolution and refresh rate**: the physical display switches to the client's mode.
+
+## Step 2. HEVC 4:4:4
+
+4:4:4 stores colour for every pixel. Rustyshine can encode HEVC 4:4:4 SDR on NVIDIA NVENC.
+
+<Steps>
+
+1. Choose the **Text and work** preset on the [Quality](/en/panel/quality/) tab — for the whole computer or only for this device. It turns on BGRA input.
+2. Make sure capture is not scaled (step 1) and that Moonlight has HEVC and SDR selected.
+3. Turn on 4:4:4 in the client, if it supports it.
+
+</Steps>
+
+The host checks that the chosen GPU can do 4:4:4 before offering that mode to the client. Conditions: BGRA input, NVENC preset P3, DXGI capture without scaling, SDR with BT.601 or BT.709. If a condition is not met, the host encodes ordinary 4:2:0 through NV12. The actual format of the running session shows in **Settings → Diagnostics** and in the session details on Home.
+
+<Aside type="caution">
+The **Quality** preset raises the NVENC preset above P3, so 4:4:4 is not available with it. For text, take **Text and work**.
+</Aside>
+
+## Settings
+
+### NVENC input format
+
+<Setting id="nvenc_input">
+**NV12** is the usual path: the frame becomes YUV 4:2:0 before the encoder. **BGRA** gives the encoder the frame in its original colours, which 4:4:4 needs. The host tries BGRA with DXGI capture, HEVC P3 without scaling and BT.601 or BT.709. If that mode is not available, NV12 is used.
+</Setting>
+
+### NV12 preparation
+
+<Setting id="nvenc_nv12">
+How the host prepares NV12 — both when BGRA is not chosen and when BGRA is not available.
+
+- **Video processor** (`video-processor`): the D3D11 video processor, one frame in flight. Tested the longest.
+- **Video processor, asynchronous** (`async-video-processor`): keeps two frames in flight with DXGI capture.
+- **Shader** (`shader`): converts the frame with a D3D11 shader with DXGI capture, HEVC P3 and BT.601 or BT.709, and supports scaling. Diagnostics call it `NV12-shader`. In an unsuitable mode or on an error the video processor is used.
+</Setting>
+
+## Idle saving
+
+For working with documents, turn on **Save bandwidth and GPU power when Desktop or games are idle** in the device profile. On a still screen the host drops to about 5 frames per second and returns to the normal rate on the first change or action. More in the [device profile reference](/en/reference/device-profile/#save-bandwidth-and-gpu-power-when-desktop-or-games-are-idle).

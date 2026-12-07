@@ -1,0 +1,53 @@
+---
+title: Labor
+description: Eine virtuelle Maschine, die selbst einen Build installiert und Gamepads, Eingabe und Bild über einen echten Stream prüft.
+sidebar:
+  order: 5
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Läufe, die einen Windows-Desktop und einen echten Stream brauchen, finden ohne Menschen auf der Hyper-V-VM `Rustyshine-Win11-Lab` statt. Ein Befehl installiert einen Build, prüft den Gamepad-Treiber so, wie Spiele ihn sehen, und führt Ende-zu-Ende-Szenarien über das Netzwerk aus: Client → Host in der VM → Spiel → Rückmeldung an den Client.
+
+```powershell
+# Voller Zyklus: eine saubere Installation und ein Update von einer Version, jeweils aus einem eigenen VM-Snapshot.
+pwsh -File scripts/lab/Test-LabCycle.ps1 -Setup target/preview-x/Rustyshine-Setup.exe
+
+pwsh -File scripts/lab/Test-Lab.ps1                         # prüfen, was schon installiert ist
+pwsh -File scripts/lab/Test-Lab.ps1 -Setup <Setup.exe>      # darüber installieren und prüfen
+pwsh -File scripts/lab/Test-Lab.ps1 -Checkpoint lab-clean -Setup <Setup.exe>
+```
+
+Der Exitcode ist nur dann 0, wenn jeder Schritt grün ist. Der Bericht landet in `target/lab/<Zeit>/`: `summary.json`, Szenarioberichte, Bilder aus dem Stream und ein Screenshot des Gast-Desktops.
+
+## Szenarien
+
+Jedes Szenario ist ein Handshake: Der Client wiederholt einen markierten Zustand, eine Sonde im Gast sieht ihn und antwortet mit einer Rückmeldung, die nur dieser Zustand erklärt. Die Uhren der beiden Maschinen spielen keine Rolle.
+
+| Szenario | Was es prüft |
+|---|---|
+| Xbox | Eine Markierung in XInput → Vibration, eine Kombination aus Taste und Trigger → eine andere Vibration, Trennen |
+| DS4 | Sensoren mit 250 Hz, Kreuz, Akku, eine Berührung, Neigung → Farbe der Lichtleiste, Loslassen → Motoren, Trennen |
+| Tastatur und Maus | Text, Eingabetaste, Unicode (`Привет 🎮`), Bewegung, Rechtsklick, Mausrad, ein Mittelklick an einem Punkt — eine Prüfung der Koordinatenzuordnung durch die schwarzen Balken |
+| Bild, H.264 und HEVC | Ein Muster aus vier Quadranten und einem Quadrat, das auf die Leertaste hin die Farbe wechselt. 40 Tastendrücke, p50/p95/Maximum vom Druck bis zum Bild, Schwelle 500 ms. Ein gestrecktes Bild fällt durch |
+
+Der Client ist `labclient`, ein Moonlight ohne Bildschirm auf dem Rustylight-Kern. Die Sonden laufen wie ein Spiel mit einem normalen Benutzer-Token.
+
+## VM-Snapshots
+
+| Snapshot | Was darin ist |
+|---|---|
+| `lab-clean` | Windows, der Benutzer `rslab` mit automatischer Anmeldung, die Laborwerkzeuge. Kein Rustyshine |
+| `lab-release-1.0.1` | Dasselbe plus eine frühere Version, Rustyshine 1.0.1 |
+
+Hyper-V erstellt keine Snapshots einer VM mit GPU-P-Adapter, deshalb entfernen `Save-LabCheckpoint` und `Restore-LabCheckpoint` den Adapter für den Vorgang und setzen ihn danach wieder ein.
+
+## Grenzen
+
+- VM-Snapshots stehen nur Mitgliedern der Gruppe „Hyper-V Administrators“ zur Verfügung, und erst nach einer erneuten Anmeldung bei Windows.
+- Der Gast ist Windows 11 Enterprise Evaluation; der Testzeitraum ist begrenzt.
+- Steam, Spiele mit Anti-Cheat, echte Controller und der Mac werden von Hand geprüft.
+
+<Aside type="note">
+Vorbereitung der VM, Bau der Werkzeuge und Neuerstellen der Snapshots sind in `scripts/lab/README.md` beschrieben.
+</Aside>

@@ -1,0 +1,392 @@
+/* Rustyshine documentation theme.
+   Dark is the panel itself (DESIGN.md, ui/src/app/theme.css): graphite, warm text,
+   amber only for links, focus, the current item and the one primary action.
+   Light is built from the same tokens: warm paper, graphite text, amber darkened
+   until it reads at WCAG AA on that paper. */
+
+:root {
+	--rs-display: 'Fira Sans Extra Condensed', 'Fira Sans', system-ui, sans-serif;
+	--sl-font: 'Fira Sans', system-ui;
+	--sl-font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+	/* Panel tokens, dark. */
+	--rs-bg: #0b0e13;
+	--rs-surface: #151922;
+	--rs-raised: #1f2430;
+	--rs-field: #0f1319;
+	--rs-line: #2a3140;
+	--rs-text: #e8e6e3;
+	--rs-strong: #f6f3ec;
+	--rs-muted: #b5b9c2;
+	--rs-dim: #8a909c;
+	--rs-accent: #ffb547;
+	--rs-accent-soft: #ffcb80;
+	--rs-on-accent: #1a1206;
+	--rs-accent-glow: #3a2a16;
+	--rs-link: #ffb547;
+	--rs-ok: #4fd18b;
+	--rs-shadow-tile: 0 9px 18px #00000099;
+	--rs-radius-tile: 12px;
+	--rs-radius-control: 8px;
+
+	--sl-color-white: var(--rs-strong);
+	--sl-color-gray-1: var(--rs-text);
+	--sl-color-gray-2: #d6d2ca;
+	--sl-color-gray-3: var(--rs-muted);
+	--sl-color-gray-4: var(--rs-dim);
+	--sl-color-gray-5: var(--rs-line);
+	--sl-color-gray-6: var(--rs-surface);
+	--sl-color-black: var(--rs-bg);
+
+	--sl-color-accent-low: var(--rs-accent-glow);
+	--sl-color-accent: var(--rs-accent);
+	--sl-color-accent-high: var(--rs-accent-soft);
+
+	--sl-color-text: #d6d2ca;
+	--sl-color-text-accent: var(--rs-link);
+	--sl-color-text-invert: var(--rs-on-accent);
+	--sl-color-bg: var(--rs-bg);
+	--sl-color-bg-nav: var(--rs-bg);
+	--sl-color-bg-sidebar: var(--rs-bg);
+	--sl-color-bg-inline-code: var(--rs-raised);
+	--sl-color-bg-accent: var(--rs-accent);
+	--sl-color-hairline-light: var(--rs-line);
+	--sl-color-hairline: #1c212b;
+	--sl-color-hairline-shade: #000;
+	--sl-color-backdrop-overlay: #0b0e13d9;
+
+	/* Asides: note is cool steel, tip is the panel's "ok" green,
+	   caution is amber (a threshold warning), danger is the "live" red. */
+	--sl-color-blue-low: #18222f;
+	--sl-color-blue: #7fa6d9;
+	--sl-color-blue-high: #c4d6ee;
+	--sl-color-purple-low: #14271d;
+	--sl-color-purple: var(--rs-ok);
+	--sl-color-purple-high: #8fe0b0;
+	--sl-color-orange-low: var(--rs-accent-glow);
+	--sl-color-orange: var(--rs-accent);
+	--sl-color-orange-high: #e0b27a;
+	--sl-color-red-low: #34191c;
+	--sl-color-red: #ff5d4f;
+	--sl-color-red-high: #ffbbaf;
+	--sl-color-green-low: #14271d;
+	--sl-color-green: var(--rs-ok);
+	--sl-color-green-high: #8fe0b0;
+
+	--sl-line-height: 1.65;
+	--sl-line-height-headings: 1.05;
+	--sl-content-width: 48rem;
+	--sl-sidebar-width: 19rem;
+}
+
+:root[data-theme='light'] {
+	--rs-bg: #f7f4ee;
+	--rs-surface: #ffffff;
+	--rs-raised: #ece7dd;
+	--rs-field: #fbf9f5;
+	--rs-line: #dcd5c8;
+	--rs-text: #23272f;
+	--rs-strong: #0b0e13;
+	--rs-muted: #474c57;
+	--rs-dim: #636874;
+	--rs-accent: #ffb547;
+	--rs-accent-soft: #ffcb80;
+	--rs-on-accent: #1a1206;
+	--rs-accent-glow: #fbe5c2;
+	/* #8a4f00 on #f7f4ee is about 6:1. */
+	--rs-link: #8a4f00;
+	--rs-ok: #1f7a4a;
+	--rs-shadow-tile: 0 1px 2px #0b0e131a, 0 6px 16px #0b0e1312;
+
+	--sl-color-white: var(--rs-strong);
+	--sl-color-gray-1: #1a1e26;
+	--sl-color-gray-2: var(--rs-text);
+	--sl-color-gray-3: var(--rs-muted);
+	--sl-color-gray-4: var(--rs-dim);
+	--sl-color-gray-5: var(--rs-line);
+	--sl-color-gray-6: var(--rs-raised);
+	--sl-color-gray-7: #f1ede5;
+	--sl-color-black: var(--rs-bg);
+
+	--sl-color-accent-low: var(--rs-accent-glow);
+	--sl-color-accent: #b86e00;
+	--sl-color-accent-high: #6e3f00;
+
+	--sl-color-text: var(--rs-text);
+	--sl-color-text-accent: var(--rs-link);
+	--sl-color-text-invert: #fffaf2;
+	--sl-color-bg: var(--rs-bg);
+	--sl-color-bg-nav: var(--rs-bg);
+	--sl-color-bg-sidebar: var(--rs-bg);
+	--sl-color-bg-inline-code: var(--rs-raised);
+	--sl-color-bg-accent: var(--rs-accent);
+	--sl-color-hairline-light: var(--rs-line);
+	--sl-color-hairline: #e6e0d4;
+	--sl-color-hairline-shade: var(--rs-line);
+	--sl-color-backdrop-overlay: #23272f80;
+
+	--sl-color-blue-low: #e3ebf6;
+	--sl-color-blue: #3d6aa8;
+	--sl-color-blue-high: #1f3f6b;
+	--sl-color-purple-low: #dff3e7;
+	--sl-color-purple: #1f7a4a;
+	--sl-color-purple-high: #14532f;
+	--sl-color-orange-low: #fbe5c2;
+	--sl-color-orange: #c27a12;
+	--sl-color-orange-high: #6e3f00;
+	--sl-color-red-low: #fbe1dd;
+	--sl-color-red: #c8392b;
+	--sl-color-red-high: #7d1d14;
+	--sl-color-green-low: #dff3e7;
+	--sl-color-green: #1f7a4a;
+	--sl-color-green-high: #14532f;
+}
+
+/* ---------- Typography ---------- */
+
+body {
+	font-feature-settings: 'kern', 'liga';
+}
+
+.sl-markdown-content :is(h1, h2, h3, h4, h5, h6),
+h1#_top,
+.hero h1 {
+	font-family: var(--rs-display);
+	font-weight: 700;
+	letter-spacing: 0;
+	color: var(--sl-color-white);
+}
+
+/* The page subject is set in capitals, like the panel's page titles. */
+h1#_top {
+	text-transform: uppercase;
+	line-height: 0.98;
+}
+
+.sl-markdown-content h2 {
+	margin-top: 2.4em;
+}
+
+.sl-markdown-content h3,
+.sl-markdown-content h4 {
+	font-weight: 600;
+}
+
+.sl-markdown-content :is(p, li) {
+	text-wrap: pretty;
+}
+
+.sl-markdown-content strong {
+	color: var(--sl-color-white);
+	font-weight: 600;
+}
+
+/* Links are amber in both themes; the underline keeps them findable without colour. */
+.sl-markdown-content a:not(:where(.not-content *)) {
+	color: var(--sl-color-text-accent);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.18em;
+}
+
+.sl-markdown-content a:not(:where(.not-content *)):hover {
+	text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+	outline: 2px solid var(--rs-accent);
+	outline-offset: 2px;
+	border-radius: 4px;
+}
+
+/* ---------- Header and sidebar ---------- */
+
+.header {
+	border-bottom: 1px solid var(--sl-color-hairline-light);
+}
+
+nav.sidebar .large {
+	font-family: var(--rs-display);
+	font-weight: 600;
+	font-size: 1.15rem;
+	letter-spacing: 0;
+	color: var(--sl-color-white);
+}
+
+nav.sidebar a {
+	border-radius: var(--rs-radius-control);
+}
+
+nav.sidebar a[aria-current='page'],
+nav.sidebar a[aria-current='page']:hover,
+nav.sidebar a[aria-current='page']:focus {
+	background-color: var(--rs-accent-glow);
+	color: var(--sl-color-white);
+	box-shadow: inset 3px 0 0 var(--rs-accent);
+	font-weight: 600;
+}
+
+/* ---------- Tables ---------- */
+
+.sl-markdown-content table {
+	display: block;
+	overflow-x: auto;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: var(--sl-text-sm);
+}
+
+.sl-markdown-content :is(th, td) {
+	border: 0;
+	border-bottom: 1px solid var(--sl-color-hairline-light);
+	padding: 0.6rem 0.9rem;
+	vertical-align: top;
+}
+
+.sl-markdown-content th {
+	background: var(--rs-surface);
+	color: var(--sl-color-white);
+	font-weight: 600;
+	text-align: start;
+}
+
+.sl-markdown-content tr:nth-child(even) td {
+	background: color-mix(in srgb, var(--rs-surface) 45%, transparent);
+}
+
+/* ---------- Cards, tabs, asides, code ---------- */
+
+.card {
+	background: var(--rs-surface);
+	border: 0 !important;
+	border-radius: var(--rs-radius-tile);
+	box-shadow: var(--rs-shadow-tile);
+}
+
+.card .title {
+	font-family: var(--rs-display);
+	font-weight: 600;
+	font-size: 1.35rem;
+}
+
+/* Starlight cycles card icons through five colours; the brand keeps colour for
+   meaning, so every icon sits on the same quiet chip. */
+.card,
+.card:nth-child(n) {
+	--sl-card-border: var(--sl-color-hairline-light);
+	--sl-card-bg: var(--rs-raised);
+}
+
+.card .icon {
+	color: var(--sl-color-white);
+}
+
+/* The one primary action is the panel's amber button in both themes. */
+.sl-link-button.primary,
+.sl-link-button.primary:hover {
+	background: var(--rs-accent);
+	border-color: var(--rs-accent);
+	color: var(--rs-on-accent);
+}
+
+.sl-link-button.primary:hover {
+	background: var(--rs-accent-soft);
+	border-color: var(--rs-accent-soft);
+}
+
+/* "Тёмная", "Светлая", "Системная" do not fit Starlight's 6.25em. */
+starlight-theme-select label {
+	--sl-select-width: 7.5em !important;
+}
+
+/* Three entry points on the front page, side by side when there is room. */
+.rs-paths {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+	gap: 1rem;
+}
+
+.rs-paths > * {
+	margin: 0 !important;
+}
+
+.sl-link-card {
+	background: var(--rs-surface);
+	border: 0 !important;
+	border-radius: var(--rs-radius-tile);
+	box-shadow: var(--rs-shadow-tile);
+}
+
+.sl-link-card:hover {
+	box-shadow: var(--rs-shadow-tile), inset 0 0 0 1px var(--rs-accent);
+}
+
+starlight-tabs .tab > [role='tab'][aria-selected='true'] {
+	color: var(--sl-color-white);
+	border-color: var(--rs-accent);
+}
+
+.starlight-aside {
+	border-radius: var(--rs-radius-control);
+	border-inline-start-width: 3px;
+}
+
+.sl-markdown-content code:not(:where(.expressive-code *)) {
+	border-radius: 5px;
+	padding: 0.1em 0.35em;
+	font-size: 0.88em;
+}
+
+.sl-markdown-content kbd {
+	font-family: var(--sl-font);
+	font-size: 0.85em;
+	font-weight: 600;
+	padding: 0.1em 0.45em;
+	border-radius: 5px;
+	border: 1px solid var(--sl-color-hairline-light);
+	border-bottom-width: 2px;
+	background: var(--rs-surface);
+	color: var(--sl-color-white);
+}
+
+/* Screenshots sit in a quiet frame, like a window of the panel. */
+.rs-shot {
+	margin-block: 1.5rem;
+}
+
+.rs-shot img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: var(--rs-radius-tile);
+	box-shadow: var(--rs-shadow-tile);
+	outline: 1px solid var(--sl-color-hairline-light);
+	outline-offset: -1px;
+}
+
+.rs-shot figcaption {
+	margin-top: 0.6rem;
+	font-size: var(--sl-text-sm);
+	color: var(--sl-color-gray-3);
+}
+
+/* Pagination tiles at the bottom of each page. */
+.pagination-links a {
+	border: 0;
+	background: var(--rs-surface);
+	border-radius: var(--rs-radius-tile);
+	box-shadow: var(--rs-shadow-tile);
+}
+
+.pagination-links a:hover {
+	box-shadow: var(--rs-shadow-tile), inset 0 0 0 1px var(--rs-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0ms !important;
+		transition-duration: 0ms !important;
+		scroll-behavior: auto !important;
+	}
+}

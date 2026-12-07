@@ -1,0 +1,94 @@
+---
+title: Funciones de Rustylight
+description: "Portapapeles, transferencia de archivos, traspaso de sesión, elección de pantalla, micrófono, medición de la latencia y tasa de bits adaptativa: lo que Rustyshine da al cliente Rustylight."
+sidebar:
+  order: 11
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+[Rustylight](https://github.com/affectman/rustylight) es el cliente de la misma familia que Rustyshine. Con un host Windows obtiene funciones que van más allá de GameStream. Moonlight y Sunshine no las ven: el host solo las anuncia a los clientes emparejados, y el cliente solo activa lo que ambos lados permiten.
+
+Todas se configuran en **Settings → Rustylight features** (modo Manual) y se aplican desde la siguiente conexión. La tasa de bits adaptativa, el portapapeles y el micrófono pueden cambiarse para un solo dispositivo.
+
+### Tasa de bits adaptativa
+
+<Setting id="extensions.adaptive_bitrate">
+Ante pérdida de paquetes o latencia creciente, el host baja la tasa de bits por debajo del límite del dispositivo, duplica temporalmente FEC y recupera la tasa de bits suavemente tras 5 segundos sin pérdidas. NVIDIA NVENC cambia la tasa de bits sin fotograma clave. AMD e Intel mantienen la tasa de bits original.
+</Setting>
+
+### Portapapeles compartido
+
+<Setting id="extensions.clipboard">
+El texto de hasta 256 KiB y las imágenes PNG de hasta 32 MiB copiados en un lado aparecen en el otro. Desactivado por defecto: los portapapeles guardan contraseñas. La pantalla de inicio de sesión de Windows no participa en el intercambio.
+</Setting>
+
+### Medición de la latencia
+
+<Setting id="extensions.latency_probe">
+El cliente mide el tiempo desde que se pulsa una tecla hasta el primer fotograma que cambia.
+</Setting>
+
+### Pasar sesiones de un dispositivo a otro
+
+<Setting id="extensions.session_takeover">
+Otro dispositivo emparejado continúa el juego en curso sin reiniciarlo. El primer dispositivo recibe un aviso y no intenta reconectarse.
+</Setting>
+
+### Elegir la pantalla desde el cliente
+
+<Setting id="extensions.display_select">
+El cliente cambia la captura entre las pantallas activas del host en plena transmisión. La disposición de pantallas no cambia.
+</Setting>
+
+### Reiniciar el PC desde el cliente
+
+<Setting id="extensions.remote_restart">
+Un dispositivo emparejado reinicia el PC con un comando de Rustylight. Es la salida cuando no se llega al escritorio y RDP no conecta: los servicios de Rustyshine suelen seguir funcionando entonces. Windows cierra los programas a la fuerza y se pierden los datos sin guardar. Si Windows no se ha reiniciado en dos minutos, el servicio lo reinicia sin cerrar las sesiones. El dispositivo no recibe permisos nuevos: la pantalla de inicio de sesión ofrece un reinicio a cualquiera que la vea.
+</Setting>
+
+### Micrófono del cliente
+
+<Setting id="extensions.microphone_output">
+El dispositivo de salida del host donde suena la voz del cliente. Un valor vacío desactiva el micrófono. El micrófono no se abre en la pantalla de bloqueo.
+</Setting>
+
+Para que los programas vean la voz como un micrófono, hace falta un cable virtual: lo que suena en su entrada sale por su micrófono. Rustyshine no puede instalar un controlador de sonido propio, porque Windows solo carga un controlador así con la firma de Microsoft. Por eso el host instala [VB-CABLE](https://vb-cable.com) de VB-Audio.
+
+<Steps>
+
+1. En el panel local, abierto desde la bandeja de Windows, pulsa **Install the virtual microphone** y acepta la solicitud de Windows.
+2. Rustyshine descarga una versión comprobada del paquete desde vb-audio.com, compara su SHA-256 y ejecuta el instalador de VB-CABLE. Si Windows pasó el sonido predeterminado al cable, el host vuelve a poner los dispositivos anteriores.
+3. Los dispositivos del cable se llaman **Rustyshine Microphone Input** y **Rustyshine Microphone** (en Windows en ruso, «Вход микрофона Rustyshine» y «Микрофон Rustyshine»). El micrófono del cliente entra en la entrada al instante.
+4. En Discord y otros programas, elige **Rustyshine Microphone** como micrófono.
+
+</Steps>
+
+El host no cambia el nombre de un VB-CABLE que ya estaba instalado: elígelo con **Use the virtual microphone**. El cable se desinstala como cualquier programa: **Configuración → Aplicaciones → VBCABLE, The Virtual Audio Cable**. VB-CABLE es donationware: si te resulta útil, apoya a su autor en vb-cable.com.
+
+Si Windows reproduce su sonido predeterminado en el cable, el panel te avisa: la voz del cliente se mezclaría con el juego. Elige otros altavoces en los ajustes de sonido de Windows.
+
+## Transferencia de archivos
+
+Un cliente emparejado y Windows pueden pasarse un archivo de hasta 256 MiB. Quien lo recibe elige dónde guardarlo y lo confirma. La transferencia funciona en el escritorio abierto del propietario si el cliente la admite, y se desactiva junto con el portapapeles en el perfil del dispositivo.
+
+- **Del host al cliente.** Pulsa **Ctrl+Alt+Shift+F** en el teclado del host, elige un archivo y vuelve a pulsar el atajo en la ventana de confirmación.
+- **Del cliente al host.** Aparece una notificación en el host. Actívala, pulsa el mismo atajo, elige dónde guardarlo y confirma la ruta que se muestra.
+
+La transferencia necesita el teclado del host. Windows marca el archivo recibido como descargado de internet. Bloquear el escritorio o terminar la sesión cancela la transferencia en curso.
+
+## HDR en una pantalla virtual
+
+Si Rustylight pidió HDR y el perfil del dispositivo usa una [pantalla virtual](/es/guides/virtual-display/), el host activa HDR en esa pantalla. Hace falta Windows 11 22H2 o posterior y un codificador con HEVC Main10.
+
+## Código QR para emparejar
+
+Cuando el [panel remoto](/es/panel/remote-panel/) está activado, Rustylight muestra un código QR junto al PIN. Abre el panel en un teléfono con el PIN ya rellenado.
+
+<Aside type="note">
+Por ahora, las funciones de Rustylight solo funcionan con un host Windows. En macOS y Linux el host no las anuncia.
+</Aside>

@@ -1,0 +1,49 @@
+---
+title: Administrator windows
+description: Why the mouse freezes over a window running as administrator, and how to let remote input control such windows.
+sidebar:
+  order: 7
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+Windows does not let an ordinary process send input to an elevated window. It looks like this: the cursor in Moonlight stops as soon as focus moves to AIDA64, Task Manager or PowerShell running as administrator.
+
+## Quick way out
+
+Press **Win+D** to get back to the desktop. Moonlight has to pass system shortcuts to the host for that.
+
+## Permanent fix
+
+<Steps>
+
+1. Install Rustyshine as a service with `Rustyshine-Setup.exe`.
+2. Open the panel **from the owner's tray** on the PC itself.
+3. **Settings → Input and rights → Windows session permissions**: choose **Administrator** and click **Save**.
+4. Approve the UAC prompt on the PC.
+5. Reconnect Moonlight.
+
+</Steps>
+
+Now the mouse and keyboard of paired devices control elevated windows on the owner's unlocked desktop.
+
+### Remote input mode
+
+<Setting id="session_access">
+- **Standard user** (`standard`): the default. Input does not reach administrator windows.
+- **Administrator** (`administrator`): input reaches elevated windows too.
+
+The choice is shared by the whole host and survives a reboot. Going back to "Standard user" withdraws the elevated input right at once, including in the current session. The choice is available only in service mode and only in the local panel.
+</Setting>
+
+<Aside type="caution">
+The Administrator right covers every paired device. Games from the catalog still start with normal rights.
+</Aside>
+
+## Client on a Mac
+
+How to pass the ⌘ key and system shortcuts to Windows is in [Client on a Mac](/en/guides/mac-client/).

@@ -1,0 +1,39 @@
+---
+title: 环境变量
+description: 主机在运行时读取的变量，以及构建时的变量。
+sidebar:
+  order: 6
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## 运行时
+
+这些变量可以绕过面板开启[实验功能](/zh/reference/experiments/)——用于测试台运行。日常使用时面板更方便：面板中的设置会同时作用于网络服务和捕获进程，而在服务模式下环境变量无法到达它们。
+
+| 变量 | 作用 |
+|---|---|
+| `RUSTYSHINE_NVENC_RFI=1` | 开启参考帧失效（RFI） |
+| `RUSTYSHINE_VIDEO_PACING=1` | 开启视频发送节奏控制 |
+| `RUSTYSHINE_VIDEO_SEGMENTED=1` | 开启批量发送视频 |
+| `RUSTYSHINE_NV12_FUSED_CURSOR=1` | 开启 NV12 着色器中的光标 |
+| `RUSTYSHINE_REALTIME_THREADS=1` | 开启串流线程优先级 |
+| `RUSTYSHINE_PRESENT_PHASE=1` | 开启在屏幕合成时捕获 |
+| `RUSTYSHINE_NVENC_GPU_PRIORITY=N` | 捕获的 GPU 优先级，从 −7 到 7。替换设置中的值 |
+| `RUST_LOG` | 日志过滤器，默认为 `info`。例如 `RUST_LOG=debug` |
+
+<Aside type="caution">
+设为 `=1` 的变量只能**开启**。它们无法关闭默认开启或在设置中开启的功能。
+</Aside>
+
+## 构建
+
+| 变量 | 作用 |
+|---|---|
+| `LIBCLANG_PATH` | `libclang.dll` 所在的文件夹，如果 LLVM 安装在 PATH 之外 |
+| `RUSTYSHINE_FXC` | HLSL 编译器 `fxc.exe` 的路径，如果它不在 PATH 或 Windows SDK 中 |
+| `RUSTYSHINE_BUILD_LABEL` | 用于代替短提交哈希的构建标签。本地构建未提交的代码树时需要它，以免冒充由同一提交构建的正式版本 |
+| `RUSTYSHINE_BUILD_SERIAL` | 用于代替提交时间的构建号。服务据此判断更新是否更新：它会拒绝更旧的版本 |
+| `RUSTYSHINE_WDK_ROOT` | 解压后的 WDK NuGet 中的 `c` 文件夹——用于构建驱动 |
+
+参见[从源码构建](/zh/dev/build/)。

@@ -1,0 +1,57 @@
+---
+title: Remote panel
+description: How to open the panel from a phone or another computer, over HTTPS with a password.
+sidebar:
+  order: 6
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+The normal panel opens only on the host itself. To manage it from a phone or a laptop, or to confirm a PIN from Rustylight's QR code, turn on the remote panel. It runs over HTTPS on a private network or VPN and asks for the owner password.
+
+## Turning it on
+
+<Steps>
+
+1. Open the **local** panel on the host and switch to **Manual**.
+2. **Settings → Remote management**: choose a private LAN or VPN address of this computer and set an owner password of 12 to 128 characters.
+3. Save. The remote panel starts working right away.
+4. On another device open `https://<chosen address>:<panel port>/` — with base port 47989 that is port 47990.
+5. On first sign-in the browser warns about a self-signed certificate. Compare its SHA-256 fingerprint with the one the local panel shows, and only then go on.
+
+</Steps>
+
+Change the password or turn the remote panel off in the same place in the local panel. The "Remote management" section is not available from the remote panel itself.
+
+## What can and cannot be done remotely
+
+- Can: pair devices, change settings and profiles, edit the game catalog.
+- Cannot: approve the launch of a new or changed game — only the owner's local panel can ([why](/en/panel/games/#why-approval)).
+- Moonlight does not need the remote panel: the stream ports are enough. The panel port is for management only.
+
+## Guessing protection
+
+After three wrong passwords in a row the host waits before the next attempt, and the wait grows with each mistake. The password is stored as a salted PBKDF2 hash.
+
+## QR code in Rustylight
+
+When the remote panel is on, Rustylight shows a QR code next to the PIN. It opens the remote panel on a phone with the PIN filled in: sign in and click **Confirm PIN**. The QR code points to the address where the panel actually listens.
+
+## Settings
+
+### Panel network address
+
+<Setting id="panel.address">
+A private IPv4 address of this computer on the home network or VPN. Loopback and public addresses are refused. An empty value turns the remote panel off.
+</Setting>
+
+### Owner password
+
+<Setting id="panel.password">
+12 to 128 characters. `panel-access.json` keeps only the salt and the hash, plus the TLS certificate and its fingerprint.
+</Setting>
+
+<Aside type="caution">
+`panel-access.json` contains the private key of the panel's certificate. Do not publish it or send it along with logs.
+</Aside>

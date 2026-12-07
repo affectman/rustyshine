@@ -1,0 +1,73 @@
+---
+title: ドライバー
+description: Rustyshine Virtual Display と Rustyshine Virtual Gamepads のドライバーのしくみ、プロトコル、ビルド、ラボ用の署名。
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Rustyshine には Windows 11 x64 用の独自のドライバーが 2 つあります。どちらもロジックは Rust で書かれ、C++ のシム `wdk.cpp` が WDK のヘッダーを通して WDF を呼び出します。各ドライバーのバージョンはそれぞれの `Cargo.toml` でだけ設定し、`DriverVer`、VERSIONINFO リソース、`QUERY` への応答はすべてそこから来ます。どちらも `CN=Rustyshine Driver Publisher` 証明書で署名されています。
+
+## 仮想ディスプレイ
+
+`drivers/vdisplay` は IddCx の UMDF ドライバーです。
+
+**Windows からの見え方。** インストール後、`Root\RustyshineVDisplay` アダプターはディスプレイを作りません。`RSV0002` のディスプレイはリースのときだけ現れ、同時に 4 台までです。常設の `RSV0001` ディスプレイは、物理画面のないコンピューターのための下地で、デバイスのハードウェアキーに DWORD `PersistentMonitor=1` があるときだけ作られます。システムに IddCx 1.10 の DDI があれば HDR10 は既定でオンで、SDR か HDR かはリースごとに選びます。
+
+**モードと EDID。** IddCx はいつもディスプレイの EDID を解析してモードの一覧を得るので、ドライバーが記述にないモードを公開することはありません。カタログには 16:9 と 16:10 の SDR モードが 25 個あり、1080p240、100 Hz の 3440 × 1440、4K120 まであります。ドライバーは CVT-RB v2 でクライアントのモードを作り、Windows でのレートが小数も含めて要求どおりになるようタイミングを選びます。DTD に収まらないモード（片辺 4095 ピクセル超、または 655.35 MHz 超）は DisplayID 2.0 Type VII ブロックに入れます。120 Hz の 3024 × 1964 や 4K120 はこうして送られます。制限：64 × 64〜7680 × 4320、最大 240 Hz、辺の長さは偶数。
+
+**リースのプロトコル。** インターフェース `{c1fd9fa0-3c27-4ca2-be83-14ad0b09e8b8}` は SYSTEM と管理者にしか開かれていません。
+
+| コマンド | コード | 働き |
+|---|---|---|
+| ACQUIRE v1/v2 | `0x22e400` | ディスプレイをリースします。v2 はクライアントのモードとレンダリング GPU の LUID を運びます |
+| RENEW | `0x22e404` | リースを更新します |
+| RELEASE | `0x22e408` | ディスプレイを返します |
+| QUERY | `0x22e40c` | バージョン、フラグ、スロットの数、モードの制限 |
+
+リースは 10 秒間更新されなければ期限切れになり、ハンドルを閉じるとすぐに取り消されます。そのため、ストリームが正常に終わったときもホストに障害が起きたときも、ディスプレイは消えます。レンダリング GPU はアダプター全体に設定され、別の希望を持つリースが生きている間は、新しいリースは `ERROR_SHARING_VIOLATION` になります。
+
+## 仮想ゲームパッド
+
+`drivers/vgamepad` は、Windows 内蔵の Virtual HID Framework（VHF）の上の UMDF ドライバーです。両方のゲームパッドの制御プロトコルと HID レポートは、ホストも使う共有のクレート `drivers/gamepad-wire` にあります。
+
+**なぜユーザーモードか。** Secure Boot のもとでは、カーネルドライバーは Microsoft の署名がなければ読み込まれません。そのためドライバーはユーザーモードで動き、`vhf.sys`、`hidclass`、`xinputhid` は Windows 自身のドライバーです。本物の Xbox 360 パッドはこの方法では作れません。それは USB の上の `xusb22.sys` が扱い、VHF は HID デバイスしか作れないためです。
+
+**Windows からの見え方。** インストール後、`Root\RustyshineGamepad` デバイスはゲームパッドを作りません。`PLUG` コマンドで現れ、同時に 16 台までです。
+
+- **Xbox**：本物のコントローラーのディスクリプターを持つ、Bluetooth の Xbox Wireless Controller の HID デバイス（045E:0B13）。内蔵の `xinputhid.sys` が引き受けます。最初の 1.5 秒間、ドライバーは 10 ms ごとに状態を繰り返し、接続の瞬間に押されていたボタンを `xinputhid` が取りこぼさないようにします。
+- **DS4**：有線の DualShock 4（054C:05C4）：467 バイトのディスクリプター、43 個すべてのフィーチャーレポートへの応答、独自の時計による 4 ms ごとの状態の繰り返し。
+
+**制御プロトコル。** インターフェース `{1d5d2e82-e546-47b6-aec9-45f94d135c9d}`。ゲームパッドはインターフェースを開いたハンドルのものです。ハンドルを閉じるかプロセスがクラッシュすると削除されます。
+
+| コマンド | コード | 働き |
+|---|---|---|
+| QUERY | `0x22e440` | バージョン、スロット、プロファイル |
+| PLUG | `0x22e444` | パッドのアドレスを付けて Xbox か DS4 のパッドを接続します |
+| UNPLUG | `0x22e448` | 取り外します |
+| REPORT | `0x22e44c` | 入力レポート |
+| FEEDBACK | `0x22e450` | ゲームの出力レポートを待ちます：振動、色 |
+
+パッドのアドレスはシステム上での名前を決めるので、ゲームや Steam はセッションをまたいでその設定を覚えます。レポートのキューはボタンの変化を順序どおりに保ち、最大 256 個のレポートを持ちます。
+
+## ビルド
+
+リポジトリのルートの Rust、MSVC x64、Windows SDK `10.0.26100.0`、[WDK NuGet `10.0.26100.6584`](https://www.nuget.org/packages/Microsoft.Windows.WDK.x64/10.0.26100.6584) が必要です。NuGet パッケージを展開し、その `c` フォルダーのパスを渡します。
+
+```powershell
+cargo test --locked                       # WDK なしのロジック
+$env:RUSTYSHINE_WDK_ROOT = 'C:/WDK-extracted/c'
+cargo clippy --locked --features driver --all-targets -- -D warnings
+./Build.ps1 -WdkRoot 'C:/WDK-extracted/c' -ValidateOnly
+```
+
+各ドライバーのフォルダーの `Build.ps1` は、DLL をビルドし、`stampinf` で `DriverVer` を書き込み、InfVerif で INF を確認し、Inf2Cat でカタログを作ります。`-SigningThumbprint` を付けると DLL とカタログに署名し、`-TimestampUrl` を付けるとタイムスタンプを加えます。リリースでは `scripts/build-drivers.ps1` が両方のドライバーをビルドします。
+
+## ラボ用の署名
+
+仮想マシンでテストするときは、パッケージに一時的な自己署名証明書で署名し、ゲストの **Root** と **TrustedPublisher** のストアに取り込みます。そのあと `Lab.ps1` がデバイスをインストールしてチェックを実行します：ディスプレイには `Lab.ps1 Smoke`、ゲームパッドには `pad.exe xbox` と `pad.exe ds4`。手順は `drivers/vdisplay/README.md` と `drivers/vgamepad/README.md` にあります。
+
+<Aside type="note" title="診断">
+どちらのドライバーも、WDF・IddCx・VHF の状態、選ばれたプロファイル、エラーの原因を、それぞれの ETW プロバイダーに書きます。フレームごと、レポートごとのイベントはありません。
+</Aside>

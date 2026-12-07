@@ -1,0 +1,121 @@
+---
+// The path of one frame, host to client, and of the input coming back.
+// Plain HTML rather than SVG text, so every language wraps naturally.
+const t = Astro.locals.t;
+const steps = ['rs.home.diagram.capture', 'rs.home.diagram.encode', 'rs.home.diagram.send'];
+---
+
+<figure class="rs-flow not-content" aria-label={t('rs.home.diagram.title')}>
+	<div class="host">
+		<p class="label">{t('rs.home.diagram.host')}</p>
+		<ol>
+			{steps.map((key, i) => <li><span class="n">{i + 1}</span>{t(key)}</li>)}
+		</ol>
+	</div>
+	<div class="link" aria-hidden="true">
+		<span class="wire"></span>
+		<span class="via">{t('rs.home.diagram.network')}</span>
+		<span class="wire"></span>
+	</div>
+	<div class="client">
+		<p class="label">{t('rs.home.diagram.client')}</p>
+		<p class="back"><span class="arrow" aria-hidden="true">←</span>{t('rs.home.diagram.input')}</p>
+	</div>
+</figure>
+
+<style>
+	.rs-flow {
+		display: grid;
+		gap: 0.75rem;
+		margin: 1.5rem 0 2rem;
+		align-items: stretch;
+	}
+	.host,
+	.client {
+		border-radius: var(--rs-radius-tile);
+		background: var(--rs-surface);
+		box-shadow: var(--rs-shadow-tile);
+		padding: 1rem 1.1rem;
+	}
+	.label {
+		margin: 0 0 0.75rem;
+		font-family: var(--rs-display);
+		font-weight: 700;
+		font-size: 1.3rem;
+		line-height: 1.05;
+		text-transform: uppercase;
+		color: var(--sl-color-white);
+	}
+	ol {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		gap: 0.45rem;
+	}
+	li {
+		display: flex;
+		gap: 0.6rem;
+		align-items: baseline;
+		color: var(--sl-color-gray-2);
+		font-size: var(--sl-text-sm);
+	}
+	.n {
+		flex: none;
+		display: inline-grid;
+		place-items: center;
+		width: 1.35rem;
+		height: 1.35rem;
+		border-radius: 50%;
+		background: var(--rs-raised);
+		color: var(--sl-color-white);
+		font-size: var(--sl-text-xs);
+		font-weight: 600;
+	}
+	.link {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		justify-content: center;
+		color: var(--sl-color-gray-3);
+		font-size: var(--sl-text-sm);
+		text-align: center;
+	}
+	.wire {
+		flex: 1;
+		height: 2px;
+		min-width: 1rem;
+		background: linear-gradient(90deg, var(--rs-accent) 0 50%, transparent 0) 0 0 / 10px 2px repeat-x;
+		opacity: 0.8;
+	}
+	.client {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+	}
+	.back {
+		margin: 0;
+		display: flex;
+		gap: 0.5rem;
+		align-items: baseline;
+		color: var(--sl-color-gray-2);
+		font-size: var(--sl-text-sm);
+	}
+	.arrow {
+		color: var(--rs-accent);
+		font-weight: 600;
+	}
+	@media (min-width: 50rem) {
+		.rs-flow {
+			grid-template-columns: minmax(0, 1.25fr) minmax(7rem, 0.7fr) minmax(0, 1fr);
+		}
+		.link {
+			flex-direction: column;
+			gap: 0.4rem;
+		}
+		.wire {
+			flex: none;
+			width: 100%;
+		}
+	}
+</style>

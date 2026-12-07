@@ -1,0 +1,62 @@
+---
+title: Actualizar y desinstalar
+description: Cómo actualizar el servicio de Windows sin UAC, qué pasa con tus ajustes y cómo quitar Rustyshine.
+sidebar:
+  order: 5
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+### Servicio
+
+Ejecuta el nuevo `Rustyshine-Setup.exe` y actualizará la instalación en su sitio.
+
+- **Sin solicitud de elevación.** Un instalador firmado con la clave de versiones actualiza el servicio sin UAC. El propio servicio comprueba la firma y el número de compilación, y rechaza una compilación más antigua que la instalada. Un instalador sin firmar, como uno compilado localmente sin la clave, pide permisos de administrador.
+- **Se conservan los emparejamientos y los ajustes.**
+- **No durante una transmisión.** Mientras Moonlight está transmitiendo, la actualización no empieza. Un nuevo controlador de pantalla virtual se instala cuando termina la transmisión que lo usa.
+- **Reversión.** Si el host no responde tras la actualización, el instalador recupera la versión anterior.
+- **Comprobante.** Cada ejecución deja un archivo `release-*.json` en `%ProgramFiles%\Rustyshine`.
+
+Solo `setup install --gui` con una confirmación de UAC reinstala la misma versión: el servicio acepta números de compilación estrictamente más nuevos.
+
+<Aside type="caution" title="Si el servicio viene de una versión muy antigua">
+El intermediario del servicio de versiones anteriores a la corrección de la comprobación de la imagen de Setup no acepta por sí solo un instalador nuevo. Descarga el instalador corregido de una versión de confianza y ejecuta `.\Rustyshine-Setup.exe setup install --gui` desde la sesión del propietario, aceptando UAC. Esto sustituye al intermediario y las actualizaciones siguientes van por el camino normal.
+</Aside>
+
+### Sin instalar
+
+Cierra el host desde la bandeja y descomprime el nuevo archivo en la misma carpeta.
+
+### Volver del servicio a un inicio normal
+
+En el primer inicio normal con el perfil estándar, el host devuelve los ajustes actuales y los dispositivos de confianza a `%LOCALAPPDATA%\Rustyshine`. Si más adelante vuelves a instalar el servicio, permite de nuevo la entrada de administrador en el panel local.
+
+### Desinstalar
+
+**Configuración → Aplicaciones → Rustyshine** de Windows. Se eliminan los servicios, los dos controladores y el certificado del editor de controladores. El perfil se queda para que lo use un inicio normal.
+
+Desde la línea de comandos, `rustyshine.exe setup uninstall --gui` hace lo mismo. Un SudoVDA instalado por otra cosa que no sea Rustyshine (Apollo, por ejemplo) se queda. Si no lo necesitas, quítalo con `rustyshine.exe setup remove-sudovda`.
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+Cierra Rustyshine desde la barra de menús y sustituye `Rustyshine.app` en **Aplicaciones** por la versión nueva. Puede que macOS vuelva a pedir los permisos de grabación de pantalla y accesibilidad.
+
+Para desinstalar, mueve la aplicación a la Papelera. Los ajustes y emparejamientos están en `~/Library/Application Support/Rustyshine`; borra esa carpeta si ya no los necesitas.
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+Cierra el host y descomprime el nuevo archivo sobre la carpeta antigua.
+
+Para desinstalar, borra la carpeta del programa. Los ajustes y emparejamientos están en `$XDG_DATA_HOME/Rustyshine` o `~/.local/share/Rustyshine`.
+
+</TabItem>
+</Tabs>
+
+## Qué leer en las notas de la versión
+
+Antes de actualizar, lee la sección «Antes de actualizar» de la versión en el [registro de cambios](/es/about/changelog/). Dice qué cambia solo durante la actualización —un controlador nuevo, un ajuste con un valor predeterminado nuevo— y qué requiere que hagas algo.

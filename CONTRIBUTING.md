@@ -1,0 +1,55 @@
+# Contributing to Rustyshine
+
+Thank you for helping. Bug reports, fixes, documentation and translations are all welcome.
+
+## Before you start
+
+- **Bugs.** Open an issue with the bug report form. On Windows attach the diagnostics archive from the tray (**Collect diagnostics…**); it holds the version, GPU, drivers, settings and logs, without keys.
+- **Larger changes.** Open an issue or a discussion first, so we can agree on the approach before you write the code.
+- **Security problems** go through private reporting, not issues: see [SECURITY.md](SECURITY.md).
+
+## Language
+
+Everything that goes into the repository history is written in **English**:
+
+- commit messages, pull request titles and descriptions;
+- branch names, tags, release titles and release notes;
+- code identifiers, comments and developer documentation.
+
+Two things stay in Russian for now: the panel's source strings (the English translation is in `ui/src/shared/i18n/en.json`, and every new string needs an entry there) and the host's log messages.
+
+Turn on the commit hook once per clone. It rejects a commit message with Cyrillic text, and CI runs the same check on every pull request:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+## Branches and commits
+
+- Name a branch `<type>/<short-name>` in kebab case: `fix/ds4-clock`, `feature/gamepad-led`, `docs/hdr-guide`, `chore/update-deps`.
+- Write the commit subject as a short sentence about what changes and why, up to about 72 characters: `Tray menu follows the Windows interface language`. Use the body for the reason and for anything a reviewer would otherwise have to rediscover.
+- Keep a pull request to one topic. Rebase on `main` rather than merging `main` into your branch.
+
+## Building and checking
+
+What to install and how to build for each system is on the site: [Building from source](https://affectman.github.io/rustyshine/en/dev/build/). Before opening a pull request run the checks and list the result in the pull request:
+
+```powershell
+pwsh -File scripts/check.ps1
+```
+
+It runs formatting, Clippy with warnings as errors, the Rust, Python and panel tests, and the documentation site check. CI runs the same steps on Windows, macOS and Linux. Changes to video, input or the drivers also need a check on real hardware: say in the pull request what you tested and on which GPU.
+
+The drivers need the WDK and a signing certificate; see [Drivers](https://affectman.github.io/rustyshine/en/dev/drivers/). Pull requests can change driver code, but signed driver packages are built only by the maintainer.
+
+## Documentation and translations
+
+The documentation site lives in `website/`. English is the source; Russian, Chinese, Japanese, Spanish and German are translations. When you change behavior, update the English page, and the Russian one if you can. The Chinese, Japanese, Spanish and German pages were translated with AI, and corrections from native speakers are especially welcome. How the site works: [Docs and translations](https://affectman.github.io/rustyshine/en/dev/docs/).
+
+## License
+
+Rustyshine is licensed under the [GNU General Public License v3.0 only](LICENSE). By submitting a contribution you agree that it is licensed under the same terms. Code copied from another project must have a compatible license and keep its notice; mention it in the pull request and in [THIRD-PARTY.md](THIRD-PARTY.md).
+
+## Code of conduct
+
+Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).

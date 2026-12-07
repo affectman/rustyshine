@@ -1,0 +1,59 @@
+---
+title: 面板的工作方式
+description: 在哪里打开控制面板，Simple 和 Manual 模式有何不同，以及如何找到任何一项设置。
+sidebar:
+  order: 1
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+控制面板是由主机自己提供的网页。它的外观和用法与 Rustylight 客户端一致。无需额外安装任何东西。
+
+## 如何打开
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+托盘中的 Rustyshine 图标 → **Open panel**。在服务模式下，托盘运行在所有者的会话中，包括未锁定的 RDP 会话。
+</TabItem>
+<TabItem label="macOS" icon="apple">
+菜单栏中的 Rustyshine 图标 → **Open Rustyshine Panel**。
+</TabItem>
+<TabItem label="Linux" icon="linux">
+链接在配置文件夹的 `panel-url` 文件中：`$XDG_DATA_HOME/Rustyshine/panel-url` 或 `~/.local/share/Rustyshine/panel-url`。使用 `--data-dir` 时，该文件的路径会打印在控制台中。
+</TabItem>
+</Tabs>
+
+本地链接形如 `http://127.0.0.1:47990/#access=…`。它只在这台电脑上有效，并带有一个主机每次启动都会更换的私密密钥。不要分享它。要从手机或另一台电脑管理主机，请开启[远程面板](/zh/panel/remote-panel/)。
+
+## 选项卡
+
+| 选项卡 | 内容 |
+|---|---|
+| **Home** | 主机当前在做什么：等待、PIN 请求或正在进行的串流。下方是已配对的设备。[详情](/zh/panel/home/) |
+| **Quality** | 电脑的硬件档案、编码器测试和预设。[详情](/zh/panel/quality/) |
+| **Games** | 用于 Moonlight 的游戏目录，仅限 Windows。[详情](/zh/panel/games/) |
+| **Settings** | 按分区排列的所有主机设置，带搜索功能。[参考](/zh/reference/settings/) |
+
+## Simple 与 Manual
+
+右上角有 **Simple | Manual** 开关。浏览器会记住你的选择。
+
+- **Simple** 适合只想装好就能用的人。你会看到预设、电脑的硬件档案以及基本分区：“Display and audio”、“Input and rights”和“Network”（只读）。
+- **Manual** 会显示所有编码器、连接质量、Rustylight、远程管理设置、实验功能和诊断。会话详情会出现在 Home 的设备下方，设备配置也会完整展开。
+
+<Screenshot name="settings-simple" alt="Simple 模式下的设置：左侧三个分区和搜索" example />
+
+## 搜索设置
+
+**Settings** 左侧有搜索框。它甚至能找到 Simple 模式下隐藏的分区中的设置，并提示切换到 Manual。
+
+每个分区都有自己的地址：`#settings/display`、`#settings/input`、`#settings/encoding`、`#settings/connection`、`#settings/rustylight`、`#settings/network`、`#settings/remote`、`#settings/experiments`、`#settings/diagnostics`。可以把它加入书签。
+
+## 语言
+
+在模式开关旁边可以选择语言：俄语或英语。默认情况下面板跟随浏览器：俄语浏览器显示俄语，其他浏览器显示英语。浏览器会记住你的选择。
+
+<Aside type="note" title="更改何时生效">
+你更改的几乎所有内容都从客户端下一次连接开始生效。例外：Windows 上的音频来源会立即改变，网络设置在主机重启后生效。每项设置在[参考](/zh/reference/settings/)中都有说明。
+</Aside>

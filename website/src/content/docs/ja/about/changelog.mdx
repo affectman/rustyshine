@@ -1,0 +1,39 @@
+---
+title: 変更履歴
+description: Rustyshine の各リリースの新機能と、更新時に気をつけること。
+sidebar:
+  order: 2
+tableOfContents:
+  maxHeadingLevel: 3
+---
+
+リリースのファイルは [GitHub Releases](https://github.com/affectman/rustyshine/releases) にあります。対になるクライアントは [Rustylight](https://github.com/affectman/rustylight/releases) です。
+
+## 1.5.0 — 最初の公開リリース
+
+Rustyshine は GPL-3.0-only ライセンスのオープンソースになりました。クライアントの Rustylight も同じです。これは公開リポジトリの最初のリリースで、その履歴はここから始まります。対になるクライアントは Rustylight 1.5.0 です。
+
+### できること
+
+**ストリーミング。**
+- Windows 11、macOS 13 以降（Apple Silicon）、Ubuntu 24.04（GNOME Wayland）のコンピューターのデスクトップ、ゲーム、システムサウンドを Moonlight と Rustylight へ。
+- Windows では NVIDIA NVENC（H.264、HEVC、HEVC Main10、HEVC 4:4:4、AV1）、AMD AMF（H.264、HEVC、HDR10、実験的に AV1）、Intel Quick Sync でエンコードします。macOS は VideoToolbox、Linux は VA-API、NVENC または OpenH264 です。
+- AVX2 または NEON で計算する前方誤り訂正、まとめての送信、ネットワークの混雑と Wi-Fi や VPN のランダムな損失を見分けるアダプティブビットレート。
+
+**Windows。**
+- ストリーム中の独自の仮想ディスプレイ。クライアントのモードに合わせ、HDR10 に対応し、クライアントが自分で描けるハードウェアカーソルを持ちます。
+- 独自のゲームパッドドライバー：Windows の `xinputhid` による Xbox と、モーション、タッチパッド、ライトバー、振動に対応した DualShock 4。
+- 再起動後や RDP を閉じた後のストリーム越しのサインイン、ゲームカタログ、クライアントの声を届ける仮想マイク。
+- タスクトレイのメニューの **Collect diagnostics…**：問題の報告用に、ログ、設定、ハードウェア情報をまとめたひとつのアーカイブ。
+
+**コントロールパネル。** PIN によるペアリング、エンコーダーテストに基づくおすすめのプリセット、デバイスごとのプロファイル、HTTPS のリモートパネル、セッションのリアルタイム情報。
+
+### このリリースでの変更
+
+- ライセンス：GPL-3.0-only。アーカイブには `LICENSE` と `THIRD-PARTY.md` が入っています。
+- Windows のタスクトレイのメニューと macOS のメニューバーのメニューはシステムの言語に従います。ロシア語のシステムではロシア語、それ以外では英語です。
+- ドキュメントはまず英語で書かれ、ロシア語、中国語、日本語、スペイン語、ドイツ語に翻訳されます。
+
+### 更新の前に
+
+1.5.0 より前のビルドは公開されていませんでした。Rustyshine 1.5.0 は同じリリース鍵で署名されており、それらの上にふつうの更新としてインストールされ、設定とペアリング済みのデバイスを保持します。

@@ -1,0 +1,49 @@
+---
+title: 管理者ウィンドウ
+description: 管理者として動いているウィンドウの上でマウスが固まる理由と、リモートの入力でそうしたウィンドウを操作できるようにする方法。
+sidebar:
+  order: 7
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+Windows は、ふつうのプロセスが昇格したウィンドウに入力を送ることを許しません。たとえば、管理者として実行している AIDA64、タスク マネージャー、PowerShell にフォーカスが移ったとたん、Moonlight のカーソルが止まってしまいます。
+
+## すぐに抜け出す
+
+**Win+D** でデスクトップに戻ります。そのためには Moonlight がシステムのショートカットをホストに渡す必要があります。
+
+## 恒久的な解決
+
+<Steps>
+
+1. `Rustyshine-Setup.exe` で Rustyshine をサービスとしてインストールします。
+2. PC 本体で、**所有者のタスクトレイから**パネルを開きます。
+3. **Settings → Input and rights → Windows session permissions**：**Administrator** を選び、**Save** をクリックします。
+4. PC で UAC の確認を承認します。
+5. Moonlight を接続し直します。
+
+</Steps>
+
+これで、ペアリング済みデバイスのマウスとキーボードが、所有者のロックされていないデスクトップ上の昇格したウィンドウを操作できます。
+
+### リモート入力のモード
+
+<Setting id="session_access">
+- **Standard user**（`standard`）：既定値。入力は管理者ウィンドウに届きません。
+- **Administrator**（`administrator`）：昇格したウィンドウにも入力が届きます。
+
+この選択はホスト全体で共通で、再起動後も保たれます。「Standard user」に戻すと、現在のセッションも含めて昇格した入力の権限がすぐに取り消されます。選べるのはサービスモードで、しかもローカルパネルだけです。
+</Setting>
+
+<Aside type="caution">
+Administrator の権限は、ペアリング済みのすべてのデバイスに及びます。カタログのゲームはそれでもふつうの権限で起動します。
+</Aside>
+
+## Mac のクライアント
+
+⌘ キーやシステムのショートカットを Windows に渡す方法は[Mac のクライアント](/ja/guides/mac-client/)にあります。

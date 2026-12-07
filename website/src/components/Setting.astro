@@ -1,0 +1,188 @@
+---
+// The facts about one setting, from src/data/settings.mjs, above the page's own
+// explanation (the slot). The heading stays in the Markdown, so it reaches the
+// table of contents and gets an anchor.
+import { settingById } from '../data/settings.mjs';
+import { panelText } from '../lib/panel-text.mjs';
+
+interface Props {
+	id: string;
+}
+
+const { id } = Astro.props;
+const spec = settingById[id];
+if (!spec) throw new Error(`Unknown setting "${id}" in ${Astro.url.pathname}`);
+
+const t = Astro.locals.t;
+const lang = Astro.locals.starlightRoute.lang;
+const osNames = { windows: 'Windows', macos: 'macOS', linux: 'Linux' };
+
+const where = (() => {
+	if (!spec.label) return null;
+	const label = panelText(spec.label, lang);
+	if (spec.mode === 'device') return [t('rs.path.device'), label];
+	return [t('rs.path.settings'), panelText(spec.section, lang), label];
+})();
+const untranslated = spec.panelUntranslated && lang !== 'ru';
+const modeText = t(`rs.mode.${spec.mode}`);
+const appliesText = t(`rs.apply.${spec.applies}`);
+const inheritNote = spec.file === 'devices.json' && spec.default === 'null' ? t('rs.value.inherit') : null;
+---
+
+<div class="rs-setting not-content">
+	<dl>
+		{where && (
+			<div class="wide">
+				<dt>{t('rs.setting.panel')}</dt>
+				<dd>
+					<span class="path">{where.map((part, i) => (
+						<>{i > 0 && <span class="sep" aria-hidden="true">→</span>}<span class:list={{ leaf: i === where.length - 1 }}>{part}</span></>
+					))}</span>
+					<span class="pill">{modeText}</span>
+					{untranslated && <span class="note">({t('rs.path.untranslated')})</span>}
+				</dd>
+			</div>
+		)}
+		{!where && (
+			<div class="wide">
+				<dt>{t('rs.setting.panel')}</dt>
+				<dd><span class="pill">{modeText}</span></dd>
+			</div>
+		)}
+		<div class="wide">
+			<dt>{t('rs.setting.file')}</dt>
+			<dd><code>{spec.path}</code> <span class="dim">·</span> <code>{spec.file}</code></dd>
+		</div>
+		<div>
+			<dt>{t('rs.setting.default')}</dt>
+			<dd><code>{spec.default}</code>{inheritNote && <span class="dim"> · {inheritNote}</span>}</dd>
+		</div>
+		{spec.values && (
+			<div>
+				<dt>{t('rs.setting.values')}</dt>
+				<dd><code>{spec.values}</code></dd>
+			</div>
+		)}
+		<div>
+			<dt>{t('rs.setting.platforms')}</dt>
+			<dd>{spec.os ? spec.os.map((os) => <span class="os">{osNames[os]}</span>) : <span class="os">{t('rs.os.all')}</span>}</dd>
+		</div>
+		<div>
+			<dt>{t('rs.setting.applies')}</dt>
+			<dd>{appliesText}</dd>
+		</div>
+		{spec.env && (
+			<div class="wide">
+				<dt>{t('rs.setting.env')}</dt>
+				<dd><code>{spec.env}={spec.envValue ?? '1'}</code></dd>
+			</div>
+		)}
+	</dl>
+	{Astro.slots.has('default') && <div class="body"><slot /></div>}
+</div>
+
+<style>
+	.rs-setting {
+		margin-block: 1rem 2rem;
+		border-radius: var(--rs-radius-tile);
+		background: var(--rs-surface);
+		box-shadow: var(--rs-shadow-tile);
+		overflow: hidden;
+	}
+	dl {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+		gap: 0;
+		margin: 0;
+		padding: 0.25rem 0;
+		font-size: var(--sl-text-sm);
+		border-bottom: 1px solid var(--sl-color-hairline-light);
+	}
+	dl > div {
+		padding: 0.55rem 1rem;
+		min-width: 0;
+	}
+	dl > .wide {
+		grid-column: 1 / -1;
+	}
+	dt {
+		font-size: var(--sl-text-xs);
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--sl-color-gray-4);
+		margin-bottom: 0.15rem;
+	}
+	dd {
+		margin: 0;
+		color: var(--sl-color-gray-2);
+		overflow-wrap: anywhere;
+	}
+	code {
+		font-family: var(--__sl-font-mono);
+		font-size: 0.92em;
+		background: var(--sl-color-bg-inline-code);
+		border-radius: 5px;
+		padding: 0.05em 0.35em;
+	}
+	.path {
+		color: var(--sl-color-gray-2);
+	}
+	.path .leaf {
+		color: var(--sl-color-white);
+		font-weight: 600;
+	}
+	.sep {
+		margin-inline: 0.4em;
+		color: var(--sl-color-gray-4);
+	}
+	.pill,
+	.os {
+		display: inline-block;
+		margin-inline-start: 0.5rem;
+		padding: 0.05rem 0.5rem;
+		border-radius: 999px;
+		font-size: var(--sl-text-xs);
+		font-weight: 600;
+		line-height: 1.6;
+		background: var(--rs-raised);
+		color: var(--sl-color-gray-2);
+		white-space: nowrap;
+	}
+	.os {
+		margin-inline: 0 0.35rem;
+	}
+	.note,
+	.dim {
+		color: var(--sl-color-gray-4);
+	}
+	.note {
+		margin-inline-start: 0.5rem;
+		font-size: var(--sl-text-xs);
+	}
+	.body {
+		padding: 0.9rem 1rem 1rem;
+		font-size: var(--sl-text-body);
+		line-height: var(--sl-line-height);
+		color: var(--sl-color-text);
+	}
+	.body :global(> :first-child) {
+		margin-top: 0;
+	}
+	.body :global(> * + *) {
+		margin-top: 0.75rem;
+	}
+	.body :global(a) {
+		color: var(--sl-color-text-accent);
+	}
+	.body :global(code) {
+		font-size: 0.88em;
+	}
+	.body :global(strong) {
+		color: var(--sl-color-white);
+		font-weight: 600;
+	}
+	.body :global(ul) {
+		padding-inline-start: 1.25rem;
+	}
+</style>

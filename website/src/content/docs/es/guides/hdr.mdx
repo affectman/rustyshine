@@ -1,0 +1,40 @@
+---
+title: HDR10
+description: "Cómo obtener HDR10 en Moonlight desde un host Windows: en una pantalla física y en una virtual."
+sidebar:
+  order: 2
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+
+<Platforms os="windows" />
+
+Rustyshine envía HDR10 como HEVC Main10: vídeo de 10 bits con BT.2020/PQ y los metadatos de la pantalla. Necesita una GPU NVIDIA o AMD cuyo codificador (NVENC o AMF) codifique HEVC Main10. La ficha de la pestaña [Quality](/es/panel/quality/) lo indica con una insignia **HDR10**.
+
+## En una pantalla física
+
+<Steps>
+
+1. Activa HDR en Windows para esa pantalla: **Configuración → Sistema → Pantalla → Usar HDR**.
+2. En Rustyshine, elige esa pantalla: **Settings → Display and audio → Physical display**, o en el perfil del dispositivo.
+3. En Moonlight, activa HDR y elige HEVC.
+
+</Steps>
+
+Antes de aceptar HDR, el host comprueba Main10 en la GPU elegida. En el escritorio normal del propietario captura la salida en FP16 a través de DXGI. Si DXGI no admite el modo de pantalla actual, se usa Windows Graphics Capture; entonces Windows dibuja su propio indicador de captura alrededor de la pantalla.
+
+## En una pantalla virtual
+
+Activa la [pantalla virtual](/es/guides/virtual-display/) en el perfil del dispositivo. Si el cliente pide HDR, el host activa HDR en la pantalla virtual por sí solo. Hace falta Windows 11 22H2 o posterior. Tras la sesión, la pantalla se elimina junto con ese ajuste.
+
+<Aside type="tip">
+Para reducir las bandas en los degradados suaves, el host aplica un tramado adaptativo de luminancia en HDR10. No hay nada que activar.
+</Aside>
+
+## Si HDR no se activa
+
+- El cliente pidió HDR, pero el códec no es HEVC: HDR solo va en HEVC Main10.
+- La ficha no tiene **HDR10**: la GPU o el controlador no codifica Main10.
+- En una pantalla física, HDR está desactivado en Windows o se eligió otra pantalla.
+- El host se ejecuta en macOS o Linux: allí no se admite HDR.

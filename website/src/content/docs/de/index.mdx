@@ -1,0 +1,70 @@
+---
+title: Rustyshine
+description: Ein Host für Moonlight und Rustylight. Desktop, Spiele und Ton eines Windows-, macOS- oder Linux-Rechners auf deinem Laptop, Tablet oder Fernseher.
+template: splash
+hero:
+  title: Dein Computer auf jedem Bildschirm
+  tagline: Rustyshine streamt Desktop, Spiele und Systemton zu Moonlight und Rustylight. Installiere es auf dem Computer, auf dem deine Programme laufen, und nutze sie vom Laptop, Tablet oder Fernseher aus.
+  image:
+    file: ../../../assets/screenshots/en/home.png
+    alt: Startseite des Rustyshine-Panels — der Computer ist bereit für eine Verbindung
+  actions:
+    - text: Installieren
+      link: /de/start/install/
+      variant: primary
+      icon: right-arrow
+    - text: Was ist das
+      link: /de/start/overview/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import HowItWorks from '~/components/HowItWorks.astro';
+
+## Womit anfangen
+
+<div class="rs-paths">
+	<LinkCard title="Spielen" description="Das Spiel läuft auf einem leistungsstarken PC, gespielt wird auf einem MacBook oder Fernseher. Spielekatalog, Gamepads, HDR und 120 Hz." href="/de/start/first-connection/" />
+	<LinkCard title="Am entfernten PC arbeiten" description="Ein Windows-Desktop mit scharfer Schrift, Anmeldung nach dem Schließen von RDP und Administratorfenster." href="/de/guides/sharp-text/" />
+	<LinkCard title="Alles von Hand einstellen" description="Jede Encoder- und Netzwerkeinstellung: wo sie im Panel steht, was sie ändert und wann sie wirkt." href="/de/reference/settings/" />
+</div>
+
+## So funktioniert es
+
+<HowItWorks />
+
+Auflösung, Bildrate und Codec wählt der Client. Der Host entscheidet, womit kodiert wird, welcher Bildschirm gezeigt wird und wie viele Wiederherstellungspakete gegen Verluste hinzukommen. Mehr in der [Übersicht](/de/start/overview/).
+
+## Was es kann
+
+<CardGrid>
+	<Card title="Lernt deinen Computer kennen" icon="magnifier">
+		Ein Steckbrief von GPU, Bildschirmen und Netzwerk, ein kurzer Encoder-Test und eine daraus gewählte Voreinstellung.
+	</Card>
+	<Card title="Virtueller Monitor" icon="desktop">
+		Für die Dauer eines Streams bekommt Windows einen Monitor im Modus des Clients, etwa 3024 × 1964 bei 120 Hz für ein MacBook. Danach kehrt die Bildschirmanordnung zurück.
+	</Card>
+	<Card title="Eigene Gamepads" icon="puzzle">
+		Xbox Series und DualShock 4 über einen eigenen Rustyshine-Treiber: Vibration, Bewegungssensoren, Touchpad und Farbe der Lichtleiste. Kein ViGEmBus nötig.
+	</Card>
+	<Card title="Vor dem Desktop" icon="padlock">
+		Der Windows-Dienst zeigt den Anmeldebildschirm, sodass du dich nach einem Neustart oder nach dem Schließen von RDP verbinden kannst.
+	</Card>
+	<Card title="HDR10 und 4:4:4" icon="star">
+		HEVC Main10 mit Bildschirm-Metadaten und HEVC 4:4:4 für scharfe Schrift, auf kompatiblen NVIDIA-GPUs.
+	</Card>
+	<Card title="Ein Panel für alles" icon="setting">
+		Kopplung per PIN, Voreinstellungen pro Gerät, Spielekatalog und Sitzungsdiagnose. Simple-Modus für alle, Manual-Modus für alle, die feinjustieren.
+	</Card>
+</CardGrid>
+
+## Wo es läuft
+
+| | Windows 11 x64 | macOS 13+ auf Apple Silicon | Ubuntu 24.04, GNOME Wayland |
+|---|---|---|---|
+| Desktop, Ton, Tastatur und Maus | Ja | Ja | Ja |
+| Kodierung | NVIDIA NVENC, AMD AMF, Intel Quick Sync | VideoToolbox | VA-API, NVENC oder OpenH264 |
+| Codecs | H.264, HEVC, AV1, HDR10, 4:4:4 | H.264 | H.264 |
+| Spielekatalog, Gamepads, virtueller Monitor | Ja | — | — |
+
+Die vollständige Tabelle steht unter [Kompatibilität](/de/start/requirements/).

@@ -1,0 +1,7 @@
+ÿANNOUNCE rtsp://192.168.1.2:48010 RTSP/1.0
+CSeq: 6
+Content-Type: application/sdp
+Content-Length: 9
+
+v=0
+a=b

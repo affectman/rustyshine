@@ -1,0 +1,78 @@
+---
+title: Compilar desde el código fuente
+description: Qué instalar y qué comando compila Rustyshine en Windows, macOS y Linux.
+sidebar:
+  order: 1
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+Necesitas Rust estable (la versión está fijada en `rust-toolchain.toml`), CMake, Python 3, Node.js 22.12+ y npm. Cargo compila por sí solo el panel de React desde `ui/` y lo incrusta en el ejecutable, así que un paquete terminado no necesita Node.js.
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+**Herramientas:** Visual Studio Build Tools con C++ y el Windows SDK, LLVM con `libclang.dll`, el target de Rust `x86_64-pc-windows-msvc`.
+
+```powershell
+# en Developer PowerShell, desde la raíz del repositorio
+.\scripts\package.ps1
+```
+
+El script deja `Rustyshine-windows-x64.zip` y `Rustyshine-Setup.exe` en `target/package/`.
+
+- El cursor, la conversión D3D11, los adaptadores de NVENC, AMF y Quick Sync y el servicio están escritos en Rust. Los enlaces a los controladores de la GPU se generan a partir de las cabeceras de los SDK guardadas en el repositorio.
+- Si LLVM está fuera del PATH, pon en `LIBCLANG_PATH` la carpeta de `libclang.dll`.
+- HLSL se compila con el `fxc.exe` del PATH o del Windows SDK instalado. `RUSTYSHINE_FXC` fija otra ruta.
+- El instalador se firma con la clave de versiones; consulta [Versiones y firma](/es/dev/release/). Sin la clave también se compila, pero solo actualizará el servicio con una confirmación de UAC.
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+**Herramientas:** Xcode Command Line Tools en Apple Silicon.
+
+```bash
+bash scripts/package-macos.sh
+```
+
+El script comprueba la arquitectura, firma la aplicación en local y deja `Rustyshine-macos-arm64.zip` en `target/package/`.
+
+También puedes compilar la versión de macOS en Windows: una compilación cruzada con Zig y el SDK de macOS. Consulta [Versiones y firma](/es/dev/release/#macos-desde-windows).
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+**Herramientas:** compiladores de C y C++.
+
+```bash
+bash scripts/package-linux.sh
+```
+
+`Rustyshine-linux-x64.tar.gz` aparece en `target/package/`. Para una compilación reproducible exactamente de `HEAD` en un contenedor está `scripts/release/build-linux.ps1`; consulta [Versiones y firma](/es/dev/release/#linux-en-un-contenedor).
+
+</TabItem>
+</Tabs>
+
+## Solo el panel
+
+Para trabajar en la interfaz:
+
+```bash
+cd ui
+npm ci
+npm run build
+```
+
+El comando comprueba los tipos de TypeScript y hace una compilación de producción con Vite. El código del panel se divide en las capas `app`, `pages`, `widgets`, `features`, `entities` y `shared`. Consulta [Estructura del código](/es/dev/architecture/#panel).
+
+## Solo el host
+
+```powershell
+cargo build --release --locked
+.\target\release\rustyshine.exe displays
+.\target\release\rustyshine.exe probe hevc 1440p120
+```
+
+<Aside type="note">
+Los controladores de la pantalla virtual y de los mandos se compilan aparte, con el WDK. Consulta [Controladores](/es/dev/drivers/#compilación).
+</Aside>

@@ -1,0 +1,80 @@
+# Fuzz targets for the parsers that read untrusted network input. See fuzz/README.md.
+[package]
+name = "rustyshine-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-only"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+rustyshine-protocol = { path = "../protocol" }
+
+# Its own workspace: the fuzz build needs nightly and must not join the host's.
+[workspace]
+
+[[bin]]
+name = "http_request"
+path = "fuzz_targets/http_request.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sdp"
+path = "fuzz_targets/sdp.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rtsp_envelope"
+path = "fuzz_targets/rtsp_envelope.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "control"
+path = "fuzz_targets/control.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "extensions"
+path = "fuzz_targets/extensions.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "enet"
+path = "fuzz_targets/enet.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pairing_fields"
+path = "fuzz_targets/pairing_fields.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "launch_fields"
+path = "fuzz_targets/launch_fields.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pointer_refresh"
+path = "fuzz_targets/pointer_refresh.rs"
+test = false
+doc = false
+bench = false

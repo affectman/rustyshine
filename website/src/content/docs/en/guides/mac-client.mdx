@@ -1,0 +1,43 @@
+---
+title: Client on a Mac
+description: How to use the Command key, system shortcuts and the mouse pointer when a Mac controls a Windows host.
+sidebar:
+  order: 8
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+This guide is about Moonlight on a Mac controlling a Windows PC running Rustyshine. A host on a Mac does not need it.
+
+## Command as the Windows key
+
+<Steps>
+
+1. In Moonlight on the Mac, open **Settings → Input settings**.
+2. Turn on **Capture system keyboard shortcuts** and choose **always**, so it works in windowed mode too.
+
+</Steps>
+
+Now, in the active stream window:
+
+- pressing and releasing **⌘** opens the Start menu;
+- **⌘D** shows the Windows desktop — handy if the cursor is stuck over an [administrator window](/en/guides/admin-windows/).
+
+## Toggle on the fly
+
+For a one-off check right in the session, press **Control+Option+Shift+K** — it toggles capturing system keys. Press it again to switch back.
+
+## The mouse pointer
+
+Rustylight has two mouse modes: **Settings → Mouse mode**.
+
+- **Desktop mouse.** The Windows pointer becomes the Mac's own cursor: the same shape (arrow, text beam, hand), but it moves at the Mac screen's rate with no network delay. In this mode the host leaves the pointer out of the video, so there is one cursor. On the Windows sign-in screen the pointer stays in the video: the host cannot hand it over there.
+- **Gaming mouse.** The window captures the mouse and the host draws the pointer in the video. Rustylight sends the motion with the fractions of a point macOS reports, so slow movements are not lost.
+
+**Control+Option+Shift+C** hides the Mac's cursor; the host then draws the pointer in the video again.
+
+If the pointer disappears while you type, that is Windows: in **Control Panel → Mouse → Pointer Options**, clear **Hide pointer while typing**. Programs started before the change may remember the old value. Windows Terminal, for one, reads it once at startup, so restart it.
+
+## Sharp text on Retina
+
+A MacBook screen — 3024 × 1964, for example — rarely matches the PC's display. To keep text sharp, give the MacBook a [virtual display](/en/guides/virtual-display/): for the length of the stream Windows gets a display at exactly that resolution and refresh rate.

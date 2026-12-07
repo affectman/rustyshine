@@ -1,0 +1,64 @@
+---
+title: Quality and presets
+description: The computer passport, the encoder test and five presets — what each one changes and how the host picks its recommendation.
+sidebar:
+  order: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+The **Quality** tab starts with what the host knows about its computer and ends with choosing a preset.
+
+<Screenshot name="quality" alt="Computer passport: GPU, codecs, displays, network, CPU and system" example />
+
+## Computer passport
+
+- **GPU**: name, driver, video memory and what the encoder can do: H.264, HEVC, AV1, HDR10, 4:4:4. A struck-through codec is one this computer does not encode.
+- **Displays**: resolution and refresh rate, maximum refresh rate and HDR.
+- **Network**: Ethernet or Wi‑Fi, and the link speed.
+- **CPU, memory, system**, the virtual display and gamepad drivers.
+
+## Encoder test
+
+Available on Windows with NVIDIA NVENC or AMD AMF. Rustyshine encodes a synthetic moving picture in a separate process: it does not touch the displays or running programs. On a computer with both an NVIDIA and an AMD card, NVENC is the one tested.
+
+- **What it checks on NVIDIA:** HEVC 1440p120 on every frame preparation path, a ladder of presets P1–P7, AQ and two-pass mode, BGRA and 4:4:4, 2160p60, H.264, and AV1 if the GPU encodes it.
+- **What it checks on AMD:** 1440p120 in HEVC (or H.264 when there is no HEVC) in the mode the driver picks, then the Speed, Balanced and Quality modes, adaptive quantization, 1080p60 and 2160p60, and H.264 1440p120 to compare.
+- **How long:** about 20 seconds on an RTX 3080 Ti, about 7 on an integrated Radeon. The cancel button and a connecting client stop it. You cannot start it during a stream.
+- **Where the result goes:** `hardware-test.json` in the profile. After a driver update or a GPU change the result is marked outdated — worth running the test again.
+
+## Presets
+
+A preset changes only what the host controls: encoder settings, frame preparation, FEC, the bitrate ceiling and adaptive bitrate. The client still chooses the resolution, frame rate and codec.
+
+| Preset | What it sets on NVIDIA | What it sets on AMD |
+|---|---|---|
+| **Games** | P3 and NV12 prepared by the shader. If the test showed P3 does not fit in half a 1440p120 frame, the faster P1 or P2 with the asynchronous video processor | The Speed mode |
+| **Balanced** | The defaults: P3, video processor, FEC 20 %, the client's bitrate. A new install counts as Balanced | The mode the driver picks, FEC 20 %, the client's bitrate |
+| **Quality** | A higher preset, Spatial AQ and VBV headroom. With a test result, the highest P that fits in half a frame. 4:4:4 colour is not available here: it works only at P3 | The Quality mode and adaptive quantization. With a test result, the most thorough mode that fits in half a frame; when there is none, the preset is unavailable |
+| **Text and work** | BGRA input (4:4:4 when the client asks). For a device it also turns on idle saving | Unavailable |
+| **Wi‑Fi** | FEC 40 %, a 40 Mbps ceiling (by link speed if the host itself is on Wi‑Fi), adaptive bitrate | The same |
+
+A preset writes three shared fields — `bitrate_limit_mbps`, `fec_percent`, `adaptive_bitrate` — and the fields of the encoder the stream runs on: `nvenc`, `nvenc_input` and `nvenc_nv12` on NVIDIA, or `amf` on AMD. It leaves the other settings alone, the other encoder's fields included.
+
+## Recommendation
+
+The host suggests a preset from the passport and the test result:
+
+1. no hardware encoder, or neither NVENC nor AMF — Balanced;
+2. the computer is on Wi‑Fi — Wi‑Fi;
+3. encoding 1440p120 takes more than three quarters of a frame, or the display runs at 100 Hz or more — Games;
+4. otherwise — Balanced.
+
+The panel writes the reason next to the recommendation. A new analysis changes nothing by itself: a preset applies only when you choose it.
+
+## Per-device presets
+
+Under **Per device**, each paired device has its own preset or **Same as computer**. A device preset is written to its overrides in `devices.json`. For example, Wi‑Fi for a laptop on Wi‑Fi, and Games for a wired PC.
+
+If you later edit the same values by hand, the preset shows as modified. If the settings match no preset, the panel shows a **Custom** card with a link to the encoding settings.
+
+<Aside type="tip">
+Everything presets change can also be set by hand: [Encoding](/en/reference/settings/#encoding) and [Connection quality](/en/reference/settings/#connection-quality).
+</Aside>

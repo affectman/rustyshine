@@ -1,0 +1,164 @@
+---
+title: 测试与问题报告
+description: 如何在 15 分钟内在你自己的电脑上检查 Rustyshine、AMD 显卡出问题时该关闭什么，以及要收集哪些数据才能在不访问你的电脑的情况下找到原因。
+sidebar:
+  order: 3
+  label: 测试与报告
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+本页面向在自己的硬件上试用 Rustyshine 的人。检查大约需要 15 分钟。出了问题时，通常只需主机上的一个压缩包和一段简短的描述，就能在不访问你的电脑的情况下找到原因。
+
+主机的许多日志行仍然是俄语的。本页引用这类行时，会在括号中给出英文含义。
+
+## 开始之前
+
+- **主机**——装有 NVIDIA 或 AMD 显卡和最新驱动的 Windows 10 或 11。请用 `Rustyshine-Setup.exe` 安装 Rustyshine：作为服务运行时，它可以显示登录界面并收集所有日志。
+- **把显示器接到**独立显卡上，而不是主板上。否则桌面会由集成显卡绘制和编码。**Quality** 选项卡上的硬件档案会对此发出警告。
+- **客户端**——Rustylight 或 Moonlight。记下设备和应用的版本。
+- **网络**——网线或 5 GHz Wi‑Fi。记下主机和客户端是如何连接的。
+
+## 15 分钟检查
+
+| # | 步骤 | 应有的结果 |
+|---|---|---|
+| 1 | 安装主机，从托盘图标打开面板 | 面板打开，Home 显示正在等待连接 |
+| 2 | 打开 **Quality** | 硬件档案显示你的显卡、驱动版本和编解码器。在 AMD 上编码器名为 AMF，驱动显示其 Adrenalin 版本 |
+| 3 | 在那里运行**编码器测试** | 10–20 秒后：结果没有错误，并给出推荐的预设 |
+| 4 | 配对客户端：把它显示的 PIN 输入面板 | 设备出现在 **Devices** 选项卡上 |
+| 5 | 以 1080p60 启动 Desktop，持续两分钟 | 有画面和声音。鼠标、键盘或遥控器可用 |
+| 6 | 以你常用的模式（例如 1440p120 或 4K60）启动，持续五分钟。最好玩游戏 | 流畅，无花屏，无卡死 |
+| 7 | 退出串流再重新开始，连续三次 | 每次都在几秒内打开 |
+| 8 | 结束会话 | 主机的显示器和声音恢复原样 |
+| 9 | 锁定主机（**Win+L**）并连接 | 显示登录界面，可以从客户端输入密码 |
+
+如果某一步失败，请按[下文](#如何收集数据)所述收集数据。其余步骤也请继续完成：它们能说明到底是哪里出了问题。
+
+## AMD Radeon 显卡
+
+在 AMD 上，主机可编码 H.264、HEVC 和 HDR10（HEVC Main10）。Radeon RX 7000 及更新型号上的 AV1 需要开启实验性设置 **Settings → Encoding → AMD AMF → AV1 (experimental)**：默认情况下主机不会提供它。
+
+按下表完成第 6 步。编解码器在客户端中选择：Rustylight 和 Moonlight 都有视频编解码器设置，旁边还有单独的 HDR 开关。
+
+| 模式 | H.264 | HEVC | HDR10 | AV1（实验性） |
+|---|---|---|---|---|
+| 1080p60 | ✓ | ✓ | | ✓ |
+| 1440p60 | ✓ | ✓ | | |
+| 1440p120 | ✓ | ✓ | ✓ | ✓ |
+| 2160p60 | ✓ | ✓ | ✓ | ✓ |
+
+AV1 一列放在最后：开启该设置，重新连接客户端，并在客户端中选择 AV1。如果客户端中没有出现 AV1，请检查硬件档案中该显卡是否显示 AV1。检查完成后可以关闭该设置。
+
+对每个格子，记录：
+
+- 串流是否打开，以及客户端统计信息显示的是哪种编解码器；
+- 有无花屏、卡死或卡顿；
+- 客户端统计信息显示了什么：帧率、丢包、解码时间。
+
+测试 HDR10 时，请在主机的 Windows 中开启 HDR（**设置 → 系统 → 屏幕 → HDR**），并检查客户端上的画面既不发灰也不过曝。**Quality** 选项卡上的硬件档案应为该显卡显示 **HDR10** 标记。
+
+电视和机顶盒通常只能解码最高 1080p60 或 4K30 的 H.264，以及最高 4K60 的 HEVC。如果某个模式在电视上打不开、在电脑上却可以，那是解码器的限制。记下电视型号，继续下一项。
+
+**编码器测试**的结果也很有用：它显示你的显卡在每种编码器模式下处理一帧需要多少毫秒。
+
+### 如果画面破碎、卡死或串流打不开
+
+首先把驱动更新到最新的 Adrenalin 版本。如果问题是在更新后出现的，请写明最后一个正常工作的版本。
+
+然后逐个关闭以下功能，并重复第 6 步。记下哪一项改变了表现。
+
+在 **AMD Software: Adrenalin Edition** 中：
+
+- Radeon Anti-Lag、Radeon Chill 和 Radeon Boost；
+- Enhanced Sync；
+- AMD Fluid Motion Frames；
+- 录制和即时回放：它们使用同一个硬件编码器；
+- 性能指标叠加层。
+
+在 Windows 中：
+
+- **设置 → 系统 → 屏幕 → 显示卡 → 硬件加速 GPU 计划**。需要重启；
+- 主机显示器的可变刷新率（FreeSync）；
+- 主机显示器的 HDR。
+
+## 如何收集数据
+
+<Steps>
+
+1. **记下时间。** 问题发生时，看一下主机电脑上的时钟。精确到分钟而不是“晚上某个时候”，能让在日志中查找的时间缩短很多倍。
+
+2. **在主机上收集压缩包。** 右键点击托盘中的 Rustyshine 图标，选择 **Collect diagnostics…**。Windows 会请求权限：读取服务日志需要它。桌面上会出现文件 `Rustyshine-diagnostics-DATE-TIME.zip`，资源管理器会打开并选中它。
+
+3. **获取客户端的数据。** 具体内容见[下一节](#客户端数据)。
+
+4. **如果屏幕上出现花屏，请拍照。** 用手机拍就行。
+
+</Steps>
+
+请在同一天收集压缩包。日志保留 14 天，压缩包包含最近 48 小时的 Windows 事件。
+
+如果因为主机无法启动而没有托盘图标，请按 **Win+R** 并运行：
+
+```text
+"C:\Program Files\Rustyshine\rustyshine.exe" diagnostics --gui
+```
+
+未安装、直接从压缩包启动的主机，在其自己的文件夹中用同样的命令收集压缩包。它不需要管理员权限。
+
+<Aside type="caution" title="不要在资源管理器中打开服务日志文件夹">
+当你点击“继续”时，资源管理器会给你的账户授予对 `%ProgramData%\Rustyshine` 的长期访问权限。安装程序会认为这样的文件夹不安全，下一次更新就会回滚。诊断命令读取日志时不会更改任何权限。
+</Aside>
+
+### 客户端数据
+
+- **Windows 或 Mac 上的 Rustylight。** 会话开始前，开启 **Settings → Diagnostics → Save session metrics to a file**。会话结束后，按 **Open reports folder** 并取最新的 `rustylight-*.jsonl`。如果串流窗口因错误关闭，也请附上同一文件夹中的 `viewer-last.log`。**Ctrl+Shift+Alt+S**（Mac 上为 **Ctrl+Shift+Option+S**）可以在串流画面上显示指标。
+- **Android 和 Android TV 上的 Rustylight。** 开启同样的设置，会话结束后选择 **Export latest session report**。如果电视没有系统文件选择器，请开启 **Show metrics over the stream**，并在问题发生时拍下屏幕。
+- **Moonlight。** 在其设置中开启统计信息叠加层，并在问题发生时拍下屏幕。在电脑版 Moonlight 中，**Ctrl+Alt+Shift+S** 可以开关它。
+
+## 要写什么
+
+模板保留英文，方便维护者阅读；如果可以，请用英文填写。
+
+```text
+What happened:
+When (date and time on the host's clock):
+How to repeat it:
+How often: every time / sometimes / once
+Host: graphics card, driver version, Rustyshine version
+Client: device, app and version
+Mode: resolution, frame rate, codec, HDR, bitrate
+Network: cable / 5 GHz Wi-Fi / other
+What you already tried:
+Attachments: diagnostics archive, client report or statistics photo, screen photo
+```
+
+## 压缩包里有什么
+
+压缩包中的第一个文件 `MANIFEST.txt` 列出了其中的所有内容。
+
+| 文件夹 | 内容 |
+|---|---|
+| `logs/` | 所有 Rustyshine 进程的日志：网络服务、控制台服务、面板、桌面捕获和输入 |
+| `host/` | 正在运行的主机的回答：它的状态和硬件档案——即面板显示的内容 |
+| `local/` | 由命令自己读取的硬件档案和能力 |
+| `profile-service/`、`profile-owner/` | `settings.json`、`devices.json`、`network.json` 和 `hardware-test.json` |
+| `state/` | 显示器和声音的记录：串流改变了什么、还没恢复什么 |
+| `setup/` | 安装程序的回执 |
+| `events/` | 最近 48 小时的 Windows 事件：显示驱动重置、电源、Rustyshine 崩溃和消息 |
+
+**压缩包中没有的：** 主机密钥、已配对设备列表、面板的密码和密钥。游戏启动参数会被替换为 `<hidden>`。该命令按文件名列表读取文件：不在列表中的文件永远不会被打开。
+
+**其中包含哪些个人数据：** 路径中的电脑名称和 Windows 用户名、局域网地址、已配对设备、显示器和音频设备的名称、游戏列表及其路径。如果你在意这些，请在发送前检查一下压缩包。
+
+该命令不会改变电脑上的任何东西：不改设置、服务或文件夹权限。在串流期间运行也是安全的。
+
+## 当开发者提出要求时
+
+有时需要不经过客户端和网络进行测量。[`probe`](/zh/reference/cli/#probe) 命令可以做到：它会捕获并编码桌面三秒钟，然后打印帧时间。请在电脑本机上运行，不要通过 RDP，也不要在串流期间运行：
+
+```powershell
+& "C:\Program Files\Rustyshine\rustyshine.exe" probe h264 1440p120
+```
+
+把完整的输出复制到你的消息中。`--output file.h264` 还会写出编码后的流：它能说明花屏是否在主机上就已经出现。

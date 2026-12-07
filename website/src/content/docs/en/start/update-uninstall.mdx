@@ -1,0 +1,62 @@
+---
+title: Update and uninstall
+description: How to update the Windows service without UAC, what happens to your settings, and how to remove Rustyshine.
+sidebar:
+  order: 5
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+### Service
+
+Run the new `Rustyshine-Setup.exe` and it updates the install in place.
+
+- **No elevation prompt.** An installer signed with the release key updates the service without UAC. The service itself checks the signature and the build number, and refuses a build older than the installed one. An unsigned installer, such as one built locally without the key, asks for administrator rights.
+- **Pairings and settings are kept.**
+- **Not during a stream.** While Moonlight is streaming, the update does not start. A new virtual display driver is installed once the stream using it has ended.
+- **Rollback.** If the host does not respond after the update, the installer brings back the previous version.
+- **Receipt.** Every run leaves a `release-*.json` file in `%ProgramFiles%\Rustyshine`.
+
+Only `setup install --gui` with a UAC confirmation reinstalls the same version: the service accepts strictly newer build numbers.
+
+<Aside type="caution" title="If the service came from a very old release">
+The service broker from releases before the Setup image check was fixed will not accept a new installer by itself. Download the fixed installer from a trusted release and run `.\Rustyshine-Setup.exe setup install --gui` from the owner's session, approving UAC. This replaces the broker, and later updates go the normal way.
+</Aside>
+
+### Without installing
+
+Quit the host from the tray and unpack the new archive into the same folder.
+
+### Going back from the service to a normal start
+
+On the first normal start with the standard profile the host moves the current settings and trusted devices back to `%LOCALAPPDATA%\Rustyshine`. If you install the service again later, allow administrator input again in the local panel.
+
+### Uninstall
+
+**Settings → Apps → Rustyshine**. The services, both drivers and the driver publisher certificate are removed. The profile stays so a normal start can use it.
+
+From the command line, `rustyshine.exe setup uninstall --gui` does the same. SudoVDA installed by something other than Rustyshine (Apollo, for example) stays. If you do not need it, remove it with `rustyshine.exe setup remove-sudovda`.
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+Quit Rustyshine from the menu bar and replace `Rustyshine.app` in **Applications** with the new version. macOS may ask for the screen recording and accessibility permissions again.
+
+To uninstall, move the app to the Trash. Settings and pairings are in `~/Library/Application Support/Rustyshine` — delete that folder if you no longer need them.
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+Quit the host and unpack the new archive over the old folder.
+
+To uninstall, delete the program folder. Settings and pairings are in `$XDG_DATA_HOME/Rustyshine` or `~/.local/share/Rustyshine`.
+
+</TabItem>
+</Tabs>
+
+## What to read in the release notes
+
+Before updating, read the "Before you update" section of the release in the [changelog](/en/about/changelog/). It says what changes on its own during the update — a new driver, a setting with a new default — and what needs your action.

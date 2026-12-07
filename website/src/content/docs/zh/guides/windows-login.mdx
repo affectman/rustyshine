@@ -1,0 +1,48 @@
+---
+title: Windows 登录与 RDP
+description: 如何通过 Moonlight 进入 Windows 登录界面——重启后或关闭 RDP 后——以及锁定时会发生什么。
+sidebar:
+  order: 6
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+
+<Platforms os="windows" />
+
+普通程序只能看到已登录用户的桌面。要让 Moonlight 显示登录界面，Rustyshine 必须作为 Windows 服务运行。`Rustyshine-Setup.exe` 会安装该服务。
+
+## 关闭 RDP 之后
+
+常见情况：你通过 RDP 在电脑上工作，现在想用 Moonlight 在同样的窗口里继续。
+
+<Steps>
+
+1. 用 `Rustyshine-Setup.exe` 安装服务，并在所有者的桌面打开时完成首次配对。在服务模式下，所有者未锁定的 RDP 会话中也可以使用托盘。
+2. 关闭 RDP 窗口但不要注销：Windows 会话必须保留。
+3. 在已配对的设备上，用 Moonlight 打开 **Desktop**。
+4. 在标准登录界面上按 Enter 并输入 Windows 密码。你的窗口会回来。
+
+</Steps>
+
+如果在串流期间再次通过 RDP 登录，主机会释放物理控制台，串流随之停止。要回到 Moonlight，请关闭 RDP 并再次打开 **Desktop**。
+
+## 重启之后
+
+服务随 Windows 启动。在 Moonlight 中打开 **Desktop**，在登录界面输入密码——桌面会在同一个串流中打开。
+
+重启后以及关闭 RDP 后，[虚拟显示器](/zh/guides/virtual-display/)在登录界面上就已经连接好了：你以客户端的分辨率输入密码，桌面在同一块显示器上打开。输入密码后，Windows 会把控制台转移到你的会话，主机在转移期间不会连接或移除显示器。
+
+设置 [“Stream display on the sign-in screen”](/zh/reference/experiments/) 可以关闭这一行为：此时登录界面以 Windows 显示它的分辨率串流，显示器会在登录几秒后才连接。
+
+## 锁定与其他账户
+
+- 串流期间锁定（包括 **Win+L**）不会中断串流：主机会显示锁屏界面，输入密码后再显示桌面。虚拟显示器保持不变。
+- 如果串流从你自己会话的锁屏界面开始，并且屏幕是一块较低分辨率的单显示器，那么虚拟显示器在你输入密码时就已经连接好了。
+- 在独占模式下，锁屏时物理显示器也保持黑屏，直到串流结束。
+- HDR 串流不会显示锁屏界面：Windows 不允许以 HDR 捕获它。请解锁电脑或重新连接。
+- 登录到**另一个**账户会在 Windows 显示该账户桌面之前结束串流。
+
+<Aside type="note" title="服务配置文件的位置">
+在服务模式下，设置和配对位于 `%ProgramFiles%\Rustyshine\profile`，而不是 `%LOCALAPPDATA%`。服务日志位于 `%ProgramData%\Rustyshine\service-logs`。参见[日志](/zh/troubleshooting/logs/)。
+</Aside>

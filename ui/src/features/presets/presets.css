@@ -1,0 +1,202 @@
+/* Rustylight's preset strip, shared by the quality page, the wizard and the
+   device sheet. Cards are 188px with a big mark; the chosen one opens to show
+   what it changes, on the client's amber-brown gradient. */
+.preset-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  overflow-x: auto;
+  padding: 8px 8px 24px;
+  margin: 0 -8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+/* A strip that continues past its edge fades there instead of cutting glyphs. */
+.preset-strip.cut {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 72px), transparent);
+}
+.preset {
+  flex: none;
+  display: flex;
+  min-height: 300px;
+  border-radius: var(--r-tile);
+  background: var(--surface);
+  box-shadow: var(--shadow-tile);
+  transition:
+    background var(--move) var(--ease),
+    box-shadow var(--move) var(--ease);
+}
+.preset.open {
+  background: linear-gradient(135deg, var(--accent-glow) 0%, var(--surface) 62%);
+  box-shadow: var(--shadow-tile-focus);
+}
+.preset-face {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 6px;
+  width: 188px;
+  min-height: 300px;
+  padding: 18px 18px 22px;
+  border: 0;
+  border-radius: var(--r-tile);
+  background: transparent;
+  text-align: left;
+  font-weight: 400;
+}
+.preset-face:hover:not(:disabled) {
+  background: #ffffff08;
+}
+.preset-face:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 16px;
+}
+.preset-flags {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: auto;
+}
+.preset-mark {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 66px;
+  line-height: 0.9;
+  color: var(--strong);
+  font-variant-numeric: tabular-nums;
+}
+.preset-mark.long {
+  font-size: 50px;
+}
+.preset-unit {
+  margin-bottom: 14px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 1.1;
+  color: var(--dim);
+}
+.preset-name {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 30px;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--strong);
+  overflow-wrap: anywhere;
+}
+.preset.open .preset-unit {
+  color: var(--accent-soft);
+}
+.preset-caption {
+  color: var(--value);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.preset.unavailable .preset-face {
+  opacity: 0.55;
+}
+.preset-detail {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  width: min(352px, 70vw);
+  padding: 22px 24px 24px 4px;
+  animation: detail-in var(--move) var(--ease) both;
+}
+.preset-detail .primary,
+.preset-detail button {
+  justify-self: start;
+  margin-top: 4px;
+}
+@keyframes detail-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+.preset-summary {
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.preset-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.preset-facts li {
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background: #0b0e138c;
+  color: var(--value);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.preset-active {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--ok-text);
+  font-weight: 600;
+}
+.preset-active .icon {
+  flex: none;
+  margin-top: 2px;
+}
+.preset-why {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+.preset-why p {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.preset-why .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--dim);
+}
+.preset-why p {
+  color: var(--label);
+  font-size: 15px;
+}
+
+
+@media (max-width: 720px) {
+  /* On a phone the strip becomes a list: the chosen card opens downwards. */
+  .preset-strip {
+    flex-direction: column;
+    overflow: visible;
+    padding: 0;
+    margin: 0;
+  }
+  .preset {
+    flex-direction: column;
+    min-height: 0;
+  }
+  .preset-face {
+    width: 100%;
+    min-height: 0;
+    padding: 16px 18px 18px;
+  }
+  .preset-flags {
+    flex-direction: row;
+    margin-bottom: 8px;
+  }
+  .preset-mark {
+    font-size: 48px;
+  }
+  .preset-detail {
+    width: 100%;
+    padding: 0 18px 22px;
+  }
+}

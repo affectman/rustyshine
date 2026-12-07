@@ -1,0 +1,78 @@
+---
+title: 从源码构建
+description: 在 Windows、macOS 和 Linux 上构建 Rustyshine 需要安装什么、用哪个命令。
+sidebar:
+  order: 1
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+你需要稳定版 Rust（版本固定在 `rust-toolchain.toml` 中）、CMake、Python 3、Node.js 22.12+ 和 npm。Cargo 会自己从 `ui/` 构建 React 面板并嵌入可执行文件，所以成品软件包不需要 Node.js。
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+**工具：** 带 C++ 和 Windows SDK 的 Visual Studio Build Tools、带 `libclang.dll` 的 LLVM、Rust 目标 `x86_64-pc-windows-msvc`。
+
+```powershell
+# 在 Developer PowerShell 中，从仓库根目录运行
+.\scripts\package.ps1
+```
+
+脚本会把 `Rustyshine-windows-x64.zip` 和 `Rustyshine-Setup.exe` 放到 `target/package/` 中。
+
+- 光标、D3D11 转换、NVENC、AMF 和 Quick Sync 适配器以及服务都是用 Rust 编写的。与显卡驱动的绑定由仓库中保存的 SDK 头文件生成。
+- 如果 LLVM 不在 PATH 中，请把 `LIBCLANG_PATH` 设为 `libclang.dll` 所在的文件夹。
+- HLSL 由 PATH 中或已安装的 Windows SDK 中的 `fxc.exe` 编译。`RUSTYSHINE_FXC` 可以指定其他路径。
+- 安装程序用发布密钥签名——参见[发布与签名](/zh/dev/release/)。没有密钥也能构建，但它只会在确认 UAC 后才更新服务。
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+**工具：** Apple Silicon 上的 Xcode Command Line Tools。
+
+```bash
+bash scripts/package-macos.sh
+```
+
+脚本会检查架构、在本地对应用签名，并把 `Rustyshine-macos-arm64.zip` 放到 `target/package/` 中。
+
+也可以在 Windows 上构建 macOS 版本——通过 Zig 和 macOS SDK 进行交叉构建。参见[发布与签名](/zh/dev/release/#在-windows-上构建-macos-版本)。
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+**工具：** C 和 C++ 编译器。
+
+```bash
+bash scripts/package-linux.sh
+```
+
+`Rustyshine-linux-x64.tar.gz` 会出现在 `target/package/` 中。要在容器中可复现地构建恰好 `HEAD` 的代码，可以使用 `scripts/release/build-linux.ps1`——参见[发布与签名](/zh/dev/release/#在容器中构建-linux-版本)。
+
+</TabItem>
+</Tabs>
+
+## 只构建面板
+
+用于界面开发：
+
+```bash
+cd ui
+npm ci
+npm run build
+```
+
+该命令会检查 TypeScript 类型并进行 Vite 生产构建。面板源码分为 `app`、`pages`、`widgets`、`features`、`entities` 和 `shared` 几层。参见[代码结构](/zh/dev/architecture/#面板)。
+
+## 只构建主机
+
+```powershell
+cargo build --release --locked
+.\target\release\rustyshine.exe displays
+.\target\release\rustyshine.exe probe hevc 1440p120
+```
+
+<Aside type="note">
+虚拟显示器和手柄驱动需要单独用 WDK 构建。参见[驱动](/zh/dev/drivers/#构建)。
+</Aside>

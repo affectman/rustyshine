@@ -1,0 +1,155 @@
+---
+title: デバイスプロファイル
+description: ペアリング済みデバイスのプロファイルのすべての設定 — 画面、動作、サウンド、入力、品質、エンコード、拡張機能。
+sidebar:
+  order: 2
+tableOfContents:
+  maxHeadingLevel: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+プロファイルは `devices.json` にデバイスの ID ごとに保存され、**Home** でデバイスのタイルをクリックすると開きます。フィールドの `null` は「ホストと同じ」という意味で、デバイスは共通の[ホストの設定](/ja/reference/settings/)を引き継ぎます。引き継ぎのしくみは[デバイスとプロファイル](/ja/panel/devices/#引き継ぎ)にあります。
+
+## 画面
+
+### デバイス名
+
+<Setting id="device.name">
+タイルと通知に表示されるわかりやすい名前。64 文字まで、制御文字は使えません。
+</Setting>
+
+### 仮想ディスプレイを使う
+
+<Setting id="device.virtual_monitor">
+ストリームの間、クライアントのモードの Rustyshine Virtual Display を使います。Setup がインストールするドライバーが必要です。[仮想ディスプレイ](/ja/guides/virtual-display/)をご覧ください。
+</Setting>
+
+### このデバイスの物理ディスプレイ
+
+<Setting id="device.display">
+このデバイスで使うホストの画面。空の値は共通の **Physical display** の設定を意味します。
+</Setting>
+
+### 物理ディスプレイをオフにする
+
+<Setting id="device.exclusive">
+セッションの間は仮想ディスプレイだけが残ります。仮想ディスプレイと一緒に使います。
+</Setting>
+
+### Moonlight の解像度とリフレッシュレートに合わせる
+
+<Setting id="device.match_mode">
+物理ディスプレイをクライアントが求めたモードに切り替えます。セッションの後はモードが戻ります。ディスプレイがその要求に対応していなければ、パネルが理由を表示します。
+</Setting>
+
+## 動作
+
+### Desktop やゲームがアイドルのときに帯域と GPU の電力を節約する
+
+<Setting id="device.desktop_idle">
+デスクトップが 250 ms、カタログのゲームが 3 秒止まっていると、ホストは毎秒約 5 フレームに下げます。映像の変化、入力、キーフレームの要求のどれかがあれば、ふつうのレートに戻ります。[スリープ、アイドル、通知](/ja/guides/sleep-and-notifications/#アイドル時の節約)をご覧ください。
+</Setting>
+
+### XInput ゲームでは常に Xbox をエミュレートする
+
+<Setting id="device.force_xbox">
+クライアントのどのコントローラーも、DualShock 4 ではなく Xbox Wireless Controller になります。XInput しか理解しないゲーム向けです。[ゲームパッド](/ja/guides/gamepads/)をご覧ください。
+</Setting>
+
+## デバイスの音声、入力、ネットワーク
+
+### 音声ソース
+
+<Setting id="device.audio_output">
+このデバイス独自の音声出力。`null` はホストと同じ、`""` はシステムの既定の出力です。サービスモードで 5.1 と 7.1 を使うには、出力を明示的に指定します。
+</Setting>
+
+### キーボード
+
+<Setting id="device.keyboard">
+このデバイスのキーボードを許可または拒否します。
+</Setting>
+
+### マウス
+
+<Setting id="device.mouse">
+このデバイスのマウス、ペン、タッチを許可または拒否します。
+</Setting>
+
+### ゲームパッド
+
+<Setting id="device.gamepad">
+このデバイスのゲームパッドを許可または拒否します。
+</Setting>
+
+### 映像のビットレートの上限、Mbps
+
+<Setting id="device.bitrate_limit_mbps">
+このデバイスのビットレートの上限。0 で制限がなくなります。たとえば、Wi‑Fi のデバイスには制限をかけ、有線の PC にはそのビットレートを残す、といった使い方です。
+</Setting>
+
+### 映像の冗長性（FEC）、%
+
+<Setting id="device.fec_percent">
+このデバイスの誤り訂正パケットの割合。
+</Setting>
+
+## エンコード
+
+### エンコーダー
+
+<Setting id="device.windows_encoder">
+このデバイス独自の Windows のエンコーダー。
+</Setting>
+
+### NVENC のオプションを上書きする
+
+<Setting id="device.nvenc">
+オンにすると、デバイスは独自のセットを持ちます：パフォーマンスのプリセット、パス数、Spatial AQ、VBV の増加。このセットは共通の NVENC の設定をフィールドごとではなく、まるごと置き換えます。
+</Setting>
+
+### NVENC の入力形式
+
+<Setting id="device.nvenc_input">
+このデバイスで NV12 か BGRA か。[くっきりした文字](/ja/guides/sharp-text/)をご覧ください。
+</Setting>
+
+### NV12 の準備
+
+<Setting id="device.nvenc_nv12">
+このデバイスでビデオプロセッサー、非同期のビデオプロセッサー、シェーダーのどれを使うか。
+</Setting>
+
+### AMD AMF のオプションを上書きする
+
+<Setting id="device.amf">
+オンにすると、デバイスは AMD のエンコーダー用の独自のセットを持ちます：エンコーダーのモードと適応量子化。このセットは共通の AMF の設定をフィールドごとではなく、まるごと置き換えます。このブロックは AMD のグラフィックスカードのあるコンピューターで表示されます。
+</Setting>
+
+## 拡張機能
+
+これらは Rustylight クライアントにだけ適用されます。[Rustylight の機能](/ja/guides/rustylight/)をご覧ください。
+
+### アダプティブビットレート
+
+<Setting id="device.adaptive_bitrate">
+このデバイスのアダプティブビットレートをオンまたはオフにします。
+</Setting>
+
+### 共有クリップボード
+
+<Setting id="device.clipboard">
+このデバイスのクリップボードをオンまたはオフにします。明示的にオフ（`false`）にすると、ファイル転送もオフになります。
+</Setting>
+
+### クライアントのマイク
+
+<Setting id="device.microphone_output">
+このクライアントの声専用の出力デバイス。`""` でこのクライアントのマイクはオフになります。
+</Setting>
+
+<Aside type="tip" title="デバイスのプリセット">
+[Quality](/ja/panel/quality/#デバイスごとのプリセット) タブで、デバイスにプリセットを割り当てられます。6 つのフィールドを一度に書き込みます：ビットレートの上限、FEC、アダプティブビットレート、NVENC のオプション、入力形式、NV12 の準備。
+</Aside>

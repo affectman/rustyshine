@@ -1,0 +1,61 @@
+---
+title: Texto nítido y 4:4:4
+description: "Cómo conseguir un texto nítido en el escritorio: resolución sin escalado, entrada BGRA y HEVC 4:4:4."
+sidebar:
+  order: 3
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+Los juegos necesitan fluidez; el trabajo, letras que no se emborronen. Dos cosas desenfocan el texto: el **escalado** (la imagen del host se estira a la pantalla del cliente) y el **submuestreo de croma 4:2:0** (el vídeo normal guarda el color a un cuarto de la resolución, así que los bordes de color de las letras se difuminan).
+
+## Paso 1. Resoluciones iguales
+
+Compara lo que pide Moonlight con el modo en el que funciona la pantalla del host. Si son distintos, elige una de dos opciones para el dispositivo:
+
+- una [pantalla virtual](/es/guides/virtual-display/): Windows recibe una pantalla exactamente en el modo del cliente;
+- **Match Moonlight resolution and refresh rate**: la pantalla física cambia al modo del cliente.
+
+## Paso 2. HEVC 4:4:4
+
+4:4:4 guarda el color de cada píxel. Rustyshine puede codificar HEVC 4:4:4 SDR con NVIDIA NVENC.
+
+<Steps>
+
+1. Elige el preajuste **Text and work** en la pestaña [Quality](/es/panel/quality/), para todo el equipo o solo para este dispositivo. Activa la entrada BGRA.
+2. Comprueba que la captura no se escala (paso 1) y que Moonlight tiene seleccionados HEVC y SDR.
+3. Activa 4:4:4 en el cliente, si lo admite.
+
+</Steps>
+
+Antes de ofrecer ese modo al cliente, el host comprueba que la GPU elegida admite 4:4:4. Condiciones: entrada BGRA, preajuste de NVENC P3, captura DXGI sin escalado, SDR con BT.601 o BT.709. Si no se cumple alguna, el host codifica el 4:2:0 normal a través de NV12. El formato real de la sesión en curso aparece en **Settings → Diagnostics** y en los detalles de la sesión en Home.
+
+<Aside type="caution">
+El preajuste **Quality** sube el preajuste de NVENC por encima de P3, así que con él no hay 4:4:4. Para texto, elige **Text and work**.
+</Aside>
+
+## Ajustes
+
+### Formato de entrada de NVENC
+
+<Setting id="nvenc_input">
+**NV12** es el camino habitual: el fotograma pasa a YUV 4:2:0 antes del codificador. **BGRA** entrega el fotograma al codificador con sus colores originales, lo que necesita 4:4:4. El host prueba BGRA con captura DXGI, HEVC P3 sin escalado y BT.601 o BT.709. Si ese modo no está disponible, se usa NV12.
+</Setting>
+
+### Preparación de NV12
+
+<Setting id="nvenc_nv12">
+Cómo prepara el host NV12, tanto si no se eligió BGRA como si BGRA no está disponible.
+
+- **Video processor** (`video-processor`): el procesador de vídeo de D3D11, con un fotograma en curso. El más probado.
+- **Video processor, asynchronous** (`async-video-processor`): mantiene dos fotogramas en curso con captura DXGI.
+- **Shader** (`shader`): convierte el fotograma con un sombreador D3D11 con captura DXGI, HEVC P3 y BT.601 o BT.709, y admite escalado. El diagnóstico lo llama `NV12-shader`. En un modo no adecuado o ante un error, se usa el procesador de vídeo.
+</Setting>
+
+## Ahorro en reposo
+
+Para trabajar con documentos, activa **Save bandwidth and GPU power when Desktop or games are idle** en el perfil del dispositivo. Con la pantalla quieta, el host baja a unos 5 fotogramas por segundo y vuelve a la frecuencia normal con el primer cambio o acción. Más en la [referencia del perfil de dispositivo](/es/reference/device-profile/#ahorrar-ancho-de-banda-y-energía-de-la-gpu-cuando-desktop-o-los-juegos-están-en-reposo).

@@ -1,0 +1,39 @@
+---
+title: Changelog
+description: What is new in each Rustyshine release and what matters when updating.
+sidebar:
+  order: 2
+tableOfContents:
+  maxHeadingLevel: 3
+---
+
+Release files are on [GitHub Releases](https://github.com/affectman/rustyshine/releases). The matching client is [Rustylight](https://github.com/affectman/rustylight/releases).
+
+## 1.5.0 — first public release
+
+Rustyshine is now open source under the GPL-3.0-only license, and so is the client Rustylight. This is the first release of the public repository; its history starts here. The matching client is Rustylight 1.5.0.
+
+### What it does
+
+**Streaming.**
+- The desktop, games and system sound of a Windows 11, macOS 13+ (Apple Silicon) or Ubuntu 24.04 (GNOME Wayland) computer, to Moonlight and Rustylight.
+- Windows encodes on NVIDIA NVENC (H.264, HEVC, HEVC Main10, HEVC 4:4:4, AV1), AMD AMF (H.264, HEVC, HDR10, AV1 as an experiment) and Intel Quick Sync. macOS uses VideoToolbox, Linux VA-API, NVENC or OpenH264.
+- Forward error correction computed with AVX2 or NEON, batched sending, adaptive bitrate that tells congestion from random Wi-Fi or VPN loss.
+
+**Windows.**
+- Its own virtual display for the length of a stream, in the client's mode with HDR10, and a hardware cursor that the client can draw itself.
+- Its own gamepad driver: Xbox through Windows' `xinputhid`, and a DualShock 4 with motion, touchpad, light bar and rumble.
+- Sign-in through the stream after a reboot or after closing RDP, the game catalog, a virtual microphone for the client's voice.
+- A tray menu with **Collect diagnostics…**: one archive with the logs, settings and hardware passport for a problem report.
+
+**Control panel.** Pairing with a PIN, presets with a recommendation from an encoder test, per-device profiles, a remote panel over HTTPS, live session details.
+
+### What changed for this release
+
+- The license: GPL-3.0-only. The archives carry `LICENSE` and `THIRD-PARTY.md`.
+- The tray menu on Windows and the menu bar menu on macOS follow the language of the system: Russian on a Russian system, English everywhere else.
+- The documentation is written in English first and translated into Russian, Chinese, Japanese, Spanish and German.
+
+### Before you update
+
+Builds before 1.5.0 were not published openly. Rustyshine 1.5.0 installs over them as a normal update, signed with the same release key, and keeps the settings and paired devices.

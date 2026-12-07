@@ -1,0 +1,77 @@
+---
+title: Solución de problemas por síntoma
+description: Qué comprobar si Moonlight no ve el host, la pantalla está en negro, la imagen da tirones, el sonido se corta o cambió la disposición de pantallas.
+sidebar:
+  order: 1
+  label: Por síntoma
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Busca tu síntoma. Si eso no ayuda, recoge un [archivo de diagnóstico](/es/troubleshooting/testing/#cómo-recoger-los-datos) y describe el problema con la [plantilla](/es/troubleshooting/testing/#qué-escribir).
+
+## Moonlight no ve el host
+
+- Asegúrate de que Rustyshine está en marcha: un icono en la bandeja o en la barra de menús, y «Waiting for connection» en Home del panel.
+- Añade el equipo a mano en Moonlight: la dirección IP de Home del panel y el puerto base, como `192.168.1.50:47989`.
+- Revisa **Settings → Network**: puede que el host escuche en la interfaz equivocada.
+- Revisa el firewall: los puertos que necesitas están en la [tabla](/es/reference/network-ports/#qué-abrir-en-el-firewall).
+- Los dispositivos deben estar en la misma red o en la misma VPN. El Wi‑Fi de invitados suele aislar a los clientes entre sí.
+
+## El emparejamiento funcionó, pero la pantalla está en negro
+
+- **Windows sin el servicio.** Un programa normal no ve la pantalla de inicio de sesión ni un escritorio bloqueado. Inicia sesión en Windows o [instala el servicio](/es/start/install/).
+- **RDP está abierto.** Mientras hay una sesión RDP, la consola física está ocupada. Cierra RDP; consulta [Inicio de sesión en Windows y RDP](/es/guides/windows-login/).
+- **Códec.** En **Settings → Diagnostics**, comprueba que el códec pedido está entre los del host. Para una primera prueba, elige H.264 en Moonlight.
+- **Pantalla.** Revisa la pantalla elegida en los ajustes y en el perfil del dispositivo.
+- **Paquetes de vídeo.** Si Moonlight dice que no llegan paquetes de vídeo, compara los puertos UDP con la [tabla](/es/reference/network-ports/) para tu puerto base.
+
+## El texto se ve borroso a alta resolución
+
+Compara lo que pide Moonlight con el modo real de la pantalla del host. Si son distintos, la imagen se escala. Activa para el dispositivo una [pantalla virtual](/es/guides/virtual-display/) o **Match Moonlight resolution and refresh rate**. Los demás pasos están en [Texto nítido](/es/guides/sharp-text/).
+
+## El cursor se congela sobre algunas ventanas
+
+Pasa sobre ventanas que se ejecutan como administrador. Pulsa **Win+D** y, para trabajar con esas ventanas siempre, permite la [entrada de administrador](/es/guides/admin-windows/).
+
+## La imagen da tirones
+
+<ol>
+<li>Activa las estadísticas en Moonlight y abre Home del panel en modo Manual.</li>
+<li>Compara la frecuencia de envío del host, la frecuencia con la que cambia la imagen y el p95 de «capture to network».</li>
+<li>Mira en los detalles de la sesión la preparación y la espera de los fotogramas, las omisiones y los errores de envío.</li>
+<li>Compara con las estadísticas de Moonlight: la decodificación y la visualización en el cliente solo se ven allí.</li>
+</ol>
+
+Cómo leer el resultado:
+
+- **El host envía menos de lo pedido**: la codificación no da abasto. Prueba el preajuste Games o un preajuste de NVENC más rápido, y comprueba si el juego carga la GPU por completo.
+- **El host lo envía todo, pero el cliente muestra menos**: la red o el decodificador del cliente. Sube FEC, baja la tasa de bits o elige el preajuste Wi‑Fi.
+- **Una frecuencia baja con el escritorio quieto** es normal: la imagen no cambia.
+
+## El sonido se corta o no suena
+
+- Compara **Audio source** con la salida en la que suena la aplicación.
+- Con sonido continuo, compara los contadores **Discarded audio** e **Inserted silence** en Home en modo Manual. El primero crece cuando la cola se desborda; el segundo, cuando al emisor le faltan datos.
+
+Más en [Sonido](/es/guides/audio/#si-el-sonido-se-corta).
+
+## La disposición de pantallas cambió al desconectar
+
+Pulsa **Restore my displays** en **Settings → Display and audio**. El botón termina la transmisión en curso. Si la consola física está ocupada por RDP, la restauración continúa cuando sales de RDP. Sin el host en marcha:
+
+```powershell
+.\rustyshine.exe restore-displays --wait
+```
+
+## Un dispositivo no se conecta y los demás sí
+
+Lo más probable es que su perfil en `devices.json` tenga un error, por ejemplo tras editarlo a mano. El motivo aparece en la tarjeta del dispositivo. Ábrelo en modo Manual, corrige el campo y guarda. Consulta [Dispositivos y perfiles](/es/panel/devices/#si-un-perfil-está-roto).
+
+## Moonlight dice «Игра не подтверждена на этом ПК»
+
+El mensaje significa «El juego no está aprobado en este PC». Un juego nuevo o modificado tiene que permitirse una vez en el panel local del propio equipo. Consulta [Catálogo de juegos](/es/panel/games/#por-qué-hace-falta-aprobación).
+
+<Aside type="note" title="Máquinas virtuales Hyper-V">
+En Hyper-V, una pantalla DXGI a veces deja de entregar el primer fotograma. Rustyshine puede entonces capturar con GDI y seguir codificando en la GPU. El rendimiento real se ve en las estadísticas de Moonlight y con el comando [`probe`](/es/reference/cli/#probe).
+</Aside>

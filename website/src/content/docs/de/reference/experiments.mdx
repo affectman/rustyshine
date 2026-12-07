@@ -1,0 +1,65 @@
+---
+title: Experimente
+description: Funktionen, die noch gemessen werden — wie du sie im Panel oder per Umgebungsvariable einschaltest und was über jede bekannt ist.
+sidebar:
+  order: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+Experimente sind Änderungen, die schon funktionieren, deren Nutzen aber noch gemessen wird. Sie werden im Manual-Modus unter **Settings → Experiments** eingeschaltet und wirken ab der nächsten Verbindung. Die Einstellung erreicht sowohl den Netzwerkdienst als auch den Aufnahmeprozess, funktioniert also auch im Dienstmodus.
+
+Jedes Experiment lässt sich auch per Umgebungsvariable einschalten, was für Messläufe praktischer ist. Die Variable schaltet nur **ein**: Sie kann nichts abschalten, was standardmäßig an ist. Siehe [Umgebungsvariablen](/de/reference/environment/).
+
+<Aside type="caution" title="Wenn du Experimente in einem älteren Build geändert hast">
+Gebündeltes Senden und der Cursor im Shader sind standardmäßig an. Hast du aber je Experimente im Panel eines älteren Builds geändert, steht deine Wahl schon in `settings.json`, und sie bleiben aus. Schalte sie von Hand ein.
+</Aside>
+
+### Ungültigmachen von Referenzbildern (RFI)
+
+<Setting id="experiments.reference_invalidation">
+Nach Paketverlust hört NVENC auf, die beschädigten Bilder zu referenzieren, statt ein ganzes Keyframe (IDR) zu senden. Funktioniert für H.264 und HEVC SDR, wenn der Treiber das Ungültigmachen und mehrere Referenzbilder unterstützt. Andere Encoder, veraltete Bildbereiche und Treiberfehler nutzen weiterhin IDR. Nur NVENC.
+</Setting>
+
+### Gleichmäßiges Senden des Videos
+
+<Setting id="experiments.video_pacing">
+Die Pakete eines Bildes gehen nicht in einem Schwall hinaus, sondern in vier Gruppen innerhalb von 750 µs, und der UDP-Sendepuffer wächst auf 512 KiB. Kann Verluste im WLAN verringern. Nicht mit gebündeltem Senden kombinierbar.
+</Setting>
+
+### Cursor im NV12-Shader
+
+<Setting id="experiments.fused_cursor">
+Der SDR-Shader zeichnet den Cursor im selben Durchgang wie die Umwandlung von BGRA/RGBA in NV12, ohne eigene Kopie des Bildes. Das Bild stimmt pixelgenau überein. HDR (P010) und der Videoprozessor nutzen einen eigenen Durchgang für den Cursor. Standardmäßig an. Nur NVENC.
+</Setting>
+
+### Priorität der Stream-Threads
+
+<Setting id="experiments.realtime_threads">
+Der Aufnahme-Thread meldet sich bei MMCSS als „Capture“-Aufgabe mit hoher Priorität an, sein Prozess bekommt die Klasse „höher als normal“ und bleibt auf Hybrid-CPUs außerhalb von EcoQoS. Die Sende-Threads für Video und Audio laufen mit der Priorität HIGHEST. Gedacht für Vergleiche in einem Spiel, das die CPU voll auslastet.
+</Setting>
+
+### Gebündeltes Senden des Videos
+
+<Setting id="experiments.segmented_send">
+Die gleich großen Datagramme eines Bildes gehen in Schreibvorgängen bis 63 KiB mit der Option `UDP_SEND_MSG_SIZE` (USO unter Windows, GSO unter Linux) hinaus, und der Netzwerkstack oder die Netzwerkkarte teilt sie auf. Ein Systemaufruf pro 63 KiB statt einer pro Datagramm. Unterstützt das System die Segmentierung nicht, geht das Bild Datagramm für Datagramm hinaus. Nicht mit gleichmäßigem Senden kombinierbar. Standardmäßig an.
+</Setting>
+
+### Aufnahme bei der Bildschirmkomposition
+
+<Setting id="experiments.present_phase">
+Der Aufnahmetakt passt sich so an, dass er direkt nach der Komposition eines Desktop-Bildes durch Windows kommt, statt in der eigenen Phase der Uhr. Aus: In einer virtuellen Maschine war kein Gewinn zu sehen; das muss in einem Spiel geprüft werden.
+</Setting>
+
+### Stream-Monitor auf dem Anmeldebildschirm
+
+<Setting id="experiments.sign_in_monitor">
+Der [virtuelle Monitor](/de/guides/virtual-display/) erscheint nach dem Schließen von RDP oder einem Neustart schon auf dem Anmeldebildschirm und bleibt, während Windows die Konsole in deine Sitzung verschiebt: Der Anmeldebildschirm wird in der Auflösung des Clients gestreamt, und der Desktop öffnet sich direkt nach dem Passwort auf demselben Monitor. An: Auf einem PC ohne aktiven Monitor kann die Konsole gar keinen Bildschirm haben, und die Sitzung kehrt dann ohne einen zur Konsole zurück. Der bereits vorhandene Stream-Monitor deckt das ab; er wird während des Konsolenwechsels weder verbunden noch entfernt. Ist es aus, wird ein solcher Anmeldebildschirm in der Windows-Auflösung gestreamt, und der Monitor kommt mit dem Desktop. Der Sperrbildschirm deiner eigenen Sitzung bekommt den Monitor bei beiden Werten.
+</Setting>
+
+### GPU-Priorität der Aufnahme
+
+<Setting id="experiments.gpu_priority">
+Die relative Priorität des Direct3D-Geräts der Aufnahme im GPU-Scheduler — für den Fall, dass ein Spiel die GPU voll auslastet. Der Host akzeptiert −7 bis 7; das Panel bietet 1–7. Auf einer RTX 3080 Ti unter synthetischer 3D-Last brachte Priorität 7 gegenüber 0 keinen Gewinn (Messung `gpu_priority_under_graphics_load`). Die Variable `RUSTYSHINE_NVENC_GPU_PRIORITY` nimmt eine Zahl und ersetzt den Wert aus den Einstellungen. Nur NVENC.
+</Setting>

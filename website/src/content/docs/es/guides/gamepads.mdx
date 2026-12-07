@@ -1,0 +1,53 @@
+---
+title: Mandos
+description: "Xbox Series y DualShock 4 en un host Windows con el controlador propio de Rustyshine: vibración, sensores de movimiento, panel táctil y barra de luz."
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+Conecta un mando al dispositivo que ejecuta Moonlight o Rustylight e inicia una transmisión. El host crea un mando virtual en Windows y el juego lo ve como un mando normal con cable o inalámbrico.
+
+`Rustyshine-Setup.exe` instala el controlador Rustyshine Virtual Gamepads. Ya no hace falta ViGEmBus: si lo instalaste solo para Rustyshine, puedes quitarlo. El host portátil del ZIP también necesita el controlador: instala Rustyshine con Setup una vez y, a partir de ahí, cualquier usuario que haya iniciado sesión puede usar mandos.
+
+## Qué mando ve el juego
+
+| Mando en el cliente | Cómo lo ve Windows | Qué funciona |
+|---|---|---|
+| PlayStation, o cualquier mando con sensores de movimiento o panel táctil | **DualShock 4** con cable | Botones y palancas, inclinación, toques en el panel táctil, el nivel de batería del cliente, vibración; el color de la barra de luz vuelve al mando del cliente |
+| Todo lo demás | **Xbox Wireless Controller** (Xbox Series) | XInput, Windows.Gaming.Input, GameInput y DirectInput; vibración de las empuñaduras y, si el cliente lo admite, de los gatillos |
+
+El mando Xbox lo atiende el controlador `xinputhid` integrado en Windows, así que el juego lo ve a través de todas las API de juegos. El DualShock 4 funciona a 250 Hz como uno real, y Steam, SDL y los juegos compatibles con DS4 lo entienden.
+
+Windows asigna el número de jugador. El mismo mando del cliente recibe el mismo nombre en el sistema, así que Steam y los juegos recuerdan sus ajustes entre sesiones. Hasta 16 mandos a la vez.
+
+## Ajustes
+
+### Mando
+
+<Setting id="stream.gamepad">
+Permite los mandos de los dispositivos emparejados. Desactívalo si el mando de un cliente no debe controlar el host. El interruptor solo aparece cuando el controlador de mandos está instalado. Un perfil de dispositivo puede cambiarlo para un dispositivo concreto.
+</Setting>
+
+### Emular siempre Xbox para los juegos XInput
+
+<Setting id="device.force_xbox">
+Algunos juegos solo entienden XInput y no ven un DualShock 4. Para ellos, activa esto en el perfil del dispositivo y vuelve a conectarte: cualquier mando de ese cliente se convierte en un mando Xbox.
+</Setting>
+
+## Diferencias con los mandos reales
+
+- Los perfiles actuales no tienen los gatillos adaptativos del DualSense.
+- `XInputGetBatteryInformation` responde «sin batería» para el mando Xbox: el descriptor Bluetooth del Xbox Series no tiene informe de batería.
+- Cuando aparece un DS4, el propio servicio GameInput de Windows detiene los motores y apaga la barra de luz. Lo mismo pasa con un mando real.
+- Los antitrampas a nivel de kernel ven los dispositivos virtuales, igual que veían ViGEmBus.
+- No se admite ARM64.
+
+<Aside type="note">
+El controlador funciona en modo de usuario sobre el Virtual HID Framework integrado en Windows y está firmado con el certificado `CN=Rustyshine Driver Publisher`. Por eso no necesita el modo de prueba y funciona con Secure Boot. Más en [Controladores](/es/dev/drivers/#mandos-virtuales).
+</Aside>

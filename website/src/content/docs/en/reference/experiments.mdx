@@ -1,0 +1,65 @@
+---
+title: Experiments
+description: Features still being measured — how to turn them on in the panel or with an environment variable, and what is known about each.
+sidebar:
+  order: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+Experiments are changes that already work but whose benefit is still being measured. They are turned on in Manual mode under **Settings → Experiments** and apply from the next connection. The setting reaches both the network service and the capture process, so it works in service mode too.
+
+Each experiment can also be turned on with an environment variable, which is handier for bench runs. The variable only **turns on**: it cannot turn off something that is on by default. See [Environment variables](/en/reference/environment/).
+
+<Aside type="caution" title="If you changed experiments in an older build">
+Batched sending and the shader cursor are on by default. But if you ever changed experiments in the panel of an older build, `settings.json` already holds your choice, and they stay off. Turn them on by hand.
+</Aside>
+
+### Reference frame invalidation (RFI)
+
+<Setting id="experiments.reference_invalidation">
+After packet loss NVENC stops referencing the damaged frames instead of sending a whole keyframe (IDR). Works for H.264 and HEVC SDR if the driver supports invalidation and several reference frames. Other encoders, outdated frame ranges and driver errors still use IDR. NVENC only.
+</Setting>
+
+### Video send pacing
+
+<Setting id="experiments.video_pacing">
+A frame's packets leave not in one burst but in four groups within 750 µs, and the UDP send buffer grows to 512 KiB. May reduce loss on Wi‑Fi. Does not combine with batched sending.
+</Setting>
+
+### Cursor in the NV12 shader
+
+<Setting id="experiments.fused_cursor">
+The SDR shader draws the cursor in the same pass as the BGRA/RGBA to NV12 conversion, without a separate copy of the frame. The picture matches pixel for pixel. HDR (P010) and the video processor use a separate cursor composition pass. On by default. NVENC only.
+</Setting>
+
+### Stream thread priority
+
+<Setting id="experiments.realtime_threads">
+The capture thread registers with MMCSS as a high-priority "Capture" task, its process gets the "above normal" class and stays out of EcoQoS on hybrid CPUs. The video and audio send threads run at HIGHEST priority. Meant for comparing in a game that fully loads the CPU.
+</Setting>
+
+### Batched video sending
+
+<Setting id="experiments.segmented_send">
+A frame's equal-size datagrams leave in writes of up to 63 KiB with the `UDP_SEND_MSG_SIZE` option (USO on Windows, GSO on Linux), and the network stack or the network card splits them. One system call per 63 KiB instead of one per datagram. If the system does not support segmentation, the frame leaves one datagram at a time. Does not combine with send pacing. On by default.
+</Setting>
+
+### Capture on screen composition
+
+<Setting id="experiments.present_phase">
+The capture tick adjusts to arrive right after Windows has composed a desktop frame, instead of at the clock's own phase. Off: no gain was visible in a virtual machine; it needs checking in a game.
+</Setting>
+
+### Stream display on the sign-in screen
+
+<Setting id="experiments.sign_in_monitor">
+The [virtual display](/en/guides/virtual-display/) appears already on the sign-in screen after closing RDP or a reboot and stays while Windows moves the console to your session: the sign-in screen is streamed at the client's resolution and the desktop opens on the same display right after the password. On: on a PC without an active monitor the console can have no display at all, and the session then comes back to the console without one. The stream's display, already in place, covers that; it is neither connected nor removed while the console moves. When off, such a sign-in screen is streamed at the Windows resolution and the display comes with the desktop. The lock screen of your own session gets the display with either value.
+</Setting>
+
+### Capture GPU priority
+
+<Setting id="experiments.gpu_priority">
+The relative priority of the capture Direct3D device in the GPU scheduler — for when a game fully loads the GPU. The host accepts −7 to 7; the panel offers 1–7. On an RTX 3080 Ti under a synthetic 3D load, priority 7 gave no gain over 0 (bench `gpu_priority_under_graphics_load`). The `RUSTYSHINE_NVENC_GPU_PRIORITY` variable takes a number and replaces the value from the settings. NVENC only.
+</Setting>

@@ -1,0 +1,39 @@
+---
+title: 更新日志
+description: 每个 Rustyshine 版本的新内容，以及更新时需要注意的事项。
+sidebar:
+  order: 2
+tableOfContents:
+  maxHeadingLevel: 3
+---
+
+发布文件在 [GitHub Releases](https://github.com/affectman/rustyshine/releases) 上。配套的客户端是 [Rustylight](https://github.com/affectman/rustylight/releases)。
+
+## 1.5.0——首个公开版本
+
+Rustyshine 现已在 GPL-3.0-only 许可证下开源，客户端 Rustylight 也一样。这是公开仓库的第一个版本，它的历史从这里开始。配套的客户端是 Rustylight 1.5.0。
+
+### 它能做什么
+
+**串流。**
+- 把 Windows 11、macOS 13+（Apple Silicon）或 Ubuntu 24.04（GNOME Wayland）电脑的桌面、游戏和系统声音串流到 Moonlight 和 Rustylight。
+- Windows 上使用 NVIDIA NVENC（H.264、HEVC、HEVC Main10、HEVC 4:4:4、AV1）、AMD AMF（H.264、HEVC、HDR10，AV1 为实验性）和 Intel Quick Sync 编码。macOS 使用 VideoToolbox，Linux 使用 VA-API、NVENC 或 OpenH264。
+- 用 AVX2 或 NEON 计算前向纠错，批量发送，以及能区分网络拥塞与 Wi-Fi、VPN 随机丢包的自适应码率。
+
+**Windows。**
+- 串流期间使用自带的虚拟显示器，符合客户端的模式并支持 HDR10，还带有可由客户端自行绘制的硬件光标。
+- 自带手柄驱动：通过 Windows 的 `xinputhid` 支持 Xbox，DualShock 4 支持体感、触摸板、灯条和振动。
+- 重启后或关闭 RDP 后通过串流登录、游戏目录、用于客户端语音的虚拟麦克风。
+- 托盘菜单中的 **Collect diagnostics…**：一个包含日志、设置和硬件档案的压缩包，用于问题报告。
+
+**控制面板。** PIN 配对、基于编码器测试推荐的预设、按设备的配置、通过 HTTPS 的远程面板、实时的会话信息。
+
+### 本版本的变化
+
+- 许可证：GPL-3.0-only。压缩包中附带 `LICENSE` 和 `THIRD-PARTY.md`。
+- Windows 托盘菜单和 macOS 菜单栏菜单跟随系统语言：俄语系统上显示俄语，其他系统上显示英语。
+- 文档先用英语撰写，再翻译成俄语、中文、日语、西班牙语和德语。
+
+### 更新之前
+
+1.5.0 之前的构建没有公开发布。Rustyshine 1.5.0 会作为普通更新安装在它们之上，使用相同的发布密钥签名，并保留设置和已配对的设备。

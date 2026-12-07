@@ -1,0 +1,57 @@
+---
+title: First connection
+description: Open the panel, pair a device with a PIN and start Desktop in Moonlight.
+sidebar:
+  order: 4
+---
+
+import { Tabs, TabItem, Steps, Aside } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+<Steps>
+
+1. **Open the panel on the host.**
+
+	<Tabs syncKey="os">
+	<TabItem label="Windows" icon="seti:windows">
+	Click the Rustyshine icon in the tray and choose **Open panel**.
+	</TabItem>
+	<TabItem label="macOS" icon="apple">
+	Click the Rustyshine icon in the menu bar and choose **Open Rustyshine Panel**.
+	</TabItem>
+	<TabItem label="Linux" icon="linux">
+	Open the `panel-url` file in the profile folder and copy the link into your browser's address bar. With a standard setup the file is `$XDG_DATA_HOME/Rustyshine/panel-url` or `~/.local/share/Rustyshine/panel-url`. The host renews the link on every start.
+	</TabItem>
+	</Tabs>
+
+2. **Put the devices on the same network.** In Moonlight, choose **Rustyshine** in the list of computers. If it is not there, add the computer by IP address: it is written in large type on the panel's home page.
+
+3. **Confirm the PIN.** Moonlight shows four digits, and the panel opens the request on **Home** by itself. Enter the digits and click **Confirm PIN**. If the request did not come from your device, click **Decline**.
+
+	<Screenshot name="pairing" alt="Pairing request: four PIN fields and the Confirm PIN button" example />
+
+4. **Open Desktop.** For the first check, choose H.264, SDR, stereo and 1080p at 60 frames per second in Moonlight. Move the mouse, open a window, play a sound. On Windows the games from the [catalog](/en/panel/games/) appear in Moonlight too.
+
+</Steps>
+
+Later connections use the saved pairing: no PIN needed. The device appears in the **Devices** row on Home. There you can give it a friendly name, choose a preset and a screen, or revoke its access.
+
+<Aside type="tip" title="Once it works">
+Raise the resolution, frame rate and codec one step at a time. If something goes wrong, check [troubleshooting by symptom](/en/troubleshooting/) first.
+</Aside>
+
+## First-run wizard
+
+On a new install the panel first shows a short three-step wizard:
+
+1. **Meet your computer**: GPU and driver, display, network, CPU and virtual display. You can start the [encoder test](/en/panel/quality/#encoder-test) here.
+2. **How to stream**: the recommended preset is already selected, with the reason next to it.
+3. **Connect a device**: the computer's address and the steps for Rustylight and Moonlight. When the device asks for a PIN, the step turns into the four-digit entry.
+
+<Screenshot name="welcome" alt="First-run wizard: the Meet your computer step with GPU, display and network" example />
+
+You can leave the wizard at any step with **Skip setup**. Installs that already had settings or paired devices do not see it. To open the wizard again, add `#welcome` to the end of the panel address.
+
+## With Rustylight
+
+[Rustylight](https://github.com/affectman/rustylight) pairs the same way. If the [remote panel](/en/panel/remote-panel/) is on, it shows a QR code next to the PIN. The code opens the panel on a phone with the PIN already filled in: sign in and click **Confirm PIN**.

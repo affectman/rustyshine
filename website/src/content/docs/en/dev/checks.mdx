@@ -1,0 +1,66 @@
+---
+title: Checks and tests
+description: Which checks mirror CI, and how to run tests on your own GPU, against Rustylight and against Moonlight Qt.
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Basic checks
+
+```shell
+cargo fmt --all -- --check
+cargo test --workspace --locked
+cargo clippy --workspace --locked --all-targets -- -D warnings
+```
+
+A function longer than 150 lines fails Clippy: the threshold is set in `clippy.toml`.
+
+Every `unsafe` block says why it is sound in a `// SAFETY:` comment, or Clippy refuses it (`undocumented_unsafe_blocks`). Modules written before this rule carry `#![expect(clippy::undocumented_unsafe_blocks)]`. Once a module has no block left without its comment, the expectation is no longer met and Clippy asks to remove it: the rule tightens module by module, like the function length limit.
+
+The Cargo build checks the panel's types too: `build.rs` runs `npm run build` (`tsc --noEmit && vite build`) whenever `ui/` changed.
+
+## check.ps1
+
+```powershell
+pwsh -File scripts/check.ps1
+```
+
+Repeats the CI checks: rustfmt and Clippy of the workspace, the tests, rustfmt and tests of both drivers, the Python script tests, the documentation site (`npm run check`: the settings reference against the code, the translations, the build). On Windows also the release tests and the panel's browser tests in Chromium (Playwright).
+
+| Switch | What it adds |
+|---|---|
+| `-Hardware` | Offscreen encoder tests on this PC's GPU: NVENC, AMF |
+| `-SkipWebsite` | Leave the website check out |
+| `-Interop <Rustylight folder>` | The Rustylight client against the protocol crate |
+| `-Moonlight <Moonlight.exe>` | The official Moonlight Qt over loopback |
+
+## End-to-end check with Moonlight
+
+```powershell
+python scripts/verify-moonlight.py target/release/rustyshine.exe C:\Tools\Moonlight\Moonlight.exe
+```
+
+The script uses temporary profiles and checks pairing, game launch, reconnecting and revoking access. For H.264 1080p60 and HEVC 1440p120 the acceptance threshold is display and decoding at no less than 90 % of the negotiated rate in every block of Moonlight statistics. Each mode's result is a separate `summary.json`; the path is printed at start.
+
+With `--displays` it also checks two client certificates, switching the physical display to 1080p60, a 1920 × 800 virtual mode, a connection drop and restoring the layout. Physical displays turn off for a while during this. You need a .NET Framework 4.x compiler for the test app, and PyAV, NumPy and pywin32 for independent decoding of 360 HEVC frames.
+
+The tray of an installed host is checked from the owner's active RDP session: `.\scripts\verify-rdp-tray.ps1`.
+
+## Measuring encoding
+
+```powershell
+.\target\release\rustyshine.exe probe hevc 1440p120 --virtual-only
+.\target\release\rustyshine.exe probe h264 1080p60 --encoder AMF --amf-query-ms 4
+```
+
+See [`probe`](/en/reference/cli/#probe).
+
+## Fuzzing
+
+The protocol parsers are checked with cargo-fuzz. The targets and how to handle a crash are in `fuzz/README.md`. In CI fuzzing runs on Linux.
+
+<Aside type="note" title="CI">
+GitHub Actions run the same checks on every pull request and every push to `main`, on Windows, macOS and Linux; they can also be started by hand (`workflow_dispatch`). Started on a `preview-*` tag, the job also builds the packages and uploads them as artifacts. A separate job checks that commit messages and pull request titles are in English.
+</Aside>

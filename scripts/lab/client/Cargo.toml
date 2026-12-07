@@ -1,0 +1,24 @@
+[package]
+name = "rustyshine-labclient"
+# A Moonlight client without a screen for the Rustyshine lab: pairs with the host in the
+# lab VM and plays scripted controller scenarios against the probe in pad.exe.
+# Built on Rustylight's core crates; expects the Rustylight checkout next to this one
+# (../rustylight beside this repository), as scripts/check.ps1 -Interop does.
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-only"
+
+[workspace]
+
+[[bin]]
+name = "labclient"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rustylight-host = { path = "../../../../rustylight/core/host" }
+rustylight-stream = { path = "../../../../rustylight/core/stream" }

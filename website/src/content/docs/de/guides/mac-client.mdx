@@ -1,0 +1,43 @@
+---
+title: Client auf einem Mac
+description: Wie du Befehlstaste, Systemtastenkürzel und Mauszeiger nutzt, wenn ein Mac einen Windows-Host steuert.
+sidebar:
+  order: 8
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+Diese Anleitung behandelt Moonlight auf einem Mac, das einen Windows-PC mit Rustyshine steuert. Ein Host auf einem Mac braucht sie nicht.
+
+## Befehlstaste als Windows-Taste
+
+<Steps>
+
+1. Öffne in Moonlight auf dem Mac **Settings → Input settings**.
+2. Schalte **Capture system keyboard shortcuts** ein und wähle **always**, damit es auch im Fenstermodus funktioniert.
+
+</Steps>
+
+Jetzt gilt im aktiven Stream-Fenster:
+
+- Drücken und Loslassen von **⌘** öffnet das Startmenü;
+- **⌘D** zeigt den Windows-Desktop — praktisch, wenn der Cursor über einem [Administratorfenster](/de/guides/admin-windows/) hängt.
+
+## Im laufenden Betrieb umschalten
+
+Für eine kurze Prüfung mitten in der Sitzung drücke **Control+Option+Shift+K** — das schaltet das Abfangen der Systemtasten um. Drücke es noch einmal, um zurückzuschalten.
+
+## Der Mauszeiger
+
+Rustylight hat zwei Mausmodi: **Settings → Mouse mode**.
+
+- **Desktop mouse.** Der Windows-Zeiger wird zum eigenen Cursor des Macs: dieselbe Form (Pfeil, Textcursor, Hand), aber er bewegt sich mit der Rate des Mac-Bildschirms ohne Netzwerkverzögerung. In diesem Modus lässt der Host den Zeiger aus dem Video heraus, es gibt also einen Cursor. Auf dem Windows-Anmeldebildschirm bleibt der Zeiger im Video: Dort kann der Host ihn nicht abgeben.
+- **Gaming mouse.** Das Fenster fängt die Maus ein, und der Host zeichnet den Zeiger ins Video. Rustylight sendet die Bewegung mit den Bruchteilen eines Punktes, die macOS meldet, sodass langsame Bewegungen nicht verloren gehen.
+
+**Control+Option+Shift+C** blendet den Cursor des Macs aus; der Host zeichnet den Zeiger dann wieder ins Video.
+
+Verschwindet der Zeiger beim Tippen, liegt das an Windows: Deaktiviere unter **Systemsteuerung → Maus → Zeigeroptionen** die Option **Zeiger bei Tastatureingaben ausblenden**. Programme, die vor der Änderung gestartet wurden, merken sich unter Umständen den alten Wert. Windows Terminal etwa liest ihn nur einmal beim Start, starte es also neu.
+
+## Scharfe Schrift auf Retina
+
+Ein MacBook-Bildschirm — etwa 3024 × 1964 — passt selten zum Monitor des PCs. Damit die Schrift scharf bleibt, gib dem MacBook einen [virtuellen Monitor](/de/guides/virtual-display/): Für die Dauer des Streams bekommt Windows einen Monitor mit genau dieser Auflösung und Bildwiederholrate.

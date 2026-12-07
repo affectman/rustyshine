@@ -1,0 +1,81 @@
+---
+title: Virtueller Monitor
+description: Ein Monitor im Modus des Clients für die Dauer des Streams — etwa 3024 × 1964 bei 120 Hz für ein MacBook — und danach die alte Bildschirmanordnung.
+sidebar:
+  order: 1
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+Der physische Monitor des Hosts passt selten zum Bildschirm des Clients: Der PC hat 2560 × 1440 bei 144 Hz, das MacBook 3024 × 1964 bei 120 Hz. Unverändert gestreamt wird das Bild skaliert, und Schrift verliert an Schärfe. Ein virtueller Monitor löst das: Für die Dauer des Streams bekommt Windows einen weiteren Monitor genau im Modus, den der Client verlangt hat.
+
+## Einschalten
+
+<Steps>
+
+1. Installiere Rustyshine mit `Rustyshine-Setup.exe` — es installiert den Treiber Rustyshine Virtual Display.
+2. Öffne auf **Home** das Gerät und schalte **Use a virtual display** ein.
+3. Verbinde dich erneut.
+
+</Steps>
+
+## Was während des Streams passiert
+
+- Ein Monitor mit Auflösung und Bildwiederholrate des Clients erscheint. Auch gebrochene Raten sind exakt: Der Treiber baut das Timing so, dass Windows genau die verlangte Rate zeigt.
+- Der Monitor wird zum Hauptmonitor und läuft auf der GPU, die den Stream kodiert.
+- Nach dem Stream, einem Verbindungsabbruch oder einem Fehler des Hosts verschwindet der Monitor, und die vorige Bildschirmanordnung kehrt zurück.
+- Hat der Client HDR verlangt, schaltet der Host HDR für diesen Monitor ein. Das braucht Windows 11 22H2 oder neuer und einen Encoder mit HEVC Main10. Nach der Sitzung wird der Monitor samt dieser Einstellung entfernt.
+
+## Einstellungen im Profil
+
+### Einen virtuellen Monitor verwenden
+
+<Setting id="device.virtual_monitor">
+Ein Rustyshine-Monitor im Modus des Clients für die Dauer des Streams dieses Geräts.
+</Setting>
+
+### Physische Monitore abschalten
+
+<Setting id="device.exclusive">
+Lässt für die Sitzung nur den virtuellen Monitor übrig; die physischen Monitore gehen aus. Nützlich, wenn niemand am PC sitzt und sich Fenster nicht über mehrere Monitore verteilen sollen. Funktioniert nur zusammen mit dem virtuellen Monitor.
+</Setting>
+
+### Auflösung und Bildwiederholrate von Moonlight übernehmen
+
+<Setting id="device.match_mode">
+Die Alternative ohne virtuellen Monitor: Der Host schaltet den **physischen** Monitor in den Modus, den der Client verlangt hat. Unterstützt der Monitor diesen Modus nicht, sagt das Panel, warum.
+</Setting>
+
+## Ohne Installationsprogramm
+
+Der portable Host aus dem ZIP nutzt den virtuellen Monitor, wenn der Treiber schon installiert ist und der Host als Administrator läuft. Einfacher ist es, Rustyshine einmal mit Setup zu installieren.
+
+## Anmeldebildschirm
+
+Ein Stream hat einen virtuellen Monitor. Er bleibt, wenn der Computer gesperrt und entsperrt wird, und wird entfernt, wenn sich der Client trennt.
+
+Beginnt der Stream auf dem Sperrbildschirm deiner Sitzung und ist der Bildschirm ein einzelner Monitor mit geringerer Auflösung, ist der virtuelle Monitor schon zum Eintippen des Passworts verbunden. Ist der Treiber nicht verfügbar oder sind mehrere physische Monitore aktiv, wird der aktuelle Hauptbildschirm genutzt.
+
+Der Monitor ist schon auf dem Anmeldebildschirm nach einem Neustart und nach dem Schließen von RDP verbunden. Nach der Passworteingabe verschiebt Windows die Konsole in deine Sitzung, und ein Monitor, der in diesem Moment erscheint oder verschwindet, kann den Computer bis zu einem Neustart ohne funktionierenden Bildschirm lassen. Deshalb wird der Monitor nicht angefasst, während die Konsole wechselt, und der Desktop öffnet sich auf demselben Monitor. Ist [„Stream display on the sign-in screen“](/de/reference/experiments/) abgeschaltet, wird der Anmeldebildschirm in der aktuellen Windows-Auflösung gestreamt, und der Monitor verbindet sich einige Sekunden nach der Anmeldung. Siehe [Windows-Anmeldung](/de/guides/windows-login/).
+
+## Wenn die Bildschirmanordnung nicht zurückkam
+
+Klicke in **Settings → Display and audio** auf **Restore my displays**. Die Schaltfläche beendet den aktuellen Stream. Ist die physische Konsole nicht verfügbar (zum Beispiel weil eine RDP-Sitzung offen ist), läuft die Wiederherstellung weiter, sobald du RDP verlässt. Ohne laufenden Host erledigt das derselbe Befehl:
+
+```powershell
+.\rustyshine.exe restore-displays --wait
+```
+
+## Treiberzertifikat und SudoVDA
+
+Das Installationsprogramm fügt das Herausgeberzertifikat `CN=Rustyshine Driver Publisher` den Windows-Speichern **Root** und **TrustedPublisher** hinzu. Dieses Zertifikat signiert nur die Treiber von Rustyshine — den virtuellen Monitor und die virtuellen Gamepads. Beim Deinstallieren von Rustyshine werden beide Treiber und das Zertifikat entfernt.
+
+Ein von früheren Rustyshine-Versionen installiertes SudoVDA entfernt das Installationsprogramm, sobald der neue Treiber funktioniert. SudoVDA aus Apollo oder von Hand installiert bleibt — Rustyshine nutzt es nicht. Entferne es mit `rustyshine.exe setup remove-sudovda`.
+
+<Aside type="note" title="Grenzen des Treibers">
+Bis zu vier virtuelle Monitore gleichzeitig. Modi von 64 × 64 bis 7680 × 4320, bis 240 Hz, gerade Seitenlängen. Wie der Treiber funktioniert, steht unter [Treiber](/de/dev/drivers/).
+</Aside>

@@ -1,0 +1,40 @@
+---
+title: HDR10
+description: 如何从 Windows 主机在 Moonlight 中获得 HDR10——在物理显示器和虚拟显示器上。
+sidebar:
+  order: 2
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+
+<Platforms os="windows" />
+
+Rustyshine 以 HEVC Main10 发送 HDR10：带 BT.2020/PQ 和显示器元数据的 10 位视频。它需要编码器（NVENC 或 AMF）能编码 HEVC Main10 的 NVIDIA 或 AMD 显卡。[Quality](/zh/panel/quality/) 选项卡上的硬件档案会用 **HDR10** 标记显示这一点。
+
+## 在物理显示器上
+
+<Steps>
+
+1. 在 Windows 中为该显示器开启 HDR：**设置 → 系统 → 屏幕 → 使用 HDR**。
+2. 在 Rustyshine 中选择这块显示器：**Settings → Display and audio → Physical display**，或者在设备配置中选择。
+3. 在 Moonlight 中开启 HDR 并选择 HEVC。
+
+</Steps>
+
+主机在同意使用 HDR 之前，会检查所选显卡是否支持 Main10。在所有者的普通桌面上，它通过 DXGI 以 FP16 捕获输出。如果 DXGI 不支持当前的显示模式，则使用 Windows Graphics Capture——此时 Windows 会在屏幕周围绘制它自己的捕获指示框。
+
+## 在虚拟显示器上
+
+在设备配置中开启[虚拟显示器](/zh/guides/virtual-display/)。如果客户端请求 HDR，主机会自动为虚拟显示器开启 HDR。这需要 Windows 11 22H2 或更高版本。会话结束后，显示器会连同该设置一起移除。
+
+<Aside type="tip">
+为了减少平滑渐变上的色带，主机在 HDR10 中会应用自适应亮度抖动。无需任何设置。
+</Aside>
+
+## 如果 HDR 无法开启
+
+- 客户端请求了 HDR，但编解码器不是 HEVC：HDR 只能通过 HEVC Main10 传输。
+- 硬件档案中没有 **HDR10**：显卡或驱动不能编码 Main10。
+- 使用物理显示器时，Windows 中的 HDR 是关闭的，或者选择了另一块显示器。
+- 主机运行在 macOS 或 Linux 上：那里不支持 HDR。

@@ -1,0 +1,108 @@
+---
+title: 设置文件
+description: settings.json、devices.json 和 network.json 的格式、必填字段以及手动编辑的规则。
+sidebar:
+  order: 8
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+面板会自己写入所有设置，通常你根本不需要打开这些文件。手动编辑在把设置迁移到另一台电脑，或者设置你的系统上的面板没有提供的选项时很有用。这些文件位于[配置文件夹](/zh/reference/files/#配置文件夹)中。
+
+<Aside type="caution" title="编辑之前">
+请先退出主机：它在启动时读取这些文件，面板在保存时会覆盖它们。保留一份文件副本。可以省略默认值——主机会自动补上。
+</Aside>
+
+## settings.json
+
+主机的共享设置。每个字段都在[设置参考](/zh/reference/settings/)中有说明。
+
+```json
+{
+  "display": "",
+  "games": [
+    {
+      "name": "World of Warcraft",
+      "executable": "C:\\Games\\World of Warcraft\\_retail_\\Wow.exe",
+      "args": [],
+      "working_directory": null
+    }
+  ],
+  "audio_output": "",
+  "stream": {
+    "bitrate_limit_mbps": 0,
+    "fec_percent": 20,
+    "keyboard": true,
+    "mouse": true,
+    "gamepad": true,
+    "linux_encoder": "auto",
+    "windows_encoder": "auto",
+    "nvenc": { "preset": null, "passes": "auto", "spatial_aq": null, "vbv_increase": 0 }
+  },
+  "nvenc_input": "bgra",
+  "extensions": { "clipboard": true },
+  "experiments": { "realtime_threads": true }
+}
+```
+
+- **必填字段**：`display` 和 `games`，即使为空也必须有。缺少它们时文件无法加载。
+- `stream`、`extensions`、`experiments` 和 `nvenc` 拒绝未知字段：名称写错就是加载错误。缺少的字段取默认值。
+- 当 `nvenc_input`、`nvenc_nv12`、`extensions` 和 `experiments` 等于默认值时，主机不会写入它们。
+- 如果某个实验功能超出范围，主机在加载时会把**所有**实验功能重置为默认值并记录到日志，但仍会启动。
+- 游戏：`executable` 是指向现有 EXE 的绝对路径，`args` 是字符串数组，`working_directory` 是绝对路径或 `null`。手动添加的游戏仍需要[在本地面板中批准](/zh/panel/games/#为什么需要批准)。
+
+## devices.json
+
+已配对设备的配置。键是设备 ID，值是它的配置。每个字段都在[设备配置参考](/zh/reference/device-profile/)中有说明。
+
+```json
+{
+  "3f9c…e1": {
+    "display": "",
+    "name": "MacBook",
+    "virtual_monitor": true,
+    "exclusive": false,
+    "match_mode": false,
+    "force_xbox": false,
+    "desktop_idle": true,
+    "audio_output": null,
+    "keyboard": null,
+    "mouse": null,
+    "gamepad": null,
+    "bitrate_limit_mbps": null,
+    "fec_percent": null,
+    "nvenc_input": "bgra"
+  }
+}
+```
+
+- `null` 表示继承主机设置。
+- 从 `audio_output` 到 `fec_percent` 的字段即使为 `null` 也会写入。其后的字段（`windows_encoder`、`nvenc`、`nvenc_input`、`nvenc_nv12`、`adaptive_bitrate`、`clipboard`、`microphone_output`）只有在设置后才会写入。
+- 配置中的 `nvenc` 会整体替换共享的 NVENC 设置。
+- 配置中的未知字段会被忽略。过时的 `virtual_monitor_backend` 会被丢弃。
+- **某个配置中的错误**不会影响其他配置：主机会原样保留无法读取的条目，拒绝该设备并在面板中显示原因。参见[设备与配置](/zh/panel/devices/#如果配置损坏)。
+
+## network.json
+
+网络设置有两个版本：已确认的和等待检查的。
+
+```json
+{
+  "confirmed": {
+    "bind": "0.0.0.0",
+    "base": 47989,
+    "vpn": null,
+    "direct": false,
+    "upnp": false
+  },
+  "pending": null
+}
+```
+
+- `confirmed` 是主机已经成功启动过的范围。
+- `pending` 保存在面板中保存的更改。下次启动时主机会测试它们：如果一切正常，它们就成为 `confirmed`；否则主机回到 `confirmed`。
+- `base` 的范围是 1029 到 65514。`upnp` 只有在开启 `direct` 并有 IPv4 地址时才有效。
+
+## 其他文件
+
+不要手动编辑 `panel-access.json`、`trust.toml`、密钥和证书。它们的用途见[文件与文件夹](/zh/reference/files/)。

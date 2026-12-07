@@ -1,0 +1,88 @@
+---
+title: 日志
+description: 主机的日志在哪里、如何开启详细日志，以及问题报告中应附上什么。
+sidebar:
+  order: 2
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+一次拿到所有日志的最简单方法：托盘中的 Rustyshine 图标 → **Collect diagnostics…**。压缩包会出现在桌面上。它包含什么以及如何发送，见[测试与报告](/zh/troubleshooting/testing/#如何收集数据)。
+
+| 模式 | 日志位置 |
+|---|---|
+| 服务：代理和登录界面捕获 | `%ProgramData%\Rustyshine\service-logs\system\` |
+| 服务：网络 | `%ProgramData%\Rustyshine\service-logs\network\` |
+| 所有者的进程：未安装的主机、面板、输入、桌面捕获 | `%LOCALAPPDATA%\Rustyshine\logs\` |
+| 早期版本 | `%ProgramData%\Rustyshine\logs\` |
+
+每个进程都有自己的文件 `role-PID.log`，例如 `host-1234.log` 或 `network-5678.log`。文件达到 4 MiB 时轮转，进程保留三份较早的副本（`.log.1` 最新）。超过 14 天的日志会被删除。
+
+`%ProgramData%` 中的日志只有以管理员身份才能读取。不要在资源管理器中打开该文件夹：它的“继续”按钮会给你的账户授予访问权限，而下一次更新会把权限改回去。诊断压缩包读取日志时不会更改任何权限。
+
+未安装就启动的主机会同时把日志写到文件和控制台：在 PowerShell 中运行 `rustyshine.exe` 即可实时查看。使用自己的配置文件夹（`--data-dir`）的主机只把日志输出到控制台。
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+主机把日志输出到控制台。从“终端”启动它：
+
+```bash
+/Applications/Rustyshine.app/Contents/MacOS/rustyshine
+```
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+主机把日志输出到启动它的控制台：
+
+```bash
+./Rustyshine/rustyshine 2>&1 | tee rustyshine.log
+```
+
+</TabItem>
+</Tabs>
+
+## 详细日志
+
+在 Windows 上，日志文件本身就是详细的：它会记录 Rustyshine 自己的调试消息，而控制台只显示 `info` 及以上级别。调试消息不多，也不会每帧都写。
+
+`RUST_LOG` 变量会同时替换控制台和文件的日志级别：
+
+```powershell
+$env:RUST_LOG = 'debug'; .\rustyshine.exe
+```
+
+## 日志中值得找的内容
+
+许多日志消息是俄语的；下表给出了它们的含义。
+
+| 行 | 含义 |
+|---|---|
+| `Rustyshine 1.5.0+…` | 每个进程的第一行：构建的版本和提交 |
+| `Windows modules: …` | Windows 主机构建时包含了哪些模块 |
+| `Stream negotiated: …` | 客户端请求了什么：尺寸、帧率、编解码器、码率、FEC、色彩 |
+| `Stream ended: …` | 用一行概括会话：持续多久、编码器、帧计数器和最后的测量值 |
+| `AMF H.264 encoder opened: …`、`AMF HEVC encoder opened: …` | AMD：AMF 运行时版本以及编码器接受了什么——配置档、级别、模式、VBV |
+| `input=BGRA` 或 `input=NV12` | 会话中打开的是哪种 NVENC 输入 |
+| 「не поддерживает привязку UDP к сеансу」 | “不支持将 UDP 绑定到会话”：客户端不支持 `X-SS-*` 扩展——请更新 Moonlight |
+| 「Эксперименты сброшены」 | “实验功能已重置”：`settings.json` 中某个实验功能超出范围，所有实验功能都恢复了默认值 |
+
+## 问题报告中应附上什么
+
+Windows 上：诊断压缩包，以及按照[测试与报告](/zh/troubleshooting/testing/#要写什么)中的模板写的描述。版本、显卡、驱动、设置和日志都已在压缩包中。
+
+macOS 和 Linux 上：
+
+- 主机和客户端的版本；
+- 主机的系统、显卡和驱动——最简单的是 **Quality** 选项卡的截图；
+- 客户端请求了什么：分辨率、帧率、编解码器、HDR；
+- 问题发生时的日志；
+- 如果问题与流畅度有关，附上客户端的统计信息。
+
+<Aside type="caution">
+不要附上 `host-key.pem`、`panel-access.json`、`trust.toml` 或 `panel-url`：它们可以用来访问主机。
+</Aside>

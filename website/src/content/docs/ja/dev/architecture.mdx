@@ -1,0 +1,85 @@
+---
+title: コードの構成
+description: Rustyshine が何でできているか、リポジトリのどこに何があるか、Windows サービスのプロセスがどう配置されているか。
+sidebar:
+  order: 3
+---
+
+import { FileTree, Aside } from '@astrojs/starlight/components';
+
+## リポジトリの地図
+
+<FileTree>
+- protocol/ rustyshine-protocol クレート：どの OS にも依存しない GameStream サーバー
+- src/
+  - main.rs エントリーポイントとコマンドの解析
+  - host/ ホスト：エンジン、セッション、設定、プリセット、エンコーダーテスト
+  - panel/ 所有者のパネル：HTTP、API、リモートの HTTPS、ゲームの承認
+  - platform/ OS に依存するものすべて
+    - windows/ キャプチャ、ディスプレイ、入力、サウンド、サービス、インストーラー、タスクトレイ
+    - macos/
+    - linux/
+- ui/ 実行ファイルに埋め込まれる React のパネル
+- drivers/
+  - vdisplay/ 仮想ディスプレイのドライバー（IddCx）
+  - vgamepad/ 仮想ゲームパッドのドライバー（VHF 上の UMDF）
+  - gamepad-wire/ ホストとドライバーで共有するプロトコルと HID レポート
+- fuzz/ cargo-fuzz のターゲット
+- scripts/ パッケージング、チェック、測定、ラボ、リリース
+- website/ このサイト
+</FileTree>
+
+## プロトコル
+
+`protocol/src/` は、すべての OS で共通のネットワーク部分です：ペアリングと証明書（`identity`）、RTSP と HTTP のネゴシエーション（`wire`、`server`）、ENet の制御チャネル（`enet`、`control`）、FEC と暗号化を伴う映像と音声の送信（`media`、`fec`、`packets`、`encryption`）、入力の解析（`input`）、Rustylight の拡張機能（`extensions`、`clipboard`）。`seam` モジュールはプロトコルとプラットフォームの境界で、映像の形式、NVENC のオプション、セッションのイベントを扱います。
+
+プロトコルは自分がどの OS で動いているかを知りません。エンコード済みのフレームと音声を受け取り、入力のイベントを渡します。
+
+## ホスト
+
+`src/host/` は、プロトコル、プラットフォーム、パネルをつなぎます。モジュール自身の言葉でいうと：
+
+- `startup` はすべてを立ち上げ、ループを回します；
+- `controller` は GameStream エンジンの各イベントの意味を決めます；
+- `backend` はネゴシエートしたストリームを、ホスト自身のセッションかサービス経由で、実際に動くキャプチャにします。*いつ*はホストが決め、このシステムで*どうやって*はバックエンドが知っています；
+- `settings` と `network` は設定とその検証、`tuning` はプリセット、`benchmark` はエンコーダーテスト、`games` はカタログ、`upnp` はポート転送を受け持ちます。
+
+`host/` には特定の OS を名指しするものはありません。それは `platform/` の仕事です。
+
+## パネル
+
+`src/panel/`：
+
+- `http` はトランスポートで、誰が要求できるか（ローカルのアクセス鍵か、リモートパネルへのサインイン）を扱います；
+- `api` は何を要求できるかで、`GET /state` と設定の POST ルートです；
+- `admin` はリモートパネルの HTTPS のリスナーと所有者のパスワードを持ちます；
+- `approved` はゲームの起動の承認を持ちます；
+- `owner` はプロファイルフォルダーと、パネルを開くリンクを持ちます。
+
+`ui/` のインターフェースは React と Vite です。2.5 秒ごとに `GET /state` をポーリングし、設定は JSON のリクエストで保存します。ページは厳格な CSP のもとで動きます：自分のファイルだけ、インラインのスタイルやスクリプトなし、`data:` なし。`app`、`pages`、`widgets`、`features`、`entities`、`shared` のレイヤーは Feature-Sliced Design に従っています。インターフェースの文字列はコードではロシア語で書かれ、英語の翻訳は `ui/src/shared/i18n/en.json` にあります。デザインシステムは `DESIGN.md` にあります。
+
+## Windows のプロセス
+
+**ふつうの起動。** 所有者のセッションにホストのプロセスが 1 つ。GPU の呼び出しは子プロセスに移します。ドライバーがハングしても、親がディスプレイの記録と入力の状態を保ち、ヘルパーを終了して両方を元に戻します。
+
+**サービスモード。**
+
+| プロセス | アカウント | 役割 |
+|---|---|---|
+| `RustyshineNetwork` | 別のサービスアカウント | Moonlight との接続を最初から最後まで持ちます |
+| `RustyshineConsole` | SYSTEM | ブローカー：物理コンソールを見張り、ワーカープロセスを起動します |
+| ワーカープロセス | コンソールのセッション | 所有者のデスクトップかサインイン画面のどちらか 1 つの Windows デスクトップを担当：キャプチャ、入力、サウンド |
+| パネルとタスクトレイ | 所有者 | 所有者のパネルとタスクトレイのアイコン |
+
+ワーカーは、サービス コントロール マネージャーの PID に結び付いたローカルのパイプでサービスと話します。ネットワークサービスは起動するゲームをすり替えられません。ゲームは、ローカルパネルで承認されたカタログからしか起動しません。
+
+エンコーダーテストも別のプロセス（`--encoder-test`）で動くので、ディスプレイやプログラムには触れません。
+
+<Aside type="note" title="Rust で書かれた Windows のモジュール">
+カーソル、D3D11 の変換、NVENC・AMF・Quick Sync のアダプター、サービスは Rust で書かれています。ログの最初の `Windows modules: …` の行にそれらが並びます。
+</Aside>
+
+## Linux と macOS
+
+- **macOS**：ScreenCaptureKit、VideoToolbox、CoreGraphics。フレームは届いたらすぐにエンコードし、キャプチャは高性能コアで動き、App Nap で眠りません。
+- **Linux**：XDG ポータル、PipeWire、Python で書いた GStreamer のパイプライン（`src/platform/linux/media.py`）：VA-API、NVENC または OpenH264。キーフレームはクライアントが求めたときだけです。

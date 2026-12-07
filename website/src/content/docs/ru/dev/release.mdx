@@ -1,0 +1,67 @@
+---
+title: Выпуск и подпись
+description: Ключ подписи обновлений службы, подпись в CI, кросс-сборка macOS с Windows и сборка Linux в контейнере.
+sidebar:
+  order: 6
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Ключ выпуска
+
+Служба Windows ставит обновление без UAC, только если установщик подписан доверенным ключом Ed25519 и номер сборки больше установленного.
+
+1. Создайте ключ: `rustyshine.exe setup keygen <файл>`. Закрытая часть шифруется DPAPI для текущего пользователя.
+2. Добавьте открытую часть в `src/platform/windows/setup/release-keys.txt`.
+3. `scripts/package.ps1` подписывает установщик ключом из `%APPDATA%\Rustyshine-release\release-key.dpapi` или из файла в параметре `-SigningKey`.
+
+<Aside type="danger" title="Ключ даёт права SYSTEM">
+Программа, которой доступен ключ выпуска, может подписать свой пакет, и служба установит его с правами SYSTEM. Храните ключ только на доверенной машине. Брокеры прежних версий получают обновлённый список ключей через выпуск, подписанный прежним ключом, или при установке с подтверждением администратора.
+</Aside>
+
+## Подпись в CI
+
+1. Проверьте открытую часть отдельного ключа и добавьте её в `release-keys.txt`.
+2. Разрешите создавать теги `preview-*` только доверенным пользователям.
+3. В environment `release-signing` разрешите только теги `preview-*` и добавьте секрет `RUSTYSHINE_CI_SIGNING_KEY` — ключ Ed25519 PKCS#8 DER в hex.
+4. Включите переменную репозитория `RUSTYSHINE_CI_SIGN_PREVIEWS=1`.
+
+Подпись выполняет отдельный раннер через системный OpenSSL и `sign-windows.ps1`. Скачанный установщик обрабатывается как данные, секрет доступен только этому шагу.
+
+## macOS с Windows
+
+`scripts/release/build-macos.ps1` собирает Apple Silicon-версию на Windows: C и C++ через Zig, линковка Mach-O через Clang и LLD, минимальная система — macOS 13.
+
+```powershell
+$root = 'C:/build-tools'   # куда распакованы инструменты
+$tools = @{
+    Sdk = "$root/MacOSX14.5.sdk"
+    Zig = "$root/zig/zig.exe"
+    Clang = "$root/llvm/bin/clang.exe"
+    CMake = "$root/cmake/bin/cmake.exe"
+    Ninja = "$root/ninja/ninja.exe"
+}
+./scripts/release/build-macos.ps1 @tools -Package `
+    -Bash 'C:/Program Files/Git/bin/bash.exe' `
+    -Rcodesign "$root/apple-codesign/rcodesign.exe"
+```
+
+Нужны Rust-цель `aarch64-apple-darwin`, Zig 0.14.1, macOS SDK (проверен 14.5) и LLVM Clang. `-CheckOnly` только проверяет входы, `-Offline` отключает доступ Cargo к реестру. Приложение подписывается ad hoc. Проверять результат нужно на настоящем Mac.
+
+## Linux в контейнере
+
+```powershell
+./scripts/release/build-linux.ps1 -Image rustyshine-builder:local -OutputDirectory target/release-linux
+```
+
+Скрипт собирает ровно `HEAD`. Панель собирается на хосте из отдельной копии того же коммита, затем бандл и панель передаются в новый контейнер только для чтения. Образ `linux/amd64` готовите вы: Rust из `rust-toolchain.toml`, C/C++, CMake, Git, Python 3, Bash, tar. Контейнер удаляется после сборки.
+
+Тесты обёрток: `python scripts/release/test_release.py`.
+
+## Состав выпуска
+
+- `Rustyshine-Setup.exe` — установщик и обновление служб Windows, подписан ключом выпуска. Внутри драйверы монитора и геймпадов, подписанные `CN=Rustyshine Driver Publisher`.
+- `Rustyshine-windows-x64.zip`, `Rustyshine-macos-arm64.zip`, `Rustyshine-linux-x64.tar.gz`.
+- `manifest.json` с контрольными суммами SHA-256.
+
+В архивы входят `README.md` со снимком панели, `LICENSE`, `THIRD-PARTY.md` и лицензии зависимостей Rust в папке `licenses`.

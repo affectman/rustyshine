@@ -1,0 +1,88 @@
+---
+title: Registros
+description: Dónde están los registros del host, cómo activar un registro detallado y qué adjuntar a un informe de problema.
+sidebar:
+  order: 2
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+La forma más sencilla de obtener todos los registros a la vez: icono de Rustyshine en la bandeja → **Collect diagnostics…**. El archivo aparece en el escritorio. Qué contiene y cómo enviarlo está en [Pruebas e informes](/es/troubleshooting/testing/#cómo-recoger-los-datos).
+
+| Modo | Dónde están los registros |
+|---|---|
+| Servicio: intermediario y captura de la pantalla de inicio de sesión | `%ProgramData%\Rustyshine\service-logs\system\` |
+| Servicio: red | `%ProgramData%\Rustyshine\service-logs\network\` |
+| Procesos del propietario: el host sin instalar, panel, entrada, captura del escritorio | `%LOCALAPPDATA%\Rustyshine\logs\` |
+| Versiones anteriores | `%ProgramData%\Rustyshine\logs\` |
+
+Cada proceso tiene su propio archivo, `role-PID.log`, como `host-1234.log` o `network-5678.log`. Un archivo rota a los 4 MiB y el proceso conserva tres copias anteriores (`.log.1` es la más reciente). Los registros de más de 14 días se borran.
+
+Los registros de `%ProgramData%` solo se pueden leer como administrador. No abras esa carpeta en el Explorador: su botón «Continuar» da acceso a tu cuenta y la siguiente actualización lo revierte. El archivo de diagnóstico lee los registros sin cambiar ningún permiso.
+
+Un host iniciado sin instalar escribe el registro tanto en su archivo como en la consola: ejecuta `rustyshine.exe` desde PowerShell para verlo en directo. Un host con su propia carpeta de perfil (`--data-dir`) solo escribe en la consola.
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+El host escribe el registro en la consola. Inícialo desde Terminal:
+
+```bash
+/Applications/Rustyshine.app/Contents/MacOS/rustyshine
+```
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+El host escribe el registro en la consola desde la que se inició:
+
+```bash
+./Rustyshine/rustyshine 2>&1 | tee rustyshine.log
+```
+
+</TabItem>
+</Tabs>
+
+## Registro detallado
+
+En Windows el archivo de registro ya es detallado: recoge los mensajes de depuración propios de Rustyshine, mientras que la consola recibe `info` y superiores. Los mensajes de depuración son pocos y ninguno se escribe por fotograma.
+
+La variable `RUST_LOG` sustituye el nivel tanto de la consola como del archivo:
+
+```powershell
+$env:RUST_LOG = 'debug'; .\rustyshine.exe
+```
+
+## Qué vale la pena buscar en un registro
+
+Muchos mensajes del registro están en ruso; la tabla da su significado.
+
+| Línea | Qué significa |
+|---|---|
+| `Rustyshine 1.5.0+…` | La primera línea de cada proceso: la versión y el commit de la compilación |
+| `Windows modules: …` | Con qué módulos se compiló el host Windows |
+| `Stream negotiated: …` | Qué pidió el cliente: tamaño, frecuencia de fotogramas, códec, tasa de bits, FEC, color |
+| `Stream ended: …` | La sesión en una línea: cuánto duró, el codificador, los contadores de fotogramas y las últimas mediciones |
+| `AMF H.264 encoder opened: …`, `AMF HEVC encoder opened: …` | AMD: la versión del runtime de AMF y lo que aceptó el codificador: perfil, nivel, modo, VBV |
+| `input=BGRA` o `input=NV12` | Qué entrada de NVENC se abrió en la sesión |
+| «не поддерживает привязку UDP к сеансу» | «no admite vincular UDP a la sesión»: un cliente sin las extensiones `X-SS-*`; actualiza Moonlight |
+| «Эксперименты сброшены» | «Experimentos restablecidos»: un experimento de `settings.json` estaba fuera de rango y todos los experimentos volvieron a sus valores predeterminados |
+
+## Qué adjuntar a un informe de problema
+
+En Windows: el archivo de diagnóstico y una descripción según la plantilla de [Pruebas e informes](/es/troubleshooting/testing/#qué-escribir). La versión, la GPU, el controlador, los ajustes y los registros ya están en el archivo.
+
+En macOS y Linux:
+
+- las versiones del host y del cliente;
+- el sistema, la GPU y el controlador del host; lo más sencillo es una captura de la pestaña **Quality**;
+- qué pidió el cliente: resolución, frecuencia de fotogramas, códec, HDR;
+- el registro del momento del problema;
+- las estadísticas del cliente, si el problema es la fluidez.
+
+<Aside type="caution">
+No adjuntes `host-key.pem`, `panel-access.json`, `trust.toml` ni `panel-url`: dan acceso al host.
+</Aside>

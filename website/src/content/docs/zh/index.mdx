@@ -1,0 +1,70 @@
+---
+title: Rustyshine
+description: 面向 Moonlight 和 Rustylight 的主机。把 Windows、macOS 或 Linux 电脑的桌面、游戏和声音带到笔记本、平板或电视上。
+template: splash
+hero:
+  title: 你的电脑，任何屏幕都能用
+  tagline: Rustyshine 把桌面、游戏和系统声音串流到 Moonlight 和 Rustylight。把它装在运行应用的电脑上，就能在笔记本、平板或电视上使用这些应用。
+  image:
+    file: ../../../assets/screenshots/en/home.png
+    alt: Rustyshine 面板主页——电脑已准备好连接
+  actions:
+    - text: 安装
+      link: /zh/start/install/
+      variant: primary
+      icon: right-arrow
+    - text: 这是什么
+      link: /zh/start/overview/
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import HowItWorks from '~/components/HowItWorks.astro';
+
+## 从哪里开始
+
+<div class="rs-paths">
+	<LinkCard title="玩游戏" description="游戏在性能强劲的电脑上运行，你在 MacBook 或电视上玩。游戏目录、手柄、HDR 和 120 Hz。" href="/zh/start/first-connection/" />
+	<LinkCard title="远程使用电脑工作" description="文字清晰的 Windows 桌面、关闭 RDP 后登录，以及管理员窗口。" href="/zh/guides/sharp-text/" />
+	<LinkCard title="一切手动调节" description="每一项编码器和网络设置：在面板中的位置、作用以及何时生效。" href="/zh/reference/settings/" />
+</div>
+
+## 工作原理
+
+<HowItWorks />
+
+分辨率、帧率和编解码器由客户端选择。主机决定由什么来编码、显示哪块屏幕，以及为抵抗丢包添加多少恢复数据包。详见[概述](/zh/start/overview/)。
+
+## 它能做什么
+
+<CardGrid>
+	<Card title="了解你的电脑" icon="magnifier">
+		显卡、显示器和网络的硬件档案，一次简短的编码器测试，以及根据结果选出的预设。
+	</Card>
+	<Card title="虚拟显示器" icon="desktop">
+		串流期间，Windows 会得到一块符合客户端模式的显示器，例如为 MacBook 提供 120 Hz 的 3024 × 1964。结束后显示器布局会恢复原样。
+	</Card>
+	<Card title="自带手柄驱动" icon="puzzle">
+		通过 Rustyshine 自己的驱动支持 Xbox Series 和 DualShock 4：振动、体感、触摸板和灯条颜色。无需 ViGEmBus。
+	</Card>
+	<Card title="进入桌面之前" icon="padlock">
+		Windows 服务会显示登录界面，因此重启后或关闭 RDP 后也能连接。
+	</Card>
+	<Card title="HDR10 与 4:4:4" icon="star">
+		在兼容的 NVIDIA 显卡上支持带显示器元数据的 HEVC Main10，以及让文字更清晰的 HEVC 4:4:4。
+	</Card>
+	<Card title="一个面板管理一切" icon="setting">
+		PIN 配对、按设备设置的预设、游戏目录和会话诊断。Simple 模式适合所有人，Manual 模式留给喜欢调节的人。
+	</Card>
+</CardGrid>
+
+## 支持的系统
+
+| | Windows 11 x64 | Apple Silicon 上的 macOS 13+ | Ubuntu 24.04，GNOME Wayland |
+|---|---|---|---|
+| 桌面、声音、键盘和鼠标 | 是 | 是 | 是 |
+| 编码 | NVIDIA NVENC、AMD AMF、Intel Quick Sync | VideoToolbox | VA-API、NVENC 或 OpenH264 |
+| 编解码器 | H.264、HEVC、AV1、HDR10、4:4:4 | H.264 | H.264 |
+| 游戏目录、手柄、虚拟显示器 | 是 | — | — |
+
+完整表格见[兼容性](/zh/start/requirements/)。

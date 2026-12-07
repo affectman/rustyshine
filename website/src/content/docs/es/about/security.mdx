@@ -1,0 +1,54 @@
+---
+title: Seguridad
+description: Quién puede conectarse al host y controlarlo, y cómo se protegen la transmisión, el panel, el inicio de juegos y las actualizaciones.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+El host entrega a un dispositivo remoto el teclado y el ratón del equipo. Por eso cada permiso en Rustyshine se concede de forma explícita y es limitado por defecto.
+
+## Quién puede conectarse
+
+- **Emparejamiento con PIN.** Un dispositivo nuevo se aprueba con cuatro dígitos en el panel del host. Tras rechazar una solicitud, el host espera antes de aceptar la siguiente.
+- **Certificados.** El host presenta un certificado RSA autofirmado y solo deja entrar a los clientes cuyas huellas de certificado se guardaron al emparejarlos (`trust.toml`). Un dispositivo se reconoce por su certificado, no por su dirección IP.
+- **Revocación.** **Revoke access** en un perfil de dispositivo elimina el emparejamiento y termina su transmisión.
+
+## La transmisión
+
+- **UDP vinculado a la sesión.** Igual que Sunshine, el host vincula el vídeo, el audio y el control a la sesión con las extensiones `X-SS-Ping-Payload` y `X-SS-Connect-Data`. Otro dispositivo de la red no puede secuestrar el vídeo ni cortar la transmisión con paquetes falsificados. Un cliente sin estas extensiones se conecta, pero sin esa protección; el host lo anota en el registro.
+- **Cifrado.** Para [transmitir directamente desde internet](/es/guides/outside-home/#transmisión-directa-desde-internet), el cliente debe cifrar RTSP, vídeo y audio.
+- **Análisis robusto.** Los analizadores del protocolo de red se someten a fuzzing.
+
+## El panel
+
+- **El panel local** solo escucha en la interfaz de bucle invertido (`127.0.0.1`). Su enlace lleva una clave de acceso que cambia en cada inicio del host.
+- **El panel remoto** está desactivado por defecto. Solo funciona por HTTPS y solo en una dirección privada de LAN o VPN. La contraseña del propietario tiene entre 12 y 128 caracteres y se guarda como PBKDF2-HMAC-SHA256 con sal y 600 000 iteraciones. Tras tres contraseñas incorrectas seguidas, la espera antes del siguiente intento crece, y el host entero comprueba como mucho una contraseña por segundo. La sesión es una cookie `__Host-` con `Secure`, `HttpOnly` y `SameSite=Strict`, válida durante 8 horas.
+- **CSP estricta.** La página del panel solo carga sus propios archivos: sin scripts ni estilos en línea, sin `data:`.
+
+## Qué puede hacer un usuario remoto
+
+- **Iniciar juegos**: solo desde el catálogo, y solo tras aprobarlos en el panel local del propio PC. Cualquier cambio de ruta, argumentos o carpeta de trabajo requiere una nueva aprobación. El servicio de red se ejecuta con una cuenta aparte y no puede sustituir el programa que se inicia.
+- **Las ventanas de administrador** quedan fuera del alcance de la entrada remota por defecto. El permiso se concede en el panel local con una confirmación de UAC y se retira al instante.
+- **El portapapeles** está desactivado por defecto. La pantalla de inicio de sesión de Windows no participa en el intercambio.
+- **La transferencia de archivos** requiere pulsar un atajo en el teclado del host y la confirmación de quien recibe. Windows marca el archivo recibido como descargado de internet.
+- **El micrófono del cliente** está desactivado por defecto y no se abre en la pantalla de bloqueo.
+
+## El perfil
+
+Solo el propietario puede acceder a la carpeta del perfil: `0700` en Linux y macOS; el propietario, SYSTEM y los administradores en Windows. El host comprueba los permisos al iniciarse. El archivo `host.lock` impide que dos hosts abran el mismo perfil.
+
+<Aside type="caution">
+`host-key.pem`, `panel-access.json`, `trust.toml` y `panel-url` dan acceso al host. No los adjuntes a los informes de errores.
+</Aside>
+
+## Actualizaciones y controladores
+
+- **Actualizaciones firmadas.** El servicio de Windows instala una actualización sin UAC solo si el instalador está firmado con una clave de versiones Ed25519 de confianza y su número de compilación es mayor que el instalado. Si el host no responde tras la actualización, el instalador recupera la versión anterior.
+- **Certificado de los controladores.** El certificado `CN=Rustyshine Driver Publisher` (huella SHA-1 `06B2E8365F8DCC0BB7950CFE80EAEE150E393F8A`) se añade a los almacenes Root y TrustedPublisher. Solo firma los controladores de Rustyshine. Al desinstalar Rustyshine se elimina junto con los controladores.
+- **Interfaces de los controladores.** Solo SYSTEM y los administradores pueden reservar una pantalla virtual.
+
+## Informar de una vulnerabilidad
+
+Informa de los problemas de seguridad de forma privada a través de GitHub: pestaña **Security** del repositorio → **Report a vulnerability**. Por favor, no abras una issue pública para ellos. Qué entra en el ámbito y cómo se tratan los informes está en [`SECURITY.md`](https://github.com/affectman/rustyshine/blob/main/SECURITY.md).

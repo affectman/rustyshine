@@ -1,0 +1,61 @@
+---
+title: 清晰文字与 4:4:4
+description: 如何让桌面文字清晰锐利——不缩放的分辨率、BGRA 输入和 HEVC 4:4:4。
+sidebar:
+  order: 3
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+游戏需要流畅，工作则需要不发虚的文字。让文字变模糊的原因有两个：**缩放**（主机的画面被拉伸到客户端屏幕）和 **4:2:0 色度二次采样**（普通视频只以四分之一的分辨率存储色彩，所以字母的彩色边缘会糊开）。
+
+## 第 1 步：分辨率一致
+
+比较 Moonlight 请求的模式与主机屏幕运行的模式。如果两者不同，请为该设备选择以下两种方式之一：
+
+- [虚拟显示器](/zh/guides/virtual-display/)：Windows 会得到一块模式与客户端完全一致的显示器；
+- **Match Moonlight resolution and refresh rate**：物理显示器切换到客户端的模式。
+
+## 第 2 步：HEVC 4:4:4
+
+4:4:4 为每个像素都存储色彩。Rustyshine 可以在 NVIDIA NVENC 上编码 HEVC 4:4:4 SDR。
+
+<Steps>
+
+1. 在 [Quality](/zh/panel/quality/) 选项卡上选择 **Text and work** 预设——可以用于整台电脑，也可以只用于该设备。它会开启 BGRA 输入。
+2. 确认捕获没有缩放（第 1 步），并且 Moonlight 中选择了 HEVC 和 SDR。
+3. 如果客户端支持，在客户端中开启 4:4:4。
+
+</Steps>
+
+主机在向客户端提供该模式之前，会检查所选显卡能否支持 4:4:4。条件：BGRA 输入、NVENC 预设 P3、不缩放的 DXGI 捕获、BT.601 或 BT.709 的 SDR。只要有一个条件不满足，主机就会通过 NV12 编码普通的 4:2:0。当前会话的实际格式显示在 **Settings → Diagnostics** 以及 Home 上的会话详情中。
+
+<Aside type="caution">
+**Quality** 预设会把 NVENC 预设提高到 P3 以上，因此不能与 4:4:4 一起使用。处理文字请选择 **Text and work**。
+</Aside>
+
+## 设置
+
+### NVENC 输入格式
+
+<Setting id="nvenc_input">
+**NV12** 是常规路径：帧在进入编码器之前变成 YUV 4:2:0。**BGRA** 以原始色彩把帧交给编码器，这是 4:4:4 所需要的。在 DXGI 捕获、不缩放的 HEVC P3 以及 BT.601 或 BT.709 的条件下，主机会尝试 BGRA。如果该模式不可用，则使用 NV12。
+</Setting>
+
+### NV12 准备方式
+
+<Setting id="nvenc_nv12">
+主机如何准备 NV12——无论是没有选择 BGRA，还是 BGRA 不可用时。
+
+- **Video processor**（`video-processor`）：D3D11 视频处理器，同时处理一帧。测试时间最长、最可靠。
+- **Video processor, asynchronous**（`async-video-processor`）：在 DXGI 捕获下同时处理两帧。
+- **Shader**（`shader`）：在 DXGI 捕获、HEVC P3 以及 BT.601 或 BT.709 下用 D3D11 着色器转换帧，并支持缩放。诊断信息中称为 `NV12-shader`。在不合适的模式下或出错时，改用视频处理器。
+</Setting>
+
+## 空闲节省
+
+处理文档时，请在设备配置中开启 **Save bandwidth and GPU power when Desktop or games are idle**。屏幕静止时，主机会降到每秒约 5 帧，在出现第一次变化或操作时恢复正常帧率。详见[设备配置参考](/zh/reference/device-profile/#在-desktop-或游戏空闲时节省带宽和显卡功耗)。

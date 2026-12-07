@@ -1,0 +1,35 @@
+---
+title: Sleep, idle and notifications
+description: Why the computer does not sleep during a session, how to save bandwidth on a still screen, and what the tray tells you.
+sidebar:
+  order: 12
+---
+
+import Setting from '~/components/Setting.astro';
+
+## Sleep
+
+While a client is connected, and for one more minute while the host waits for it to reconnect, the computer does not go to sleep — even if the client only watches and presses nothing. After the session the normal power settings apply again.
+
+| System | How | How to check |
+|---|---|---|
+| Windows | A power request | `powercfg /requests` |
+| macOS | An IOKit assertion | `pmset -g assertions` |
+| Linux | A `systemd-inhibit` lock | `systemd-inhibit --list` |
+
+## Idle saving
+
+<Setting id="device.desktop_idle">
+Saves bandwidth and load on the Windows encoder. On a still desktop after 250 ms, and in a catalog game after 3 s, the host drops to about 5 frames per second.
+
+When launched inside Desktop, the game threshold applies to a catalog application in focus or a full-screen window on the captured display. A new picture, keyboard, mouse or gamepad action, or a keyframe request brings the normal rate back at once. Off by default; the Text and work preset turns it on for a device.
+</Setting>
+
+## Tray notifications
+
+The Rustyshine icon in the Windows tray tells you:
+
+- when a device joins a stream;
+- when a new device asks to pair and waits for a PIN.
+
+Clicking the notification opens the panel. If a pairing request did not come from your device, decline it in the panel.

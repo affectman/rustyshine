@@ -1,0 +1,85 @@
+---
+title: Code layout
+description: What Rustyshine is made of, where things live in the repository, and how the Windows service processes are arranged.
+sidebar:
+  order: 3
+---
+
+import { FileTree, Aside } from '@astrojs/starlight/components';
+
+## Repository map
+
+<FileTree>
+- protocol/ the rustyshine-protocol crate: a GameStream server tied to no OS
+- src/
+  - main.rs entry point and command parsing
+  - host/ the host: engine, session, settings, presets, encoder test
+  - panel/ the owner's panel: HTTP, API, remote HTTPS, game approvals
+  - platform/ everything that depends on the OS
+    - windows/ capture, displays, input, sound, service, installer, tray
+    - macos/
+    - linux/
+- ui/ the React panel, embedded in the executable
+- drivers/
+  - vdisplay/ the virtual display driver (IddCx)
+  - vgamepad/ the virtual gamepad driver (UMDF on top of VHF)
+  - gamepad-wire/ the shared protocol and HID reports for the host and the driver
+- fuzz/ cargo-fuzz targets
+- scripts/ packaging, checks, measurements, the lab, releases
+- website/ this site
+</FileTree>
+
+## Protocol
+
+`protocol/src/` is the network part shared by every OS: pairing and certificates (`identity`), RTSP and HTTP negotiation (`wire`, `server`), the ENet control channel (`enet`, `control`), sending video and audio with FEC and encryption (`media`, `fec`, `packets`, `encryption`), parsing input (`input`), the Rustylight extensions (`extensions`, `clipboard`). The `seam` module is the boundary between the protocol and the platform: video formats, NVENC options, session events.
+
+The protocol does not know which OS it runs on: it takes encoded frames and sound in and hands input events out.
+
+## Host
+
+`src/host/` ties the protocol, the platform and the panel together. In the module's own words:
+
+- `startup` brings everything up and runs the loop;
+- `controller` decides what each GameStream engine event means;
+- `backend` turns a negotiated stream into running capture — in the host's own session or through a service. The host decides *when*; the backend knows *how* on this system;
+- `settings` and `network` hold the settings and their validation, `tuning` the presets, `benchmark` the encoder test, `games` the catalog, `upnp` port forwarding.
+
+Nothing in `host/` names a specific OS — that is `platform/`'s job.
+
+## Panel
+
+`src/panel/`:
+
+- `http` is the transport: who may ask (the local access key or a remote panel sign-in);
+- `api` is what can be asked: `GET /state` and the settings POST routes;
+- `admin` holds the remote panel's HTTPS listener and the owner password;
+- `approved` holds game launch approvals;
+- `owner` holds the profile folder and the link that opens the panel.
+
+The interface in `ui/` is React and Vite. It polls `GET /state` every 2.5 s and saves settings with JSON requests. The page runs under a strict CSP: only its own files, no inline styles or scripts, no `data:`. The `app`, `pages`, `widgets`, `features`, `entities` and `shared` layers follow Feature-Sliced Design. The interface's strings are written in Russian in the code; the English translation is in `ui/src/shared/i18n/en.json`. The design system is in `DESIGN.md`.
+
+## Windows processes
+
+**Normal start.** One host process in the owner's session. It moves GPU calls into a child process: if a driver hangs, the parent keeps the display journal and the input state, ends the helper and restores both.
+
+**Service mode.**
+
+| Process | Account | What it does |
+|---|---|---|
+| `RustyshineNetwork` | A separate service account | Owns the Moonlight connection for its whole lifetime |
+| `RustyshineConsole` | SYSTEM | The broker: watches the physical console and starts worker processes |
+| Worker process | The console session | Serves one Windows desktop — the owner's or the sign-in screen: capture, input, sound |
+| Panel and tray | The owner | The owner's panel and the tray icon |
+
+Workers talk to the service over a local pipe bound to the PID of the service control manager. The network service cannot swap the game being started: games start only from the catalog approved in the local panel.
+
+The encoder test also runs in a separate process (`--encoder-test`), so it does not touch displays or programs.
+
+<Aside type="note" title="Windows modules in Rust">
+The cursor, the D3D11 conversion, the NVENC, AMF and Quick Sync adapters and the service are written in Rust. The `Windows modules: …` line at the start of the log lists them.
+</Aside>
+
+## Linux and macOS
+
+- **macOS**: ScreenCaptureKit, VideoToolbox, CoreGraphics. A frame is encoded as soon as it arrives; capture runs on performance cores and does not doze in App Nap.
+- **Linux**: XDG portals, PipeWire and a GStreamer pipeline in Python (`src/platform/linux/media.py`): VA-API, NVENC or OpenH264, keyframes only when the client asks.

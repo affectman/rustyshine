@@ -1,0 +1,88 @@
+---
+title: Protokolle
+description: Wo die Protokolle des Hosts liegen, wie du ein ausführliches Protokoll einschaltest und was in eine Fehlermeldung gehört.
+sidebar:
+  order: 2
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+Am einfachsten bekommst du alle Protokolle auf einmal so: Rustyshine-Symbol im Infobereich → **Collect diagnostics…**. Das Archiv erscheint auf dem Desktop. Was es enthält und wie du es schickst, steht unter [Tests und Berichte](/de/troubleshooting/testing/#so-sammelst-du-die-daten).
+
+| Modus | Wo die Protokolle liegen |
+|---|---|
+| Dienst: Broker und Aufnahme des Anmeldebildschirms | `%ProgramData%\Rustyshine\service-logs\system\` |
+| Dienst: Netzwerk | `%ProgramData%\Rustyshine\service-logs\network\` |
+| Prozesse des Besitzers: der Host ohne Installation, Panel, Eingabe, Desktop-Aufnahme | `%LOCALAPPDATA%\Rustyshine\logs\` |
+| Frühere Versionen | `%ProgramData%\Rustyshine\logs\` |
+
+Jeder Prozess hat eine eigene Datei, `role-PID.log`, etwa `host-1234.log` oder `network-5678.log`. Eine Datei rotiert bei 4 MiB, und der Prozess behält drei frühere Kopien (`.log.1` ist die neueste). Protokolle, die älter als 14 Tage sind, werden gelöscht.
+
+Protokolle in `%ProgramData%` sind nur als Administrator lesbar. Öffne diesen Ordner nicht im Explorer: Seine Schaltfläche „Fortsetzen“ gibt deinem Konto Zugriff darauf, und das nächste Update macht das rückgängig. Das Diagnosearchiv liest die Protokolle, ohne Rechte zu ändern.
+
+Ein ohne Installation gestarteter Host protokolliert sowohl in seine Datei als auch in die Konsole: Starte `rustyshine.exe` aus PowerShell, um es live zu sehen. Ein Host mit eigenem Profilordner (`--data-dir`) protokolliert nur in die Konsole.
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+Der Host protokolliert in die Konsole. Starte ihn aus dem Terminal:
+
+```bash
+/Applications/Rustyshine.app/Contents/MacOS/rustyshine
+```
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+Der Host protokolliert in die Konsole, aus der er gestartet wurde:
+
+```bash
+./Rustyshine/rustyshine 2>&1 | tee rustyshine.log
+```
+
+</TabItem>
+</Tabs>
+
+## Ausführliches Protokoll
+
+Unter Windows ist die Protokolldatei schon ausführlich: Sie nimmt die eigenen Debug-Meldungen von Rustyshine auf, während die Konsole `info` und höher bekommt. Debug-Meldungen sind selten, und keine wird pro Bild geschrieben.
+
+Die Variable `RUST_LOG` ersetzt die Stufe sowohl für die Konsole als auch für die Datei:
+
+```powershell
+$env:RUST_LOG = 'debug'; .\rustyshine.exe
+```
+
+## Was sich in einem Protokoll zu finden lohnt
+
+Viele Protokollmeldungen sind auf Russisch; die Tabelle gibt ihre Bedeutung an.
+
+| Zeile | Was sie bedeutet |
+|---|---|
+| `Rustyshine 1.5.0+…` | Die erste Zeile jedes Prozesses: Version und Commit des Builds |
+| `Windows modules: …` | Mit welchen Modulen der Windows-Host gebaut wurde |
+| `Stream negotiated: …` | Was der Client verlangt hat: Größe, Bildrate, Codec, Bitrate, FEC, Farbe |
+| `Stream ended: …` | Die Sitzung in einer Zeile: wie lange sie lief, der Encoder, Bildzähler und die letzten Messwerte |
+| `AMF H.264 encoder opened: …`, `AMF HEVC encoder opened: …` | AMD: die Version der AMF-Laufzeit und was der Encoder angenommen hat — Profil, Level, Modus, VBV |
+| `input=BGRA` oder `input=NV12` | Welche NVENC-Eingabe in der Sitzung geöffnet wurde |
+| «не поддерживает привязку UDP к сеансу» | „unterstützt keine Bindung von UDP an die Sitzung“: ein Client ohne die Erweiterungen `X-SS-*` — aktualisiere Moonlight |
+| «Эксперименты сброшены» | „Experimente zurückgesetzt“: Ein Experiment in `settings.json` lag außerhalb des Bereichs, und alle Experimente kehrten zu ihren Standardwerten zurück |
+
+## Was in eine Fehlermeldung gehört
+
+Unter Windows: das Diagnosearchiv und eine Beschreibung nach der Vorlage unter [Tests und Berichte](/de/troubleshooting/testing/#was-du-schreibst). Version, GPU, Treiber, Einstellungen und Protokolle sind schon im Archiv.
+
+Unter macOS und Linux:
+
+- die Versionen von Host und Client;
+- System, GPU und Treiber des Hosts — am einfachsten ein Screenshot des Tabs **Quality**;
+- was der Client verlangt hat: Auflösung, Bildrate, Codec, HDR;
+- das Protokoll aus der Zeit des Problems;
+- die Statistik des Clients, wenn es um Flüssigkeit geht.
+
+<Aside type="caution">
+Hänge `host-key.pem`, `panel-access.json`, `trust.toml` oder `panel-url` nicht an: Sie geben Zugriff auf den Host.
+</Aside>

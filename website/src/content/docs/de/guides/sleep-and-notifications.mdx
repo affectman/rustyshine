@@ -1,0 +1,35 @@
+---
+title: Ruhezustand, Leerlauf und Benachrichtigungen
+description: Warum der Computer während einer Sitzung nicht schläft, wie du bei ruhigem Bildschirm Bandbreite sparst und was der Infobereich meldet.
+sidebar:
+  order: 12
+---
+
+import Setting from '~/components/Setting.astro';
+
+## Ruhezustand
+
+Solange ein Client verbunden ist, und noch eine Minute länger, während der Host auf seine Rückkehr wartet, geht der Computer nicht in den Ruhezustand — auch wenn der Client nur zuschaut und nichts drückt. Nach der Sitzung gelten wieder die normalen Energieeinstellungen.
+
+| System | Wie | Wie prüfen |
+|---|---|---|
+| Windows | Eine Energieanforderung | `powercfg /requests` |
+| macOS | Eine IOKit-Assertion | `pmset -g assertions` |
+| Linux | Eine `systemd-inhibit`-Sperre | `systemd-inhibit --list` |
+
+## Sparen im Leerlauf
+
+<Setting id="device.desktop_idle">
+Spart Bandbreite und Last auf dem Windows-Encoder. Auf einem ruhigen Desktop nach 250 ms und in einem Spiel aus dem Katalog nach 3 s geht der Host auf etwa 5 Bilder pro Sekunde herunter.
+
+Beim Start innerhalb von Desktop gilt die Spielschwelle für eine Katalog-Anwendung im Fokus oder ein Vollbildfenster auf dem aufgenommenen Monitor. Ein neues Bild, eine Aktion mit Tastatur, Maus oder Gamepad oder eine Keyframe-Anforderung bringt sofort die normale Rate zurück. Standardmäßig aus; die Voreinstellung Text and work schaltet es für ein Gerät ein.
+</Setting>
+
+## Benachrichtigungen im Infobereich
+
+Das Rustyshine-Symbol im Windows-Infobereich meldet:
+
+- wenn ein Gerät einem Stream beitritt;
+- wenn ein neues Gerät um Kopplung bittet und auf eine PIN wartet.
+
+Ein Klick auf die Benachrichtigung öffnet das Panel. Kommt eine Kopplungsanfrage nicht von deinem Gerät, lehne sie im Panel ab.

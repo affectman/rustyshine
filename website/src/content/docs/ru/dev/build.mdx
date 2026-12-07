@@ -1,0 +1,78 @@
+---
+title: Сборка из исходников
+description: Что установить и какой командой собрать Rustyshine на Windows, macOS и Linux.
+sidebar:
+  order: 1
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+Нужны Rust stable (версия зафиксирована в `rust-toolchain.toml`), CMake, Python 3, Node.js 22.12+ и npm. Cargo сам собирает React-панель из `ui/` и встраивает её в исполняемый файл, поэтому готовому пакету Node.js не нужен.
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+
+**Инструменты:** Visual Studio Build Tools с C++ и Windows SDK, LLVM с `libclang.dll`, цель Rust `x86_64-pc-windows-msvc`.
+
+```powershell
+# в Developer PowerShell, из корня репозитория
+.\scripts\package.ps1
+```
+
+Скрипт кладёт `Rustyshine-windows-x64.zip` и `Rustyshine-Setup.exe` в `target/package/`.
+
+- Курсор, преобразование D3D11, адаптеры NVENC, AMF и Quick Sync и служба написаны на Rust. Привязки к GPU-драйверам генерируются из заголовков SDK, которые лежат в репозитории.
+- Если LLVM стоит вне PATH, укажите каталог `libclang.dll` в `LIBCLANG_PATH`.
+- HLSL компилируется `fxc.exe` из PATH или установленного Windows SDK. Другой путь задаёт `RUSTYSHINE_FXC`.
+- Установщик подписывается ключом выпуска — см. [Выпуск и подпись](/ru/dev/release/). Без ключа он соберётся, но обновлять службу будет только с подтверждением UAC.
+
+</TabItem>
+<TabItem label="macOS" icon="apple">
+
+**Инструменты:** Xcode Command Line Tools на Apple Silicon.
+
+```bash
+bash scripts/package-macos.sh
+```
+
+Скрипт проверяет архитектуру, подписывает приложение локально и кладёт `Rustyshine-macos-arm64.zip` в `target/package/`.
+
+Собрать macOS-версию можно и на Windows — кросс-сборкой через Zig и macOS SDK. См. [Выпуск и подпись](/ru/dev/release/#macos-с-windows).
+
+</TabItem>
+<TabItem label="Linux" icon="linux">
+
+**Инструменты:** компиляторы C и C++.
+
+```bash
+bash scripts/package-linux.sh
+```
+
+Архив `Rustyshine-linux-x64.tar.gz` появится в `target/package/`. Для воспроизводимой сборки ровно `HEAD` в контейнере есть `scripts/release/build-linux.ps1` — см. [Выпуск и подпись](/ru/dev/release/#linux-в-контейнере).
+
+</TabItem>
+</Tabs>
+
+## Только панель
+
+Для работы над интерфейсом:
+
+```bash
+cd ui
+npm ci
+npm run build
+```
+
+Команда проверяет типы TypeScript и собирает production-сборку Vite. Исходники панели разложены по слоям `app`, `pages`, `widgets`, `features`, `entities` и `shared`. См. [Устройство кода](/ru/dev/architecture/#панель).
+
+## Только хост
+
+```powershell
+cargo build --release --locked
+.\target\release\rustyshine.exe displays
+.\target\release\rustyshine.exe probe hevc 1440p120
+```
+
+<Aside type="note">
+Драйверы виртуального монитора и геймпадов собираются отдельно, с WDK. См. [Драйверы](/ru/dev/drivers/#сборка).
+</Aside>

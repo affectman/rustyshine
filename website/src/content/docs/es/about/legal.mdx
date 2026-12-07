@@ -1,0 +1,44 @@
+---
+title: Componentes de terceros
+description: Qué usa Rustyshine y las licencias de sus partes de terceros.
+sidebar:
+  order: 3
+---
+
+## La licencia de Rustyshine
+
+Rustyshine es software libre bajo la [Licencia Pública General de GNU, solo la versión 3](https://github.com/affectman/rustyshine/blob/main/LICENSE) (GPL-3.0-only). Puedes usarlo, estudiarlo, modificarlo y compartirlo; si distribuyes una versión modificada, su código fuente va con ella bajo la misma licencia. El cliente [Rustylight](https://github.com/affectman/rustylight) tiene la misma licencia.
+
+Rustyshine no está afiliado a NVIDIA ni al proyecto Moonlight, ni cuenta con su respaldo. GameStream es una marca comercial de NVIDIA Corporation; Moonlight se menciona solo para describir la compatibilidad.
+
+## Licencias de terceros
+
+El texto completo con las licencias está en [`THIRD-PARTY.md`](https://github.com/affectman/rustyshine/blob/main/THIRD-PARTY.md), incluido en cada archivo de versión. Las licencias de las dependencias de Rust están en la carpeta `licenses` del archivo (dentro de `Contents/Resources` en macOS); las versiones exactas, en `Cargo.lock`.
+
+## Protocolo
+
+Rustyshine implementa el lado servidor del protocolo GameStream para los clientes Moonlight. El gestor de sesiones, el transporte de control y la codificación de borrado son código propio de Rustyshine, que admite las operaciones de ENet que usa el canal de control. Moonlight Qt se usa para las pruebas de interoperabilidad. Entre las referencias del protocolo están [Moonlight](https://github.com/moonlight-stream/moonlight-common-c), el [formato de ENet](https://github.com/lsalzman/enet/blob/master/include/enet/protocol.h), [Sunshine](https://github.com/SunshineStream/Sunshine) y [Moonshine](https://github.com/hgaiser/moonshine).
+
+## Componentes
+
+| Qué | Con | Licencia |
+|---|---|---|
+| TLS y criptografía | rustls, ring, AWS-LC, RustCrypto | Las licencias de los crates, en la carpeta `licenses` |
+| Audio | Opus y sus enlaces para Rust | Igual |
+| Captura, dispositivos y entrada en Windows | Los crates `windows` y `wasapi` | Igual |
+| NVIDIA NVENC | Declaraciones de `nvEncodeAPI.h` con el aviso de NVIDIA; el codificador viene con el controlador instalado | El aviso de la cabecera |
+| AMD AMF 1.5.2, Intel oneVPL 2.15.0 | Declaraciones de los SDK | Los avisos originales en el archivo de Windows |
+| macOS | ScreenCaptureKit, VideoToolbox, CoreGraphics | API del sistema |
+| Linux | Portales XDG, PipeWire, PyGObject, GStreamer, VA-API y OpenH264 a través de complementos de GStreamer | Se instalan aparte desde la distribución |
+| Informes del DualShock 4 | El descriptor y los informes de características de ViGEmBus | BSD 3-Clause, © Nefarius Software Solutions e.U. |
+| Fuentes del panel y del sitio | Fira Sans y Fira Sans Extra Condensed | SIL Open Font License 1.1 |
+| Panel | React, React DOM, Scheduler | MIT, © Meta Platforms, Inc. |
+| Micrófono virtual | VB-CABLE de VB-Audio, que se descarga e instala solo cuando el propietario pulsa el botón; no se incluye en Rustyshine | Donationware, con su propia licencia (www.vb-cable.com) |
+
+## Controladores
+
+**Rustyshine Virtual Display** y **Rustyshine Virtual Gamepads** forman parte de Rustyshine. Se compilan con las cabeceras y bibliotecas del Windows Driver Kit 10.0.26100, que no se redistribuyen. Los catálogos y las DLL están firmados por `CN=Rustyshine Driver Publisher`; su certificado público está en el archivo, con la huella SHA-1 `06B2E8365F8DCC0BB7950CFE80EAEE150E393F8A`. Las versiones anteriores incluían SudoVDA y dependían de ViGEmBus; ya no son necesarios.
+
+## Sitio de documentación
+
+El sitio está hecho con [Astro](https://astro.build/) y [Starlight](https://starlight.astro.build/) (MIT). La búsqueda es [Pagefind](https://pagefind.app/) (MIT).

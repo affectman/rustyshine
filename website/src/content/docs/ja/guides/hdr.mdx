@@ -1,0 +1,40 @@
+---
+title: HDR10
+description: Windows ホストから Moonlight で HDR10 を使う方法 — 物理ディスプレイと仮想ディスプレイの場合。
+sidebar:
+  order: 2
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+
+<Platforms os="windows" />
+
+Rustyshine は HDR10 を HEVC Main10 で送ります。BT.2020/PQ とディスプレイのメタデータを持つ 10 ビットの映像です。エンコーダー（NVENC または AMF）が HEVC Main10 をエンコードできる NVIDIA か AMD の GPU が必要です。[Quality](/ja/panel/quality/) タブのハードウェア情報に **HDR10** のバッジが出ていれば対応しています。
+
+## 物理ディスプレイで
+
+<Steps>
+
+1. そのディスプレイで Windows の HDR をオンにします：**設定 → システム → ディスプレイ → HDR を使用する**。
+2. Rustyshine でそのディスプレイを選びます：**Settings → Display and audio → Physical display**、またはデバイスプロファイルで。
+3. Moonlight で HDR をオンにし、HEVC を選びます。
+
+</Steps>
+
+ホストは HDR に同意する前に、選んだ GPU で Main10 が使えるか確認します。所有者のふつうのデスクトップでは、DXGI で出力を FP16 でキャプチャします。DXGI が現在のディスプレイモードに対応していない場合は Windows Graphics Capture を使います。そのとき Windows は画面のまわりに独自のキャプチャ表示を描きます。
+
+## 仮想ディスプレイで
+
+デバイスプロファイルで[仮想ディスプレイ](/ja/guides/virtual-display/)をオンにします。クライアントが HDR を求めると、ホストは仮想ディスプレイの HDR を自動でオンにします。Windows 11 22H2 以降が必要です。セッションの後、ディスプレイはその設定ごと取り除かれます。
+
+<Aside type="tip">
+なめらかなグラデーションの縞を減らすため、ホストは HDR10 で輝度に応じた適応ディザリングをかけます。オンにする操作は要りません。
+</Aside>
+
+## HDR がオンにならないとき
+
+- クライアントは HDR を求めたが、コーデックが HEVC ではない：HDR は HEVC Main10 でしか送れません。
+- ハードウェア情報に **HDR10** がない：GPU かドライバーが Main10 をエンコードできません。
+- 物理ディスプレイの場合、Windows で HDR がオフになっているか、別のディスプレイが選ばれています。
+- ホストが macOS か Linux で動いている：そこでは HDR に対応していません。

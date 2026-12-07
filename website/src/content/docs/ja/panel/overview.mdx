@@ -1,0 +1,59 @@
+---
+title: パネルのしくみ
+description: コントロールパネルをどこで開くか、Simple と Manual のモードの違い、どの設定でも見つける方法。
+sidebar:
+  order: 1
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+import Screenshot from '~/components/Screenshot.astro';
+
+コントロールパネルは、ホスト自身が提供する Web ページです。見た目も使い方も Rustylight クライアントと同じです。追加でインストールするものはありません。
+
+## 開き方
+
+<Tabs syncKey="os">
+<TabItem label="Windows" icon="seti:windows">
+タスクトレイの Rustyshine アイコン → **Open panel**。サービスモードでは、タスクトレイは所有者のセッション（ロックされていない RDP セッションを含む）で動きます。
+</TabItem>
+<TabItem label="macOS" icon="apple">
+メニューバーの Rustyshine アイコン → **Open Rustyshine Panel**。
+</TabItem>
+<TabItem label="Linux" icon="linux">
+リンクはプロファイルフォルダーの `panel-url` ファイルにあります：`$XDG_DATA_HOME/Rustyshine/panel-url` または `~/.local/share/Rustyshine/panel-url`。`--data-dir` を使うと、ファイルへのパスがコンソールに表示されます。
+</TabItem>
+</Tabs>
+
+ローカルのリンクは `http://127.0.0.1:47990/#access=…` のような形です。このコンピューターでしか使えず、ホストが起動のたびに変える秘密の鍵を含んでいます。人に教えないでください。スマートフォンや別のコンピューターからホストを管理するには、[リモートパネル](/ja/panel/remote-panel/)をオンにします。
+
+## タブ
+
+| タブ | 内容 |
+|---|---|
+| **Home** | ホストがいま何をしているか：待機中、PIN のリクエスト、実行中のストリーム。下にペアリング済みのデバイス。[詳しく](/ja/panel/home/) |
+| **Quality** | コンピューターのハードウェア情報、エンコーダーテスト、プリセット。[詳しく](/ja/panel/quality/) |
+| **Games** | Moonlight 用のゲームカタログ（Windows のみ）。[詳しく](/ja/panel/games/) |
+| **Settings** | セクションごとのすべてのホスト設定と検索。[リファレンス](/ja/reference/settings/) |
+
+## Simple と Manual
+
+右上に **Simple | Manual** の切り替えがあります。選んだものはブラウザーが覚えています。
+
+- **Simple** は、インストールしてそのまま使いたい人向けです。プリセット、コンピューターのハードウェア情報、基本のセクション「Display and audio」「Input and rights」「Network」（閲覧のみ）が表示されます。
+- **Manual** では、すべてのエンコーダー、接続品質、Rustylight、リモート管理の設定、実験的機能、診断が表示されます。セッションの詳細が Home のデバイスの下に表示され、デバイスプロファイルもすべて開きます。
+
+<Screenshot name="settings-simple" alt="Simple モードの設定：左に 3 つのセクションと検索" example />
+
+## 設定を検索する
+
+**Settings** の左側に検索があります。Simple モードで隠れているセクションの設定も見つけ、Manual に切り替えるよう提案します。
+
+各セクションには固有のアドレスがあります：`#settings/display`、`#settings/input`、`#settings/encoding`、`#settings/connection`、`#settings/rustylight`、`#settings/network`、`#settings/remote`、`#settings/experiments`、`#settings/diagnostics`。ブックマークもできます。
+
+## 言語
+
+モードの切り替えの横で言語を選びます：ロシア語か英語です。既定ではパネルはブラウザーに従い、ロシア語のブラウザーにはロシア語、それ以外には英語で表示します。選んだものはブラウザーが覚えています。
+
+<Aside type="note" title="変更が反映されるタイミング">
+変更したもののほとんどは、クライアントの次の接続から反映されます。例外：Windows の音声ソースはすぐに変わり、ネットワークの設定はホストの再起動後に反映されます。どの設定も[リファレンス](/ja/reference/settings/)にその旨が書かれています。
+</Aside>

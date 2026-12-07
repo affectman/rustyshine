@@ -1,0 +1,33 @@
+---
+// A screenshot of the panel in the page's language. scripts/screenshots.py renders
+// them from the panel's test fixture into src/assets/screenshots/<lang>/<name>.png;
+// a language without its own set uses the English one, which matches the English panel
+// labels that pages in such a language quote (src/lib/panel-text.mjs).
+import { Image } from 'astro:assets';
+import { defaultLocale } from '../locales.mjs';
+
+interface Props {
+	name: string;
+	alt: string;
+	/** The values on screen come from the fixture, not from a real host. */
+	example?: boolean;
+}
+
+const { name, alt, example = false } = Astro.props;
+const shots = import.meta.glob<{ default: ImageMetadata }>('../assets/screenshots/*/*.png', { eager: true });
+const locale = Astro.locals.starlightRoute.locale ?? defaultLocale;
+const pick = (lang: string) => shots[`../assets/screenshots/${lang}/${name}.png`]?.default;
+const image = pick(locale) ?? pick(defaultLocale);
+if (!image) throw new Error(`No screenshot "${name}" in src/assets/screenshots/${defaultLocale}/`);
+const hasCaption = Astro.slots.has('default') || example;
+---
+
+<figure class="rs-shot not-content">
+	<Image src={image} alt={alt} widths={[800, 1280, 1600]} sizes="(min-width: 72rem) 48rem, 100vw" />
+	{hasCaption && (
+		<figcaption>
+			<slot />
+			{example && <span> {Astro.locals.t('rs.screenshot.example')}</span>}
+		</figcaption>
+	)}
+</figure>

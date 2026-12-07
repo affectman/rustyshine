@@ -1,0 +1,66 @@
+---
+title: Проверки и тесты
+description: Какие проверки повторяют CI, как запустить тесты на своём GPU, против Rustylight и против Moonlight Qt.
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+## Базовые проверки
+
+```shell
+cargo fmt --all -- --check
+cargo test --workspace --locked
+cargo clippy --workspace --locked --all-targets -- -D warnings
+```
+
+Функция длиннее 150 строк не проходит Clippy: порог задан в `clippy.toml`.
+
+Каждый блок `unsafe` объясняет в комментарии `// SAFETY:`, почему он корректен: иначе Clippy его не пропустит (`undocumented_unsafe_blocks`). Модули, написанные до этого правила, помечены `#![expect(clippy::undocumented_unsafe_blocks)]`. Когда в модуле не остаётся блоков без пояснения, ожидание перестаёт выполняться, и Clippy просит убрать пометку: правило дожимает модули по одному, как и порог длины функций.
+
+Сборка Cargo проверяет и типы панели: `build.rs` запускает `npm run build` (`tsc --noEmit && vite build`) при каждом изменении в `ui/`.
+
+## check.ps1
+
+```powershell
+pwsh -File scripts/check.ps1
+```
+
+Повторяет проверки CI: rustfmt и Clippy рабочего пространства, тесты, rustfmt и тесты обоих драйверов, тесты скриптов Python, сайт документации (`npm run check`: справочник настроек против кода, переводы, сборка). На Windows ещё тесты выпуска и браузерные тесты панели в Chromium (Playwright).
+
+| Ключ | Что добавляет |
+|---|---|
+| `-Hardware` | Offscreen-тесты кодировщика на видеокарте этого ПК: NVENC, AMF |
+| `-SkipWebsite` | Пропустить проверку сайта |
+| `-Interop <каталог Rustylight>` | Клиент Rustylight против крейта протокола |
+| `-Moonlight <Moonlight.exe>` | Официальный Moonlight Qt на loopback |
+
+## Сквозная проверка с Moonlight
+
+```powershell
+python scripts/verify-moonlight.py target/release/rustyshine.exe C:\Tools\Moonlight\Moonlight.exe
+```
+
+Скрипт берёт временные профили и проверяет сопряжение, запуск игры, повторное подключение и отзыв доступа. Для H.264 1080p60 и HEVC 1440p120 порог приёмки — вывод и декодирование не ниже 90 % согласованной частоты в каждом блоке статистики Moonlight. Результат каждого режима — отдельный `summary.json`, путь печатается при запуске.
+
+С `--displays` проверяются ещё два клиентских сертификата, переключение физического экрана на 1080p60, виртуальный режим 1920 × 800, разрыв связи и восстановление раскладки. Физические мониторы при этом временно отключаются. Нужны компилятор .NET Framework 4.x для тестового приложения, а для независимого декодирования 360 HEVC-кадров — PyAV, NumPy и pywin32.
+
+Трей на установленном хосте проверяется из активного RDP-сеанса владельца: `.\scripts\verify-rdp-tray.ps1`.
+
+## Замер кодирования
+
+```powershell
+.\target\release\rustyshine.exe probe hevc 1440p120 --virtual-only
+.\target\release\rustyshine.exe probe h264 1080p60 --encoder AMF --amf-query-ms 4
+```
+
+См. [`probe`](/ru/reference/cli/#probe).
+
+## Фаззинг
+
+Разборщики протокола проверяются через cargo-fuzz. Цели и порядок разбора найденного падения описаны в `fuzz/README.md`. В CI фаззинг идёт на Linux.
+
+<Aside type="note" title="CI">
+GitHub Actions прогоняют те же проверки на каждый pull request и на каждый push в `main` — на Windows, macOS и Linux. Их можно запустить и вручную (`workflow_dispatch`). На теге `preview-*` задача ещё собирает пакеты и выкладывает их артефактами. Отдельная задача проверяет, что сообщения коммитов и заголовки pull request написаны по-английски.
+</Aside>

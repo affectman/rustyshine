@@ -1,0 +1,6 @@
+# Ed25519 public keys of Rustyshine release signers, one hex key per line.
+# The broker updates without UAC only from a package one of these keys signed.
+# Private keys stay out of the repository: `rustyshine setup keygen` stores one
+# under DPAPI in the signer's profile.
+# The maintainer's release key, created 2026-11-26.
+7c2bb5b8e5d9d164882d9cdca518c34e4a7b25c895b2217da64a992d6086bff7

@@ -1,0 +1,33 @@
+---
+title: Sunshine と併用する
+description: Sunshine や別の GameStream ホストと同じコンピューターで Rustyshine を動かす方法。
+sidebar:
+  order: 10
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Sunshine と Rustyshine は、既定では同じポートで待ち受けます。両方を同時に動かすには、Rustyshine に別の範囲を割り当てます。ストリームとパネルのポートはすべて**ベースポート**から数えられ、それと一緒にずれます。
+
+## 例
+
+```powershell
+.\rustyshine.exe --port 48989
+```
+
+- Moonlight では `PC のアドレス:48989` としてコンピューターを追加します。
+- ローカルパネルのリンクはポート `48990` を指します。
+- ほかのポートも同じ分だけずれます。[ポートの表](/ja/reference/network-ports/)をご覧ください。
+
+ベースポートを恒久的に変えるには **Settings → Network → Base port**（Manual モード）を使います。保存してホストを再起動すると反映されます。
+
+## ホストがポートを選ぶしくみ
+
+- `--bind` と `--port` はその起動にだけ適用され、パネルで保存した内容より優先されます。
+- 引数で別のアドレスやポートを指定している場合、パネルでの変更は確認待ちになります。次に引数なしで起動したとき、ホストは保存された設定を試し、新しい範囲を確定するか、前の範囲に戻します。
+- 再起動時にパネルで選んだ範囲が使用中なら、ホストは以前に確定した構成を試します。
+- サービスモードでは、パネルはインストール時に選んだポートを保持します。インストール時にすぐ指定することもできます：`Rustyshine-Setup.exe setup install --port 48989`。
+
+<Aside type="note">
+Sunshine と Rustyshine のペアリングは独立しています。Sunshine とペアリングしたデバイスも、Rustyshine とは別にペアリングが必要です。
+</Aside>

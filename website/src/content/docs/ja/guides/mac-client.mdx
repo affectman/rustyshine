@@ -1,0 +1,43 @@
+---
+title: Mac のクライアント
+description: Mac から Windows ホストを操作するときの Command キー、システムのショートカット、マウスポインターの使い方。
+sidebar:
+  order: 8
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+このガイドは、Mac の Moonlight から Rustyshine を動かしている Windows PC を操作する場合についてです。Mac がホストの場合には必要ありません。
+
+## Command を Windows キーとして使う
+
+<Steps>
+
+1. Mac の Moonlight で **Settings → Input settings** を開きます。
+2. **Capture system keyboard shortcuts** をオンにして **always** を選びます。ウィンドウモードでも効くようになります。
+
+</Steps>
+
+これで、アクティブなストリームのウィンドウで：
+
+- **⌘** を押して離すとスタートメニューが開きます；
+- **⌘D** で Windows のデスクトップが表示されます。カーソルが[管理者ウィンドウ](/ja/guides/admin-windows/)の上で止まってしまったときに便利です。
+
+## その場で切り替える
+
+セッション中にちょっと試すには **Control+Option+Shift+K** を押します。システムキーのキャプチャが切り替わります。もう一度押すと元に戻ります。
+
+## マウスポインター
+
+Rustylight には 2 つのマウスモードがあります：**Settings → Mouse mode**。
+
+- **Desktop mouse。** Windows のポインターが Mac 自身のカーソルになります。形（矢印、テキストカーソル、手）は同じですが、ネットワークの遅延なしに Mac の画面のレートで動きます。このモードではホストはポインターを映像に描かないので、カーソルはひとつです。Windows のサインイン画面ではポインターは映像の中に残ります。ホストはそこではポインターを渡せないためです。
+- **Gaming mouse。** ウィンドウがマウスをキャプチャし、ホストがポインターを映像に描きます。Rustylight は macOS が報告する 1 ポイント未満の移動量も送るので、ゆっくりした動きも失われません。
+
+**Control+Option+Shift+C** で Mac のカーソルを隠します。そのときホストはまたポインターを映像に描きます。
+
+入力中にポインターが消えるのは Windows の動作です。**コントロール パネル → マウス → ポインター オプション**で、**文字の入力中にポインターを非表示にする**のチェックを外してください。変更前に起動したプログラムは古い値を覚えていることがあります。たとえば Windows Terminal は起動時に一度だけ読むので、再起動してください。
+
+## Retina でくっきりした文字
+
+MacBook の画面（たとえば 3024 × 1964）が PC のディスプレイと一致することはめったにありません。文字をくっきり保つには、MacBook に[仮想ディスプレイ](/ja/guides/virtual-display/)を割り当てます。ストリームの間、Windows にちょうどその解像度とリフレッシュレートのディスプレイが加わります。

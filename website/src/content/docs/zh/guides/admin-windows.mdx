@@ -1,0 +1,49 @@
+---
+title: 管理员窗口
+description: 为什么鼠标在以管理员身份运行的窗口上会卡住，以及如何让远程输入控制这类窗口。
+sidebar:
+  order: 7
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Platforms from '~/components/Platforms.astro';
+import Setting from '~/components/Setting.astro';
+
+<Platforms os="windows" />
+
+Windows 不允许普通进程向提权的窗口发送输入。表现是这样的：一旦焦点移到以管理员身份运行的 AIDA64、任务管理器或 PowerShell 上，Moonlight 中的光标就停住了。
+
+## 快速脱困
+
+按 **Win+D** 回到桌面。为此 Moonlight 需要把系统快捷键传给主机。
+
+## 永久解决
+
+<Steps>
+
+1. 用 `Rustyshine-Setup.exe` 把 Rustyshine 安装为服务。
+2. 在这台电脑本机上**从所有者的托盘**打开面板。
+3. **Settings → Input and rights → Windows session permissions**：选择 **Administrator** 并点击 **Save**。
+4. 在电脑上确认 UAC 提示。
+5. 重新连接 Moonlight。
+
+</Steps>
+
+现在，已配对设备的鼠标和键盘可以控制所有者未锁定桌面上提权的窗口了。
+
+### 远程输入模式
+
+<Setting id="session_access">
+- **Standard user**（`standard`）：默认值。输入无法到达管理员窗口。
+- **Administrator**（`administrator`）：输入也能到达提权的窗口。
+
+该选择对整个主机生效，重启后依然保留。改回“Standard user”会立即收回提权输入的权限，包括当前会话。只有在服务模式下、并且只能在本地面板中进行选择。
+</Setting>
+
+<Aside type="caution">
+Administrator 权限适用于所有已配对的设备。目录中的游戏仍以普通权限启动。
+</Aside>
+
+## Mac 上的客户端
+
+如何把 ⌘ 键和系统快捷键传给 Windows，见 [Mac 上的客户端](/zh/guides/mac-client/)。

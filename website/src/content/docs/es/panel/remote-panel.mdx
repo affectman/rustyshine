@@ -1,0 +1,57 @@
+---
+title: Panel remoto
+description: Cómo abrir el panel desde un teléfono u otro equipo, por HTTPS y con contraseña.
+sidebar:
+  order: 6
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import Setting from '~/components/Setting.astro';
+
+El panel normal solo se abre en el propio host. Para gestionarlo desde un teléfono o un portátil, o para confirmar un PIN desde el código QR de Rustylight, activa el panel remoto. Funciona por HTTPS en una red privada o VPN y pide la contraseña del propietario.
+
+## Activarlo
+
+<Steps>
+
+1. Abre el panel **local** en el host y cambia a **Manual**.
+2. **Settings → Remote management**: elige una dirección privada de LAN o VPN de este equipo y fija una contraseña de propietario de 12 a 128 caracteres.
+3. Guarda. El panel remoto empieza a funcionar al instante.
+4. En otro dispositivo, abre `https://<dirección elegida>:<puerto del panel>/`; con el puerto base 47989, es el puerto 47990.
+5. En el primer inicio de sesión, el navegador avisa de un certificado autofirmado. Compara su huella SHA-256 con la que muestra el panel local y solo entonces continúa.
+
+</Steps>
+
+Cambia la contraseña o desactiva el panel remoto en el mismo lugar del panel local. La sección «Remote management» no está disponible desde el propio panel remoto.
+
+## Qué se puede y qué no se puede hacer en remoto
+
+- Se puede: emparejar dispositivos, cambiar ajustes y perfiles, editar el catálogo de juegos.
+- No se puede: aprobar el inicio de un juego nuevo o modificado; solo puede hacerlo el panel local del propietario ([por qué](/es/panel/games/#por-qué-hace-falta-aprobación)).
+- Moonlight no necesita el panel remoto: le bastan los puertos de la transmisión. El puerto del panel es solo para la gestión.
+
+## Protección contra intentos de adivinar
+
+Tras tres contraseñas incorrectas seguidas, el host espera antes del siguiente intento, y la espera crece con cada error. La contraseña se guarda como un hash PBKDF2 con sal.
+
+## Código QR en Rustylight
+
+Cuando el panel remoto está activado, Rustylight muestra un código QR junto al PIN. Abre el panel remoto en un teléfono con el PIN ya rellenado: inicia sesión y pulsa **Confirm PIN**. El código QR apunta a la dirección en la que el panel escucha de verdad.
+
+## Ajustes
+
+### Dirección de red del panel
+
+<Setting id="panel.address">
+Una dirección IPv4 privada de este equipo en la red doméstica o la VPN. Se rechazan las direcciones de bucle invertido y las públicas. Un valor vacío desactiva el panel remoto.
+</Setting>
+
+### Contraseña del propietario
+
+<Setting id="panel.password">
+De 12 a 128 caracteres. `panel-access.json` solo guarda la sal y el hash, además del certificado TLS y su huella.
+</Setting>
+
+<Aside type="caution">
+`panel-access.json` contiene la clave privada del certificado del panel. No lo publiques ni lo envíes junto con los registros.
+</Aside>
