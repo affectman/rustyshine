@@ -176,16 +176,16 @@ impl Overlay {
         })
     }
 
+    /// `position` and visibility come with a mouse update only. DXGI also reports a new
+    /// shape without one, the hourglass or a text beam over a field, and its position
+    /// then means nothing: the pointer stays where it was.
     pub(super) fn pointer(
         &mut self,
         device: &ID3D11Device,
-        position: (i32, i32),
-        visible: bool,
+        position: Option<((i32, i32), bool)>,
         shape: PointerShape<'_>,
     ) -> Result<()> {
-        self.x = position.0;
-        self.y = position.1;
-        self.visible = visible;
+        self.place(position);
         if !shape.bytes.is_empty() {
             self.update(
                 device,
@@ -197,6 +197,13 @@ impl Overlay {
             )?;
         }
         Ok(())
+    }
+    fn place(&mut self, position: Option<((i32, i32), bool)>) {
+        if let Some(((x, y), visible)) = position {
+            self.x = x;
+            self.y = y;
+            self.visible = visible;
+        }
     }
     fn update(
         &mut self,
@@ -333,7 +340,7 @@ impl Overlay {
 }
 #[cfg(test)]
 mod tests {
-    use super::{clipped_pointer, pixels};
+    use super::{Overlay, clipped_pointer, pixels};
     #[test]
     fn decodes_mask_planes_and_channel_order() {
         assert_eq!(
@@ -346,6 +353,16 @@ mod tests {
     fn rejects_truncated_cursor_rows() {
         assert!(pixels(2, 2, 1, 7, &[0; 8]).is_err());
         assert!(pixels(1, 8, 2, 1, &[0]).is_err());
+    }
+
+    #[test]
+    fn a_shape_without_a_mouse_update_keeps_the_pointer_where_it_was() {
+        let mut overlay = Overlay::default();
+        overlay.place(Some(((7, 5), true)));
+        overlay.place(None);
+        assert_eq!((overlay.x, overlay.y, overlay.visible), (7, 5, true));
+        overlay.place(Some(((9, 1), false)));
+        assert_eq!((overlay.x, overlay.y, overlay.visible), (9, 1, false));
     }
 
     #[test]

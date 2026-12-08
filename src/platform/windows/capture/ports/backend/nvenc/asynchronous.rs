@@ -296,14 +296,13 @@ impl AsyncEncoder {
     }
     pub(crate) fn pointer(
         &mut self,
-        p: &DXGI_OUTDUPL_POINTER_POSITION,
+        p: Option<&DXGI_OUTDUPL_POINTER_POSITION>,
         shape: &DXGI_OUTDUPL_POINTER_SHAPE_INFO,
         bytes: &[u8],
     ) -> Result<()> {
         self.overlay.pointer(
             &self.device,
-            (p.Position.x, p.Position.y),
-            p.Visible.as_bool(),
+            p.map(|p| ((p.Position.x, p.Position.y), p.Visible.as_bool())),
             PointerShape {
                 kind: shape.Type as i32,
                 width: shape.Width,

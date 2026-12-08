@@ -68,8 +68,9 @@ impl Capture {
             .get(..count as usize)
             .context("Invalid DXGI cursor length")?;
         // DXGI fills the position, and its visibility, only with a mouse update.
+        let position = (info.LastMouseUpdateTime != 0).then_some(&info.PointerPosition);
         cursor.record(
-            (info.LastMouseUpdateTime != 0).then(|| info.PointerPosition.Visible.as_bool()),
+            position.map(|position| position.Visible.as_bool()),
             (!shape_bytes.is_empty()).then_some(shared_cursor::RawShape {
                 kind: shape.Type,
                 width: shape.Width,
@@ -79,7 +80,7 @@ impl Capture {
                 bytes: shape_bytes,
             }),
         );
-        encoder.pointer(&info.PointerPosition, &shape, shape_bytes)
+        encoder.pointer(position, &shape, shape_bytes)
     }
     #[allow(clippy::too_many_arguments)] // The duplication and disjoint capture fields are separately borrowed.
     pub(super) fn acquire(

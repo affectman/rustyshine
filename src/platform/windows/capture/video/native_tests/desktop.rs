@@ -8,10 +8,10 @@ use windows::Win32::Foundation::POINT;
 
 fn move_pointer(enc: &mut Encoder, x: i32, y: i32, visible: bool, bytes: &[u8]) -> Result<()> {
     enc.pointer(
-        &DXGI_OUTDUPL_POINTER_POSITION {
+        Some(&DXGI_OUTDUPL_POINTER_POSITION {
             Position: POINT { x, y },
             Visible: visible.into(),
-        },
+        }),
         &DXGI_OUTDUPL_POINTER_SHAPE_INFO {
             Type: 2,
             Width: 32,
@@ -143,10 +143,10 @@ fn stationary_cursor_updates_shader_mode_and_rebinds_after_texture_change() -> R
         let desktop = vec![background; 320 * 180 * 4];
         unsafe { ctx.UpdateSubresource(source, 0, None, desktop.as_ptr().cast(), 320 * 4, 0) };
         enc.pointer(
-            &DXGI_OUTDUPL_POINTER_POSITION {
+            Some(&DXGI_OUTDUPL_POINTER_POSITION {
                 Position: POINT { x: 7, y: 5 },
                 Visible: true.into(),
-            },
+            }),
             &DXGI_OUTDUPL_POINTER_SHAPE_INFO {
                 Type: kind,
                 Width: 1,
@@ -165,6 +165,45 @@ fn stationary_cursor_updates_shader_mode_and_rebinds_after_texture_change() -> R
         );
         assert_eq!(bytes[offset + 4], background);
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a Windows hardware encoder"]
+fn a_new_shape_without_a_mouse_update_is_drawn_where_the_pointer_was() -> Result<()> {
+    let adapter = preferred_encoder_adapter("auto", Some(VideoFormat::H264))?;
+    let dev = device(&adapter)?;
+    let ctx = unsafe { dev.GetImmediateContext()? };
+    let stream = VideoStreamContext {
+        width: 320,
+        height: 180,
+        fps: 60,
+        bitrate: 4_000_000,
+        ..Default::default()
+    };
+    let mut enc = open(&dev, &stream)?;
+    let source = texture(&dev, 320, 180)?;
+    let desktop = vec![0x10; 320 * 180 * 4];
+    unsafe { ctx.UpdateSubresource(&source, 0, None, desktop.as_ptr().cast(), 320 * 4, 0) };
+    let shape = DXGI_OUTDUPL_POINTER_SHAPE_INFO {
+        Type: 2,
+        Width: 1,
+        Height: 1,
+        Pitch: 4,
+        ..Default::default()
+    };
+    let position = DXGI_OUTDUPL_POINTER_POSITION {
+        Position: POINT { x: 7, y: 5 },
+        Visible: true.into(),
+    };
+    enc.pointer(Some(&position), &shape, &[0x22, 0x22, 0x22, 0xff])?;
+    // The hourglass replaces the arrow while the mouse stands still: DXGI reports the
+    // shape without a position.
+    enc.pointer(None, &shape, &[0x44, 0x44, 0x44, 0xff])?;
+    let (composed, _) = enc.surfaces(&source, true)?;
+    let bytes = readback(&dev, &composed)?;
+    let offset = (5 * 320 + 7) * 4;
+    assert_eq!(&bytes[offset..offset + 4], &[0x44, 0x44, 0x44, 0xff]);
     Ok(())
 }
 
@@ -194,10 +233,10 @@ fn a_pointer_the_client_draws_leaves_the_picture_and_returns_on_the_current_desk
         readback(&dev, &composed)
     };
     enc.pointer(
-        &DXGI_OUTDUPL_POINTER_POSITION {
+        Some(&DXGI_OUTDUPL_POINTER_POSITION {
             Position: POINT { x: 7, y: 5 },
             Visible: true.into(),
-        },
+        }),
         &DXGI_OUTDUPL_POINTER_SHAPE_INFO {
             Type: 2,
             Width: 1,

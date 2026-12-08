@@ -253,7 +253,7 @@ fn nv12_shader_color_samples() -> Result<()> {
                         Pitch: 64,
                         ..Default::default()
                     };
-                    encoder.pointer(&position, &shape, &[255; 16 * 16 * 4])?;
+                    encoder.pointer(Some(&position), &shape, &[255; 16 * 16 * 4])?;
                     encoder.submit(&source, true, true, test_frame(), None, &mut profiler, "QA")?;
                     let frame = encoder.receive(&mut profiler)?;
                     ensure!(

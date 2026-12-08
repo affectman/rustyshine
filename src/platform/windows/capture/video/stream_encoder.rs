@@ -180,9 +180,10 @@ impl StreamEncoder {
         }
     }
 
+    /// `position` is `None` when DXGI reported a new shape without a mouse update.
     pub(super) fn pointer(
         &mut self,
-        position: &DXGI_OUTDUPL_POINTER_POSITION,
+        position: Option<&DXGI_OUTDUPL_POINTER_POSITION>,
         shape: &DXGI_OUTDUPL_POINTER_SHAPE_INFO,
         bytes: &[u8],
     ) -> Result<()> {

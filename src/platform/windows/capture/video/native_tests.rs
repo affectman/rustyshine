@@ -296,7 +296,7 @@ fn offscreen_encoder_reopens() -> Result<()> {
             ensure!(
                 encoder
                     .pointer(
-                        &DXGI_OUTDUPL_POINTER_POSITION::default(),
+                        Some(&DXGI_OUTDUPL_POINTER_POSITION::default()),
                         &invalid,
                         &[0; 16]
                     )
@@ -431,7 +431,7 @@ fn profile(
             Pitch: pitch,
             ..Default::default()
         };
-        enc.pointer(&p, &shape, &bytes)?;
+        enc.pointer(Some(&p), &shape, &bytes)?;
         if i % 12 < 6 {
             let (composed, nv12) = enc.surfaces(&tex, true)?;
             let hash = |t: &ID3D11Texture2D| -> Result<String> {
@@ -650,7 +650,7 @@ fn offscreen_nvenc_hdr10_preserves_pq_luminance_and_chroma() -> Result<()> {
         Pitch: 1,
         ..Default::default()
     };
-    enc.pointer(&pointer, &shape, &[128, 0])?;
+    enc.pointer(Some(&pointer), &shape, &[128, 0])?;
     let (_, with_cursor) = enc.surfaces(&capture, true)?;
     let cursor = readback(&dev, &with_cursor)?;
     assert_eq!(
@@ -664,7 +664,7 @@ fn offscreen_nvenc_hdr10_preserves_pq_luminance_and_chroma() -> Result<()> {
         "black cursor was not composed"
     );
     pointer.Visible = false.into();
-    enc.pointer(&pointer, &shape, &[])?;
+    enc.pointer(Some(&pointer), &shape, &[])?;
     let mut stream = Vec::new();
     for index in 0..3 {
         let mut frame = test_frame();
