@@ -1,4 +1,6 @@
-# Weekly dependency updates, one grouped pull request per ecosystem and folder.
+# Weekly dependency updates. Minor and patch updates come as one grouped pull request per
+# ecosystem; a major update comes in a pull request of its own, since it usually needs
+# code changes and should not hold back the safe ones.
 version: 2
 updates:
   - package-ecosystem: cargo
@@ -13,6 +15,7 @@ updates:
     groups:
       cargo:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
   - package-ecosystem: npm
     directories:
       - /ui
@@ -22,6 +25,7 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -29,3 +33,4 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
