@@ -51,6 +51,17 @@ struct RequestSocket {
     deadline: Instant,
     inactivity: Duration,
     limit_write: bool,
+    /// A clipboard transfer: when it started and the bytes it has moved. Every byte
+    /// moves the deadline (`clipboard::transfer_deadline`).
+    transfer: Option<(Instant, u64)>,
+}
+impl RequestSocket {
+    fn moved(&mut self, count: usize) {
+        if let Some((start, bytes)) = &mut self.transfer {
+            *bytes += count as u64;
+            self.deadline = clipboard::transfer_deadline(*start, *bytes);
+        }
+    }
 }
 impl Read for RequestSocket {
     fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
@@ -60,7 +71,9 @@ impl Read for RequestSocket {
         }
         self.stream
             .set_read_timeout(Some(remaining.min(self.inactivity)))?;
-        self.stream.read(bytes)
+        let count = self.stream.read(bytes)?;
+        self.moved(count);
+        Ok(count)
     }
 }
 impl Write for RequestSocket {
@@ -73,7 +86,9 @@ impl Write for RequestSocket {
             self.stream
                 .set_write_timeout(Some(remaining.min(self.inactivity)))?;
         }
-        self.stream.write(bytes)
+        let count = self.stream.write(bytes)?;
+        self.moved(count);
+        Ok(count)
     }
     fn flush(&mut self) -> io::Result<()> {
         self.stream.flush()
@@ -292,6 +307,7 @@ impl State {
             deadline: Instant::now() + Duration::from_secs(3),
             inactivity: Duration::from_secs(5),
             limit_write: false,
+            transfer: None,
         };
         match kind {
             Endpoint::Http => {
@@ -319,7 +335,9 @@ impl State {
                             .target
                             .starts_with("/rustylight/clipboard/v1/data/")
                         {
-                            io.sock.deadline = Instant::now() + clipboard::TRANSFER_TIMEOUT;
+                            let start = Instant::now();
+                            io.sock.transfer = Some((start, 0));
+                            io.sock.deadline = clipboard::transfer_deadline(start, 0);
                             io.sock.inactivity = clipboard::IO_TIMEOUT;
                             io.sock.limit_write = true;
                         }
