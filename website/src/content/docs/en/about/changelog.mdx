@@ -9,6 +9,28 @@ tableOfContents:
 
 Release files are on [GitHub Releases](https://github.com/affectman/rustyshine/releases). The matching client is [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.5.1
+
+Fixes found by a review of the protocol, capture and encoder code. The matching client is Rustylight 1.5.1.
+
+### Fixed
+
+- **Pointer.** When only the shape of the pointer changed, to an hourglass or a text beam while the mouse stood still, the pointer drawn into the video jumped to the corner and vanished until the mouse moved. It now stays in place.
+- **Pointer drawn by the client.** A pointer shape the host could not read no longer makes the next shape arrive without its image. On a stalled connection at most one pointer image waits to be sent.
+- **Short network drops.** A client whose Wi-Fi sleeps or roams for a moment no longer ends the stream: "host unreachable" and "network unreachable" are temporary errors now. A client that is gone for good is still noticed within 3 seconds.
+- **Clipboard files.** A transfer gets 30 seconds plus 1 second for every 128 KiB it moves instead of 180 seconds in all, so a large file finishes on a slow link. The client side of this is in Rustylight 1.5.1.
+- **Colour.** In SDR the colour of each 2×2 block is taken where the decoder expects it, on the left pixel column, so sharp coloured edges such as red text lose a faint fringe. On AMD a full-range stream declares a full-range colour profile.
+- **Pairing.** Pairing attempts are counted per IPv4 address or IPv6 /64 network, and at most 256 sources are tracked at once.
+
+### Changed
+
+- Log messages and error texts are in English only. The control panel still shows errors in its own language. [Logs](/en/troubleshooting/logs/) lists the English lines.
+- A host built from source without git and without `RUSTYSHINE_BUILD_SERIAL` has build number 0 and now accepts updates only from the setup run as administrator.
+
+### Before you update
+
+Rustyshine 1.5.1 installs over 1.5.0 as a normal update and keeps the settings and paired devices. If you searched the logs for a Russian line, search for its English text now.
+
 ## 1.5.0 — first public release
 
 Rustyshine is now open source under the GPL-3.0-only license, and so is the client Rustylight. This is the first release of the public repository; its history starts here. The matching client is Rustylight 1.5.0.

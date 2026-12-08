@@ -9,6 +9,28 @@ tableOfContents:
 
 Die Dateien der Versionen liegen unter [GitHub Releases](https://github.com/affectman/rustyshine/releases). Der passende Client ist [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.5.1
+
+Korrekturen aus einer Prüfung des Codes von Protokoll, Aufnahme und Encodern. Der passende Client ist Rustylight 1.5.1.
+
+### Behoben
+
+- **Mauszeiger.** Wenn sich nur die Form des Zeigers änderte, etwa zur Sanduhr oder zum Textcursor bei ruhender Maus, sprang der ins Video gezeichnete Zeiger in die Ecke und verschwand, bis sich die Maus bewegte. Jetzt bleibt er an seinem Platz.
+- **Vom Client gezeichneter Zeiger.** Eine Zeigerform, die der Host nicht lesen konnte, lässt die nächste Form nicht mehr ohne ihr Bild ankommen. Bei einer stockenden Verbindung wartet höchstens ein Zeigerbild auf den Versand.
+- **Kurze Netzausfälle.** Ein Client, dessen WLAN kurz schläft oder den Zugangspunkt wechselt, beendet den Stream nicht mehr: „Host nicht erreichbar“ und „Netz nicht erreichbar“ gelten jetzt als vorübergehende Fehler. Ein endgültig verschwundener Client wird weiterhin binnen 3 Sekunden bemerkt.
+- **Dateien über die Zwischenablage.** Eine Übertragung bekommt 30 Sekunden plus 1 Sekunde je übertragene 128 KiB statt 180 Sekunden insgesamt, sodass eine große Datei auch über eine langsame Verbindung ankommt. Die Client-Seite steckt in Rustylight 1.5.1.
+- **Farbe.** In SDR wird die Farbe jedes 2×2-Blocks dort entnommen, wo der Decoder sie erwartet, in der linken Pixelspalte; scharfe farbige Kanten wie roter Text verlieren einen schwachen Farbsaum. Auf AMD meldet ein Stream mit vollem Wertebereich ein Farbprofil mit vollem Wertebereich.
+- **Kopplung.** Kopplungsversuche werden je IPv4-Adresse oder IPv6-/64-Netz gezählt, und höchstens 256 Quellen werden gleichzeitig verfolgt.
+
+### Geändert
+
+- Lognachrichten und Fehlertexte sind nur noch auf Englisch. Die Systemsteuerung zeigt Fehler weiterhin in ihrer eigenen Sprache. [Logs](/de/troubleshooting/logs/) listet die englischen Zeilen.
+- Ein Host, der ohne git und ohne `RUSTYSHINE_BUILD_SERIAL` aus dem Quellcode gebaut wurde, hat die Build-Nummer 0 und nimmt Updates jetzt nur noch vom als Administrator gestarteten Setup an.
+
+### Vor dem Update
+
+Rustyshine 1.5.1 wird als normales Update über 1.5.0 installiert und behält Einstellungen und gekoppelte Geräte. Wer in den Logs nach einer russischen Zeile gesucht hat, sucht jetzt nach ihrem englischen Text.
+
 ## 1.5.0 — erste öffentliche Version
 
 Rustyshine ist jetzt Open Source unter der Lizenz GPL-3.0-only, ebenso der Client Rustylight. Dies ist die erste Version des öffentlichen Repositorys; seine Geschichte beginnt hier. Der passende Client ist Rustylight 1.5.0.
