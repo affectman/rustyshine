@@ -1,3 +1,4 @@
+use crate::bytes::{be_i16, be_u32, le_u16, le_u32};
 use crate::seam::{
     BatteryState, Gamepad, GamepadFeedback, HdrMetadata, InputEvent, MotionSensor, PointerAction,
     PointerSample, TouchAction,
@@ -44,10 +45,13 @@ impl Decoder {
         }
     }
     pub fn read(&mut self, wire: &[u8]) -> Option<Message> {
-        if wire.len() < 28 || le(wire, 0)? != 1 || usize::from(le(wire, 2)?) + 4 != wire.len() {
+        if wire.len() < 28
+            || le_u16(wire, 0)? != 1
+            || usize::from(le_u16(wire, 2)?) + 4 != wire.len()
+        {
             return None;
         }
-        let seq = u32::from_le_bytes(wire[4..8].try_into().ok()?);
+        let seq = le_u32(wire, 4)?;
         let number = seq / 64;
         let group = &mut self.seen[number as usize % REPLAY_GROUPS];
         let mask = 1u64 << (seq % 64);
@@ -77,10 +81,10 @@ impl Decoder {
             *group = ReplayGroup { number, bits: 0 };
         }
         group.bits |= mask;
-        if le(msg, 2)? as usize + 4 != msg.len() {
+        if le_u16(msg, 2)? as usize + 4 != msg.len() {
             return None;
         }
-        match le(msg, 0)? {
+        match le_u16(msg, 0)? {
             0x0307 => Some(Message::Start),
             0x0301 => Some(reference_request(&msg[4..]).unwrap_or(Message::Idr)),
             0x0302 => Some(Message::Idr),
@@ -166,12 +170,6 @@ fn hdr_payload(metadata: HdrMetadata) -> [u8; 27] {
     }
     data
 }
-fn le(b: &[u8], pos: usize) -> Option<u16> {
-    Some(u16::from_le_bytes(b.get(pos..pos + 2)?.try_into().ok()?))
-}
-fn be(b: &[u8], pos: usize) -> Option<i16> {
-    Some(i16::from_be_bytes(b.get(pos..pos + 2)?.try_into().ok()?))
-}
 fn little_float(bytes: &[u8], pos: usize) -> Option<f32> {
     let sample = f32::from_le_bytes(bytes.get(pos..pos + 4)?.try_into().ok()?);
     sample.is_finite().then_some(sample)
@@ -192,7 +190,7 @@ fn pointer_action(value: u8) -> Option<PointerAction> {
 }
 fn pointer_sample(p: &[u8], axes: usize, area: usize, rotation: usize) -> Option<PointerSample> {
     let unit = |offset| Some(little_float(p, offset)?.clamp(0.0, 1.0));
-    let rotation = match le(p, rotation)? {
+    let rotation = match le_u16(p, rotation)? {
         u16::MAX => None,
         value @ 0..=360 => Some(value % 360),
         _ => return None,
@@ -251,10 +249,10 @@ fn feedback_payload(feedback: GamepadFeedback) -> (u16, Vec<u8>) {
 
 fn input(b: &[u8]) -> Option<InputEvent> {
     use InputEvent::*;
-    if b.len() < 8 || u32::from_be_bytes(b[..4].try_into().ok()?) as usize != b.len() - 4 {
+    if b.len() < 8 || be_u32(b, 0)? as usize != b.len() - 4 {
         return None;
     }
-    let kind = u32::from_le_bytes(b[4..8].try_into().ok()?);
+    let kind = le_u32(b, 4)?;
     let p = &b[8..];
     Some(match kind {
         3 if p.len() == 6 => KeyDown {
@@ -267,14 +265,14 @@ fn input(b: &[u8]) -> Option<InputEvent> {
             value: std::str::from_utf8(p).ok()?.to_owned(),
         },
         5 => MouseMoveAbsolute {
-            x: be(p, 0)?,
-            y: be(p, 2)?,
-            screen_width: be(p, 6)?,
-            screen_height: be(p, 8)?,
+            x: be_i16(p, 0)?,
+            y: be_i16(p, 2)?,
+            screen_width: be_i16(p, 6)?,
+            screen_height: be_i16(p, 8)?,
         },
         7 => MouseMoveRelative {
-            dx: be(p, 0)?,
-            dy: be(p, 2)?,
+            dx: be_i16(p, 0)?,
+            dy: be_i16(p, 2)?,
         },
         8 | 9 => {
             let button = match p.first()? {
@@ -291,8 +289,12 @@ fn input(b: &[u8]) -> Option<InputEvent> {
                 MouseButtonUp { button }
             }
         }
-        10 => ScrollVertical { amount: be(p, 0)? },
-        0x55000001 => ScrollHorizontal { amount: be(p, 0)? },
+        10 => ScrollVertical {
+            amount: be_i16(p, 0)?,
+        },
+        0x55000001 => ScrollHorizontal {
+            amount: be_i16(p, 0)?,
+        },
         0x55000002 if p.len() == 28 => {
             let action = pointer_action(p[0])?;
             let sample = match action {
@@ -302,7 +304,7 @@ fn input(b: &[u8]) -> Option<InputEvent> {
             };
             Touch {
                 action,
-                pointer: u32::from_le_bytes(p[4..8].try_into().ok()?),
+                pointer: le_u32(p, 4)?,
                 sample,
             }
         }
@@ -331,20 +333,20 @@ fn input(b: &[u8]) -> Option<InputEvent> {
         }
         0x55000004..=0x55000007 => return sunshine_gamepad(kind, p),
         12 if p.len() == 26 => {
-            let index = le(p, 2)?;
+            let index = le_u16(p, 2)?;
             if index >= 16 {
                 return None;
             }
-            if le(p, 4)? & (1 << index) == 0 {
+            if le_u16(p, 4)? & (1 << index) == 0 {
                 return Some(GamepadDisconnected { index });
             }
             GamepadUpdate(Gamepad {
                 index,
-                button_flags: u32::from(le(p, 8)?) | (u32::from(le(p, 22)?) << 16),
+                button_flags: u32::from(le_u16(p, 8)?) | (u32::from(le_u16(p, 22)?) << 16),
                 left_trigger: *p.get(10)?,
                 right_trigger: *p.get(11)?,
-                left_stick: (le(p, 12)? as i16, le(p, 14)? as i16),
-                right_stick: (le(p, 16)? as i16, le(p, 18)? as i16),
+                left_stick: (le_u16(p, 12)? as i16, le_u16(p, 14)? as i16),
+                right_stick: (le_u16(p, 16)? as i16, le_u16(p, 18)? as i16),
             })
         }
         _ => return None,
@@ -358,8 +360,8 @@ fn sunshine_gamepad(kind: u32, p: &[u8]) -> Option<InputEvent> {
         0x55000004 if p.len() == 8 && p[0] < 16 => GamepadArrival {
             index: u16::from(p[0]),
             kind: p[1],
-            capabilities: le(p, 2)?,
-            supported_buttons: u32::from_le_bytes(p[4..8].try_into().ok()?),
+            capabilities: le_u16(p, 2)?,
+            supported_buttons: le_u32(p, 4)?,
         },
         // DS4 has one touchpad. The controller's touchpad button is reported
         // separately via the high word of the ordinary controller buttons.
@@ -382,7 +384,7 @@ fn sunshine_gamepad(kind: u32, p: &[u8]) -> Option<InputEvent> {
             GamepadTouch {
                 index: u16::from(p[0]),
                 action,
-                pointer: u32::from_le_bytes(p[4..8].try_into().ok()?),
+                pointer: le_u32(p, 4)?,
                 x,
                 y,
             }

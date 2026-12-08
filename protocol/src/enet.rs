@@ -1,6 +1,7 @@
 //! ENet wire operations used by Moonlight's single control peer.
 //! Session negotiation and ordered reliable delivery are independent of the
 //! GameStream message cipher. All sequence arithmetic is modulo 2^16.
+use crate::bytes::{be_u16, be_u32};
 use anyhow::{Context, Result, ensure};
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -8,16 +9,6 @@ use std::{
     net::{SocketAddr, UdpSocket},
     time::{Duration, Instant},
 };
-fn word(b: &[u8], offset: usize) -> Option<u16> {
-    Some(u16::from_be_bytes(
-        b.get(offset..offset + 2)?.try_into().ok()?,
-    ))
-}
-fn dword(b: &[u8], offset: usize) -> Option<u32> {
-    Some(u32::from_be_bytes(
-        b.get(offset..offset + 4)?.try_into().ok()?,
-    ))
-}
 const RECEIVE_WINDOW: u16 = 128;
 const MAX_MESSAGE: usize = u16::MAX as usize + 4;
 const MAX_MTU: usize = 1400;
@@ -38,11 +29,11 @@ struct Fragment {
 }
 impl Fragment {
     fn parse(command: &[u8], sequence: u16, length: usize) -> Option<Self> {
-        let first = word(command, 4)?;
-        let count = u16::try_from(dword(command, 8)?).ok()?;
-        let index = u16::try_from(dword(command, 12)?).ok()?;
-        let total = dword(command, 16)? as usize;
-        let offset = dword(command, 20)? as usize;
+        let first = be_u16(command, 4)?;
+        let count = u16::try_from(be_u32(command, 8)?).ok()?;
+        let index = u16::try_from(be_u32(command, 12)?).ok()?;
+        let total = be_u32(command, 16)? as usize;
+        let offset = be_u32(command, 20)? as usize;
         (count <= RECEIVE_WINDOW
             && index < count
             && first.wrapping_add(index) == sequence
@@ -275,17 +266,17 @@ pub struct Peer {
 impl Peer {
     pub fn connect(packet: &[u8]) -> Result<Self> {
         ensure!(
-            packet.len() >= 52 && word(packet, 0).is_some_and(|w| w & 0xcfff == 0x8fff),
+            packet.len() >= 52 && be_u16(packet, 0).is_some_and(|w| w & 0xcfff == 0x8fff),
             "not ENet connect"
         );
         let c = &packet[4..];
         ensure!(
-            c[0] == 0x82 && c[1] == 255 && word(c, 2) == Some(1),
+            c[0] == 0x82 && c[1] == 255 && be_u16(c, 2) == Some(1),
             "not connect"
         );
-        let count = dword(c, 16).context("channels")?;
+        let count = be_u32(c, 16).context("channels")?;
         ensure!((1..=255).contains(&count), "invalid channels");
-        let peer = word(c, 4).context("peer ID")?;
+        let peer = be_u16(c, 4).context("peer ID")?;
         ensure!(peer < 4095, "invalid peer");
         let outgoing = c[6].wrapping_add(1) & 3;
         let incoming = c[7].wrapping_add(1) & 3;
@@ -295,14 +286,14 @@ impl Peer {
         verify[4..6].fill(0);
         verify[6] = outgoing;
         verify[7] = incoming;
-        let mtu = dword(c, 8).unwrap().clamp(576, MAX_MTU as u32);
+        let mtu = be_u32(c, 8).unwrap().clamp(576, MAX_MTU as u32);
         verify[8..12].copy_from_slice(&mtu.to_be_bytes());
-        let window = dword(c, 12).unwrap().clamp(4096, 65536);
+        let window = be_u32(c, 12).unwrap().clamp(4096, 65536);
         verify[12..16].copy_from_slice(&window.to_be_bytes());
         verify[20..28].fill(0); // No bandwidth limit in either direction.
         Ok(Self {
             connect: c[40..44].try_into()?,
-            data: dword(c, 44).context("connect data")?,
+            data: be_u32(c, 44).context("connect data")?,
             out_id: peer | (u16::from(outgoing) << 12),
             in_session: u16::from(incoming) << 12,
             verify,
@@ -470,7 +461,7 @@ impl Peer {
         if packet.len() > self.mtu {
             return Reception::Continue;
         }
-        let Some(header) = word(packet, 0) else {
+        let Some(header) = be_u16(packet, 0) else {
             return Reception::Continue;
         };
         if header & 0xfff == 0xfff {
@@ -484,14 +475,14 @@ impl Peer {
         }
         let timed = header & 0x8000 != 0;
         let sent = if timed {
-            word(packet, 2).unwrap_or(0)
+            be_u16(packet, 2).unwrap_or(0)
         } else {
             0
         };
         let mut pos = if timed { 4 } else { 2 };
         while let Some(c) = packet.get(pos..).filter(|b| b.len() >= 4) {
             let channel = c[1];
-            let seq = word(c, 2).unwrap();
+            let seq = be_u16(c, 2).unwrap();
             let kind = c[0] & 15;
             let mut ack = true;
             let mut disconnect = false;
@@ -500,12 +491,12 @@ impl Peer {
                     if c.len() < 8 {
                         break;
                     }
-                    if channel == 255 && word(c, 4) == Some(1) {
+                    if channel == 255 && be_u16(c, 4) == Some(1) {
                         self.verified = true;
                     }
                     if channel == 0 {
-                        let acked = word(c, 4).unwrap();
-                        let received_time = word(c, 6).unwrap();
+                        let acked = be_u16(c, 4).unwrap();
+                        let received_time = be_u16(c, 6).unwrap();
                         let now_ms = self.clock.elapsed().as_millis() as u64;
                         if let Some(index) = self.pending.iter().position(|packet| {
                             packet.sequence == acked && packet.was_sent_at(received_time, now_ms)
@@ -529,7 +520,7 @@ impl Peer {
                         8 => 24,
                         _ => 8,
                     };
-                    let Some(len) = word(c, if kind == 6 { 4 } else { 6 }) else {
+                    let Some(len) = be_u16(c, if kind == 6 { 4 } else { 6 }) else {
                         break;
                     };
                     let end = start + usize::from(len);
@@ -545,7 +536,7 @@ impl Peer {
                         7 => ch
                             .sequenced(
                                 seq,
-                                word(c, 4).unwrap(),
+                                be_u16(c, 4).unwrap(),
                                 data,
                                 &mut self.budget,
                                 &mut deliver,
@@ -558,7 +549,7 @@ impl Peer {
                             ch.reliable(seq, data, Some(part), &mut self.budget, &mut deliver)
                         }
                         _ => {
-                            if self.groups.insert(word(c, 4).unwrap()) {
+                            if self.groups.insert(be_u16(c, 4).unwrap()) {
                                 deliver(data);
                             }
                             Ok(true)
@@ -660,7 +651,7 @@ mod tests {
         peer.queue(&vec![7; (peer.mtu - 28) * 33]);
         let mut sent = Vec::new();
         peer.flush(|packet| {
-            sent.push((word(packet, 6).unwrap(), word(packet, 2).unwrap()));
+            sent.push((be_u16(packet, 6).unwrap(), be_u16(packet, 2).unwrap()));
             Ok(())
         })
         .unwrap();
@@ -672,8 +663,8 @@ mod tests {
         assert_eq!(peer.pending.len(), 33);
         receive_ack(&mut peer, first, echoed);
         peer.flush(|packet| {
-            if word(packet, 6) == Some(last) {
-                sent.push((last, word(packet, 2).unwrap()));
+            if be_u16(packet, 6) == Some(last) {
+                sent.push((last, be_u16(packet, 2).unwrap()));
             }
             Ok(())
         })
@@ -693,7 +684,7 @@ mod tests {
         peer.queue(b"control");
         let mut first_sent = 0;
         peer.flush(|packet| {
-            first_sent = word(packet, 2).unwrap();
+            first_sent = be_u16(packet, 2).unwrap();
             Ok(())
         })
         .unwrap();
@@ -706,7 +697,7 @@ mod tests {
         peer.clock -= Duration::from_millis(2_000);
         peer.pending.front_mut().unwrap().next_send = Instant::now();
         peer.flush(|packet| {
-            assert!(word(packet, 2).unwrap() < first_sent);
+            assert!(be_u16(packet, 2).unwrap() < first_sent);
             Ok(())
         })
         .unwrap();

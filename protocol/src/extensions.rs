@@ -4,6 +4,7 @@
 //! client answers with the subset it enables in ANNOUNCE (`x-rs-general.extensions`).
 //! Messages use the control kinds 0x5600–0x56FF; Sunshine owns 0x55xx. A client that
 //! does not announce the attribute (Moonlight) gets none of them.
+use crate::bytes::{le_u16, le_u32};
 use std::{
     collections::VecDeque,
     sync::{Arc, Mutex, Weak},
@@ -249,14 +250,14 @@ pub struct NetworkReport {
 
 impl NetworkReport {
     pub(crate) fn parse(p: &[u8]) -> Option<Self> {
-        (p.len() >= 22).then(|| Self {
-            interval_ms: u16_at(p, 0),
-            expected: u32_at(p, 2),
-            lost: u32_at(p, 6),
-            fec_recovered: u16_at(p, 10),
-            dropped: u16_at(p, 12),
-            rtt_us: u32_at(p, 14),
-            jitter_us: u32_at(p, 18),
+        Some(Self {
+            interval_ms: le_u16(p, 0)?,
+            expected: le_u32(p, 2)?,
+            lost: le_u32(p, 6)?,
+            fec_recovered: le_u16(p, 10)?,
+            dropped: le_u16(p, 12)?,
+            rtt_us: le_u32(p, 14)?,
+            jitter_us: le_u32(p, 18)?,
         })
     }
     #[cfg(test)]
@@ -320,13 +321,6 @@ fn truncate_utf8(text: &str, max: usize) -> &str {
     &text[..end]
 }
 
-fn u16_at(p: &[u8], at: usize) -> u16 {
-    u16::from_le_bytes([p[at], p[at + 1]])
-}
-fn u32_at(p: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes(p[at..at + 4].try_into().unwrap())
-}
-
 /// Splits one transfer into control messages: `transfer u16, index u16, total u16, bytes`.
 #[derive(Default)]
 pub(crate) struct Chunker {
@@ -371,10 +365,11 @@ impl Assembler {
         }
     }
     pub(crate) fn push(&mut self, payload: &[u8]) -> Option<Vec<u8>> {
-        if payload.len() < 6 {
-            return None;
-        }
-        let (transfer, index, total) = (u16_at(payload, 0), u16_at(payload, 2), u16_at(payload, 4));
+        let (transfer, index, total) = (
+            le_u16(payload, 0)?,
+            le_u16(payload, 2)?,
+            le_u16(payload, 4)?,
+        );
         let bytes = &payload[6..];
         if total == 0 || index >= total || bytes.len() > CHUNK {
             return None;
@@ -680,12 +675,10 @@ fn micros(duration: Duration) -> u32 {
 /// Decodes a client extension payload that needs no reassembly.
 pub(crate) fn client_message(kind: u16, payload: &[u8]) -> Option<ClientMessage> {
     match kind {
-        SELECT_DISPLAY if payload.len() >= 4 => {
-            Some(ClientMessage::SelectDisplay(u32_at(payload, 0)))
-        }
+        SELECT_DISPLAY => le_u32(payload, 0).map(ClientMessage::SelectDisplay),
         MICROPHONE_AUDIO if payload.len() > 2 && payload.len() <= 1000 => {
             Some(ClientMessage::Microphone {
-                sequence: u16_at(payload, 0),
+                sequence: le_u16(payload, 0)?,
                 opus: payload[2..].to_vec(),
             })
         }

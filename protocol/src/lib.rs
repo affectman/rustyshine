@@ -1,4 +1,5 @@
 mod audio;
+mod bytes;
 pub mod clipboard;
 pub mod config;
 mod control;
