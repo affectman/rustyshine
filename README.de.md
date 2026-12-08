@@ -57,6 +57,8 @@ Fehlerberichte, Korrekturen und Übersetzungen sind willkommen. Lies zuerst [CON
 
 Rustyshine ist freie Software unter der [GNU General Public License v3.0 only](LICENSE). Komponenten Dritter und ihre Lizenzen stehen in [THIRD-PARTY.md](THIRD-PARTY.md).
 
+Wie Versionen signiert werden, wer eine Signatur freigibt und was die Programme über das Netzwerk senden: [Richtlinie zur Codesignatur](https://affectman.github.io/rustyshine/de/about/code-signing/) (Code signing policy).
+
 Rustyshine ist ein unabhängiges Projekt. Es steht in keiner Verbindung zu NVIDIA, dem Moonlight-Projekt oder dem Sunshine-Projekt und wird von ihnen nicht unterstützt. GameStream ist eine Marke der NVIDIA Corporation.
 
 ## Danksagungen

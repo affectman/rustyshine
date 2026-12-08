@@ -57,6 +57,8 @@ macOS、Linux、ドライバーについては[ソースからのビルド](http
 
 Rustyshine は [GNU General Public License v3.0 only](LICENSE) のもとで配布されるフリーソフトウェアです。サードパーティのコンポーネントとそのライセンスは [THIRD-PARTY.md](THIRD-PARTY.md) にあります。
 
+リリースの署名方法、署名を承認する人、プログラムがネットワークに送るもの：[コード署名ポリシー](https://affectman.github.io/rustyshine/ja/about/code-signing/)（Code signing policy）。
+
 Rustyshine は独立したプロジェクトです。NVIDIA、Moonlight プロジェクト、Sunshine プロジェクトとは関係がなく、それらの承認も受けていません。GameStream は NVIDIA Corporation の商標です。
 
 ## 謝辞

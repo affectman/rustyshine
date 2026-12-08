@@ -55,6 +55,8 @@ macOS, Linux и драйверы описаны в разделе [Сборка 
 
 Rustyshine — свободная программа под лицензией [GNU General Public License v3.0 only](LICENSE). Сторонние компоненты и их лицензии перечислены в [THIRD-PARTY.md](THIRD-PARTY.md).
 
+Как подписываются выпуски, кто подтверждает подпись и что программы передают по сети — [Политика подписи кода](https://affectman.github.io/rustyshine/ru/about/code-signing/) (Code signing policy).
+
 Rustyshine — независимый проект. Он не связан с NVIDIA, проектом Moonlight и проектом Sunshine и не одобрен ими. GameStream — товарный знак NVIDIA Corporation.
 
 ## Благодарности

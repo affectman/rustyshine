@@ -1,0 +1,52 @@
+---
+title: Richtlinie zur Codesignatur
+description: Wie Versionen von Rustyshine und Rustylight signiert werden, wer eine Signatur freigibt und was die Programme über das Netzwerk senden.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Diese Richtlinie gilt für Rustyshine und den Client [Rustylight](https://github.com/affectman/rustylight). Ihre Windows-Versionen wechseln zur Codesignatur über das Programm der SignPath Foundation für Open-Source-Projekte.
+
+<Aside type="note" title="Stand">
+Der Antrag bei der SignPath Foundation läuft. Versionen bis einschließlich 1.5.0 haben keine Authenticode-Signatur, daher kann Windows SmartScreen vor dem ersten Start warnen. Wie diese Versionen signiert sind, steht unter [Signaturen heute](#signaturen-heute).
+</Aside>
+
+## Codesignatur
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+Die kostenlose Codesignatur stellt SignPath.io bereit, das Zertifikat stammt von der SignPath Foundation.
+
+- **Was signiert wird:** die Installationsprogramme und ausführbaren Dateien von Rustyshine und Rustylight für Windows. Signiert werden nur Dateien, die aus dem Quellcode von [affectman/rustyshine](https://github.com/affectman/rustyshine) und [affectman/rustylight](https://github.com/affectman/rustylight) gebaut wurden.
+- **Wo sie gebaut werden:** in GitHub Actions auf von GitHub gehosteten Runnern. Der Workflow lädt die unsignierten Dateien als Workflow-Artefakt hoch, und SignPath prüft vor dem Signieren, dass sie aus diesem Build stammen.
+- **Freigabe:** Jede Signaturanfrage wird von einer freigebenden Person von Hand bestätigt.
+
+## Rollen im Team
+
+- Committer und Reviewer: [affectman](https://github.com/affectman)
+- Freigebende: [affectman](https://github.com/affectman)
+
+Änderungen anderer Mitwirkender werden vor dem Zusammenführen geprüft. Teammitglieder nutzen für GitHub und SignPath die Mehr-Faktor-Authentifizierung.
+
+## Datenschutzrichtlinie
+
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+Dieses Programm überträgt keine Informationen an andere Systeme im Netzwerk, es sei denn, der Benutzer oder die Person, die es installiert oder betreibt, verlangt dies ausdrücklich.
+
+In der Praxis:
+
+- Rustyshine sendet Bild, Ton und Eingaben nur an Geräte, die der Besitzer mit einer PIN gekoppelt hat. Das Remote-Panel funktioniert erst, nachdem der Besitzer es eingeschaltet hat.
+- Die automatische Portweiterleitung (UPnP) ist standardmäßig aus.
+- Der Treiber für das virtuelle Mikrofon wird nur dann von VB-Audio heruntergeladen, wenn der Besitzer im Panel auf die Schaltfläche dafür klickt.
+- Keines der Programme sendet Telemetrie oder sucht von selbst nach Updates. Der Discord-Status von Rustylight ist standardmäßig aus und geht nur an die Discord-App auf demselben Gerät.
+- Diagnosearchive und Sitzungsberichte bleiben auf dem Computer, bis der Benutzer sie selbst jemandem schickt.
+
+## Signaturen heute
+
+- `Rustyshine-Setup.exe` ist mit dem Release-Schlüssel von Rustyshine (Ed25519) signiert. Der installierte Windows-Dienst installiert ein Update nur mit dieser Signatur ohne UAC. Siehe [Versionen und Signatur](/de/dev/release/).
+- Die Treiber für Monitor und Gamepads sind mit dem eigenen Zertifikat des Projekts, `CN=Rustyshine Driver Publisher`, signiert, das das Installationsprogramm in die Speicher Root und TrustedPublisher aufnimmt. Siehe [Sicherheit](/de/about/security/#updates-und-treiber).
+- Die Android-Pakete von Rustylight sind mit dem festen Schlüssel des Projekts signiert; die Mac-Apps haben eine Ad-hoc-Signatur.
+- Jede Version veröffentlicht die SHA-256-Prüfsummen ihrer Dateien.

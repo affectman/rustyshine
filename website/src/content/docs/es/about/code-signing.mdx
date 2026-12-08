@@ -1,0 +1,52 @@
+---
+title: Política de firma de código
+description: Cómo se firman las versiones de Rustyshine y Rustylight, quién aprueba una firma y qué envían los programas por la red.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Esta política cubre Rustyshine y el cliente [Rustylight](https://github.com/affectman/rustylight). Sus versiones para Windows están pasando a la firma de código mediante el programa de SignPath Foundation para proyectos de código abierto.
+
+<Aside type="note" title="Estado">
+La solicitud a SignPath Foundation está en curso. Las versiones hasta la 1.5.0 incluida no tienen firma Authenticode, así que Windows SmartScreen puede avisar antes del primer inicio. Cómo están firmadas esas versiones se explica en [Firmas actuales](#firmas-actuales).
+</Aside>
+
+## Firma de código
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+La firma de código gratuita la proporciona SignPath.io y el certificado lo emite SignPath Foundation.
+
+- **Qué se firma:** los instaladores y ejecutables de Windows de Rustyshine y Rustylight. Solo se firman archivos compilados a partir del código fuente de [affectman/rustyshine](https://github.com/affectman/rustyshine) y [affectman/rustylight](https://github.com/affectman/rustylight).
+- **Dónde se compilan:** en GitHub Actions, en runners alojados por GitHub. El workflow sube los archivos sin firmar como artefacto del workflow, y SignPath comprueba que vienen de esa compilación antes de firmarlos.
+- **Aprobación:** cada solicitud de firma la aprueba a mano un aprobador.
+
+## Roles del equipo
+
+- Autores de commits y revisores: [affectman](https://github.com/affectman)
+- Aprobadores: [affectman](https://github.com/affectman)
+
+Los cambios de otros colaboradores se revisan antes de fusionarse. Los miembros del equipo usan autenticación multifactor en GitHub y SignPath.
+
+## Política de privacidad
+
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+Este programa no transmitirá ninguna información a otros sistemas de la red salvo que lo pida expresamente el usuario o la persona que lo instala o lo utiliza.
+
+En la práctica:
+
+- Rustyshine envía la imagen, el sonido y la entrada solo a los dispositivos que el propietario emparejó con un PIN. El panel remoto solo funciona después de que el propietario lo active.
+- La redirección automática de puertos (UPnP) está desactivada por defecto.
+- El controlador del micrófono virtual se descarga de VB-Audio solo cuando el propietario pulsa el botón correspondiente en el panel.
+- Ninguno de los dos programas envía telemetría ni busca actualizaciones por su cuenta. El estado de Discord de Rustylight está desactivado por defecto y solo va a la aplicación de Discord del mismo dispositivo.
+- Los archivos de diagnóstico y los informes de sesión se quedan en el equipo hasta que el usuario se los envíe a alguien.
+
+## Firmas actuales
+
+- `Rustyshine-Setup.exe` está firmado con la clave de versiones de Rustyshine (Ed25519). El servicio de Windows instalado solo instala una actualización sin UAC si lleva esta firma. Consulta [Versiones y firma](/es/dev/release/).
+- Los controladores de pantalla y de mandos están firmados con el certificado propio del proyecto, `CN=Rustyshine Driver Publisher`, que el instalador añade a los almacenes Root y TrustedPublisher. Consulta [Seguridad](/es/about/security/#actualizaciones-y-controladores).
+- Los paquetes de Android de Rustylight están firmados con la clave estable del proyecto; las aplicaciones para Mac tienen una firma ad hoc.
+- Cada versión publica las sumas SHA-256 de sus archivos.

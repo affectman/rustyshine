@@ -1,0 +1,52 @@
+---
+title: Политика подписи кода
+description: Как подписываются выпуски Rustyshine и Rustylight, кто подтверждает подпись и что программы передают по сети.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Политика относится к Rustyshine и к клиенту [Rustylight](https://github.com/affectman/rustylight). Выпуски для Windows переходят на подпись кода по программе SignPath Foundation для проектов с открытым исходным кодом.
+
+<Aside type="note" title="Состояние">
+Заявка в SignPath Foundation в работе. У выпусков до 1.5.0 включительно нет подписи Authenticode, поэтому Windows SmartScreen может предупредить перед первым запуском. Как подписаны эти выпуски — в разделе [Подписи сейчас](#подписи-сейчас).
+</Aside>
+
+## Подпись кода
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+Бесплатную подпись кода предоставляет SignPath.io, сертификат выдан SignPath Foundation.
+
+- **Что подписывается:** установщики и исполняемые файлы Rustyshine и Rustylight для Windows. Подписываются только файлы, собранные из исходного кода [affectman/rustyshine](https://github.com/affectman/rustyshine) и [affectman/rustylight](https://github.com/affectman/rustylight).
+- **Где собираются:** в GitHub Actions на раннерах GitHub. Сборка выкладывает неподписанные файлы как артефакт workflow, и SignPath перед подписью проверяет, что они получены именно этой сборкой.
+- **Подтверждение:** каждый запрос на подпись вручную подтверждает утверждающий.
+
+## Роли в команде
+
+- Авторы коммитов и ревьюеры: [affectman](https://github.com/affectman)
+- Утверждающие: [affectman](https://github.com/affectman)
+
+Изменения от других участников проходят ревью до слияния. Члены команды входят в GitHub и SignPath с многофакторной аутентификацией.
+
+## Политика конфиденциальности
+
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+Программа не передаёт никаких сведений другим сетевым системам, если об этом специально не попросил пользователь или тот, кто её устанавливает или использует.
+
+На практике:
+
+- Rustyshine отправляет картинку, звук и ввод только устройствам, которые владелец сопряг по PIN. Удалённая панель работает только после того, как владелец её включит.
+- Автоматический проброс портов (UPnP) по умолчанию выключен.
+- Драйвер виртуального микрофона скачивается с сайта VB-Audio только по кнопке в панели.
+- Ни одна из программ не отправляет телеметрию и не проверяет обновления сама. Статус в Discord у Rustylight по умолчанию выключен и уходит только в приложение Discord на том же устройстве.
+- Архивы диагностики и отчёты о сеансах остаются на компьютере, пока пользователь сам их кому-то не отправит.
+
+## Подписи сейчас
+
+- `Rustyshine-Setup.exe` подписан ключом выпуска Rustyshine (Ed25519). Установленная служба Windows ставит обновление без UAC только с этой подписью. См. [Выпуск и подпись](/ru/dev/release/).
+- Драйверы монитора и геймпадов подписаны собственным сертификатом проекта `CN=Rustyshine Driver Publisher`; установщик добавляет его в хранилища Root и TrustedPublisher. См. [Безопасность](/ru/about/security/#обновления-и-драйверы).
+- Пакеты Rustylight для Android подписаны постоянным ключом проекта; приложения для Mac подписаны ad hoc.
+- У каждого выпуска опубликованы контрольные суммы SHA-256 его файлов.

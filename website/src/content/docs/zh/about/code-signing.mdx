@@ -1,0 +1,52 @@
+---
+title: 代码签名政策
+description: Rustyshine 和 Rustylight 的发布版本如何签名、谁批准签名，以及程序通过网络发送什么。
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+本政策适用于 Rustyshine 和客户端 [Rustylight](https://github.com/affectman/rustylight)。它们的 Windows 发布版本正在转为通过 SignPath Foundation 面向开源项目的计划进行代码签名。
+
+<Aside type="note" title="状态">
+向 SignPath Foundation 的申请正在进行中。1.5.0 及更早的发布版本没有 Authenticode 签名，因此 Windows SmartScreen 可能在首次启动前发出警告。这些版本目前如何签名，见[当前的签名](#当前的签名)。
+</Aside>
+
+## 代码签名
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+免费代码签名由 SignPath.io 提供，证书由 SignPath Foundation 颁发。
+
+- **签名的内容：** Rustyshine 和 Rustylight 的 Windows 安装程序和可执行文件。只有从 [affectman/rustyshine](https://github.com/affectman/rustyshine) 和 [affectman/rustylight](https://github.com/affectman/rustylight) 的源码构建的文件才会被签名。
+- **在哪里构建：** 在 GitHub Actions 中、GitHub 托管的运行器上。工作流把未签名的文件作为工作流产物上传，SignPath 在签名前会检查它们确实来自这次构建。
+- **批准：** 每个签名请求都由批准者手动批准。
+
+## 团队角色
+
+- 提交者和审阅者：[affectman](https://github.com/affectman)
+- 批准者：[affectman](https://github.com/affectman)
+
+其他贡献者的更改在合并前会经过审阅。团队成员在 GitHub 和 SignPath 上使用多因素身份验证。
+
+## 隐私政策
+
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+除非用户或安装、使用本程序的人明确要求，本程序不会向其他联网系统传输任何信息。
+
+具体来说：
+
+- Rustyshine 只把画面、声音和输入发送给所有者通过 PIN 配对的设备。远程面板只有在所有者开启后才会工作。
+- 自动端口转发（UPnP）默认关闭。
+- 虚拟麦克风驱动只有在所有者点击面板中的相应按钮时才会从 VB-Audio 下载。
+- 两个程序都不会发送遥测数据，也不会自行检查更新。Rustylight 的 Discord 状态默认关闭，并且只发送给同一设备上的 Discord 应用。
+- 诊断压缩包和会话报告会一直留在电脑上，直到用户自己把它们发给别人。
+
+## 当前的签名
+
+- `Rustyshine-Setup.exe` 使用 Rustyshine 发布密钥（Ed25519）签名。已安装的 Windows 服务只有在有这个签名时才会不经 UAC 安装更新。参见[发布与签名](/zh/dev/release/)。
+- 显示器和手柄驱动使用项目自己的证书 `CN=Rustyshine Driver Publisher` 签名，安装程序会把它添加到 Root 和 TrustedPublisher 存储中。参见[安全](/zh/about/security/#更新与驱动)。
+- Rustylight 的 Android 软件包使用项目的固定密钥签名；Mac 应用采用临时（ad hoc）签名。
+- 每个发布版本都公布其文件的 SHA-256 校验和。
