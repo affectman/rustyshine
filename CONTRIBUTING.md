@@ -14,9 +14,10 @@ Everything that goes into the repository history is written in **English**:
 
 - commit messages, pull request titles and descriptions;
 - branch names, tags, release titles and release notes;
-- code identifiers, comments and developer documentation.
+- code identifiers, comments and developer documentation;
+- log messages and error texts: `tracing` messages and the texts of errors (`bail!`, `anyhow!`, `ensure!`, `.context(…)` and the like). One language in the log keeps issue reports readable; `scripts/check-log-language.py` checks it, and CI runs it on every push.
 
-Two things stay in Russian for now: the panel's source strings (the English translation is in `ui/src/shared/i18n/en.json`, and every new string needs an entry there) and the host's log messages.
+The panel's source strings stay in Russian for now: the English translation is in `ui/src/shared/i18n/en.json`, and every new string needs an entry there. The panel turns an English error text of the host back into Russian through the same file, so an error the panel shows needs an entry too: its Russian text as the key, the host's English text as the value.
 
 Turn on the commit hook once per clone. It rejects a commit message with Cyrillic text, and CI runs the same check on every pull request:
 

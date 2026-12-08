@@ -79,7 +79,7 @@ impl ActiveStream for RemoteStream {
             activity.observe(&event.event);
         }
         if self.input.push(event).is_err() && !self.stop.swap(true, Ordering::AcqRel) {
-            self.control.fail("Очередь ввода консоли заполнена".into());
+            self.control.fail("The console input queue is full".into());
         }
     }
 }
@@ -161,7 +161,7 @@ fn start(
         .context("Unknown application")?;
     ensure!(
         index == 0 || owner_desktop(),
-        "До входа в Windows доступен только Desktop"
+        "Only Desktop is available before Windows sign-in"
     );
     profile.display.clone_from(&settings.display);
     let stream_id = *uuid::Uuid::new_v4().as_bytes();
@@ -267,7 +267,7 @@ impl<'a> Bridge<'a> {
             self.lease = None;
             self.setup.monitor = None;
             self.setup.layout = None;
-            return Err(error).context("Аренда монитора Rustyshine прервана");
+            return Err(error).context("The Rustyshine monitor lease was interrupted");
         }
         Ok(())
     }
@@ -350,7 +350,7 @@ impl<'a> Connection<'a> {
             bridge.stop,
             &io.control.cancel,
         )
-        .context("Не удалось настроить канал консоли")?;
+        .context("Could not configure the console pipe")?;
         if bridge.left(pid, role) {
             return Ok(None);
         }
@@ -366,14 +366,15 @@ impl<'a> Connection<'a> {
         bridge.setup.game = launch.and_then(|_| bridge.game.as_ref().map(|game| game.app.clone()));
         bridge.setup.game_launch_id = launch;
         let capture_started = Instant::now();
-        send(&mut file, &bridge.setup).context("Не удалось отправить параметры захвата")?;
+        send(&mut file, &bridge.setup).context("Could not send capture settings")?;
         if let Some(client) = bridge.setup.lease_client
             && bridge.lease.is_none()
             && let LeaseReady::JournalSaved { render, original } = monitor_request(&mut file)?
         {
-            ensure!(!bridge.left(pid, role), "Подключение завершено");
+            ensure!(!bridge.left(pid, role), "Connection ended");
             let target = bridge.lease_monitor(client, render, original)?;
-            send(&mut file, &target).context("Передача цели монитора процессу захвата")?;
+            send(&mut file, &target)
+                .context("Passing the monitor target to the capture process")?;
         }
         Ok(Some(Self {
             file,
@@ -400,7 +401,7 @@ impl<'a> Connection<'a> {
         let start = Instant::now();
         ensure!(
             start < bridge.progress.deadline(),
-            "Консоль не передаёт видео или не принимает ввод"
+            "The console does not send video or does not take input"
         );
         let input_started = self
             .route
@@ -550,7 +551,7 @@ impl<'a> Connection<'a> {
                 role: self.role.code(),
                 bounds: screen
                     .bounds
-                    .context("Нет координат экрана для удалённого ввода")?,
+                    .context("No display coordinates for remote input")?,
             };
             if let Some(encoder) = screen.encoder {
                 *io.control.telemetry.encoder.lock().unwrap() = encoder;
@@ -629,10 +630,13 @@ fn stream_loop(
     let mut logged = String::new();
     while !bridge.stopping() {
         let (pid, role) = source();
-        ensure!(role != Role::Foreign, "В консоль вошёл другой пользователь");
+        ensure!(
+            role != Role::Foreign,
+            "Another user signed in to the console"
+        );
         ensure!(
             Instant::now() < bridge.progress.deadline(),
-            "Источник консоли недоступен: {reason}"
+            "The console source is unavailable: {reason}"
         );
         if pid == 0 {
             // The console is between two workers. The monitor stays.
@@ -646,7 +650,7 @@ fn stream_loop(
                 bridge.keep_lease();
                 let msg = e.to_string();
                 if msg != logged {
-                    tracing::warn!("Канал консоли: {msg}");
+                    tracing::warn!("Console pipe: {msg}");
                     logged = msg.clone();
                 }
                 reason = msg;
@@ -660,10 +664,10 @@ fn stream_loop(
                 if bridge.setup.lease_client.is_some() {
                     report(
                         tracing::Level::WARN,
-                        &format!("Сессия монитора Rustyshine прервана, повтор: {msg}"),
+                        &format!("The Rustyshine monitor session was interrupted, retrying: {msg}"),
                     );
                 } else {
-                    tracing::warn!("Сессия консоли прервана, повтор: {msg}");
+                    tracing::warn!("The console session was interrupted, retrying: {msg}");
                 }
                 logged = msg.clone();
             }
@@ -680,7 +684,7 @@ fn stream_loop(
 fn monitor_request(file: &mut impl std::io::Read) -> Result<LeaseReady> {
     decode_worker_response(
         &read_blob(file, 256 * 1024)
-            .context("Подтверждение журнала экранов от процесса захвата")?,
+            .context("Display journal confirmation from the capture process")?,
     )
 }
 
@@ -694,7 +698,7 @@ fn decode_worker_response<T: serde::de::DeserializeOwned>(raw: &[u8]) -> Result<
         Ok(frame) => Ok(frame),
         Err(error) => match serde_json::from_slice::<WorkerError>(raw) {
             Ok(reply) => Err(anyhow::anyhow!(reply.error)),
-            Err(_) => Err(error).context("Некорректный ответ процесса захвата"),
+            Err(_) => Err(error).context("Invalid capture worker response"),
         },
     }
 }

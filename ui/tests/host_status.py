@@ -81,7 +81,7 @@ class HostStatusTests(unittest.IsolatedAsyncioTestCase):
                     await page.goto("http://panel.test/")
                     await expect(page.locator(".session").get_by_role("status")).to_have_text(expected)
 
-                state["host_status"] = {"kind": "launch_failed", "detail": "Экран недоступен"}
+                state["host_status"] = {"kind": "launch_failed", "detail": "Display unavailable"}
                 await english.reload()
                 await expect(english.locator(".session").get_by_role("status")).to_have_text(
                     "Launch failed: Display unavailable")

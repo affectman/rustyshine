@@ -73,7 +73,7 @@ pub(in crate::platform::windows) fn sign_in_monitor_wanted(
     let deadline = Instant::now() + Duration::from_secs(3);
     ensure!(
         wait_for(deadline, Topology::read)?.path_count <= 1,
-        "Сохранена раскладка нескольких дисплеев"
+        "A multi-display layout is saved"
     );
     check_login_console()?;
     Journal::capture_rustyshine(client).map(Some)
@@ -82,7 +82,8 @@ pub(in crate::platform::windows) fn sign_in_monitor_wanted(
 /// The monitor shows the sign-in screen in the stream's mode.
 fn shown(target: Target, s: &VideoStreamContext) -> Result<()> {
     let name = virtual_name(target)?;
-    let current = mode(&name, ENUM_CURRENT_SETTINGS).context("Недоступен экран входа")?;
+    let current =
+        mode(&name, ENUM_CURRENT_SETTINGS).context("The sign-in screen is unavailable")?;
     let origin = unsafe { current.Anonymous1.Anonymous2.dmPosition };
     let bounds = gdi::primary_bounds()?;
     let requested = (s.width, s.height);
@@ -91,7 +92,7 @@ fn shown(target: Target, s: &VideoStreamContext) -> Result<()> {
             && origin.y == 0
             && (current.dmPelsWidth, current.dmPelsHeight) == requested
             && (bounds.right as u32, bounds.bottom as u32) == requested,
-        "Windows ещё не применила разрешение экрана входа"
+        "Windows has not applied the sign-in screen resolution yet"
     );
     Ok(())
 }
@@ -113,7 +114,7 @@ pub(in crate::platform::windows) fn show_sign_in_monitor(
     wait_for(settle, || {
         ensure!(
             session_attachment()?.settled(),
-            "Windows ещё переносит консоль"
+            "Windows is still moving the console"
         );
         Ok(())
     })?;
@@ -121,8 +122,9 @@ pub(in crate::platform::windows) fn show_sign_in_monitor(
     let name = wait_for(deadline, || Topology::activate(target, check_login_console))?;
     wait_for(deadline, || set_mode(&name, s, check_login_console))?;
     let layout = Topology::read()?;
-    ensure!(layout.path_count <= 2, "Изменилась раскладка дисплеев");
-    let current = mode(&name, ENUM_CURRENT_SETTINGS).context("Недоступен режим экрана входа")?;
+    ensure!(layout.path_count <= 2, "The display layout changed");
+    let current =
+        mode(&name, ENUM_CURRENT_SETTINGS).context("The sign-in screen mode is unavailable")?;
     let origin = unsafe { current.Anonymous1.Anonymous2.dmPosition };
     if origin.x != 0 || origin.y != 0 {
         layout.prioritize(target, false, check_login_console)?;

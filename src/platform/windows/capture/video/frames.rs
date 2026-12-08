@@ -233,11 +233,11 @@ impl Capture {
                     };
                     ensure!(
                         super::super::display::capture_target(name)? == *id,
-                        "Дисплей Windows Graphics Capture отключён"
+                        "The Windows Graphics Capture display is disconnected"
                     );
                     ensure!(
                         self.hdr.is_none() || Some(output_hdr(&select(name)?.output)?) == self.hdr,
-                        "Выход HDR10 изменился"
+                        "The HDR10 output changed"
                     );
                     self.target_checked = Some(now);
                 }
@@ -267,7 +267,7 @@ impl Capture {
             CaptureTarget::Monitor { name, id, .. } => {
                 ensure!(
                     !check || super::super::display::capture_target(name)? == *id,
-                    "Выбранный дисплей недоступен в локальной консоли"
+                    "The selected display is not available on the local console"
                 );
                 Some(name.as_str())
             }
@@ -276,7 +276,7 @@ impl Capture {
                     super::super::service::require_login_desktop()?;
                     ensure!(
                         super::super::gdi::primary_bounds()? == self.rect,
-                        "Изменился размер экрана входа Windows"
+                        "The size of the Windows sign-in screen changed"
                     );
                 }
                 None

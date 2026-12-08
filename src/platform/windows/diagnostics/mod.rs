@@ -142,7 +142,7 @@ impl Owner {
                 local: dirs::data_local_dir()
                     .context("LocalAppData")?
                     .join("Rustyshine"),
-                desktop: dirs::desktop_dir().context("Рабочий стол")?,
+                desktop: dirs::desktop_dir().context("Desktop")?,
             }),
         }
     }
@@ -215,7 +215,7 @@ fn reveal(path: &Path) {
 fn produce(request: &Request) -> Result<Saved> {
     let elevated = current_user()
         .map_err(|code| std::io::Error::from_raw_os_error(code as i32))
-        .context("Токен процесса")?
+        .context("Process token")?
         .1;
     let layout = Layout::new()?;
     let installed = layout.exe().is_file();
@@ -442,7 +442,7 @@ fn state_name(state: u32, process: u32) -> String {
 /// Write the archive as a new file. A second archive of the same second gets a number.
 fn save(folder: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf> {
     std::fs::create_dir_all(folder)
-        .with_context(|| format!("Папка {} недоступна", folder.display()))?;
+        .with_context(|| format!("Folder {} is not accessible", folder.display()))?;
     let stem = name.strip_suffix(".zip").unwrap_or(name);
     for attempt in 0..10 {
         let path = folder.join(if attempt == 0 {
@@ -454,16 +454,20 @@ fn save(folder: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf> {
             Ok(mut file) => {
                 file.write_all(bytes)
                     .and_then(|()| file.sync_all())
-                    .with_context(|| format!("Архив {} не записан", path.display()))?;
+                    .with_context(|| format!("Archive {} was not written", path.display()))?;
                 return Ok(path);
             }
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(error) => {
-                return Err(error).with_context(|| format!("Архив {} не создан", path.display()));
+                return Err(error)
+                    .with_context(|| format!("Archive {} was not created", path.display()));
             }
         }
     }
-    bail!("В папке {} уже есть архивы этой секунды", folder.display())
+    bail!(
+        "Folder {} already has archives from this second",
+        folder.display()
+    )
 }
 
 #[cfg(test)]

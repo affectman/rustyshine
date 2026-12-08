@@ -292,7 +292,7 @@ pub(super) fn confirm(
             Some(instance),
             None,
         )
-        .context("Не удалось показать путь файла")?;
+        .context("Could not show the file path")?;
         CreateWindowExW(
             WINDOW_EX_STYLE::default(),
             w!("BUTTON"),

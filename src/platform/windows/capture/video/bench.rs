@@ -215,7 +215,7 @@ fn measure(device: &ID3D11Device, scene: &mut Scene, spec: &StepSpec) -> Result<
                 let spent = at.elapsed();
                 ensure!(
                     spent < FRAME_LIMIT,
-                    "Кадр кодировался {} мс",
+                    "A frame took {} ms to encode",
                     spent.as_millis()
                 );
                 if i == WARMUP {
@@ -227,7 +227,7 @@ fn measure(device: &ID3D11Device, scene: &mut Scene, spec: &StepSpec) -> Result<
                 }
                 ensure!(
                     started.elapsed() < STEP_LIMIT,
-                    "Шаг проверки превысил время"
+                    "A check step ran out of time"
                 );
             }
         }
@@ -237,7 +237,7 @@ fn measure(device: &ID3D11Device, scene: &mut Scene, spec: &StepSpec) -> Result<
             while received < total {
                 ensure!(
                     started.elapsed() < STEP_LIMIT,
-                    "Шаг проверки превысил время"
+                    "A check step ran out of time"
                 );
                 if submitted == total || encoder.pending() == 2 || encoder.wait_for_work()? {
                     let frame = encoder.receive(&mut profiler)?;
@@ -266,7 +266,7 @@ fn measure(device: &ID3D11Device, scene: &mut Scene, spec: &StepSpec) -> Result<
             }
         }
     }
-    ensure!(!latency.is_empty(), "Кодировщик не вернул кадров");
+    ensure!(!latency.is_empty(), "The encoder returned no frames");
     let measured = latency.len();
     let span = measured_from.elapsed().as_secs_f32().max(1e-3);
     latency.sort_unstable();
@@ -306,7 +306,7 @@ pub(crate) fn run(emit: impl FnMut(TestEvent) -> Result<()>) -> Result<()> {
     let adapter = [EncoderKind::Nvenc, EncoderKind::Amf]
         .into_iter()
         .find_map(|kind| preferred_encoder_adapter(kind.name(), None).ok())
-        .context("Видеокарта с NVIDIA NVENC или AMD AMF не найдена")?;
+        .context("No GPU with NVIDIA NVENC or AMD AMF found")?;
     run_on(&adapter, emit)
 }
 

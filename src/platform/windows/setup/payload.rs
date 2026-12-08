@@ -76,19 +76,19 @@ fn split(file: &[u8]) -> Result<Parts<'_>> {
     let expected: [u8; 32] = tail[SIGNATURE + 12..SIGNATURE + 44].try_into()?;
     ensure!(
         payload_len <= LIMIT && manifest_len <= 64 * 1024,
-        "Повреждённый установщик: неверный размер пакета"
+        "Damaged installer: wrong package size"
     );
     let manifest_end = file.len() - TRAILER;
     let manifest_start = manifest_end
         .checked_sub(manifest_len)
-        .context("Повреждённый установщик")?;
+        .context("Damaged installer")?;
     let payload_start = manifest_start
         .checked_sub(payload_len)
-        .context("Повреждённый установщик")?;
+        .context("Damaged installer")?;
     let payload = &file[payload_start..manifest_start];
     ensure!(
         sha256(payload) == expected,
-        "Повреждённый установщик: контрольная сумма пакета не совпала"
+        "Damaged installer: the package checksum does not match"
     );
     Ok(Parts {
         image: &file[..payload_start],
@@ -112,7 +112,7 @@ pub(super) fn present(exe: &Path) -> bool {
 /// Read and verify the package carried by `exe`.
 pub(super) fn read(exe: &Path) -> Result<Package> {
     let file = std::fs::read(exe)?;
-    parse_file(&file).context("Этот файл не содержит пакета установки")
+    parse_file(&file).context("This file contains no setup package")
 }
 
 /// Verify a whole setup executable held in memory, as the broker receives it.
@@ -125,17 +125,17 @@ pub(super) fn parse_file_with(file: &[u8], keys: &[Vec<u8>]) -> Result<Package> 
     let manifest: Manifest = serde_json::from_slice(parts.manifest)?;
     ensure!(
         manifest.payload_sha256 == hex::encode(sha256(parts.payload)),
-        "Манифест установщика не соответствует пакету"
+        "The installer manifest does not match the package"
     );
     let signed = verify_signature(keys, parts.manifest, parts.signature);
     let entries = parse(parts.payload)?;
     let host = entries
         .iter()
         .find(|entry| entry.path == "rustyshine.exe")
-        .context("В пакете нет rustyshine.exe")?;
+        .context("The package has no rustyshine.exe")?;
     ensure!(
         !parts.image.is_empty() && parts.image == host.data.as_slice(),
-        "Исполняемый образ установщика отличается от хоста в пакете"
+        "The installer's executable image differs from the host in the package"
     );
     Ok(Package {
         entries,
@@ -169,11 +169,11 @@ pub(super) fn pack(
     manifest: &Manifest,
     key: Option<&ring::signature::Ed25519KeyPair>,
 ) -> Result<Vec<u8>> {
-    parse(payload).context("Пакет для установщика")?;
-    ensure!(payload.len() <= LIMIT, "Пакет слишком большой");
+    parse(payload).context("Package for the installer")?;
+    ensure!(payload.len() <= LIMIT, "The package is too large");
     ensure!(
         key.is_none() || manifest.serial != 0,
-        "Для подписанного релиза требуется номер сборки"
+        "A signed release needs a build number"
     );
     let manifest_bytes = serde_json::to_vec(manifest)?;
     let signature = match key {
@@ -201,16 +201,13 @@ fn parse(payload: &[u8]) -> Result<Vec<Entry>> {
         let end = at.checked_add(n).context("package overflow")?;
         let bytes = payload
             .get(at..end)
-            .context("Повреждённый установщик: пакет обрезан")?;
+            .context("Damaged installer: the package is truncated")?;
         at = end;
         Ok(bytes)
     };
-    ensure!(
-        take(8)? == PACK_MAGIC,
-        "Неизвестный формат пакета установки"
-    );
+    ensure!(take(8)? == PACK_MAGIC, "Unknown setup package format");
     let count = u32::from_le_bytes(take(4)?.try_into()?);
-    ensure!(count <= 4096, "Слишком много файлов в пакете");
+    ensure!(count <= 4096, "Too many files in the package");
     let mut entries = Vec::with_capacity(count as usize);
     for _ in 0..count {
         let len = u16::from_le_bytes(take(2)?.try_into()?) as usize;
@@ -219,12 +216,12 @@ fn parse(payload: &[u8]) -> Result<Vec<Entry>> {
         let size = u64::from_le_bytes(take(8)?.try_into()?);
         let digest: [u8; 32] = take(32)?.try_into()?;
         let data = take(usize::try_from(size)?)?.to_vec();
-        ensure!(sha256(&data) == digest, "Повреждённый установщик: {path}");
+        ensure!(sha256(&data) == digest, "Damaged installer: {path}");
         ensure!(
             !entries
                 .iter()
                 .any(|e: &Entry| e.path.eq_ignore_ascii_case(&path)),
-            "Повторяющийся файл в пакете: {path}"
+            "Duplicate file in the package: {path}"
         );
         entries.push(Entry {
             path,
@@ -232,7 +229,7 @@ fn parse(payload: &[u8]) -> Result<Vec<Entry>> {
             data,
         });
     }
-    ensure!(at == payload.len(), "Лишние данные в пакете установки");
+    ensure!(at == payload.len(), "Extra data in the setup package");
     Ok(entries)
 }
 
@@ -263,7 +260,7 @@ fn validate(path: &str) -> Result<()> {
             part.is_empty() || part.ends_with([' ', '.']) || device
         })
     {
-        bail!("Недопустимый путь в пакете установки: {path:?}");
+        bail!("Invalid path in the setup package: {path:?}");
     }
     Ok(())
 }

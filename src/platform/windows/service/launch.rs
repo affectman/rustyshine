@@ -32,12 +32,17 @@ impl GameDispatch {
             LaunchState::Sent(previous) if pid != previous => {
                 // The previous worker may have spawned a breakaway process before we lost it.
                 self.state = LaunchState::Done;
-                tracing::warn!("Запуск игры не подтверждён, новый процесс захвата его не повторит");
+                tracing::warn!(
+                    "The game launch was not confirmed; a new capture process does not repeat it"
+                );
                 return Ok(None);
             }
             LaunchState::Waiting | LaunchState::Sent(_) => {}
         }
-        anyhow::ensure!(owner_desktop, "Запуск игры требует входа владельца");
+        anyhow::ensure!(
+            owner_desktop,
+            "Launching a game requires the owner to be signed in"
+        );
         self.state = LaunchState::Sent(pid);
         Ok(Some(self.attempt))
     }

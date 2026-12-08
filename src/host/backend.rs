@@ -161,10 +161,10 @@ impl SessionBackend for LocalBackend {
         } = launch;
         let control = io.control.clone();
         self.held.prepare(settings, profile, video, cancel, owner)?;
-        let screen = self.held.screen.as_mut().context("Экран недоступен")?;
+        let screen = self.held.screen.as_mut().context("Display unavailable")?;
         let stream = screen.start(video, &settings.audio_output, io)?;
         let name = screen.name().to_owned();
-        ensure!(!cancel.load(Ordering::Acquire), "Подключение завершено");
+        ensure!(!cancel.load(Ordering::Acquire), "Connection ended");
         let game = Games::from_catalog(application_id, settings)?;
         let (games, approvals) = (&mut self.games, &self.approvals);
         self.held.launch_once(|| match game {
@@ -178,7 +178,7 @@ impl SessionBackend for LocalBackend {
             ),
             game => games.launch_game(application_id, game),
         })?;
-        ensure!(control.activate(), "Подключение завершено");
+        ensure!(control.activate(), "Connection ended");
         Ok(Started {
             stream,
             screen: name,

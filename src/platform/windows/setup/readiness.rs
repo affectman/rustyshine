@@ -102,7 +102,7 @@ pub(super) fn server_info(address: SocketAddr, pid: u32, deadline: Instant) -> R
 pub(super) fn parse_server_info(reply: &str, ip: IpAddr) -> Result<ServerInfo> {
     ensure!(
         reply.starts_with("HTTP/1.1 200"),
-        "GameStream не ответил 200"
+        "GameStream did not answer 200"
     );
     let tag = |name: &str| {
         let open = format!("<{name}>");
@@ -110,10 +110,10 @@ pub(super) fn parse_server_info(reply: &str, ip: IpAddr) -> Result<ServerInfo> {
         let end = reply[start..].find(&format!("</{name}>"))? + start;
         Some(reply[start..end].to_owned())
     };
-    let state = tag("state").context("Нет состояния GameStream")?;
+    let state = tag("state").context("No GameStream state")?;
     ensure!(
         state.starts_with("RUSTYSHINE_SERVER_"),
-        "Порт GameStream занят не Rustyshine"
+        "The GameStream port is taken by something other than Rustyshine"
     );
     // Old public endpoints hide busy state from unpaired clients. Treat an
     // absent signal there as unknown even when the host UUID matches.
@@ -130,7 +130,7 @@ pub(super) fn parse_server_info(reply: &str, ip: IpAddr) -> Result<ServerInfo> {
         ),
     };
     Ok(ServerInfo {
-        uniqueid: tag("uniqueid").context("Нет UUID хоста")?,
+        uniqueid: tag("uniqueid").context("No host UUID")?,
         state,
     })
 }

@@ -409,7 +409,9 @@ fn connect_media(
                 if ping.payload.is_none() {
                     destination.get_or_insert(addr);
                 } else if !legacy_logged {
-                    tracing::warn!("Клиент прислал PING без X-SS-Ping-Payload, который объявил");
+                    tracing::warn!(
+                        "The client sent PING without the X-SS-Ping-Payload it announced"
+                    );
                     legacy_logged = true;
                 }
             }

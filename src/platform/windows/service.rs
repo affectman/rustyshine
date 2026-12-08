@@ -122,18 +122,18 @@ fn authorize_launch((pid, role): (u32, Role), app: Option<i32>) -> Result<()> {
     .id();
     ensure!(
         role != Role::Locked || app == Some(desktop),
-        "До входа в Windows доступен только Desktop"
+        "Only Desktop is available before Windows sign-in"
     );
     ensure!(
         pid != 0 && (role == Role::Locked || role == Role::Owner),
-        "Консоль владельца недоступна"
+        "The owner's console is unavailable"
     );
     Ok(())
 }
 pub(super) fn require_login_desktop() -> Result<()> {
     ensure!(
         LOCK_WORKER.load(Ordering::Relaxed) && native::locked_desktop(),
-        "Экран входа сменился"
+        "The sign-in screen changed"
     );
     Ok(())
 }

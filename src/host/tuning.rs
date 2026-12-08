@@ -546,10 +546,12 @@ pub fn find(catalog: &[Preset], id: PresetId) -> anyhow::Result<&Preset> {
     let preset = catalog
         .iter()
         .find(|p| p.id == id)
-        .ok_or_else(|| anyhow::anyhow!("Неизвестный пресет"))?;
+        .ok_or_else(|| anyhow::anyhow!("Unknown preset"))?;
     anyhow::ensure!(
         preset.available,
-        preset.unavailable_reason.unwrap_or("Пресет недоступен")
+        preset
+            .unavailable_reason
+            .unwrap_or("The preset is unavailable")
     );
     Ok(preset)
 }

@@ -131,7 +131,7 @@ impl Admin {
     fn listen(&self, c: &Credentials) -> Result<PanelListener> {
         ensure!(
             management_address(c.address, self.vpn),
-            "Выберите частный адрес LAN или VPN"
+            "Select a private LAN or VPN address"
         );
         PanelListener::bind_remote(c.address, self.port, c.tls()?, self.vpn)
     }
@@ -180,7 +180,7 @@ impl Admin {
         }
         ensure!(
             value.get("address").is_some(),
-            "Не указан адрес удалённого управления"
+            "No remote management address"
         );
         let change: Change = serde_json::from_value(value)?;
         let Some(address) = change.address else {
@@ -196,12 +196,12 @@ impl Admin {
                 && crate::host::network::interfaces()
                     .iter()
                     .any(|i| i.address == address),
-            "Выберите частный адрес LAN или VPN"
+            "Select a private LAN or VPN address"
         );
-        let password = change.password.context("Введите пароль владельца")?;
+        let password = change.password.context("Owner password required")?;
         ensure!(
             (12..=128).contains(&password.chars().count()),
-            "Пароль владельца должен содержать от 12 до 128 символов"
+            "Use 12–128 characters for the owner password"
         );
         let mut salt = [0; 16];
         SystemRandom::new()
@@ -270,10 +270,7 @@ impl Admin {
             spend_hash_budget(&mut self.pbkdf2_at),
             "Too many sign-in attempts. Try again in a moment"
         );
-        let cfg = self
-            .config
-            .as_ref()
-            .context("Удалённое управление отключено")?;
+        let cfg = self.config.as_ref().context("Remote management disabled")?;
         let salt = hex::decode(&cfg.salt)?;
         let hash = hex::decode(&cfg.hash)?;
         if pbkdf2::verify(
@@ -291,7 +288,7 @@ impl Admin {
             });
             bucket.failures = bucket.failures.saturating_add(1);
             bucket.last = Instant::now();
-            anyhow::bail!("Неверный пароль владельца");
+            anyhow::bail!("Incorrect owner password");
         }
         self.sessions
             .retain(|_, t| t.elapsed() < Duration::from_secs(8 * 3600));

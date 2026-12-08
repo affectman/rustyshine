@@ -53,7 +53,7 @@ fn adapter_path(adapter: LUID) -> Result<String> {
     };
     win_result(unsafe { DisplayConfigGetDeviceInfo(&mut info.header) })?;
     let name = device_path(&info.adapterDevicePath)?;
-    ensure!(!name.is_empty(), "Пустое имя адаптера дисплея");
+    ensure!(!name.is_empty(), "Empty display adapter name");
     Ok(name)
 }
 
@@ -110,7 +110,7 @@ impl Journal {
             .collect::<Result<Vec<_>>>();
         // Drivers without device-name support can still restore their original in-boot CCD records.
         let devices = devices
-            .inspect_err(|e| tracing::warn!("Идентификация дисплеев: {e:#}"))
+            .inspect_err(|e| tracing::warn!("Display identification: {e:#}"))
             .ok();
         Ok(Self {
             version: if devices.is_some() { 2 } else { 1 },
@@ -140,7 +140,7 @@ impl Journal {
                     && devices
                         .as_ref()
                         .is_none_or(|list| list.len() == paths.len()) => {}
-            _ => bail!("Неизвестная версия или повреждённый журнал экранов"),
+            _ => bail!("Unknown version or damaged display journal"),
         }
         Ok(())
     }
@@ -274,7 +274,7 @@ fn rebind(
     candidates: &[(&DISPLAYCONFIG_PATH_INFO, PathIdentity)],
 ) -> Result<Topology> {
     let (saved, _) = original.arrays()?;
-    ensure!(saved.len() == devices.len(), "Неполный журнал экранов");
+    ensure!(saved.len() == devices.len(), "Incomplete display journal");
     let mut layout = original.clone();
     let (paths, modes) = layout.arrays_mut()?;
     let mut assigned_targets = BTreeSet::new();
@@ -286,10 +286,10 @@ fn rebind(
             .map(|(live, _)| live);
         let live = matching
             .next()
-            .context("Исходный монитор или его выход недоступен")?;
+            .context("The original monitor or its output is unavailable")?;
         ensure!(
             matching.next().is_none(),
-            "Неоднозначная привязка исходного монитора"
+            "The original monitor binding is ambiguous"
         );
         p.sourceInfo.adapterId = live.sourceInfo.adapterId;
         p.targetInfo.adapterId = live.targetInfo.adapterId;
@@ -300,14 +300,14 @@ fn rebind(
                 p.targetInfo.adapterId.LowPart,
                 p.targetInfo.id
             )),
-            "Два сохранённых дисплея сопоставлены одному выходу"
+            "Two saved displays map to one output"
         );
     }
     for mode in modes {
         let source = mode.infoType == DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE;
         ensure!(
             source || mode.infoType == DISPLAYCONFIG_MODE_INFO_TYPE_TARGET,
-            "Неизвестный тип режима CCD"
+            "Unknown CCD mode type"
         );
         let (adapter, id) = saved
             .iter()
@@ -321,7 +321,7 @@ fn rebind(
                         .then_some((new.targetInfo.adapterId, new.targetInfo.id))
                 }
             })
-            .context("В журнале нет выхода для режима экрана")?;
+            .context("The journal has no output for the display mode")?;
         mode.adapterId = adapter;
         mode.id = id;
     }

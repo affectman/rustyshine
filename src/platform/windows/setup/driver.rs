@@ -136,7 +136,7 @@ pub(super) fn package_version(inf: &str) -> Result<[u16; 4]> {
         .find(|(key, _)| key.trim().eq_ignore_ascii_case("DriverVer"))
         .and_then(|(_, value)| value.split(',').nth(1))
         .and_then(parse_version)
-        .context("В INF драйвера нет версии DriverVer")
+        .context("The driver INF has no DriverVer version")
 }
 
 fn version_text(version: [u16; 4]) -> String {
@@ -149,7 +149,7 @@ pub(super) fn ensure(spec: &Spec, dir: &Path, log: &mut impl FnMut(&str)) -> Res
     for file in spec.files {
         ensure!(
             dir.join(file).is_file(),
-            "В пакете нет файла драйвера {file}"
+            "The package has no driver file {file}"
         );
     }
     let inf = dir.join(spec.inf);
@@ -158,16 +158,16 @@ pub(super) fn ensure(spec: &Spec, dir: &Path, log: &mut impl FnMut(&str)) -> Res
         version: version_text(version),
         ..Default::default()
     };
-    log("Регистрация издателя драйвера Rustyshine");
+    log("Registering the Rustyshine driver publisher");
     let certificate = fs::read(dir.join(CERTIFICATE))?;
     for store in ["Root", "TrustedPublisher"] {
         outcome.certificate_added |= certificates::add(store, &certificate)
-            .with_context(|| format!("Сертификат драйвера в хранилище {store}"))?;
+            .with_context(|| format!("Driver certificate in the {store} store"))?;
     }
     if let Some(lab) = spec.lab_hardware_id
-        && devices::remove(spec, lab).context("Удаление лабораторного устройства")? > 0
+        && devices::remove(spec, lab).context("Removing the lab device")? > 0
     {
-        log(&format!("Удалено лабораторное устройство {}", spec.name));
+        log(&format!("Removed lab device {}", spec.name));
     }
     let previous = devices::find(spec, spec.hardware_id)?;
     let installed = previous
@@ -182,7 +182,7 @@ pub(super) fn ensure(spec: &Spec, dir: &Path, log: &mut impl FnMut(&str)) -> Res
         }
         Some(current) if healthy && (spec.busy)() => {
             log(&format!(
-                "Обновление {} отложено до конца стрима",
+                "Update of {} is postponed until the stream ends",
                 spec.name
             ));
             outcome.state = "deferred";
@@ -192,18 +192,18 @@ pub(super) fn ensure(spec: &Spec, dir: &Path, log: &mut impl FnMut(&str)) -> Res
         _ => {}
     }
     if previous.is_none() {
-        log(&format!("Создание устройства {}", spec.name));
+        log(&format!("Creating device {}", spec.name));
         devices::create(spec)?;
     }
-    log(&format!("Установка драйвера {}", spec.name));
+    log(&format!("Installing driver {}", spec.name));
     outcome.reboot = devices::install(spec, &inf)?;
     if let Err(error) = wait_until_ready(spec) {
         if let Some(previous) = previous.filter(|device| device.problem == 0) {
-            log("Новый драйвер не запустился, возврат прежнего");
+            log("The new driver did not start; restoring the previous one");
             devices::roll_back(spec).with_context(|| {
-                format!("{error:#}; возврат драйвера {} не удался", previous.version)
+                format!("{error:#}; restoring driver {} failed", previous.version)
             })?;
-            bail!("{error:#}. Возвращён драйвер {}", previous.version);
+            bail!("{error:#}. Driver {} was restored", previous.version);
         }
         return Err(error);
     }
@@ -213,7 +213,7 @@ pub(super) fn ensure(spec: &Spec, dir: &Path, log: &mut impl FnMut(&str)) -> Res
         "installed"
     };
     if let Err(error) = packages::remove_unbound(spec, previous.as_ref().map(|d| d.inf.as_str())) {
-        log(&format!("Старые пакеты драйвера остались: {error:#}"));
+        log(&format!("Old driver packages remain: {error:#}"));
     }
     Ok(outcome)
 }
@@ -246,7 +246,7 @@ fn display_enabled(install: &Path) -> bool {
 /// receipt shows that Rustyshine added it.
 pub(super) fn uninstall(install: &Path, log: &mut impl FnMut(&str)) -> Result<()> {
     for spec in [&DISPLAY, &GAMEPAD] {
-        log(&format!("Удаление {}", spec.name));
+        log(&format!("Removing {}", spec.name));
         devices::remove(spec, spec.hardware_id)?;
         if let Some(lab) = spec.lab_hardware_id {
             devices::remove(spec, lab)?;
@@ -289,7 +289,7 @@ pub(super) fn retire_sudovda(install: &Path, log: &mut impl FnMut(&str)) -> Resu
     if super::win::service_exists("ApolloService")? {
         return Ok("kept: Apollo uses it");
     }
-    log("Удаление SudoVDA: его заменил Rustyshine Virtual Display");
+    log("Removing SudoVDA: Rustyshine Virtual Display replaced it");
     remove_sudovda()?;
     Ok("removed")
 }
@@ -366,7 +366,7 @@ fn wait_until_ready(spec: &Spec) -> Result<()> {
         if start.elapsed() >= READY_TIMEOUT {
             let problem = device.map_or(0, |device| device.problem);
             bail!(
-                "Windows не запустила {} (код проблемы {problem}). Проверьте диспетчер устройств",
+                "Windows did not start {} (problem code {problem}). Check Device Manager",
                 spec.name
             );
         }
@@ -501,7 +501,7 @@ mod devices {
             let mut reboot = BOOL(0);
             // SAFETY: the device belongs to this set; no window is shown.
             unsafe { DiUninstallDevice(Default::default(), set.0, info, 0, Some(&mut reboot)) }
-                .with_context(|| format!("Удаление устройства {id}"))?;
+                .with_context(|| format!("Removing device {id}"))?;
         }
         Ok(found.len())
     }
@@ -538,7 +538,7 @@ mod devices {
             SetupDiSetDeviceRegistryPropertyW(set.0, &mut info, SPDRP_HARDWAREID, Some(&ids))?;
             SetupDiCallClassInstaller(DIF_REGISTERDEVICE, set.0, Some(&info))
         }
-        .with_context(|| format!("Регистрация устройства {}", spec.name))
+        .with_context(|| format!("Registering device {}", spec.name))
     }
 
     /// Bind the package to the device. Returns whether Windows wants a restart.
@@ -556,7 +556,7 @@ mod devices {
                 Some(&mut reboot),
             )
         }
-        .with_context(|| format!("Windows не установила драйвер {}", spec.name))?;
+        .with_context(|| format!("Windows did not install driver {}", spec.name))?;
         Ok(reboot.as_bool())
     }
 
@@ -566,7 +566,7 @@ mod devices {
             .matching(spec.hardware_id)
             .into_iter()
             .next()
-            .with_context(|| format!("Устройство {} пропало", spec.name))?;
+            .with_context(|| format!("Device {} disappeared", spec.name))?;
         let mut reboot = BOOL(0);
         // SAFETY: the device belongs to this set; no window is shown.
         unsafe { DiRollbackDriver(set.0, &info, None, ROLLBACK_FLAG_NO_UI, Some(&mut reboot)) }?;
@@ -606,7 +606,7 @@ mod packages {
         let directory = system
             .parent()
             .and_then(Path::parent)
-            .context("Нет каталога Windows")?
+            .context("No Windows directory")?
             .join("INF");
         let mut found = Vec::new();
         for entry in fs::read_dir(&directory)? {
@@ -631,7 +631,7 @@ mod packages {
         // SAFETY: a NUL-terminated file name in the INF directory.
         unsafe { SetupUninstallOEMInfW(PCWSTR(wide.as_ptr()), SUOI_FORCEDELETE, None) }
             .ok()
-            .with_context(|| format!("Удаление пакета {name}"))
+            .with_context(|| format!("Removing package {name}"))
     }
 
     pub(super) fn remove(wanted: Kind) -> Result<()> {
@@ -747,7 +747,7 @@ mod certificates {
             }
             // SAFETY: the context came from this store; deletion also frees it.
             if unsafe { CertDeleteCertificateFromStore(found) } == 0 {
-                return Err(std::io::Error::last_os_error()).context("Удаление сертификата");
+                return Err(std::io::Error::last_os_error()).context("Removing the certificate");
             }
         }
     }

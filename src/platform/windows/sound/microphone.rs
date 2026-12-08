@@ -97,14 +97,14 @@ impl Microphone {
                 .spawn(move || {
                     if let Err(error) = playback(&samples, &stop, &ready_tx) {
                         let _ = ready_tx.send(Err(format!("{error:#}")));
-                        tracing::warn!("Воспроизведение микрофона клиента: {error:#}");
+                        tracing::warn!("Playing the client microphone: {error:#}");
                     }
                 })?
         };
         ready
             .recv_timeout(timeout)
             .inspect_err(|_| stop.store(true, Ordering::Release))
-            .context("Устройство для микрофона не ответило")?
+            .context("The microphone device did not respond")?
             .map_err(anyhow::Error::msg)?;
         Ok(Self {
             decoder,
@@ -136,7 +136,7 @@ impl Microphone {
         }
         match self.decoder.decode_float(opus, &mut self.scratch, false) {
             Ok(n) => jitter.extend(&self.scratch[..n]),
-            Err(error) => tracing::debug!("Opus микрофона: {error}"),
+            Err(error) => tracing::debug!("Microphone Opus: {error}"),
         }
         self.next = Some(sequence.wrapping_add(1));
     }

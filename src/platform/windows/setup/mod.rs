@@ -126,7 +126,7 @@ fn installed_version(layout: &Layout) -> String {
 pub fn serve_updates(owner: &str) {
     match Layout::new() {
         Ok(layout) => update::serve(owner, &layout.install, super::service::native::stopping),
-        Err(e) => tracing::warn!("Канал обновления: {e:#}"),
+        Err(e) => tracing::warn!("Update pipe: {e:#}"),
     }
 }
 fn elevate_then(args: &str) -> Result<()> {
@@ -161,7 +161,7 @@ fn verify_driver_package(entries: &[payload::Entry]) -> Result<String> {
             entries
                 .iter()
                 .find(|e| e.path == path)
-                .with_context(|| format!("В пакете нет {path}"))
+                .with_context(|| format!("The package has no {path}"))
         };
         for file in spec.files {
             entry(file)?;
@@ -198,7 +198,7 @@ pub fn run(args: &[String]) -> Result<()> {
         Some("install") => {
             let options = Options::parse(&args[1..])?;
             if !current_user()?.1 {
-                ensure!(gui, "Запустите установку от имени администратора");
+                ensure!(gui, "Run the setup as administrator");
                 return elevate_then(&format!("setup {}", args.join(" ")));
             }
             install(&options, &win::Initiator::resolve(caller)?)
@@ -227,7 +227,7 @@ pub fn run(args: &[String]) -> Result<()> {
             let package = payload::read(&std::env::current_exe()?)?;
             ensure!(
                 package.entries.iter().any(|e| e.path == "rustyshine.exe"),
-                "В пакете нет rustyshine.exe"
+                "The package has no rustyshine.exe"
             );
             let driver = verify_driver_package(&package.entries)?;
             Ok(format!(
@@ -244,7 +244,7 @@ pub fn run(args: &[String]) -> Result<()> {
         }
         Some("remove-sudovda") => {
             if !current_user()?.1 {
-                ensure!(gui, "Запустите команду от имени администратора");
+                ensure!(gui, "Run the command as administrator");
                 return elevate_then("setup remove-sudovda --gui");
             }
             driver::remove_sudovda()?;
@@ -278,7 +278,7 @@ pub fn run(args: &[String]) -> Result<()> {
         Some("apply") => apply(&args[1..]),
         Some("pack") => pack(&args[1..]),
         Some("keygen") => {
-            let path = args.get(1).context("rustyshine setup keygen <файл>")?;
+            let path = args.get(1).context("rustyshine setup keygen <file>")?;
             let public = update::keygen(Path::new(path))?;
             Ok(format!(
                 "Ключ выпуска сохранён под DPAPI в {path}.\n\
@@ -289,8 +289,8 @@ pub fn run(args: &[String]) -> Result<()> {
             "rustyshine setup install [--bind IPv4] [--port 47989] [--no-virtual-display]\n\
              rustyshine setup uninstall\n\
              rustyshine setup verify\n\
-             rustyshine setup pack --payload <файл> --out <setup.exe> [--key <ключ>]\n\
-             rustyshine setup keygen <файл>"
+             rustyshine setup pack --payload <file> --out <setup.exe> [--key <key>]\n\
+             rustyshine setup keygen <file>"
         ),
     };
     match &result {

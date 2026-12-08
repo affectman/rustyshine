@@ -96,12 +96,12 @@ fn driver_refusals_say_what_the_owner_can_change() {
         let error = anyhow::Error::from(windows::core::Error::from_hresult(code.to_hresult()));
         format!("{:#}", refusal(error, &request(hdr)))
     };
-    assert!(refused(ERROR_NOT_SUPPORTED, false).contains("3024×1964 120 Гц"));
+    assert!(refused(ERROR_NOT_SUPPORTED, false).contains("3024×1964 120 Hz"));
     assert!(refused(ERROR_NOT_SUPPORTED, true).contains("HDR10"));
-    assert!(refused(ERROR_SHARING_VIOLATION, false).contains("другой видеокарте"));
-    assert!(refused(ERROR_NO_SYSTEM_RESOURCES, false).contains("Заняты все"));
-    assert!(refused(ERROR_NOT_READY, false).contains("ещё не запущен"));
-    assert!(refused(windows::Win32::Foundation::ERROR_ACCESS_DENIED, false).contains("отказал"));
+    assert!(refused(ERROR_SHARING_VIOLATION, false).contains("another graphics card"));
+    assert!(refused(ERROR_NO_SYSTEM_RESOURCES, false).contains("All Rustyshine virtual monitors"));
+    assert!(refused(ERROR_NOT_READY, false).contains("has not started yet"));
+    assert!(refused(windows::Win32::Foundation::ERROR_ACCESS_DENIED, false).contains("refused"));
 }
 
 #[test]

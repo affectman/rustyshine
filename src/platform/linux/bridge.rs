@@ -41,7 +41,7 @@ fn enlarge_pipe(stdout: &std::process::ChildStdout) {
     // SAFETY: F_SETPIPE_SZ on a pipe this process owns; failure leaves it as it was.
     if unsafe { libc::fcntl(stdout.as_raw_fd(), libc::F_SETPIPE_SZ, 1 << 20) } < 0 {
         tracing::debug!(
-            "Канал хелпера Linux не увеличен: {}",
+            "The Linux helper pipe was not enlarged: {}",
             std::io::Error::last_os_error()
         );
     }
@@ -60,7 +60,7 @@ impl Bridge {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
-            .context("Не удалось запустить Python 3 для захвата Linux")?;
+            .context("Could not start Python 3 for Linux capture")?;
         let mut input = child.stdin.take().unwrap();
         let stdout = child.stdout.take().unwrap();
         enlarge_pipe(&stdout);
@@ -110,8 +110,8 @@ impl Bridge {
             let result = read_records(&mut output, &tx, &target, &recovery);
             reader_reusable.store(false, Ordering::Release);
             let message = match result {
-                Err(error) => format!("Захват Linux: {error:#}"),
-                Ok(()) => "Захват Linux завершён".to_owned(),
+                Err(error) => format!("Linux capture: {error:#}"),
+                Ok(()) => "Linux capture ended".to_owned(),
             };
             let _ = tx.try_send((b'E', message.as_bytes().to_vec()));
             let control = target.lock().unwrap().as_ref().map(|d| d.control.clone());
@@ -152,9 +152,9 @@ impl Bridge {
     pub fn send(&self, value: Value) -> Result<()> {
         self.commands
             .as_ref()
-            .context("Завершено")?
+            .context("Finished")?
             .try_send(value)
-            .map_err(|_| anyhow!("Очередь команд Linux недоступна"))
+            .map_err(|_| anyhow!("The Linux command queue is unavailable"))
     }
 
     pub fn request_idr(&self) -> bool {
@@ -162,10 +162,10 @@ impl Bridge {
     }
 
     pub fn start_capture(&self, request: Value, cancelled: &AtomicBool) -> Result<String> {
-        ensure!(!cancelled.load(Ordering::Acquire), "Подключение завершено");
+        ensure!(!cancelled.load(Ordering::Acquire), "Connection ended");
         ensure!(
             self.is_reusable(),
-            "Требуется повторный выбор экрана в панели хоста"
+            "Choose the display again in the host panel"
         );
         self.send(request)?;
         Ok(String::from_utf8(self.wait(
@@ -193,11 +193,11 @@ impl Bridge {
     pub fn wait(&self, tag: u8, limit: Duration, cancelled: &AtomicBool) -> Result<Vec<u8>> {
         let deadline = Instant::now() + limit;
         loop {
-            ensure!(!cancelled.load(Ordering::Acquire), "Подключение завершено");
+            ensure!(!cancelled.load(Ordering::Acquire), "Connection ended");
             let remaining = deadline.saturating_duration_since(Instant::now());
             ensure!(
                 !remaining.is_zero(),
-                "Истекло время ожидания рабочего стола Linux"
+                "Timed out waiting for the Linux desktop"
             );
             match self
                 .replies
@@ -206,7 +206,7 @@ impl Bridge {
                 Ok((b'E', message)) => bail!("{}", String::from_utf8_lossy(&message)),
                 Ok((found, data)) if found == tag => return Ok(data),
                 Ok(_) | Err(crossbeam_channel::RecvTimeoutError::Timeout) => {}
-                Err(_) => bail!("Захват Linux завершён"),
+                Err(_) => bail!("Linux capture ended"),
             }
         }
     }
@@ -246,16 +246,16 @@ fn read_records(
         let mut header = [0; 5];
         output.read_exact(&mut header)?;
         let length = u32::from_le_bytes(header[1..].try_into()?) as usize;
-        ensure!(length <= 16 * 1024 * 1024, "Недопустимый размер кадра");
+        ensure!(length <= 16 * 1024 * 1024, "Invalid frame size");
         if !matches!(header[0], b'V' | b'A') {
             ensure!(
                 length <= 64 * 1024,
-                "Слишком большой ответ помощника захвата"
+                "The capture helper's reply is too large"
             );
         }
         let mut timing = [0; 17];
         let size = if header[0] == b'V' {
-            ensure!(length > timing.len(), "Неполный видеокадр");
+            ensure!(length > timing.len(), "Incomplete video frame");
             output.read_exact(&mut timing)?;
             length - timing.len()
         } else {
@@ -267,7 +267,7 @@ fn read_records(
             b'E' => bail!("{}", String::from_utf8_lossy(&bytes)),
             tag @ (b'R' | b'S' | b'T') => {
                 tx.try_send((tag, bytes))
-                    .map_err(|_| anyhow!("Очередь ответов помощника захвата недоступна"))?;
+                    .map_err(|_| anyhow!("The capture helper's reply queue is unavailable"))?;
             }
             b'V' => {
                 if let Some(d) = media.lock().unwrap().as_mut() {
@@ -318,7 +318,7 @@ fn read_records(
                 }
             }
             b'A' => {
-                ensure!(length.is_multiple_of(8), "Неполный стереосэмпл");
+                ensure!(length.is_multiple_of(8), "Incomplete stereo sample");
                 if let Some(d) = media.lock().unwrap().as_ref() {
                     d.audio_metrics.offer(&d.audio, size / 4, || {
                         bytes
@@ -339,7 +339,7 @@ fn read_records(
                     );
                 }
             }
-            _ => bail!("Неизвестная запись помощника захвата"),
+            _ => bail!("Unknown capture helper record"),
         }
     }
 }
@@ -374,7 +374,7 @@ mod tests {
             });
             bridge.start_capture(json!(["start"]), &cancelled)
         });
-        assert_eq!(result.unwrap_err().to_string(), "Подключение завершено");
+        assert_eq!(result.unwrap_err().to_string(), "Connection ended");
         assert!(started.elapsed() < Duration::from_secs(3));
         Ok(())
     }
@@ -429,7 +429,7 @@ mod tests {
         let _writer = bridge.commands.replace(tx);
         assert!(bridge.is_reusable());
         let error = bridge.stop_capture(Duration::from_secs(1)).unwrap_err();
-        assert_eq!(error.to_string(), "Очередь команд Linux недоступна");
+        assert_eq!(error.to_string(), "The Linux command queue is unavailable");
         assert!(!bridge.is_reusable());
         Ok(())
     }

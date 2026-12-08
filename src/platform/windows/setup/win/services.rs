@@ -18,7 +18,7 @@ impl Drop for Sc {
 /// or the owner's unelevated setup is denied and cannot see the running broker.
 pub(super) fn manager(access: u32) -> Result<Sc> {
     let m = unsafe { OpenSCManagerW(null(), null(), access) };
-    ensure!(!m.is_null(), "{}", last_error("Диспетчер служб Windows"));
+    ensure!(!m.is_null(), "{}", last_error("Windows service manager"));
     Ok(Sc(m))
 }
 pub(super) fn open(name: &str) -> Result<Option<Sc>> {
@@ -39,7 +39,7 @@ pub(super) fn open_with(name: &str, manager_access: u32, access: u32) -> Result<
         if code == ERROR_SERVICE_DOES_NOT_EXIST {
             return Ok(None);
         }
-        bail!("Служба {name}: код {code}");
+        bail!("Service {name}: code {code}");
     }
     Ok(Some(Sc(s)))
 }
@@ -81,7 +81,7 @@ pub(in crate::platform::windows::setup) fn create_service(spec: &ServiceSpec) ->
     ensure!(
         !s.is_null(),
         "{}",
-        last_error(&format!("Регистрация службы {}", spec.name))
+        last_error(&format!("Registering service {}", spec.name))
     );
     drop(Sc(s));
     Ok(())
@@ -89,7 +89,7 @@ pub(in crate::platform::windows::setup) fn create_service(spec: &ServiceSpec) ->
 /// SCM restarts the service after 2, 5 and 30 seconds, also when it stops with an
 /// error code. Release builds abort on panic.
 pub(in crate::platform::windows::setup) fn set_recovery(name: &str) -> Result<()> {
-    let s = open(name)?.with_context(|| format!("Нет службы {name}"))?;
+    let s = open(name)?.with_context(|| format!("No service {name}"))?;
     let mut actions = [2000, 5000, 30000].map(|delay| SC_ACTION {
         Type: SC_ACTION_RESTART,
         Delay: delay,
@@ -116,7 +116,7 @@ pub(in crate::platform::windows::setup) fn set_recovery(name: &str) -> Result<()
                 (&mut flag as *mut SERVICE_FAILURE_ACTIONS_FLAG).cast(),
             ) == 0
         {
-            return Err(last_error(&format!("Перезапуск службы {name}")));
+            return Err(last_error(&format!("Restarting service {name}")));
         }
     }
     Ok(())
@@ -126,7 +126,7 @@ pub(in crate::platform::windows::setup) fn set_privileges(
     name: &str,
     privileges: &[&str],
 ) -> Result<()> {
-    let s = open(name)?.with_context(|| format!("Нет службы {name}"))?;
+    let s = open(name)?.with_context(|| format!("No service {name}"))?;
     let mut list: Vec<u16> = privileges
         .iter()
         .flat_map(|p| p.encode_utf16().chain([0]))
@@ -143,7 +143,7 @@ pub(in crate::platform::windows::setup) fn set_privileges(
         )
     } == 0
     {
-        return Err(last_error(&format!("Привилегии службы {name}")));
+        return Err(last_error(&format!("Privileges of service {name}")));
     }
     Ok(())
 }
@@ -157,7 +157,7 @@ pub(in crate::platform::windows::setup) fn service_command(name: &str) -> Result
         QueryServiceConfigW(s.0, null_mut(), 0, &mut needed);
         let mut buf = vec![0u64; (needed as usize).div_ceil(8)];
         if QueryServiceConfigW(s.0, buf.as_mut_ptr().cast(), needed, &mut needed) == 0 {
-            return Err(last_error(&format!("Настройки службы {name}")));
+            return Err(last_error(&format!("Settings of service {name}")));
         }
         let config = &*buf.as_ptr().cast::<QUERY_SERVICE_CONFIGW>();
         Ok(Some(pwstr(config.lpBinaryPathName)))
@@ -184,7 +184,7 @@ pub(super) fn state(s: &Sc) -> Result<(u32, u32)> {
             &mut size,
         ) == 0
         {
-            return Err(last_error("Состояние службы"));
+            return Err(last_error("Service state"));
         }
         Ok((status.dwCurrentState, status.dwProcessId))
     }
@@ -294,7 +294,7 @@ pub(in crate::platform::windows::setup) fn stop_service(
     }
     let start = Instant::now();
     while state(&s)?.0 != SERVICE_STOPPED {
-        ensure!(start.elapsed() < timeout, "Служба {name} не остановилась");
+        ensure!(start.elapsed() < timeout, "Service {name} did not stop");
         std::thread::sleep(Duration::from_millis(200));
     }
     Ok(())
@@ -303,7 +303,7 @@ pub(in crate::platform::windows::setup) fn start_service(
     name: &str,
     timeout: Duration,
 ) -> Result<()> {
-    let s = open(name)?.with_context(|| format!("Нет службы {name}"))?;
+    let s = open(name)?.with_context(|| format!("No service {name}"))?;
     let start = Instant::now();
     while state(&s)?.0 == SERVICE_STOP_PENDING {
         ensure!(
@@ -316,10 +316,10 @@ pub(in crate::platform::windows::setup) fn start_service(
         && unsafe { StartServiceW(s.0, 0, null()) } == 0
         && unsafe { GetLastError() } != ERROR_SERVICE_ALREADY_RUNNING
     {
-        return Err(last_error(&format!("Запуск службы {name}")));
+        return Err(last_error(&format!("Starting service {name}")));
     }
     while state(&s)?.0 != SERVICE_RUNNING {
-        ensure!(start.elapsed() < timeout, "Служба {name} не запустилась");
+        ensure!(start.elapsed() < timeout, "Service {name} did not start");
         std::thread::sleep(Duration::from_millis(200));
     }
     Ok(())
@@ -329,7 +329,7 @@ pub(in crate::platform::windows::setup) fn delete_service(name: &str) -> Result<
     if let Some(s) = open(name)?
         && unsafe { DeleteService(s.0) } == 0
     {
-        return Err(last_error(&format!("Удаление службы {name}")));
+        return Err(last_error(&format!("Removing service {name}")));
     }
     Ok(())
 }

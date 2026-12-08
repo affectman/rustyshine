@@ -84,7 +84,9 @@ fn wait_for_address(ip: IpAddr, keep_waiting: &dyn Fn() -> bool) {
     if present(ip) || !keep_waiting() {
         return;
     }
-    tracing::warn!("Адрес {ip} ещё не поднят. Хост ждёт его и не слушает другие адреса");
+    tracing::warn!(
+        "Address {ip} is not up yet. The host waits for it and does not listen on other addresses"
+    );
     let started = Instant::now();
     let mut pause = Duration::from_secs(1);
     let mut next = started + pause;
@@ -97,7 +99,7 @@ fn wait_for_address(ip: IpAddr, keep_waiting: &dyn Fn() -> bool) {
         next = Instant::now() + pause;
     }
     if present(ip) {
-        tracing::info!("Адрес {ip} появился через {:?}", started.elapsed());
+        tracing::info!("Address {ip} appeared after {:?}", started.elapsed());
     }
 }
 impl Network {
@@ -106,7 +108,7 @@ impl Network {
             (1029..=65514).contains(&self.base),
             "Base port must be 1029–65514"
         );
-        ensure!(!self.upnp || self.direct, "Для UPnP включите прямой стрим");
+        ensure!(!self.upnp || self.direct, "UPnP requires direct streaming");
         ensure!(
             self.bind == self.bind.to_canonical(),
             "IPv4-mapped IPv6 binding is unsupported"
@@ -116,10 +118,10 @@ impl Network {
             "UPnP port forwarding requires IPv4"
         );
         if let Some(vpn) = self.vpn {
-            ensure!(!vpn.is_loopback(), "Выберите доступный интерфейс VPN");
+            ensure!(!vpn.is_loopback(), "Select a reachable VPN interface");
             ensure!(
                 self.bind_accepts_vpn(vpn),
-                "Выберите доступный интерфейс VPN"
+                "Select a reachable VPN interface"
             );
         }
         Ok(())
@@ -144,7 +146,7 @@ impl Network {
             "Port conflicts with owner panel"
         );
         if active.is_none_or(|a| a.bind != self.bind) {
-            tcp_listener(self.bind, 0).context("Выбранный IP-адрес недоступен")?;
+            tcp_listener(self.bind, 0).context("The selected IP address is unavailable")?;
         }
         // Running listeners already own these ports. A full bind check runs again at startup.
         let overlaps = active.filter(|a| {
@@ -163,7 +165,7 @@ impl Network {
         }
         if fixed_panel.is_none() && active.is_none_or(|a| a.base + 1 != panel) {
             TcpListener::bind((Ipv4Addr::LOCALHOST, panel))
-                .with_context(|| format!("Порт панели занят: {panel}"))?;
+                .with_context(|| format!("The panel port is in use: {panel}"))?;
         }
         Ok(())
     }
@@ -212,7 +214,7 @@ impl NetworkState {
                 .concat();
                 if !dropped.is_empty() {
                     tracing::warn!(
-                        "network.json записан более новой версией Rustyshine, не действуют: {}",
+                        "network.json was written by a newer Rustyshine; these settings have no effect: {}",
                         dropped.join(", ")
                     );
                 }
@@ -283,14 +285,14 @@ impl NetworkState {
         let Some(vpn) = *wait.lock().unwrap() else {
             return;
         };
-        tracing::warn!("VPN-интерфейс {vpn} ещё не поднят. Хост ждёт его");
+        tracing::warn!("VPN interface {vpn} is not up yet. The host waits for it");
         thread::spawn(move || {
             while !present(vpn.into()) {
                 thread::sleep(Duration::from_secs(2));
             }
             apply(vpn);
             *wait.lock().unwrap() = None;
-            tracing::info!("VPN-интерфейс {vpn} появился, подключения через VPN разрешены");
+            tracing::info!("VPN interface {vpn} appeared; connections over the VPN are allowed");
         });
     }
     pub fn panel_port(&self) -> u16 {

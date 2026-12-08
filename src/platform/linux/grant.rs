@@ -63,7 +63,7 @@ pub fn authorize_display() -> Result<()> {
     let mut state = STATE.lock().unwrap();
     match *state {
         State::Opening | State::Ready(_) => return Ok(()),
-        State::Active => bail!("Экран уже выбран для текущего сеанса"),
+        State::Active => bail!("A display is already chosen for the current session"),
         State::Idle | State::Error(_) => *state = State::Opening,
     }
     // Use one thread for the dialog and expiration. A second click never opens a second dialog.
@@ -107,7 +107,7 @@ pub fn take(cancel: &AtomicBool) -> Result<Selected> {
     authorize_display()?;
     let mut state = STATE.lock().unwrap();
     loop {
-        ensure!(!cancel.load(Ordering::Acquire), "Подключение завершено");
+        ensure!(!cancel.load(Ordering::Acquire), "Connection ended");
         match &mut *state {
             State::Opening => {
                 state = CHANGED
@@ -118,7 +118,7 @@ pub fn take(cancel: &AtomicBool) -> Result<Selected> {
             State::Ready(selected) => {
                 ensure!(
                     !selected.bridge.exited(),
-                    "Требуется повторный выбор экрана в панели хоста"
+                    "Choose the display again in the host panel"
                 );
                 let State::Ready(selected) = std::mem::replace(&mut *state, State::Active) else {
                     unreachable!()
@@ -127,7 +127,7 @@ pub fn take(cancel: &AtomicBool) -> Result<Selected> {
                 return Ok(*selected);
             }
             State::Error(reason) => bail!("{reason}"),
-            _ => bail!("Требуется повторный выбор экрана в панели хоста"),
+            _ => bail!("Choose the display again in the host panel"),
         }
     }
 }

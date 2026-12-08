@@ -35,9 +35,7 @@ impl RestoreRequest {
         if now < self.deadline {
             Some(self.reply)
         } else {
-            let _ = self
-                .reply
-                .send(Err("Запрос восстановления просрочен".into()));
+            let _ = self.reply.send(Err("The recovery request expired".into()));
             None
         }
     }

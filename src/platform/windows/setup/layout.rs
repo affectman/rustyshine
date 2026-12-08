@@ -33,7 +33,7 @@ pub(crate) fn service_log_root() -> Result<PathBuf> {
 pub(super) fn ensure_dir(path: &Path) -> Result<()> {
     ensure!(
         !win::is_reparse_point(path),
-        "Неожиданная ссылка в каталоге установки: {}",
+        "Unexpected link in the installation directory: {}",
         path.display()
     );
     fs::create_dir_all(path)?;

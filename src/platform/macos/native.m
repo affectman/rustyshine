@@ -494,7 +494,7 @@ static CVPixelBufferRef blackFrame(size_t width, size_t height, OSType format) {
     });
     if (code != noErr) {
         atomic_fetch_sub(&_inFlight, 1);
-        rs_mac_error(_io, [[NSString stringWithFormat:@"Не удалось закодировать кадр: %d",(int)code] UTF8String], false);
+        rs_mac_error(_io, [[NSString stringWithFormat:@"Could not encode the frame: %d",(int)code] UTF8String], false);
     }
 }
 // Called by VideoToolbox. A tick that waited for this picture runs on the video queue.
@@ -540,22 +540,22 @@ static CVPixelBufferRef blackFrame(size_t width, size_t height, OSType format) {
 static NSString *waitForStart(RSMacStream *s, dispatch_semaphore_t signal, double seconds, NSString *timeout) {
     CFTimeInterval deadline = NSProcessInfo.processInfo.systemUptime + seconds;
     for (;;) {
-        if (rs_mac_cancelled(s->_io)) return @"Подключение завершено";
+        if (rs_mac_cancelled(s->_io)) return @"Connection ended";
         double remaining = deadline - NSProcessInfo.processInfo.systemUptime;
         if (remaining <= 0) return timeout;
         if (!dispatch_semaphore_wait(signal, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(fmin(0.025, remaining) * NSEC_PER_SEC))))
-            return rs_mac_cancelled(s->_io) ? @"Подключение завершено" : nil;
+            return rs_mac_cancelled(s->_io) ? @"Connection ended" : nil;
     }
 }
 
 static NSString *openStream(RSMacStream *s, const char *id, uint32_t width, uint32_t height,
         uint32_t fps, uint32_t bitrate, bool fullRange, bool rec601) {
     if (!CGPreflightScreenCaptureAccess())
-        return @"В меню Rustyshine на Mac выберите «Разрешить запись экрана и ввод…», затем перезапустите приложение";
+        return @"In the Rustyshine menu on the Mac choose «Allow Screen Recording and Input…», then restart the app";
     if (!AXIsProcessTrusted())
-        return @"На Mac откройте меню Rustyshine → «Разрешить запись экрана и ввод…» и включите «Универсальный доступ»";
+        return @"On the Mac open the Rustyshine menu → «Allow Screen Recording and Input…» and turn on «Accessibility»";
     s->_display = resolveDisplay(id);
-    if (!s->_display) return @"Экран Mac недоступен";
+    if (!s->_display) return @"The Mac display is unavailable";
     s->_input.capsLock = (CGEventSourceFlagsState(kCGEventSourceStateHIDSystemState) & kCGEventFlagMaskAlphaShift) != 0;
     dispatch_semaphore_t listed = dispatch_semaphore_create(0);
     __block SCShareableContent *content;
@@ -564,17 +564,17 @@ static NSString *openStream(RSMacStream *s, const char *id, uint32_t width, uint
         completionHandler:^(SCShareableContent *value,NSError *error) {
         content = value; contentError = error; dispatch_semaphore_signal(listed);
     }];
-    NSString *problem = waitForStart(s, listed, 8, @"ScreenCaptureKit не вернул список экранов");
+    NSString *problem = waitForStart(s, listed, 8, @"ScreenCaptureKit did not return the display list");
     if (problem) return problem;
     if (contentError) return contentError.localizedDescription;
     SCDisplay *selected = nil;
     for (SCDisplay *display in content.displays)
         if (display.displayID == s->_display) { selected = display; break; }
-    if (!selected) return @"ScreenCaptureKit не видит выбранный экран";
+    if (!selected) return @"ScreenCaptureKit does not see the selected display";
     s->_pixelFormat = fullRange ? kCVPixelFormatType_420YpCbCr8BiPlanarFullRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange;
     s->_matrix = rec601 ? kCVImageBufferYCbCrMatrix_ITU_R_601_4 : kCVImageBufferYCbCrMatrix_ITU_R_709_2;
     OSStatus status = createEncoder(width,height,fps,bitrate,s->_pixelFormat,s->_matrix,&s->_encoder);
-    if (status != noErr) return [NSString stringWithFormat:@"Настройка H.264: %d",(int)status];
+    if (status != noErr) return [NSString stringWithFormat:@"H.264 setup: %d",(int)status];
     s->_fps = fps;
     s->_width = width;
     s->_height = height;
@@ -616,11 +616,11 @@ static NSString *openStream(RSMacStream *s, const char *id, uint32_t width, uint
     NSError *err = nil;
     if (![s->_stream addStreamOutput:s type:SCStreamOutputTypeScreen sampleHandlerQueue:s->_videoQueue error:&err] ||
         ![s->_stream addStreamOutput:s type:SCStreamOutputTypeAudio sampleHandlerQueue:s->_audioQueue error:&err])
-        return err.localizedDescription ?: @"Не удалось настроить потоки ScreenCaptureKit";
+        return err.localizedDescription ?: @"Could not set up the ScreenCaptureKit streams";
     dispatch_semaphore_t started = dispatch_semaphore_create(0);
     __block NSError *startError;
     [s->_stream startCaptureWithCompletionHandler:^(NSError *e) { startError = e; dispatch_semaphore_signal(started); }];
-    problem = waitForStart(s, started, 8, @"Истекло время запуска захвата экрана");
+    problem = waitForStart(s, started, 8, @"Screen capture timed out while starting");
     if (problem) return problem;
     if (startError) return startError.localizedDescription;
     s->_clock = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER,0,DISPATCH_TIMER_STRICT,s->_videoQueue);
@@ -628,7 +628,7 @@ static NSString *openStream(RSMacStream *s, const char *id, uint32_t width, uint
     __weak RSMacStream *weak = s;
     dispatch_source_set_event_handler(s->_clock, ^{ @autoreleasepool { [weak tick]; } });
     dispatch_resume(s->_clock);
-    return waitForStart(s, s->_firstFrame, 4, @"ScreenCaptureKit / VideoToolbox не выдали первый ключевой кадр");
+    return waitForStart(s, s->_firstFrame, 4, @"ScreenCaptureKit / VideoToolbox did not produce the first keyframe");
 }
 
 void *rs_mac_start(const char *id,uint32_t width,uint32_t height,uint32_t fps,uint32_t bitrate,

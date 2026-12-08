@@ -41,7 +41,7 @@ pub fn private_profile(dir: &Path, default_profile: bool) -> Result<PathBuf> {
     let user = unsafe { libc::geteuid() };
     anyhow::ensure!(
         metadata.is_dir() && metadata.uid() == user,
-        "Каталог профиля должен принадлежать пользователю хоста"
+        "The profile directory must belong to the host user"
     );
     let resolved = std::fs::canonicalize(dir)?;
     for ancestor in resolved.ancestors().skip(1) {
@@ -49,25 +49,25 @@ pub fn private_profile(dir: &Path, default_profile: bool) -> Result<PathBuf> {
         let trusted_owner = parent.uid() == 0 || parent.uid() == metadata.uid();
         anyhow::ensure!(
             trusted_owner && (parent.mode() & 0o022 == 0 || parent.mode() & 0o1000 != 0),
-            "Другие пользователи могут заменять каталоги внутри {}",
+            "Other users can replace directories inside {}",
             ancestor.display()
         );
     }
     let verified = std::fs::symlink_metadata(&resolved)?;
     anyhow::ensure!(
         metadata.dev() == verified.dev() && metadata.ino() == verified.ino(),
-        "Каталог профиля изменился при открытии"
+        "The profile directory changed while it was being opened"
     );
     if metadata.mode() & 0o077 != 0 {
         anyhow::ensure!(
             default_profile,
-            "Для каталога {} нужны права 0700",
+            "Directory {} needs permissions 0700",
             dir.display()
         );
         std::fs::set_permissions(&resolved, std::fs::Permissions::from_mode(0o700))?;
         anyhow::ensure!(
             std::fs::metadata(&resolved)?.mode() & 0o077 == 0,
-            "Файловая система профиля должна поддерживать права владельца"
+            "The profile file system must support owner permissions"
         );
     }
     Ok(resolved)

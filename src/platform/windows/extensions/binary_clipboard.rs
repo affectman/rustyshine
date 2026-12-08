@@ -60,7 +60,7 @@ pub(crate) fn start(engine: &ProtocolServer, generation: u64, cancel: Arc<Atomic
 
 pub(in crate::platform::windows) fn spawn(name: &str, work: impl FnOnce() + Send + 'static) {
     if let Err(error) = thread::Builder::new().name(name.into()).spawn(work) {
-        tracing::warn!("Процесс буфера обмена не запущен: {error}");
+        tracing::warn!("The clipboard process did not start: {error}");
     }
 }
 
@@ -222,7 +222,7 @@ impl Owner {
     fn approve_file(self: Arc<Self>, offer: Offer, expires: Instant, live: Arc<AtomicBool>) {
         let chosen = self
             .choose_destination(&offer.name, self.prompt_guard(expires, live.clone()))
-            .inspect_err(|_| tracing::warn!("Не удалось открыть выбор места сохранения"))
+            .inspect_err(|_| tracing::warn!("Could not open the save location picker"))
             .ok()
             .flatten();
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -269,7 +269,9 @@ impl Owner {
 
     fn watch(self: Arc<Self>) {
         let mut keyboard = consent::Keyboard::open()
-            .inspect_err(|_| tracing::warn!("Клавиатура подтверждения передачи файлов недоступна"))
+            .inspect_err(|_| {
+                tracing::warn!("The file transfer confirmation keyboard is unavailable")
+            })
             .ok();
         self.keyboard_ready
             .store(keyboard.is_some(), Ordering::Release);
@@ -291,7 +293,7 @@ impl Owner {
                     spawn("clipboard-open-dialog", move || {
                         let _picker = picker;
                         if owner.pick_source().is_err() {
-                            tracing::warn!("Не удалось предложить файл");
+                            tracing::warn!("Could not offer the file");
                         }
                     });
                 }
@@ -314,7 +316,7 @@ impl Owner {
                             );
                         }
                     }
-                    Err(_) => tracing::debug!("Не удалось прочитать изображение из буфера обмена"),
+                    Err(_) => tracing::debug!("Could not read the image from the clipboard"),
                 }
             }
             thread::sleep(POLL);
@@ -366,7 +368,7 @@ impl Owner {
         let source = state
             .sources
             .remove(&local_id)
-            .context("Предложение устарело")?;
+            .context("The offer is out of date")?;
         state.sources.insert(id, source);
         Ok(())
     }
@@ -387,7 +389,7 @@ impl ClipboardProvider for Owner {
             Kind::Png => {
                 ensure!(
                     self.png_enabled.load(Ordering::Acquire),
-                    "Изображения буфера обмена отключены"
+                    "Clipboard images are turned off"
                 );
                 Box::new(png::Upload::new(self.png.clone(), offer.size)?)
             }
@@ -398,10 +400,10 @@ impl ClipboardProvider for Owner {
                     .unwrap_or_else(|e| e.into_inner())
                     .destinations
                     .remove(&offer.id)
-                    .context("Пользователь не выбрал место сохранения")?;
+                    .context("The user did not choose a save location")?;
                 ensure!(
                     Instant::now() < expires && offer.size == size,
-                    "Предложение устарело"
+                    "The offer is out of date"
                 );
                 Box::new(incoming::FileUpload::new(path, size)?)
             }
@@ -432,11 +434,11 @@ impl ClipboardProvider for Owner {
 fn check_desktop(alive: &AtomicBool, lease: &Active) -> Result<()> {
     ensure!(
         alive.load(Ordering::Acquire) && lease(),
-        "Сеанс буфера обмена завершён"
+        "The clipboard session ended"
     );
     if super::check_session().is_err() {
         alive.store(false, Ordering::Release);
-        bail!("Рабочий стол недоступен");
+        bail!("The desktop is unavailable");
     }
     Ok(())
 }
@@ -471,7 +473,7 @@ impl ClipboardUpload for OwnerUpload {
                 self.image_allowed
                     .as_ref()
                     .is_none_or(|allowed| allowed.load(Ordering::Acquire)),
-                "Изображения буфера обмена отключены"
+                "Clipboard images are turned off"
             );
             check_desktop(&self.alive, &self.lease)
         })
@@ -492,10 +494,10 @@ impl Owner {
             .unwrap_or_else(|e| e.into_inner())
             .sources
             .remove(&id)
-            .context("Предложение устарело")?;
+            .context("The offer is out of date")?;
         ensure!(
             Instant::now() < source.expires && kind == source.kind && size == source.size,
-            "Предложение изменилось"
+            "The offer changed"
         );
         Ok(Box::new(OwnerRead {
             bytes: source.bytes,
@@ -554,11 +556,11 @@ fn source_file(path: &Path) -> Result<(String, u64, File)> {
     let meta = file.metadata()?;
     ensure!(
         meta.is_file() && meta.len() <= FILE_LIMIT,
-        "Нужен обычный файл допустимого размера"
+        "A regular file of an allowed size is required"
     );
     let name = path
         .file_name()
-        .context("Имя файла недоступно")?
+        .context("The file name is unavailable")?
         .to_string_lossy()
         .into_owned();
     Ok((name, meta.len(), file))

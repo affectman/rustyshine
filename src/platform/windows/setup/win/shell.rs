@@ -74,7 +74,7 @@ pub(in crate::platform::windows) enum Elevation {
 pub(in crate::platform::windows::setup) fn run_elevated(args: &str) -> Result<u32> {
     match elevate(args)? {
         Elevation::Finished(code) => Ok(code),
-        Elevation::Declined => bail!("Установка отменена в окне UAC"),
+        Elevation::Declined => bail!("Setup was cancelled in the UAC window"),
     }
 }
 /// Run this executable again with administrator rights and wait for it. The new
@@ -101,11 +101,11 @@ pub(in crate::platform::windows) fn elevate(args: &str) -> Result<Elevation> {
             if code == ERROR_CANCELLED {
                 return Ok(Elevation::Declined);
             }
-            bail!("Не удалось запросить права администратора: код {code}");
+            bail!("Could not ask for administrator rights: code {code}");
         }
         ensure!(
             !info.hProcess.is_null(),
-            "Процесс с правами администратора не запустился"
+            "The process with administrator rights did not start"
         );
         WaitForSingleObject(info.hProcess, INFINITE);
         let mut code = 1;
@@ -144,7 +144,7 @@ pub(in crate::platform::windows) fn tell(title: &str, text: &str, error: bool) {
 pub(in crate::platform::windows::setup) fn delete_at_reboot(path: &Path) -> Result<()> {
     if unsafe { MoveFileExW(wide(path).as_ptr(), null(), MOVEFILE_DELAY_UNTIL_REBOOT) } == 0 {
         return Err(last_error(&format!(
-            "Отложенное удаление {}",
+            "Deferred removal of {}",
             path.display()
         )));
     }
@@ -187,7 +187,7 @@ pub(in crate::platform::windows::setup) fn check_reboot_queue(exe: &Path) -> Res
         );
         ensure!(
             !queued_delete(exe, &words[..bytes as usize / 2]),
-            "Предыдущая версия запланировала удаление Rustyshine после перезагрузки. Перезагрузите Windows и повторите установку."
+            "A previous version scheduled Rustyshine for removal after a restart. Restart Windows and run the setup again."
         );
     }
     Ok(())

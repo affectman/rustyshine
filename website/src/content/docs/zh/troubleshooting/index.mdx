@@ -68,9 +68,9 @@ import { Aside } from '@astrojs/starlight/components';
 
 最可能的原因是它在 `devices.json` 中的配置有错误，例如手动编辑之后。原因会显示在该设备的磁贴上。以 Manual 模式打开它，修正字段并保存。参见[设备与配置](/zh/panel/devices/#如果配置损坏)。
 
-## Moonlight 提示「Игра не подтверждена на этом ПК」
+## Moonlight 提示「Approve the game in the local Rustyshine panel」
 
-这条消息的意思是“该游戏未在这台电脑上获批”。新增或修改的游戏必须在这台电脑本机的本地面板中允许一次。参见[游戏目录](/zh/panel/games/#为什么需要批准)。
+这条消息的意思是“请在 Rustyshine 本地面板中批准该游戏”。新增或修改的游戏必须在这台电脑本机的本地面板中允许一次。参见[游戏目录](/zh/panel/games/#为什么需要批准)。
 
 <Aside type="note" title="Hyper-V 虚拟机">
 在 Hyper-V 中，DXGI 显示器有时会停止提供第一帧。此时 Rustyshine 可以通过 GDI 捕获，并继续在显卡上编码。实际性能可以在 Moonlight 的统计信息和 [`probe`](/zh/reference/cli/#probe) 命令中看到。

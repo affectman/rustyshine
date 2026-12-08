@@ -110,7 +110,7 @@ impl ExperimentSettings {
     pub fn validate(&self) -> Result<()> {
         ensure!(
             self.gpu_priority.is_none_or(|p| (-7..=7).contains(&p)),
-            SettingFieldError::new("gpu_priority", "Приоритет GPU должен быть от −7 до 7")
+            SettingFieldError::new("gpu_priority", "GPU priority must be from -7 to 7")
         );
         Ok(())
     }
@@ -236,34 +236,31 @@ impl StreamSettings {
     pub fn validate(&self) -> Result<()> {
         ensure!(
             self.bitrate_limit_mbps <= 250,
-            SettingFieldError::new(
-                "bitrate_limit_mbps",
-                "Лимит битрейта должен быть от 0 до 250 Мбит/с"
-            )
+            SettingFieldError::new("bitrate_limit_mbps", "Bitrate limit must be 0–250 Mbps")
         );
         ensure!(
             self.fec_percent <= 100,
-            SettingFieldError::new("fec_percent", "Избыточность FEC должна быть от 0 до 100%")
+            SettingFieldError::new("fec_percent", "Video FEC must be 0–100%")
         );
         ensure!(
             self.nvenc.preset.is_none_or(|v| (1..=7).contains(&v)),
-            SettingFieldError::new("nvenc.preset", "Пресет NVENC должен быть от P1 до P7")
+            SettingFieldError::new("nvenc.preset", "The NVENC preset must be between P1 and P7")
         );
         ensure!(
             self.nvenc.vbv_increase <= 400,
-            SettingFieldError::new("nvenc.vbv_increase", "Запас VBV должен быть от 0 до 400%")
+            SettingFieldError::new("nvenc.vbv_increase", "VBV increase must be 0–400%")
         );
         ensure!(
             self.windows_encoder == "auto"
                 || EncoderKind::from_name(&self.windows_encoder).is_some(),
-            SettingFieldError::new("windows_encoder", "Неизвестный кодировщик Windows")
+            SettingFieldError::new("windows_encoder", "Unrecognized Windows encoder")
         );
         ensure!(
             matches!(
                 self.linux_encoder.as_str(),
                 "auto" | "vah264lpenc" | "vah264enc" | "nvh264enc" | "openh264enc"
             ),
-            SettingFieldError::new("linux_encoder", "Тип кодировщика Linux не поддерживается")
+            SettingFieldError::new("linux_encoder", "Unknown Linux encoder")
         );
         Ok(())
     }
@@ -346,7 +343,7 @@ impl DeviceProfile {
     fn validate(&self) -> Result<()> {
         ensure!(
             self.name.chars().count() <= 64 && !self.name.chars().any(char::is_control),
-            "Имя устройства должно занимать до 64 символов"
+            "Use a device name of up to 64 characters"
         );
         Settings::default().for_device(self).stream.validate()
     }
@@ -405,7 +402,7 @@ pub struct Profiles {
 impl Profiles {
     pub fn for_session(&self, id: &str) -> Result<DeviceProfile> {
         if let Some(error) = self.errors.get(id) {
-            anyhow::bail!("Профиль устройства {id}: {error}");
+            anyhow::bail!("Device profile {id}: {error}");
         }
         Ok(self.devices.get(id).cloned().unwrap_or_default())
     }
@@ -440,7 +437,7 @@ pub fn load_profiles(path: &Path) -> Result<Profiles> {
         if !dropped.is_empty() {
             tracing::warn!(
                 device = %id,
-                "Профиль записан более новой версией Rustyshine, не действуют: {}",
+                "The profile was written by a newer Rustyshine; these settings have no effect: {}",
                 dropped.join(", ")
             );
         }
@@ -483,7 +480,7 @@ impl Game {
                         .executable
                         .extension()
                         .is_some_and(|e| e.eq_ignore_ascii_case("exe")),
-                "Укажите полный путь к существующему .exe"
+                "Enter the full path to an existing .exe"
             );
         }
         if let Some(dir) = &self.working_directory
@@ -491,12 +488,12 @@ impl Game {
         {
             ensure!(
                 dir.is_absolute() && dir.is_dir(),
-                "Укажите полный путь к существующей рабочей папке"
+                "Enter the full path to an existing working directory"
             );
         }
         ensure!(
             self.args.iter().all(|arg| !arg.contains('\0')),
-            "Аргумент содержит нулевой символ"
+            "The argument contains a null character"
         );
         Ok(())
     }
@@ -571,8 +568,7 @@ impl Settings {
                 .concat();
                 if !dropped.is_empty() {
                     tracing::warn!(
-                        "settings.json записан более новой версией Rustyshine. Эти настройки \
-                         ей неизвестны, не действуют и пропадут при следующем сохранении: {}",
+                        "settings.json was written by a newer Rustyshine. These settings are unknown to this version, have no effect and are lost on the next save: {}",
                         dropped.join(", ")
                     );
                 }
@@ -580,7 +576,7 @@ impl Settings {
                 settings.stream.validate()?;
                 // An experiment edited by hand out of range must not stop the host.
                 if let Err(error) = settings.experiments.validate() {
-                    tracing::warn!("Эксперименты сброшены: {error:#}");
+                    tracing::warn!("Experiments were reset: {error:#}");
                     settings.experiments = ExperimentSettings::default();
                 }
                 Ok(settings)
@@ -607,15 +603,15 @@ impl Settings {
         let mut ids = std::collections::HashSet::new();
         ensure!(
             self.apps().iter().all(|app| ids.insert(app.id())),
-            "Идентификатор игры уже используется. Измените название"
+            "This game ID is already in use. Change the name"
         );
-        ensure!(self.games.len() <= 100, "Слишком много игр");
+        ensure!(self.games.len() <= 100, "Too many games");
         for g in &self.games {
             ensure!(
                 !g.name.trim().is_empty()
                     && g.name.len() <= 128
                     && names.insert(g.name.trim().to_lowercase()),
-                "Название игры пустое или уже используется"
+                "Game name is empty or already in use"
             );
         }
         Ok(())
@@ -647,7 +643,7 @@ impl Settings {
         self.games
             .iter()
             .position(|old| old == game)
-            .context("Запись изменилась. Заново откройте её для редактирования")
+            .context("This entry changed. Reopen it to edit")
     }
 }
 /// AMF choices as the panel sends them. A file may carry fields a newer host wrote;
@@ -790,7 +786,7 @@ mod tests {
                 .for_session("range")
                 .unwrap_err()
                 .to_string()
-                .contains("Избыточность FEC")
+                .contains("Video FEC")
         );
         assert!(profiles.for_session("type").is_err());
         assert_eq!(profiles.devices["range"].keyboard, Some(false));

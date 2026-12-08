@@ -68,7 +68,7 @@ impl Topology {
             }
             ensure!(
                 since.elapsed() >= Duration::from_millis(750),
-                "Windows переключает экраны"
+                "Windows is switching displays"
             );
             Ok(())
         })
@@ -100,7 +100,7 @@ impl Topology {
                 continue;
             }
             rc.ok()
-                .with_context(|| format!("QueryDisplayConfig, путей {pc}, режимов {mc}"))?;
+                .with_context(|| format!("QueryDisplayConfig, {pc} paths, {mc} modes"))?;
             paths.truncate(words::<DISPLAYCONFIG_PATH_INFO>(pc as usize));
             modes.truncate(words::<DISPLAYCONFIG_MODE_INFO>(mc as usize));
             return Ok(Self {
@@ -110,7 +110,7 @@ impl Topology {
                 modes,
             });
         }
-        bail!("Конфигурация дисплеев продолжает меняться")
+        bail!("The display configuration keeps changing")
     }
     pub(super) fn arrays(
         &self,
@@ -120,7 +120,7 @@ impl Topology {
                 && self.mode_count <= 4096
                 && self.paths.len() == words::<DISPLAYCONFIG_PATH_INFO>(self.path_count)
                 && self.modes.len() == words::<DISPLAYCONFIG_MODE_INFO>(self.mode_count),
-            "Повреждён снимок конфигурации экранов"
+            "The display configuration snapshot is damaged"
         );
         Ok(unsafe {
             (
@@ -149,7 +149,7 @@ impl Topology {
             .0
             .iter()
             .find(|p| p.targetInfo.adapterId == target.adapter && p.targetInfo.id == target.id)
-            .context("Созданный виртуальный экран ещё не активен в Windows")
+            .context("The new virtual display is not active in Windows yet")
     }
     /// The target's source sits at the desktop origin.
     pub(super) fn is_primary(&self, target: Target) -> Result<bool> {
@@ -159,10 +159,10 @@ impl Topology {
             .arrays()?
             .1
             .get(index)
-            .context("Неизвестен режим виртуального экрана")?;
+            .context("The virtual display mode is unknown")?;
         ensure!(
             source.infoType == DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE,
-            "Некорректный режим экрана"
+            "Invalid display mode"
         );
         let position = unsafe { source.Anonymous.sourceMode.position };
         Ok(position.x == 0 && position.y == 0)
@@ -191,7 +191,7 @@ impl Topology {
             .0
             .iter()
             .find(|p| matches(p) && p.targetInfo.targetAvailable.as_bool() && independent(p))
-            .context("Windows ещё не предоставила отдельный выход для виртуального экрана")?;
+            .context("Windows has not given the virtual display its own output yet")?;
         path.flags = DISPLAYCONFIG_PATH_ACTIVE;
         path.sourceInfo.Anonymous.modeInfoIdx = u32::MAX;
         path.targetInfo.Anonymous.modeInfoIdx = u32::MAX;
@@ -206,7 +206,7 @@ impl Topology {
                 SDC_USE_SUPPLIED_DISPLAY_CONFIG | SDC_APPLY | SDC_ALLOW_CHANGES,
             )
         })
-        .context("Windows не смогла расширить рабочий стол")?;
+        .context("Windows could not extend the desktop")?;
         virtual_name(target)
     }
     pub(super) fn prioritize(
@@ -221,10 +221,10 @@ impl Topology {
         let index = unsafe { selected.sourceInfo.Anonymous.modeInfoIdx } as usize;
         let source = modes
             .get(index)
-            .context("Неизвестен режим виртуального экрана")?;
+            .context("The virtual display mode is unknown")?;
         ensure!(
             source.infoType == DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE,
-            "Некорректный режим экрана"
+            "Invalid display mode"
         );
         // A cloned source could expose a physical desktop; never use it as a virtual session.
         ensure!(
@@ -234,7 +234,7 @@ impl Topology {
                     || p.targetInfo.id != selected.targetInfo.id)
                     && p.sourceInfo.adapterId == selected.sourceInfo.adapterId
                     && p.sourceInfo.id == selected.sourceInfo.id),
-            "Windows дублирует экран. Включите расширенный рабочий стол"
+            "Windows duplicates the display. Turn on the extended desktop"
         );
         let origin = unsafe { source.Anonymous.sourceMode.position };
         for m in &mut modes {
@@ -363,10 +363,10 @@ pub(super) fn apply_checked(
     check()?;
     let flags = SDC_USE_SUPPLIED_DISPLAY_CONFIG;
     win_result(unsafe { SetDisplayConfig(Some(paths), Some(modes), flags | SDC_VALIDATE) })
-        .context("Windows отклонила конфигурацию экранов")?;
+        .context("Windows rejected the display configuration")?;
     check()?;
     win_result(unsafe { SetDisplayConfig(Some(paths), Some(modes), flags | SDC_APPLY) })
-        .context("Windows не применила конфигурацию экранов")
+        .context("Windows did not apply the display configuration")
 }
 pub(super) fn name_of(adapter: LUID, id: u32) -> Result<String> {
     let mut source = DISPLAYCONFIG_SOURCE_DEVICE_NAME {
@@ -398,7 +398,7 @@ pub(super) fn enable_advanced_color(target: Target) -> Result<()> {
     };
     state.Anonymous.value = 1;
     win_result(unsafe { DisplayConfigSetDeviceInfo(&state.header) })
-        .context("Windows не включила HDR на виртуальном мониторе")
+        .context("Windows did not turn on HDR on the virtual monitor")
 }
 pub fn friendly_name(name: &str) -> Result<String> {
     let target = capture_target(name)?;
@@ -432,7 +432,7 @@ pub fn capture_target(name: &str) -> Result<Target> {
             });
         }
     }
-    bail!("Выбранный дисплей больше не активен")
+    bail!("The selected display is no longer active")
 }
 pub(super) fn virtual_name(target: Target) -> Result<String> {
     let layout = Topology::read()?;
@@ -488,5 +488,5 @@ pub(super) fn direct_output(technology: DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY) -
 }
 pub(super) fn extend_desktop() -> Result<()> {
     win_result(unsafe { SetDisplayConfig(None, None, SDC_TOPOLOGY_EXTEND | SDC_APPLY) })
-        .context("Windows не смогла включить расширенный рабочий стол")
+        .context("Windows could not turn on the extended desktop")
 }

@@ -25,7 +25,8 @@ pub(super) fn mode(name: &str, index: ENUM_DISPLAY_SETTINGS_MODE) -> Option<DEVM
         .then_some(mode)
 }
 pub fn current_mode(name: &str) -> Result<(u32, u32, u32)> {
-    let m = mode(name, ENUM_CURRENT_SETTINGS).context("Windows не сообщает режим экрана")?;
+    let m =
+        mode(name, ENUM_CURRENT_SETTINGS).context("Windows does not report the display mode")?;
     Ok((m.dmPelsWidth, m.dmPelsHeight, m.dmDisplayFrequency))
 }
 /// The largest resolution the output offers and its highest refresh rate.
@@ -80,15 +81,20 @@ pub(super) fn set_mode(
             };
             ensure!(
                 rc == DISP_CHANGE_SUCCESSFUL,
-                "Windows отклонила видеорежим ({})",
+                "Windows rejected the video mode ({})",
                 rc.0
             );
             return Ok(());
         }
     }
-    ensure!(best > 0, "Экран не поддерживает {}×{}", s.width, s.height);
+    ensure!(
+        best > 0,
+        "The display does not support {}×{}",
+        s.width,
+        s.height
+    );
     bail!(
-        "При {}×{} экран не поддерживает {} Гц. Максимальная доступная частота — {best} Гц",
+        "At {}×{} the display does not support {} Hz. The highest available rate is {best} Hz",
         s.width,
         s.height,
         s.fps

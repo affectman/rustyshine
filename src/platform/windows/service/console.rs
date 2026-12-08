@@ -49,7 +49,7 @@ fn query_console<T: serde::de::DeserializeOwned>(query: ConsoleQuery) -> Option<
             .ok()?;
     send(&mut pipe, &query).ok()?;
     let reply = read_blob(&mut pipe, 256 * 1024)
-        .inspect_err(|e| tracing::warn!("Запрос к процессу захвата: {e:#}"))
+        .inspect_err(|e| tracing::warn!("Request to the capture process: {e:#}"))
         .ok()?;
     serde_json::from_slice(&reply).ok()
 }

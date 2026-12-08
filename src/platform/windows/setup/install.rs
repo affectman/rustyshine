@@ -23,14 +23,14 @@ pub(super) fn apply(args: &[String]) -> Result<String> {
     let (me, _) = current_user()?;
     ensure!(
         me == "S-1-5-18",
-        "Обновление применяет только служба Rustyshine"
+        "Only the Rustyshine service applies an update"
     );
     let layout = Layout::new()?;
     let staging = update::staging(&layout.install);
     let exe = std::env::current_exe()?;
     ensure!(
         exe.parent().and_then(Path::parent) == Some(staging.as_path()),
-        "Обновление запускается только из каталога staging"
+        "An update runs only from the staging directory"
     );
     ensure!(
         exe.parent() == Some(staging.join(id).as_path()),
@@ -45,7 +45,7 @@ pub(super) fn apply(args: &[String]) -> Result<String> {
         let owner = fs::read_to_string(layout.install.join("owner.sid"))?;
         ensure!(
             win::service_exists(CONSOLE)? && win::service_exists(NETWORK)?,
-            "Службы Rustyshine не установлены"
+            "The Rustyshine services are not installed"
         );
         let options = Options {
             bind: None,
@@ -80,7 +80,7 @@ pub(super) fn pack(args: &[String]) -> Result<String> {
             "--payload" => payload_path = it.next().map(PathBuf::from),
             "--out" => out = it.next().map(PathBuf::from),
             "--key" => key = it.next().map(PathBuf::from),
-            other => bail!("Неизвестный параметр: {other}"),
+            other => bail!("Unknown parameter: {other}"),
         }
     }
     let payload_path = payload_path.context("--payload")?;
@@ -88,7 +88,7 @@ pub(super) fn pack(args: &[String]) -> Result<String> {
     let exe = std::env::current_exe()?;
     ensure!(
         !payload::present(&exe),
-        "Собирайте установщик из обычного rustyshine.exe"
+        "Build the installer from a plain rustyshine.exe"
     );
     let payload_bytes = fs::read(&payload_path)?;
     let manifest = payload::Manifest {
@@ -118,7 +118,7 @@ pub(super) fn reserve_owner(install: &Path, owner: &str, existing_service: bool)
     if sentinel.try_exists()? {
         ensure!(
             fs::read_to_string(sentinel)?.trim() == owner,
-            "Rustyshine на этом ПК установлен другой учётной записью. Запустите установку из неё"
+            "Rustyshine on this PC was installed by another account. Run the setup from that account"
         );
         return Ok(());
     }
@@ -182,7 +182,7 @@ pub(super) fn install_as(
         return record_failure(&mut receipt, error);
     }
     if update && let Err(error) = prune_rollbacks(layout, &id) {
-        log(&format!("Очистка старых резервных копий: {error:#}"));
+        log(&format!("Cleaning up old backups: {error:#}"));
     }
     Ok(success_message(&receipt, update))
 }
@@ -197,7 +197,7 @@ fn package_entries(layout: &Layout) -> Result<Vec<payload::Entry>> {
         .collect();
     ensure!(
         entries.iter().any(|e| e.path == "rustyshine.exe"),
-        "В пакете нет rustyshine.exe"
+        "The package has no rustyshine.exe"
     );
     for entry in &entries {
         let top = entry
@@ -432,7 +432,7 @@ fn install_display_driver(layout: &Layout, receipt: &mut Receipt) {
             }
         }
         Err(e) => {
-            log(&format!("Виртуальный монитор: {e:#}"));
+            log(&format!("Virtual monitor: {e:#}"));
             receipt.set("vdisplay_error", format!("{e:#}"));
         }
     }
@@ -455,7 +455,7 @@ fn install_gamepad_driver(layout: &Layout, receipt: &mut Receipt) {
             }
         }
         Err(e) => {
-            log(&format!("Виртуальные геймпады: {e:#}"));
+            log(&format!("Virtual gamepads: {e:#}"));
             receipt.set("vgamepad_error", format!("{e:#}"));
         }
     }
@@ -507,7 +507,7 @@ pub(super) fn portable_lock(local: &Path) -> Result<fs::File> {
         .write(true)
         .open(local.join("host.lock"))?;
     lock.try_lock()
-        .context("Закройте запущенный Rustyshine из трея и повторите установку")?;
+        .context("Quit the running Rustyshine from the tray and run the setup again")?;
     Ok(lock)
 }
 pub(super) fn portable_snapshot(
@@ -570,7 +570,7 @@ pub(super) fn fresh(
         None
     };
     let (_portable_lock, snapshot) = portable_snapshot(initiator, retirement.as_ref())?;
-    log("Копирование файлов");
+    log("Copying files");
     write_files(layout, entries, &mut Vec::new(), REPLACE_TIMEOUT)?;
     let exe = layout.exe();
     let network_command = format!(
@@ -579,7 +579,7 @@ pub(super) fn fresh(
         options.network_args(),
         layout.store.display()
     );
-    log("Регистрация служб");
+    log("Registering services");
     win::create_service(&ServiceSpec {
         name: CONSOLE,
         display: CONSOLE,
@@ -604,7 +604,7 @@ pub(super) fn fresh(
         let panel_port = layout.owner.join("panel-port");
         fs::write(&panel_port, (options.port.unwrap_or(47989) + 1).to_string())?;
         protect_panel_port(&panel_port, owner, &service)?;
-        log("Запуск служб");
+        log("Starting services");
         start_services()?;
         let addresses = listen_addresses(&layout.store, &network_command, true)?;
         let initial = wait_ready(&addresses, None)?;

@@ -58,7 +58,7 @@ $env:RUST_LOG = 'debug'; .\rustyshine.exe
 
 ## Qué vale la pena buscar en un registro
 
-Muchos mensajes del registro están en ruso; la tabla da su significado.
+Los mensajes del registro están en inglés, así que una línea de la tabla se puede buscar tal cual.
 
 | Línea | Qué significa |
 |---|---|
@@ -68,8 +68,8 @@ Muchos mensajes del registro están en ruso; la tabla da su significado.
 | `Stream ended: …` | La sesión en una línea: cuánto duró, el codificador, los contadores de fotogramas y las últimas mediciones |
 | `AMF H.264 encoder opened: …`, `AMF HEVC encoder opened: …` | AMD: la versión del runtime de AMF y lo que aceptó el codificador: perfil, nivel, modo, VBV |
 | `input=BGRA` o `input=NV12` | Qué entrada de NVENC se abrió en la sesión |
-| «не поддерживает привязку UDP к сеансу» | «no admite vincular UDP a la sesión»: un cliente sin las extensiones `X-SS-*`; actualiza Moonlight |
-| «Эксперименты сброшены» | «Experimentos restablecidos»: un experimento de `settings.json` estaba fuera de rango y todos los experimentos volvieron a sus valores predeterminados |
+| `does not support binding UDP to the session` | Un cliente sin las extensiones `X-SS-*`; actualiza Moonlight |
+| `Experiments were reset` | Un experimento de `settings.json` estaba fuera de rango y todos los experimentos volvieron a sus valores predeterminados |
 
 ## Qué adjuntar a un informe de problema
 

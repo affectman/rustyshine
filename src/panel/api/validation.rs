@@ -77,7 +77,7 @@ pub(super) fn validate_virtual_monitor(
         caps.virtual_display == Some(true) || previous.virtual_monitor,
         SettingFieldError::new(
             "virtual_monitor",
-            "Драйвер виртуального монитора Rustyshine не установлен"
+            "The Rustyshine virtual display driver is not installed"
         )
     );
     Ok(())
@@ -95,11 +95,11 @@ pub(super) fn validate_profile_capabilities(
                 .windows_encoder
                 .as_deref()
                 .is_none_or(|name| encoders.named(name)),
-        SettingFieldError::new("windows_encoder", "Кодировщик Windows недоступен")
+        SettingFieldError::new("windows_encoder", "Windows encoder unavailable")
     );
     ensure!(
         profile.nvenc == old.nvenc || profile.nvenc.is_none() || encoders.nvenc(),
-        SettingFieldError::new("nvenc", "NVENC недоступен")
+        SettingFieldError::new("nvenc", "NVENC unavailable")
     );
     // Unlike the host, a device that names its input needs NVENC even for NV12.
     ensure!(
@@ -107,15 +107,15 @@ pub(super) fn validate_profile_capabilities(
             || profile
                 .nvenc_input
                 .is_none_or(|input| encoders.nvenc() && (input.is_default() || encoders.bgra())),
-        SettingFieldError::new("nvenc_input", "Вход NVENC недоступен")
+        SettingFieldError::new("nvenc_input", "NVENC input is unavailable")
     );
     ensure!(
         profile.nvenc_nv12 == old.nvenc_nv12 || profile.nvenc_nv12.is_none() || encoders.nvenc(),
-        SettingFieldError::new("nvenc_nv12", "NVENC недоступен")
+        SettingFieldError::new("nvenc_nv12", "NVENC unavailable")
     );
     ensure!(
         profile.amf == old.amf || profile.amf.is_none() || encoders.amf(),
-        SettingFieldError::new("amf", "AMD AMF недоступен")
+        SettingFieldError::new("amf", "AMD AMF is unavailable")
     );
     validate_selection(
         profile.microphone_output.as_deref().unwrap_or(""),

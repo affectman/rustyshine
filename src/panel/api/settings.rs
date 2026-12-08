@@ -57,13 +57,13 @@ impl Panel {
             SettingsEdit::Display => {
                 next.display = body["display"]
                     .as_str()
-                    .context("Укажите экран")?
+                    .context("Select a display")?
                     .to_owned();
             }
             SettingsEdit::Audio => {
                 next.audio_output = body["audio_output"]
                     .as_str()
-                    .context("Укажите источник звука")?
+                    .context("Select an audio source")?
                     .to_owned();
             }
             SettingsEdit::ResetOutputs => {
@@ -117,13 +117,13 @@ impl Panel {
     ) -> Result<()> {
         let inputs = self.tuning_inputs(capabilities, next);
         let catalog = tuning::catalog(&inputs, Scope::Host);
-        let id = serde_json::from_value(body["id"].clone()).context("Неизвестный пресет")?;
+        let id = serde_json::from_value(body["id"].clone()).context("Unknown preset")?;
         check_previous(body.get("previous").cloned(), TuningFields::of(next))?;
         tuning::apply_host(next, tuning::find(&catalog, id)?);
         next.stream.validate()?;
         ensure!(
             EncoderSupport::of(capabilities).input(&next.nvenc_input, &current.nvenc_input),
-            "BGRA для NVENC недоступен"
+            "NVENC BGRA is unavailable"
         );
         Ok(())
     }
@@ -154,35 +154,35 @@ fn edit_stream(
     let stream = &next.stream;
     ensure!(
         encoders.input(&next.nvenc_input, &current.nvenc_input),
-        "BGRA для NVENC недоступен"
+        "NVENC BGRA is unavailable"
     );
     ensure!(
         next.nvenc_nv12 == current.nvenc_nv12 || next.nvenc_nv12.is_default() || encoders.nvenc(),
-        crate::settings::SettingFieldError::new("nvenc_nv12", "NVENC недоступен")
+        crate::settings::SettingFieldError::new("nvenc_nv12", "NVENC unavailable")
     );
     ensure!(
         stream.nvenc == current.stream.nvenc
             || stream.nvenc == Default::default()
             || encoders.nvenc(),
-        crate::settings::SettingFieldError::new("nvenc", "NVENC недоступен")
+        crate::settings::SettingFieldError::new("nvenc", "NVENC unavailable")
     );
     ensure!(
         next.amf == current.amf || next.amf.is_default() || encoders.amf(),
-        crate::settings::SettingFieldError::new("amf", "AMD AMF недоступен")
+        crate::settings::SettingFieldError::new("amf", "AMD AMF is unavailable")
     );
     ensure!(
         next.amf_av1 == current.amf_av1 || !next.amf_av1 || encoders.amf(),
-        crate::settings::SettingFieldError::new("amf_av1", "AMD AMF недоступен")
+        crate::settings::SettingFieldError::new("amf_av1", "AMD AMF is unavailable")
     );
     ensure!(
         stream.linux_encoder == current.stream.linux_encoder
             || encoders.named(&stream.linux_encoder),
-        crate::settings::SettingFieldError::new("linux_encoder", "Кодировщик Linux недоступен")
+        crate::settings::SettingFieldError::new("linux_encoder", "Linux encoder unavailable")
     );
     ensure!(
         stream.windows_encoder == current.stream.windows_encoder
             || encoders.named(&stream.windows_encoder),
-        crate::settings::SettingFieldError::new("windows_encoder", "Кодировщик Windows недоступен")
+        crate::settings::SettingFieldError::new("windows_encoder", "Windows encoder unavailable")
     );
     Ok(())
 }
@@ -197,14 +197,14 @@ fn edit_extensions(
     merged
         .as_object_mut()
         .unwrap()
-        .extend(body.as_object().context("Ожидались настройки")?.clone());
+        .extend(body.as_object().context("Expected settings")?.clone());
     next.extensions = serde_json::from_value(merged)?;
     let output = &next.extensions.microphone_output;
     ensure!(
         output.is_empty()
             || *output == current.extensions.microphone_output
             || capabilities.audio_outputs.iter().any(|o| o.id == *output),
-        "Устройство для микрофона недоступно"
+        "Microphone device unavailable"
     );
     Ok(())
 }
@@ -219,7 +219,7 @@ fn edit_experiments(
     merged
         .as_object_mut()
         .unwrap()
-        .extend(body.as_object().context("Ожидались настройки")?.clone());
+        .extend(body.as_object().context("Expected settings")?.clone());
     next.experiments = serde_json::from_value(merged)?;
     next.experiments.validate()?;
     // Pacing is part of the protocol on every OS; the rest belongs to NVENC.
@@ -230,7 +230,7 @@ fn edit_experiments(
         nvenc_only(&next.experiments) == nvenc_only(&current.experiments)
             || nvenc_only(&next.experiments) == (false, false, None)
             || EncoderSupport::of(capabilities).nvenc(),
-        "NVENC недоступен"
+        "NVENC unavailable"
     );
     Ok(())
 }

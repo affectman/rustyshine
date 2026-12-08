@@ -21,10 +21,10 @@ impl Options {
                 "--bind" => options.bind = Some(it.next().context("--bind IP")?.parse()?),
                 "--port" => {
                     let port: u16 = it.next().context("--port N")?.parse()?;
-                    ensure!((1029..=65514).contains(&port), "Порт: 1029–65514");
+                    ensure!((1029..=65514).contains(&port), "Port: 1029–65514");
                     options.port = Some(port);
                 }
-                other => bail!("Неизвестный параметр установки: {other}"),
+                other => bail!("Unknown setup parameter: {other}"),
             }
         }
         Ok(options)
@@ -42,5 +42,5 @@ impl Options {
 }
 pub(super) fn current_user() -> Result<(String, bool)> {
     super::super::service::native::current_user()
-        .map_err(|code| anyhow::anyhow!("Токен процесса: код {code}"))
+        .map_err(|code| anyhow::anyhow!("Process token: code {code}"))
 }

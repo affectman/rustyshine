@@ -15,12 +15,12 @@ impl Arguments {
     pub(super) fn parse(args: &[String]) -> Result<Self> {
         let mut launch = Self::default();
         for pair in args.chunks(2) {
-            ensure!(pair.len() == 2, "Ожидалось значение аргумента");
+            ensure!(pair.len() == 2, "Expected an argument value");
             match pair[0].as_str() {
                 "--port" => launch.network.base = Some(pair[1].parse()?),
                 "--bind" => launch.network.bind = Some(pair[1].parse()?),
                 "--data-dir" => launch.data_dir = Some(PathBuf::from(&pair[1])),
-                v => bail!("Неизвестный аргумент {v}"),
+                v => bail!("Unknown argument {v}"),
             }
         }
         Ok(launch)

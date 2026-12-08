@@ -53,7 +53,7 @@ pub(super) fn session_attachment() -> Result<SessionAttachment> {
 }
 
 fn attachment_of(session: u32) -> Result<SessionAttachment> {
-    let info = session_info(session)?.context("Windows не сообщает состояние сеанса")?;
+    let info = session_info(session)?.context("Windows does not report the session state")?;
     Ok(SessionAttachment {
         signed_in: info.UserName[0] != 0,
         attached_for: attached_for(info.ConnectTime, info.CurrentTime),
@@ -99,10 +99,10 @@ pub(in crate::platform::windows) fn require_user_desktop() -> Result<()> {
     });
     ensure!(
         unlocked,
-        "Windows заблокирована. Войдите в Windows и снова откройте Desktop"
+        "Windows is locked. Sign in to Windows and open Desktop again"
     );
     let desktop = unsafe { OpenInputDesktop(DESKTOP_CONTROL_FLAGS(0), false, DESKTOP_READOBJECTS) }
-        .context("Рабочий стол недоступен. Разблокируйте Windows или завершите системный запрос и повторите подключение")?;
+        .context("The desktop is unavailable. Unlock Windows or finish the system prompt, then connect again")?;
     let mut name = [0u16; 64];
     let result = unsafe {
         GetUserObjectInformationW(
@@ -120,7 +120,7 @@ pub(in crate::platform::windows) fn require_user_desktop() -> Result<()> {
             .copied()
             .take_while(|&ch| ch != 0)
             .eq("Default".encode_utf16()),
-        "Разблокируйте Windows или завершите системный запрос и повторите подключение"
+        "Unlock Windows or finish the system prompt, then connect again"
     );
     Ok(())
 }
@@ -134,7 +134,7 @@ pub fn local_console() -> bool {
 pub fn require_local_console() -> Result<()> {
     ensure!(
         local_console(),
-        "Физические экраны недоступны в этой сессии Windows. Ожидание возврата к локальной консоли"
+        "Physical displays are unavailable in this Windows session. Waiting for the return to the local console"
     );
     Ok(())
 }

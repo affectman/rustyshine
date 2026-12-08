@@ -50,7 +50,7 @@ impl Panel {
         let pin: Pin = serde_json::from_value(body)?;
         ensure!(
             pin.pin.len() == 4 && pin.pin.bytes().all(|b| b.is_ascii_digit()),
-            "Введите четыре цифры из Moonlight"
+            "Enter the four digits shown in Moonlight"
         );
         self.engine
             .register_pin(&pin.id, &pin.pin)
@@ -59,7 +59,7 @@ impl Panel {
 
     /// `/onboarding`: the first-run wizard was finished, skipped or reopened.
     pub(super) fn set_onboarding(&self, body: &Value) -> Result<()> {
-        let done = body["done"].as_bool().context("Ожидался признак done")?;
+        let done = body["done"].as_bool().context("Expected the done flag")?;
         let mut settings = self.settings.lock().unwrap();
         let mut next = settings.clone();
         next.onboarding_done = Some(done);
@@ -84,7 +84,7 @@ impl Panel {
             bail!(
                 snapshot
                     .error
-                    .unwrap_or_else(|| "Проверка не запустилась".into())
+                    .unwrap_or_else(|| "The test did not start".into())
             );
         }
         Ok(())
@@ -108,13 +108,13 @@ impl Panel {
             })
             .map_err(|error| {
                 anyhow::anyhow!(if error.is_full() {
-                    "Восстановление экранов уже ожидает выполнения"
+                    "Display recovery is already waiting to run"
                 } else {
-                    "Управление хостом недоступно"
+                    "Host control is unavailable"
                 })
             })?;
         rx.recv_deadline(deadline)
-            .context("Истекло ожидание ответа на восстановление экранов")?
+            .context("Timed out waiting for the display recovery reply")?
             .map_err(anyhow::Error::msg)
     }
 

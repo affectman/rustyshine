@@ -17,7 +17,7 @@ pub(in crate::platform::windows) fn primary_bounds() -> Result<RECT> {
     let bottom = unsafe { GetSystemMetrics(SM_CYSCREEN) };
     ensure!(
         right > 0 && bottom > 0,
-        "Windows не сообщает размер экрана входа"
+        "Windows does not report the size of the sign-in screen"
     );
     Ok(RECT {
         left: 0,
@@ -155,7 +155,7 @@ impl DesktopFrames {
             if GetDeviceCaps(Some(screen), HORZRES) != rect.right - rect.left
                 || GetDeviceCaps(Some(screen), VERTRES) != rect.bottom - rect.top
             {
-                anyhow::bail!("Размер выбранного дисплея изменился");
+                anyhow::bail!("The size of the selected display changed");
             }
             let target = CreateCompatibleDC(Some(screen));
             if target.is_invalid() {

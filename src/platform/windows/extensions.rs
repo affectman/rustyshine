@@ -59,13 +59,13 @@ impl Desktop {
                 *updates.lock().unwrap() = Some(text);
             }) {
                 Ok(clipboard) => desktop.clipboard = Some((clipboard, copied)),
-                Err(error) => tracing::warn!("Буфер обмена недоступен: {error:#}"),
+                Err(error) => tracing::warn!("The clipboard is unavailable: {error:#}"),
             }
         }
         if allowed.microphone {
             match Microphone::open(microphone_output) {
                 Ok(microphone) => desktop.microphone = Some(microphone),
-                Err(error) => tracing::warn!("Микрофон клиента недоступен: {error:#}"),
+                Err(error) => tracing::warn!("The client microphone is unavailable: {error:#}"),
             }
         }
         desktop
@@ -183,7 +183,7 @@ pub(super) fn serve_local(
                 forward(&extensions, desktop.copied(), None, None);
             }
         })
-        .inspect_err(|e| tracing::warn!("Расширения Rustylight: {e}"))
+        .inspect_err(|e| tracing::warn!("Rustylight extensions: {e}"))
         .ok()
 }
 

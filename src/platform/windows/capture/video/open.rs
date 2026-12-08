@@ -55,7 +55,7 @@ impl Capture {
     pub fn switch_output(&mut self, name: &str, stream: &VideoStreamContext) -> Result<()> {
         ensure!(
             matches!(self.target, CaptureTarget::Monitor { .. }),
-            "Экран входа не переключается"
+            "The sign-in screen does not switch"
         );
         if self.output_name() == Some(name) {
             return Ok(());
@@ -74,7 +74,7 @@ impl Capture {
         if let Some(kbps) = bitrate {
             self.set_bitrate(kbps);
         }
-        tracing::info!("Захват переключён на {name}");
+        tracing::info!("Capture switched to {name}");
         Ok(())
     }
     pub(super) fn open(
@@ -94,7 +94,7 @@ impl Capture {
         };
         ensure!(
             (100_000..=250_000_000).contains(&s.bitrate),
-            "Неподдерживаемый кодек или битрейт"
+            "Unsupported codec or bitrate"
         );
         let width = u32::try_from(rect.right - rect.left)?;
         let height = u32::try_from(rect.bottom - rect.top)?;
@@ -201,11 +201,11 @@ impl Capture {
             virtual_wgc_fallback,
         } = &self.target
         else {
-            bail!("Экран входа сменился");
+            bail!("The sign-in screen changed");
         };
         ensure!(
             super::super::display::capture_target(name)? == *id,
-            "Дисплей сессии отключён"
+            "The session display is disconnected"
         );
         // DXGI permits only one duplication per process for this output, including an invalidated one.
         if let FrameSource::Duplication { dxgi, .. } = &mut self.source {
@@ -219,13 +219,13 @@ impl Capture {
         )?;
         ensure!(
             next.target == self.target && super::super::display::capture_target(name)? == *id,
-            "Изменилась привязка дисплея"
+            "The display binding changed"
         );
         let (previous_w, previous_h) = rect_size(&self.rect);
         let (current_w, current_h) = rect_size(&next.rect);
         if (previous_w, previous_h) != (current_w, current_h) {
             tracing::info!(
-                "Разрешение захвата изменилось с {previous_w}×{previous_h} на {current_w}×{current_h}, энкодер пересоздан с масштабированием"
+                "Capture resolution changed from {previous_w}×{previous_h} to {current_w}×{current_h}; the encoder was recreated with scaling"
             );
         }
         if matches!(next.source, FrameSource::Duplication { .. }) {
@@ -337,8 +337,7 @@ fn note_weaker_gpu(adapter: &IDXGIAdapter1, screen: &str, choice: &str) {
                 .to_owned()
         };
         tracing::warn!(
-            "Экран {screen} подключён к {}, поэтому кодирует она, а не {}. Подключите \
-             монитор к основной видеокарте",
+            "Display {screen} is connected to {}, so that card encodes, not {}. Connect the monitor to the main graphics card",
             name(&used),
             name(&best)
         );

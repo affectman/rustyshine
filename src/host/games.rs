@@ -15,7 +15,7 @@ impl Games {
             .apps()
             .iter()
             .position(|a| a.id() == app_id)
-            .context("Игра удалена из каталога")?;
+            .context("The game was removed from the catalog")?;
         Ok(app.checked_sub(1).map(|i| &settings.games[i]))
     }
     pub(crate) fn launch_game(&mut self, app_id: i32, game: Option<&Game>) -> Result<()> {
@@ -35,7 +35,7 @@ impl Games {
                 command.current_dir(dir);
             }
             self.running
-                .insert(app_id, command.spawn().context("Ошибка запуска игры")?);
+                .insert(app_id, command.spawn().context("Game launch failed")?);
         }
         Ok(())
     }

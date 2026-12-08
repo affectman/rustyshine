@@ -175,7 +175,7 @@ fn cancelled_native_open_retires_the_child_and_next_stream_delivers_video() -> R
                 .err()
                 .context("Cancelled open succeeded")?
                 .to_string()
-                .contains("Подключение завершено")
+                .contains("Connection ended")
         );
         Ok(())
     })?;
@@ -198,7 +198,7 @@ fn timed_out_native_open_reaps_the_child() -> Result<()> {
     )
     .err()
     .context("Hung open succeeded")?;
-    assert!(err.to_string().contains("Истекло время"));
+    assert!(err.to_string().contains("Timed out"));
     assert_exited(&handle);
     Ok(())
 }

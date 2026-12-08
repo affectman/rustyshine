@@ -25,17 +25,18 @@ pub(super) struct FileUpload {
 impl FileUpload {
     pub(super) fn new(destination: PathBuf, size: u64) -> Result<Self> {
         ensure!(size <= FILE_LIMIT, "File exceeds limit");
-        let name = destination
-            .file_name()
-            .context("Недопустимое место сохранения")?;
+        let name = destination.file_name().context("Invalid save location")?;
         ensure!(
             destination.is_absolute() && !name.encode_wide().any(|unit| unit == b':' as u16),
-            "Недопустимое место сохранения"
+            "Invalid save location"
         );
         let parent = destination
             .parent()
-            .context("Каталог назначения недоступен")?;
-        ensure!(!destination.try_exists()?, "Файл назначения уже существует");
+            .context("The destination folder is not accessible")?;
+        ensure!(
+            !destination.try_exists()?,
+            "The destination file already exists"
+        );
         let temp = Builder::new()
             .prefix(".rustyshine-download-")
             .suffix(".part")
@@ -80,7 +81,7 @@ fn windows_zone(path: &Path) -> Result<()> {
         .create_new(true)
         .share_mode((FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE).0)
         .open(zone)
-        .context("Файловая система не поддерживает отметку происхождения Windows")?;
+        .context("The file system does not support the Windows mark of origin")?;
     zone.write_all(b"[ZoneTransfer]\r\nZoneId=3\r\n")?;
     zone.sync_all()?;
     Ok(())
@@ -116,7 +117,7 @@ impl ClipboardUpload for FileUpload {
             .temp
             .persist_noclobber(&self.destination)
             .map_err(|error| error.error)
-            .context("Не удалось сохранить принятый файл")?;
+            .context("Could not save the received file")?;
         // Keep automatic cleanup until the complete, marked file reaches the approved path.
         check_active()?;
         keep_on_close(&file)?;

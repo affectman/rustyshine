@@ -58,7 +58,7 @@ $env:RUST_LOG = 'debug'; .\rustyshine.exe
 
 ## What is worth finding in a log
 
-Many log messages are in Russian; the table gives their meaning.
+Log messages are in English, so a line from the table can be searched as it is.
 
 | Line | What it means |
 |---|---|
@@ -68,8 +68,8 @@ Many log messages are in Russian; the table gives their meaning.
 | `Stream ended: …` | The session in one line: how long it ran, the encoder, frame counters and the last measurements |
 | `AMF H.264 encoder opened: …`, `AMF HEVC encoder opened: …` | AMD: the AMF runtime version and what the encoder accepted — profile, level, mode, VBV |
 | `input=BGRA` or `input=NV12` | Which NVENC input opened in the session |
-| «не поддерживает привязку UDP к сеансу» | "does not support binding UDP to the session": a client without the `X-SS-*` extensions — update Moonlight |
-| «Эксперименты сброшены» | "Experiments reset": an experiment in `settings.json` was out of range, and all experiments went back to their defaults |
+| `does not support binding UDP to the session` | A client without the `X-SS-*` extensions — update Moonlight |
+| `Experiments were reset` | An experiment in `settings.json` was out of range, and all experiments went back to their defaults |
 
 ## What to attach to a problem report
 

@@ -201,7 +201,7 @@ impl Gamepads {
             return Ok(driver.control.clone());
         }
         let control =
-            Arc::new(Control::open()?.context("Драйвер геймпадов Rustyshine не установлен")?);
+            Arc::new(Control::open()?.context("The Rustyshine gamepad driver is not installed")?);
         let (routes, sink) = (self.routes.clone(), self.feedback.clone());
         let listener = control.listen(move |output| deliver(&routes, &sink, &output))?;
         self.driver = Some(Driver {

@@ -155,7 +155,7 @@ pub(in crate::platform::windows) fn request_install() -> Result<()> {
     }
     match result? {
         Elevation::Declined => {
-            bail!("Запрос Windows отменён. Виртуальный микрофон не установлен.")
+            bail!("The Windows prompt was cancelled. The virtual microphone was not installed.")
         }
         Elevation::Finished(0) => Ok(()),
         Elevation::Finished(code) => bail!("{}", Failure::from_code(code).message(code)),
@@ -193,22 +193,22 @@ impl Failure {
 
     fn message(self, code: u32) -> String {
         match self {
-            Failure::Rights => "Для установки нужны права администратора.".into(),
+            Failure::Rights => "Installing needs administrator rights.".into(),
             Failure::Download => {
-                "Не удалось скачать VB-CABLE с сайта vb-audio.com. Проверьте подключение к интернету и повторите.".into()
+                "Could not download VB-CABLE from vb-audio.com. Check the internet connection and try again.".into()
             }
             Failure::Package => {
-                "Скачанный пакет VB-CABLE не совпадает с проверенным. Повторите позже или обновите Rustyshine.".into()
+                "The downloaded VB-CABLE package does not match the checked one. Try again later or update Rustyshine.".into()
             }
-            Failure::Setup => "Установщик VB-CABLE завершился с ошибкой.".into(),
+            Failure::Setup => "The VB-CABLE setup failed.".into(),
             Failure::Endpoints => {
-                "VB-CABLE установлен, но Windows ещё не показала его устройства. Перезагрузите компьютер.".into()
+                "VB-CABLE is installed, but Windows has not shown its devices yet. Restart the computer.".into()
             }
             Failure::Platform => {
-                "Эта кнопка ставит VB-CABLE только на 64-битную Windows для процессоров x64.".into()
+                "This button installs VB-CABLE only on 64-bit Windows for x64 processors.".into()
             }
             Failure::Other => format!(
-                "Не удалось установить виртуальный микрофон (код {code}). Подробности — в журнале virtual-microphone в папке журналов Rustyshine."
+                "Could not install the virtual microphone (code {code}). Details are in the virtual-microphone log in the Rustyshine logs folder."
             ),
         }
     }
@@ -234,7 +234,7 @@ pub(in crate::platform::windows) fn install_command() -> ! {
     let code = match install(&mut |line| tracing::info!("{line}"), package::download) {
         Ok(()) => 0,
         Err(Failed(failure, error)) => {
-            tracing::error!("Виртуальный микрофон не установлен: {error:#}");
+            tracing::error!("The virtual microphone was not installed: {error:#}");
             failure as i32
         }
     };
@@ -259,16 +259,16 @@ fn install(
         ));
     }
     if !status().or_fail(Failure::Other)?.output.is_empty() {
-        log("VB-CABLE уже установлен");
+        log("VB-CABLE is already installed");
         return Ok(());
     }
     let defaults = Defaults::read().or_fail(Failure::Other)?;
     let workspace = package::Workspace::create().or_fail(Failure::Other)?;
-    log(&format!("Скачиваю VB-CABLE: {}", package::URL));
+    log(&format!("Downloading VB-CABLE: {}", package::URL));
     let archive = fetch(workspace.path()).or_fail(Failure::Download)?;
     package::verify(&archive).or_fail(Failure::Package)?;
     package::unpack(&archive, workspace.path()).or_fail(Failure::Package)?;
-    log("Устанавливаю драйвер VB-CABLE (VB-Audio, www.vb-cable.com)");
+    log("Installing the VB-CABLE driver (VB-Audio, www.vb-cable.com)");
     package::run_setup(workspace.path()).or_fail(Failure::Setup)?;
     drop(workspace);
     let cable = wait_for_endpoints().or_fail(Failure::Endpoints)?;
@@ -278,26 +278,22 @@ fn install(
         thread::sleep(Duration::from_secs(pause));
         match defaults.restore() {
             Ok(count) => restored += count,
-            Err(error) => log(&format!(
-                "Не удалось вернуть устройства по умолчанию: {error:#}"
-            )),
+            Err(error) => log(&format!("Could not restore the default devices: {error:#}")),
         }
     }
     if restored > 0 {
-        log("Вернул устройства Windows по умолчанию, которые установка переключила на кабель");
+        log("Restored the Windows default devices that the setup switched to the cable");
     }
     // SAFETY: takes no arguments and reads the user's settings.
     let language = unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() };
     let names = Names::for_language(language);
     for (id, name) in [(&cable.output, names.output), (&cable.input, names.input)] {
         if let Err(error) = rename(id, name) {
-            log(&format!(
-                "Не удалось назвать устройство «{name}»: {error:#}"
-            ));
+            log(&format!("Could not name the device «{name}»: {error:#}"));
         }
     }
     log(&format!(
-        "Готово. В Discord и других программах выберите микрофон «{}». VB-CABLE — donationware: если пригодится, поддержите автора на www.vb-cable.com.",
+        "Done. In Discord and other programs choose the microphone «{}». VB-CABLE is donationware: if it helps you, support its author at www.vb-cable.com.",
         names.input
     ));
     Ok(())
@@ -502,14 +498,14 @@ mod tests {
     fn exit_codes_round_trip_and_unknown_codes_point_to_the_log() {
         for failure in Failure::ALL {
             assert_eq!(Failure::from_code(failure as u32), failure);
-            assert!(!failure.message(failure as u32).contains("код"));
+            assert!(!failure.message(failure as u32).contains("code"));
         }
         for code in [1, 2, 101, 1223] {
             assert_eq!(Failure::from_code(code), Failure::Other);
             assert!(
                 Failure::Other
                     .message(code)
-                    .contains(&format!("код {code}"))
+                    .contains(&format!("code {code}"))
             );
         }
     }

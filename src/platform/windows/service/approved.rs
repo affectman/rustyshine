@@ -13,7 +13,7 @@ pub(super) fn launch<T>(
     approved::launch(
         &approved::path(&dir, true),
         app,
-        command.context("Не указана подтверждённая команда игры")?,
+        command.context("The approved launch command is missing")?,
         run,
     )
 }

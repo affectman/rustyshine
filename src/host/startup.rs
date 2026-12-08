@@ -38,7 +38,7 @@ impl Host {
     pub(super) fn start(launch: Arguments) -> Result<Self> {
         Os::init()?;
         let default_dir = dirs::data_local_dir()
-            .context("Нет пользовательского каталога данных")?
+            .context("No user data directory")?
             .join("Rustyshine");
         let (dir, default_profile) = launch.profile(&default_dir);
         let dir = Os::open_profile(&dir, default_profile)?;
@@ -167,7 +167,7 @@ impl Host {
                     match request {
                         Ok(request) => sessions.restore(request),
                         Err(_) if stop.load(Ordering::Acquire) => break,
-                        Err(error) => return Err(error).context("Канал панели управления закрыт"),
+                        Err(error) => return Err(error).context("The control panel channel is closed"),
                     }
                     continue;
                 },
@@ -209,7 +209,7 @@ fn decide_onboarding(
     // Persist now: otherwise the first save inside the wizard would create
     // settings.json and the next start would think the host was set up.
     if let Err(e) = settings::save_json(settings_file, &*saved) {
-        tracing::warn!("Не удалось сохранить настройки мастера: {e:#}");
+        tracing::warn!("Could not save the setup wizard settings: {e:#}");
     }
 }
 
