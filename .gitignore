@@ -3,7 +3,6 @@
 /ui/dist/
 /.idea/
 __pycache__/
-/.agents/skills/impeccable/
 *.h264
 *.hevc
 /fuzz/target/
