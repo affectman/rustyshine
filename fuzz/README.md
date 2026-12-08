@@ -27,6 +27,8 @@ The entry points live in `protocol/src/fuzzing.rs`. That module is compiled only
 | `launch_fields` | Shared launch/resume wire options | The key ID stays within the 32-bit wire domain with signed and unsigned encodings. The audio layout fits the selected output. |
 | `pointer_refresh` | Bounded pen and touch refresh state | Checks unique tracked contacts, refresh scheduling, and state reset on desktop epoch changes. |
 
+In CI, `.github/workflows/fuzz.yml` gives every target 20 seconds on a pull request that touches `protocol/` or `fuzz/`, and 10 minutes every night on `main`, one target per core. The nightly corpus is kept in the Actions cache for the next night.
+
 Seed inputs are in `fuzz/seeds/<target>`. The pairing seed includes a synthetic public certificate. The corpus libFuzzer grows (`fuzz/corpus`) and crash inputs (`fuzz/artifacts`) stay local.
 
 ## A crash
