@@ -327,7 +327,7 @@ impl State {
             moved: Arc::new(AtomicBool::new(false)),
         });
         if let Some((generation, from)) = replaced_owner {
-            tracing::info!("Сеанс передан другому сопряжённому устройству");
+            tracing::info!("The session moved to another paired device");
             self.events.send(SessionEvent::OwnerChanged {
                 generation,
                 from,

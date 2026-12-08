@@ -109,7 +109,7 @@ fn advance(pulse: Pulse, now: Instant, channel: &mut impl Heartbeat) -> Result<P
         }
         Pulse::Sent(deadline) => {
             if !channel.reply_ready()? {
-                ensure!(now < deadline, "Брокер не продлил аренду монитора");
+                ensure!(now < deadline, "The broker did not renew the monitor lease");
                 return Ok(pulse);
             }
             channel.read_reply(now + RESPONSE_TIMEOUT)?;
@@ -124,10 +124,10 @@ impl RemoteLease {
         cancelled: Arc<dyn Fn() -> bool + Send + Sync>,
     ) -> Result<Self> {
         let pid = broker_pid();
-        ensure!(pid != 0, "Служба RustyshineConsole недоступна");
+        ensure!(pid != 0, "The RustyshineConsole service is unavailable");
         let connect_until = Instant::now() + RESPONSE_TIMEOUT;
         let file = loop {
-            ensure!(!cancelled(), "Подключение завершено");
+            ensure!(!cancelled(), "Connection ended");
             match connect_pipe(pid, PipeKind::DisplayLease) {
                 Ok(file) => break file,
                 Err(error)
@@ -138,7 +138,7 @@ impl RemoteLease {
                 {
                     thread::sleep(Duration::from_millis(40));
                 }
-                Err(error) => return Err(error).context("Канал аренды RustyshineConsole"),
+                Err(error) => return Err(error).context("RustyshineConsole lease pipe"),
             }
         };
         let mut pipe = CapturePipe::owned(
@@ -146,8 +146,9 @@ impl RemoteLease {
             Instant::now() + START_TIMEOUT + RESPONSE_TIMEOUT,
             cancelled,
         )?;
-        send(&mut pipe, &Request { monitor }).context("Отправка запроса аренды брокеру")?;
-        let reply = read_blob(&mut pipe, MAX_MESSAGE).context("Ответ брокера на запрос аренды")?;
+        send(&mut pipe, &Request { monitor }).context("Sending the lease request to the broker")?;
+        let reply =
+            read_blob(&mut pipe, MAX_MESSAGE).context("Broker reply to the lease request")?;
         let target = match serde_json::from_slice(&reply)? {
             Reply::Granted(target) => target,
             Reply::Rejected(error) => anyhow::bail!("{error}"),
@@ -168,7 +169,7 @@ impl RemoteLease {
 fn read_pulse(pipe: &mut impl Read) -> Result<()> {
     let mut input = [0];
     pipe.read_exact(&mut input)?;
-    ensure!(input == PULSE, "Некорректное продление аренды");
+    ensure!(input == PULSE, "Invalid lease renewal");
     Ok(())
 }
 
@@ -183,9 +184,12 @@ fn handle(pipe: &mut CapturePipe<'_>) -> Result<()> {
     let result = (|| {
         ensure!(
             stream_console() && !monitor.client.is_nil(),
-            "Аренда доступна только на консоли владельца и на экране входа"
+            "A lease is available only on the owner's console and on the sign-in screen"
         );
-        ensure!(active_console_settled(), "Windows ещё переносит консоль");
+        ensure!(
+            active_console_settled(),
+            "Windows is still moving the console"
+        );
         Lease::open(monitor)
     })();
     pipe.deadline = Instant::now() + RESPONSE_TIMEOUT;
@@ -199,7 +203,7 @@ fn handle(pipe: &mut CapturePipe<'_>) -> Result<()> {
             if let Err(wait_error) = read_pulse(pipe)
                 && !peer_closed(&wait_error)
             {
-                tracing::debug!("Закрытие канала после отказа в аренде: {wait_error:#}");
+                tracing::debug!("Closing the pipe after a refused lease: {wait_error:#}");
             }
             return Err(error);
         }
@@ -225,7 +229,7 @@ fn hold(pipe: &mut CapturePipe<'_>, lease: &Lease) -> Result<()> {
         lost = out_of_hands(lost, stream_console(), now);
         ensure!(
             lost.is_none_or(|since| now.duration_since(since) < HANDOVER_GRACE),
-            "Консоль больше не показывает рабочий стол владельца или экран входа"
+            "The console no longer shows the owner's desktop or the sign-in screen"
         );
         lease.check()?;
         pipe.write_all(&PULSE)?;
@@ -257,7 +261,7 @@ pub(super) fn serve() {
             return;
         };
         if !broker::stopping() {
-            tracing::debug!("Слушатель аренды монитора: {error:#}");
+            tracing::debug!("Monitor lease listener: {error:#}");
             broker::wait_for_stop(250);
         }
     }
@@ -269,7 +273,7 @@ fn serve_listener(mut pipe: CapturePipe<'_>) -> Result<()> {
         if let Err(error) = result
             && !broker::stopping()
         {
-            tracing::debug!("Канал аренды монитора: {error:#}");
+            tracing::debug!("Monitor lease pipe: {error:#}");
         }
         ipc::disconnect_listener(pipe.as_handle())?;
     }

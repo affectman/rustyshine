@@ -58,7 +58,7 @@ $env:RUST_LOG = 'debug'; .\rustyshine.exe
 
 ## 日志中值得找的内容
 
-许多日志消息是俄语的；下表给出了它们的含义。
+日志消息是英文的，表中的行可以直接搜索。
 
 | 行 | 含义 |
 |---|---|
@@ -68,8 +68,8 @@ $env:RUST_LOG = 'debug'; .\rustyshine.exe
 | `Stream ended: …` | 用一行概括会话：持续多久、编码器、帧计数器和最后的测量值 |
 | `AMF H.264 encoder opened: …`、`AMF HEVC encoder opened: …` | AMD：AMF 运行时版本以及编码器接受了什么——配置档、级别、模式、VBV |
 | `input=BGRA` 或 `input=NV12` | 会话中打开的是哪种 NVENC 输入 |
-| 「не поддерживает привязку UDP к сеансу」 | “不支持将 UDP 绑定到会话”：客户端不支持 `X-SS-*` 扩展——请更新 Moonlight |
-| 「Эксперименты сброшены」 | “实验功能已重置”：`settings.json` 中某个实验功能超出范围，所有实验功能都恢复了默认值 |
+| `does not support binding UDP to the session` | 客户端不支持 `X-SS-*` 扩展——请更新 Moonlight |
+| `Experiments were reset` | `settings.json` 中某个实验功能超出范围，所有实验功能都恢复了默认值 |
 
 ## 问题报告中应附上什么
 

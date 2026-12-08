@@ -80,7 +80,7 @@ pub(in crate::platform::windows::setup) fn set_machine_value(
             &mut hkey,
             null_mut(),
         );
-        ensure!(rc == 0, "Реестр {key}: код {rc}");
+        ensure!(rc == 0, "Registry {key}: code {rc}");
         let (kind, data): (u32, Vec<u8>) = match value {
             Value::String(s) => (
                 REG_SZ,
@@ -98,7 +98,7 @@ pub(in crate::platform::windows::setup) fn set_machine_value(
             data.len() as u32,
         );
         RegCloseKey(hkey);
-        ensure!(rc == 0, "Реестр {key}\\{name}: код {rc}");
+        ensure!(rc == 0, "Registry {key}\\{name}: code {rc}");
         Ok(())
     }
 }
@@ -107,12 +107,12 @@ pub(in crate::platform::windows::setup) fn delete_tree(root: HKEY, key: &str) ->
     let rc = unsafe { RegDeleteTreeW(root, wide(key).as_ptr()) };
     ensure!(
         rc == 0 || rc == ERROR_FILE_NOT_FOUND,
-        "Реестр {key}: код {rc}"
+        "Registry {key}: code {rc}"
     );
     let rc = unsafe { RegDeleteKeyW(root, wide(key).as_ptr()) };
     ensure!(
         rc == 0 || rc == ERROR_FILE_NOT_FOUND,
-        "Реестр {key}: код {rc}"
+        "Registry {key}: code {rc}"
     );
     Ok(())
 }
@@ -125,7 +125,7 @@ pub(in crate::platform::windows::setup) fn delete_value(
     let rc = unsafe { RegDeleteKeyValueW(root, wide(key).as_ptr(), wide(name).as_ptr()) };
     ensure!(
         rc == 0 || rc == ERROR_FILE_NOT_FOUND,
-        "Реестр {key}\\{name}: код {rc}"
+        "Registry {key}\\{name}: code {rc}"
     );
     Ok(())
 }

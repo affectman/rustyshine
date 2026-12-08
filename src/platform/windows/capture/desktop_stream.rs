@@ -55,14 +55,14 @@ impl ActiveStream for DesktopStream {
             return;
         }
         if self.progress.lock().unwrap().elapsed() >= CAPTURE_TIMEOUT {
-            self.control.fail("Захват перестал передавать кадры".into());
+            self.control
+                .fail("Capture stopped delivering frames".into());
             return;
         }
         if !self.display_ready {
             if self.control.ready.video_sent_since(self.started) {
                 if let Err(error) = screen.engage_exclusive() {
-                    self.control
-                        .fail(format!("Подготовка мониторов: {error:#}"));
+                    self.control.fail(format!("Preparing monitors: {error:#}"));
                 } else {
                     self.display_ready = true;
                     if screen.is_exclusive() {
@@ -71,7 +71,7 @@ impl ActiveStream for DesktopStream {
                 }
             } else if self.started.elapsed() >= CAPTURE_TIMEOUT {
                 self.control
-                    .fail("Клиенту не отправлен первый ключевой кадр".into());
+                    .fail("The first keyframe was not sent to the client".into());
             }
         }
     }
@@ -88,10 +88,10 @@ impl Drop for DesktopStream {
             }
             if handle.is_finished() {
                 if handle.join().is_err() {
-                    tracing::error!("Поток захвата рабочего стола завершился аварийно");
+                    tracing::error!("The desktop capture thread crashed");
                 }
             } else {
-                tracing::warn!("Поток рабочего стола не завершился до восстановления экранов");
+                tracing::warn!("The desktop thread did not end before the displays were restored");
             }
         }
     }

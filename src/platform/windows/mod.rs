@@ -120,7 +120,7 @@ impl Platform for Windows {
         if let Err(status) = service::native::private_profile(dir, default_profile) {
             return Err(std::io::Error::from_raw_os_error(status as i32)).with_context(|| {
                 format!(
-                    "Профиль {} требует отдельного каталога с доступом владельца, SYSTEM и администраторов",
+                    "Profile {} needs its own directory with access for the owner, SYSTEM and administrators",
                     dir.display()
                 )
             });
@@ -156,7 +156,7 @@ impl Platform for Windows {
 
     fn show_owner_link(url: &str, stop: &Arc<AtomicBool>) -> Result<Option<Guard>> {
         Ok(tray::Tray::with_url(url.to_owned(), stop.clone())
-            .inspect_err(|e| tracing::warn!("Значок Rustyshine недоступен: {e:#}"))
+            .inspect_err(|e| tracing::warn!("The Rustyshine icon is unavailable: {e:#}"))
             .ok()
             .map(|tray| Box::new(tray) as Guard))
     }
@@ -254,7 +254,7 @@ impl Platform for Windows {
     fn keep_awake() -> Option<Guard> {
         power::KeepAwake::new()
             .inspect_err(|error| {
-                tracing::warn!("Не удалось запретить сон на время стрима: {error}")
+                tracing::warn!("Could not keep the computer awake during the stream: {error}")
             })
             .ok()
             .map(|awake| Box::new(awake) as Guard)
@@ -287,7 +287,7 @@ fn prepare(
     cancel: &AtomicBool,
     owner: &str,
 ) -> Result<Screen> {
-    ensure!(!cancel.load(Ordering::Acquire), "Подключение завершено");
+    ensure!(!cancel.load(Ordering::Acquire), "Connection ended");
     portable_capture::require_available()?;
     Screen::prepare_session(
         selected,
@@ -412,7 +412,7 @@ fn read_capabilities() -> Capabilities {
     }
     match sound::cable::status() {
         Ok(cable) => caps.virtual_microphone = Some(cable),
-        Err(e) => tracing::debug!("Виртуальный микрофон: {e:#}"),
+        Err(e) => tracing::debug!("Virtual microphone: {e:#}"),
     }
     caps
 }

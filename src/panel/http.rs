@@ -309,7 +309,7 @@ impl PanelHttp {
         peer: IpAddr,
     ) -> Result<Reply> {
         let authority = if remote {
-            admin.authority().context("HTTPS отключён")?.to_string()
+            admin.authority().context("HTTPS is off")?.to_string()
         } else {
             format!("127.0.0.1:{}", self.port)
         };
@@ -340,7 +340,10 @@ impl PanelHttp {
                 "Invalid login origin"
             );
             let body: Value = serde_json::from_slice(r.body())?;
-            let id = admin.login(peer, body["password"].as_str().context("Введите пароль")?)?;
+            let id = admin.login(
+                peer,
+                body["password"].as_str().context("Enter the password")?,
+            )?;
             return Ok(Reply::json(200, &json!({})).with_cookie(format!(
                 "{SESSION_COOKIE}{id}; Secure; HttpOnly; Path=/; SameSite=Strict; Max-Age=28800"
             )));
@@ -468,7 +471,7 @@ impl PanelHttp {
                 json!({})
             }
             ("/admin/config", _) => {
-                ensure!(!remote, "Настройте удалённое управление в локальной панели");
+                ensure!(!remote, "Set up remote management in the local panel");
                 admin.configure(body)?;
                 json!({})
             }
@@ -488,7 +491,10 @@ impl PanelHttp {
     fn start_microphone_setup(&self) -> Result<()> {
         {
             let mut setup = self.microphone_setup.lock().unwrap();
-            ensure!(!setup.running, "Виртуальный микрофон уже устанавливается");
+            ensure!(
+                !setup.running,
+                "The virtual microphone is already being installed"
+            );
             setup.running = true;
             setup.error = None;
         }
@@ -498,7 +504,7 @@ impl PanelHttp {
             .spawn(move || {
                 let result = install();
                 if let Err(error) = &result {
-                    tracing::warn!("Виртуальный микрофон не установлен: {error:#}");
+                    tracing::warn!("The virtual microphone was not installed: {error:#}");
                 }
                 let mut setup = state.lock().unwrap();
                 setup.running = false;

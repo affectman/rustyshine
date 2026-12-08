@@ -79,7 +79,7 @@ fn pixel_digest(width: usize, height: usize, pixels: &[u8]) -> Result<Digest> {
                 .checked_mul(height)
                 .and_then(|area| area.checked_mul(4))
                 == Some(pixels.len()),
-        "Изображение превышает лимит"
+        "The image exceeds the limit"
     );
     let mut digest = Context::new(&SHA256);
     digest.update(&(width as u64).to_le_bytes());
@@ -100,7 +100,7 @@ fn decode(bytes: &[u8]) -> Result<image::RgbaImage> {
     let (width, height) = decoder.dimensions();
     ensure!(
         u64::from(width) * u64::from(height) * 4 <= PIXELS_BYTES as u64,
-        "Изображение превышает лимит"
+        "The image exceeds the limit"
     );
     // Limit decoder allocations and the normalized RGBA output independently.
     let decoded = DynamicImage::from_decoder(decoder)?;

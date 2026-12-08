@@ -100,7 +100,7 @@ impl Tray {
                     thread::Builder::new()
                         .name("tray-notices".into())
                         .spawn(move || watch(port, &key, owner, &queue, &closed))
-                        .inspect_err(|e| tracing::warn!("Уведомления трея недоступны: {e}"))
+                        .inspect_err(|e| tracing::warn!("Tray notifications are unavailable: {e}"))
                         .ok()
                 });
                 Ok(Self {
@@ -114,8 +114,8 @@ impl Tray {
             Err(_) => {
                 worker
                     .join()
-                    .map_err(|_| anyhow!("Поток значка завершился"))??;
-                Err(anyhow!("Не удалось создать окно значка"))
+                    .map_err(|_| anyhow!("The icon thread ended"))??;
+                Err(anyhow!("Could not create the icon window"))
             }
         }
     }
@@ -212,7 +212,7 @@ fn run_window(
             GetSystemMetrics(SM_CYSMICON),
             LR_SHARED,
         )
-        .context("Не удалось загрузить значок из Rustyshine.exe")?;
+        .context("Could not load the icon from Rustyshine.exe")?;
         let state = State {
             stop,
             queue,
@@ -296,7 +296,7 @@ fn collect_diagnostics() {
             .spawn()
     });
     if let Err(error) = started {
-        tracing::warn!("Сбор диагностики не запущен: {error}");
+        tracing::warn!("Collecting diagnostics did not start: {error}");
     }
 }
 
@@ -354,7 +354,7 @@ impl State {
                 ShellExecuteW(Some(hwnd), w!("open"), &self.url, None, None, SW_SHOWNORMAL)
             };
             if result.0 as isize <= 32 {
-                tracing::warn!("Не удалось открыть панель: {}", result.0 as isize);
+                tracing::warn!("Could not open the panel: {}", result.0 as isize);
             }
         } else if id == DIAGNOSTICS {
             collect_diagnostics();

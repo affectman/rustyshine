@@ -58,7 +58,7 @@ $env:RUST_LOG = 'debug'; .\rustyshine.exe
 
 ## ログで探す価値のあるもの
 
-ログのメッセージの多くはロシア語です。意味は表にあります。
+ログのメッセージは英語です。表の行はそのまま検索できます。
 
 | 行 | 意味 |
 |---|---|
@@ -68,8 +68,8 @@ $env:RUST_LOG = 'debug'; .\rustyshine.exe
 | `Stream ended: …` | セッションの要約：続いた時間、エンコーダー、フレームのカウンター、最後の測定値 |
 | `AMF H.264 encoder opened: …`、`AMF HEVC encoder opened: …` | AMD：AMF ランタイムのバージョンと、エンコーダーが受け入れたもの（プロファイル、レベル、モード、VBV） |
 | `input=BGRA` または `input=NV12` | セッションで開いた NVENC の入力 |
-| 「не поддерживает привязку UDP к сеансу」 | 「UDP をセッションに結び付けることに対応していない」：`X-SS-*` 拡張のないクライアントです。Moonlight を更新してください |
-| 「Эксперименты сброшены」 | 「実験的機能をリセットした」：`settings.json` の実験的機能が範囲外だったため、すべての実験的機能が既定値に戻りました |
+| `does not support binding UDP to the session` | `X-SS-*` 拡張のないクライアントです。Moonlight を更新してください |
+| `Experiments were reset` | `settings.json` の実験的機能が範囲外だったため、すべての実験的機能が既定値に戻りました |
 
 ## 問題の報告に添付するもの
 

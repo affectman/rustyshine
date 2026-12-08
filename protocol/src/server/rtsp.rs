@@ -278,7 +278,7 @@ impl State {
         );
         if !n.session_id {
             tracing::warn!(
-                "Клиент {} не поддерживает привязку UDP к сеансу (X-SS). Обновите Moonlight: без неё поток можно сбить подделанными пакетами",
+                "Client {} does not support binding UDP to the session (X-SS). Update Moonlight: without it, forged packets can disrupt the stream",
                 s.peer
             );
         }

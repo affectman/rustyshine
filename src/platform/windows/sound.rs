@@ -75,10 +75,10 @@ fn selected_output(enumerator: &DeviceEnumerator, selected: &str) -> Result<Devi
     if selected.is_empty() {
         Ok(enumerator
             .get_default_device(&Direction::Render)
-            .context("Не удалось открыть устройство вывода по умолчанию")?)
+            .context("Could not open the default output device")?)
     } else {
         let endpoint = endpoint_by_id(selected)
-            .context("Выбранный аудиовыход недоступен, проверьте настройки звука")?;
+            .context("The selected audio output is unavailable; check the sound settings")?;
         Ok(Device::from_immdevice(endpoint)?)
     }
 }
@@ -198,10 +198,7 @@ pub fn capture(
         playback::recover_playback();
         None
     } else {
-        Some(
-            playback::MuteGuard::acquire(&endpoint)
-                .context("Не удалось отключить локальное воспроизведение")?,
-        )
+        Some(playback::MuteGuard::acquire(&endpoint).context("Could not turn off local playback")?)
     };
     client.start_stream()?;
     emit(CaptureEvent::Opened(
@@ -225,7 +222,7 @@ pub fn capture(
             && (!matches!(e, WasapiError::EventTimeout)
                 || now.elapsed() < Duration::from_millis(50))
         {
-            return Err(e).context("Ошибка ожидания WASAPI");
+            return Err(e).context("WASAPI wait failed");
         }
         while capture.get_next_packet_size()?.unwrap_or(0) > 0 {
             let (frames, info) = capture.read_from_device(&mut buf)?;

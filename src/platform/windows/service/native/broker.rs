@@ -39,7 +39,7 @@ fn apply_deferred_driver_updates() {
             Err(error) => {
                 let message = format!("{error:#}");
                 if message != logged {
-                    tracing::warn!("Отложенное обновление драйвера Rustyshine: {message}");
+                    tracing::warn!("Deferred Rustyshine driver update: {message}");
                     logged = message;
                 }
             }

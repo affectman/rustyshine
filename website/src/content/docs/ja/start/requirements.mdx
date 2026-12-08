@@ -37,7 +37,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## クライアント
 
-- **Moonlight**：最新版を使ってください。ホストは `X-SS-Ping-Payload` と `X-SS-Connect-Data` 拡張で UDP ストリームをセッションに結び付けます。これらのない古いクライアントも動きますが、ホストはログに「не поддерживает привязку UDP к сеансу」（UDP をセッションに結び付けることに対応していない）と記録し、ストリームはその保護なしで流れます。
+- **Moonlight**：最新版を使ってください。ホストは `X-SS-Ping-Payload` と `X-SS-Connect-Data` 拡張で UDP ストリームをセッションに結び付けます。これらのない古いクライアントも動きますが、ホストはログに`does not support binding UDP to the session`（UDP をセッションに結び付けることに対応していない）と記録し、ストリームはその保護なしで流れます。
 - **[Rustylight](https://github.com/affectman/rustylight)**：同じファミリーのクライアントです。Windows ホストと組み合わせると[追加機能](/ja/guides/rustylight/)が使えます。
 - インターネットから直接ストリーミングするには、クライアントが RTSP、映像、音声を暗号化する必要があります。[外出先から](/ja/guides/outside-home/)をご覧ください。
 

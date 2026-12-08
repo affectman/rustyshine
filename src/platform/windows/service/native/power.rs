@@ -66,7 +66,7 @@ enum Reply {
 /// Ask the broker to restart the computer. For the network service.
 pub(in crate::platform::windows) fn request_restart(device: &str) -> Result<()> {
     let pid = broker_pid();
-    ensure!(pid != 0, "Служба RustyshineConsole недоступна");
+    ensure!(pid != 0, "The RustyshineConsole service is unavailable");
     let connect_until = Instant::now() + RESPONSE_TIMEOUT;
     let file = loop {
         match connect_pipe(pid, PipeKind::Power) {
@@ -79,16 +79,15 @@ pub(in crate::platform::windows) fn request_restart(device: &str) -> Result<()> 
             {
                 thread::sleep(Duration::from_millis(40));
             }
-            Err(error) => return Err(error).context("Канал перезагрузки RustyshineConsole"),
+            Err(error) => return Err(error).context("RustyshineConsole restart pipe"),
         }
     };
     let mut pipe = CapturePipe::owned(file, Instant::now() + RESPONSE_TIMEOUT, Arc::new(|| false))?;
     let request = Request {
         device: device.to_owned(),
     };
-    send(&mut pipe, &request).context("Отправка запроса перезагрузки брокеру")?;
-    let reply =
-        read_blob(&mut pipe, MAX_MESSAGE).context("Ответ брокера на запрос перезагрузки")?;
+    send(&mut pipe, &request).context("Sending the restart request to the broker")?;
+    let reply = read_blob(&mut pipe, MAX_MESSAGE).context("Broker reply to the restart request")?;
     match serde_json::from_slice(&reply)? {
         Reply::Started => Ok(()),
         Reply::Failed(error) => bail!("{error}"),
@@ -101,12 +100,12 @@ pub(in crate::platform::windows) fn request_restart(device: &str) -> Result<()> 
 pub(in crate::platform::windows) fn restart_now(device: &str) -> Result<()> {
     event(
         tracing::Level::WARN,
-        &format!("Перезагрузка компьютера по запросу сопряжённого устройства {device}"),
+        &format!("Restarting the computer at the request of paired device {device}"),
     );
     let win = |code: u32| std::io::Error::from_raw_os_error(code as i32);
     broker::privilege(w!("SeShutdownPrivilege"))
         .map_err(win)
-        .context("Нет права завершать работу Windows")?;
+        .context("No right to shut down Windows")?;
     let message = wide("Rustyshine: перезагрузка по запросу сопряжённого устройства");
     // SAFETY: the message is NUL-terminated and outlives the call; the machine is local.
     let started = unsafe {
@@ -124,7 +123,7 @@ pub(in crate::platform::windows) fn restart_now(device: &str) -> Result<()> {
         let code = unsafe { GetLastError() };
         // A second request while Windows already restarts is the same request.
         if code != ERROR_SHUTDOWN_IN_PROGRESS {
-            return Err(win(code)).context("Windows не начала перезагрузку");
+            return Err(win(code)).context("Windows did not start the restart");
         }
     }
     static HARD: Once = Once::new();
@@ -133,7 +132,7 @@ pub(in crate::platform::windows) fn restart_now(device: &str) -> Result<()> {
             thread::sleep(HARD_AFTER);
             event(
                 tracing::Level::ERROR,
-                "Windows не перезагрузилась за отведённое время, перезагрузка без завершения сеансов",
+                "Windows did not restart in the allotted time; restarting without ending sessions",
             );
             // SAFETY: the action is a plain value. The privilege is enabled above.
             unsafe { NtShutdownSystem(SHUTDOWN_REBOOT) };
@@ -164,7 +163,7 @@ fn serve_listener(mut pipe: CapturePipe<'_>) -> Result<()> {
         if let Err(error) = result
             && !broker::stopping()
         {
-            tracing::warn!("Канал перезагрузки: {error:#}");
+            tracing::warn!("Restart pipe: {error:#}");
         }
         ipc::disconnect_listener(pipe.as_handle())?;
     }
@@ -178,7 +177,7 @@ pub(super) fn serve() {
             return;
         };
         if !broker::stopping() {
-            tracing::debug!("Слушатель перезагрузки: {error:#}");
+            tracing::debug!("Restart listener: {error:#}");
             broker::wait_for_stop(250);
         }
     }

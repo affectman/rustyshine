@@ -131,7 +131,7 @@ impl MonitorRequest {
     }
 
     fn mode(&self) -> String {
-        format!("{}×{} {} Гц", self.width, self.height, self.fps)
+        format!("{}×{} {} Hz", self.width, self.height, self.fps)
     }
 }
 
@@ -143,11 +143,8 @@ pub(in crate::platform::windows) fn interface() -> Result<Option<OsString>> {
         let rc = unsafe {
             CM_Get_Device_Interface_List_SizeW(&mut size, &INTERFACE, PCWSTR::null(), flags)
         };
-        ensure!(rc == CR_SUCCESS, "Интерфейс Rustyshine: CM {}", rc.0);
-        ensure!(
-            (1..=65536).contains(&size),
-            "Некорректный размер списка интерфейсов"
-        );
+        ensure!(rc == CR_SUCCESS, "Rustyshine interface: CM {}", rc.0);
+        ensure!((1..=65536).contains(&size), "Invalid interface list size");
         let mut buf = vec![0; size as usize];
         // SAFETY: the initialized UTF-16 buffer has the capacity reported by Config Manager.
         let rc =
@@ -155,21 +152,21 @@ pub(in crate::platform::windows) fn interface() -> Result<Option<OsString>> {
         if rc == CR_BUFFER_SMALL {
             continue;
         }
-        ensure!(rc == CR_SUCCESS, "Интерфейс Rustyshine: CM {}", rc.0);
+        ensure!(rc == CR_SUCCESS, "Rustyshine interface: CM {}", rc.0);
         let end = buf
             .iter()
             .position(|&c| c == 0)
-            .context("Нет конца имени интерфейса")?;
+            .context("The interface name has no end")?;
         if end == 0 {
             return Ok(None);
         }
         ensure!(
             buf.get(end + 1) == Some(&0),
-            "Нужен ровно один адаптер Rustyshine"
+            "Exactly one Rustyshine adapter is required"
         );
         return Ok(Some(OsString::from_wide(&buf[..end])));
     }
-    anyhow::bail!("Список интерфейсов Rustyshine Virtual Display продолжает меняться")
+    anyhow::bail!("The Rustyshine Virtual Display interface list keeps changing")
 }
 
 pub(in crate::platform::windows) fn hdr_supported() -> bool {
@@ -212,7 +209,7 @@ fn ioctl(file: &File, code: u32, input: &[u8], output: &mut [u8]) -> Result<()> 
     .with_context(|| format!("Rustyshine Virtual Display IOCTL {code:#x}"))?;
     ensure!(
         written as usize == output.len(),
-        "Некорректный размер ответа драйвера"
+        "Invalid driver reply size"
     );
     Ok(())
 }
@@ -245,7 +242,7 @@ fn parse_caps(data: &[u8; CAPS_SIZE]) -> Result<DriverCaps> {
     let half = |offset: usize| u16::from_le_bytes([data[offset], data[offset + 1]]);
     ensure!(
         word(0) >= VERSION_2,
-        "Несовместимый протокол драйвера Rustyshine"
+        "Incompatible Rustyshine driver protocol"
     );
     let flags = word(4);
     Ok(DriverCaps {
@@ -286,11 +283,11 @@ fn acquire_request(request: &MonitorRequest, version: u32) -> Vec<u8> {
 fn grant(data: [u8; GRANT_SIZE], version: u32) -> Result<(Target, [u8; 16])> {
     ensure!(
         data[..4] == version.to_le_bytes(),
-        "Несовместимый протокол драйвера Rustyshine"
+        "Incompatible Rustyshine driver protocol"
     );
     ensure!(
         data[8..16] != [0; 8],
-        "Драйвер вернул пустой идентификатор аренды"
+        "The driver returned an empty lease ID"
     );
     let target = Target {
         adapter: LUID {
@@ -309,29 +306,31 @@ fn grant(data: [u8; GRANT_SIZE], version: u32) -> Result<(Target, [u8; 16])> {
 fn refusal(error: anyhow::Error, request: &MonitorRequest) -> anyhow::Error {
     let message = match win32_error(&error) {
         Some(ERROR_NOT_SUPPORTED) if request.hdr => {
-            "Виртуальный монитор Rustyshine не поддерживает HDR10 на этом компьютере".to_owned()
+            "The Rustyshine virtual monitor does not support HDR10 on this computer".to_owned()
         }
         Some(ERROR_NOT_SUPPORTED) => format!(
-            "Виртуальный монитор Rustyshine не может работать в режиме {}",
+            "The Rustyshine virtual monitor cannot run in mode {}",
             request.mode()
         ),
         Some(ERROR_SHARING_VIOLATION) => {
-            "Виртуальные мониторы уже работают на другой видеокарте. Завершите другой стрим".into()
+            "Virtual monitors already run on another graphics card. End the other stream".into()
         }
-        Some(ERROR_NO_SYSTEM_RESOURCES) => "Заняты все виртуальные мониторы Rustyshine".into(),
-        Some(ERROR_NOT_READY) => "Адаптер Rustyshine Virtual Display ещё не запущен".into(),
-        _ => return error.context("Драйвер Rustyshine Virtual Display отказал в мониторе"),
+        Some(ERROR_NO_SYSTEM_RESOURCES) => "All Rustyshine virtual monitors are in use".into(),
+        Some(ERROR_NOT_READY) => {
+            "The Rustyshine Virtual Display adapter has not started yet".into()
+        }
+        _ => return error.context("The Rustyshine Virtual Display driver refused the monitor"),
     };
     error.context(message)
 }
 
 fn acquire(request: &MonitorRequest) -> Result<(File, Target, [u8; 16])> {
-    let path = interface()?.context("Драйвер Rustyshine Virtual Display не установлен")?;
+    let path = interface()?.context("Rustyshine Virtual Display driver not installed")?;
     let file = OpenOptions::new()
         .read(true)
         .write(true)
         .open(path)
-        .context("Интерфейс Rustyshine требует SYSTEM или запуска от администратора")?;
+        .context("The Rustyshine interface requires SYSTEM or running as administrator")?;
     let version = match query(&file)? {
         Some(caps) => {
             let [major, minor, patch] = caps.version;
@@ -383,7 +382,7 @@ impl Lease {
         // detached I/O threads across reconnects.
         ensure!(
             !DEVICE_IO_ACTIVE.swap(true, Ordering::AcqRel),
-            "Драйвер Rustyshine ещё освобождает предыдущую аренду"
+            "The Rustyshine driver is still releasing the previous lease"
         );
         Self::open_with(
             move || {
@@ -446,7 +445,7 @@ impl Lease {
             })?;
         let target = result
             .recv_timeout(START_TIMEOUT)
-            .context("Ожидание виртуального монитора Rustyshine")??;
+            .context("Waiting for the Rustyshine virtual monitor")??;
         Ok(Self {
             stop,
             renewed,
@@ -458,7 +457,7 @@ impl Lease {
 
     pub(in crate::platform::windows) fn check(&self) -> Result<()> {
         check_health(&self.done, *self.renewed.lock().unwrap())
-            .context("Аренда монитора Rustyshine прервана")?;
+            .context("The Rustyshine monitor lease was interrupted")?;
         *self.owner_checked.lock().unwrap() = Instant::now();
         Ok(())
     }
@@ -467,11 +466,11 @@ impl Lease {
 fn check_health(done: &mpsc::Receiver<()>, renewed: Option<Instant>) -> Result<()> {
     ensure!(
         done.try_recv() == Err(mpsc::TryRecvError::Empty),
-        "Дескриптор монитора закрыт"
+        "The monitor handle is closed"
     );
     ensure!(
         renewed.is_some_and(|last| last.elapsed() < STALE),
-        "Драйвер не продлил аренду монитора"
+        "The driver did not renew the monitor lease"
     );
     Ok(())
 }

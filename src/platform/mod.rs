@@ -137,7 +137,7 @@ pub trait Platform {
     /// Install the virtual microphone after the owner approves administrator rights.
     /// The panel calls this from the owner's session, on a thread of its own.
     fn install_virtual_microphone() -> Result<()> {
-        anyhow::bail!("Виртуальный микрофон устанавливается только на Windows")
+        anyhow::bail!("The virtual microphone is installed only on Windows")
     }
 
     // The inventory.

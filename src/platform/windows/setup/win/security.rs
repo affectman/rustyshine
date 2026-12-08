@@ -41,7 +41,7 @@ pub(in crate::platform::windows::setup) fn set_security(path: &Path, sddl: &str)
             dacl,
             null_mut(),
         );
-        ensure!(rc == 0, "Права на {}: код {rc}", path.display());
+        ensure!(rc == 0, "Permissions on {}: code {rc}", path.display());
         Ok(())
     }
 }

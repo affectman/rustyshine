@@ -109,8 +109,8 @@ fn recover_displays(deadline: &WorkDeadline) {
         }
         let message = match display::recover_idle() {
             Ok(false) => None,
-            Ok(true) => Some("Прежняя раскладка экранов восстановлена".to_owned()),
-            Err(e) => Some(format!("Восстановление экранов: {e:#}")),
+            Ok(true) => Some("The previous display layout was restored".to_owned()),
+            Err(e) => Some(format!("Restoring displays: {e:#}")),
         };
         if let Some(message) = message
             && message != last
@@ -171,10 +171,7 @@ impl Reopen {
         match result {
             Ok(()) => {
                 if self.failures > 0 {
-                    tracing::info!(
-                        "Захват восстановлен после неудачных попыток: {}",
-                        self.failures
-                    );
+                    tracing::info!("Capture recovered after failed attempts: {}", self.failures);
                 }
                 *self = Self::default();
                 true
@@ -183,7 +180,7 @@ impl Reopen {
                 self.failures += 1;
                 let message = format!("{e:#}");
                 if message != self.logged {
-                    tracing::warn!("Повтор захвата не удался: {message}");
+                    tracing::warn!("Capture retry failed: {message}");
                     self.logged = message;
                 }
                 self.retry_at = Some(Instant::now() + REOPEN_RETRY);
@@ -246,7 +243,7 @@ fn open_login_desktop(f: &mut File, setup: &mut Setup) -> Result<Opened<'static>
     {
         report(
             tracing::Level::WARN,
-            &format!("Экран входа Windows: использован текущий режим ({e:#})"),
+            &format!("Windows sign-in screen: the current mode is used ({e:#})"),
         );
     }
     setup.profile = DeviceProfile::default();
@@ -282,9 +279,7 @@ fn open_owner_desktop<'a>(
                 ),
             );
             if setup.profile.virtual_monitor {
-                let client = setup
-                    .lease_client
-                    .context("Нет идентификатора клиента монитора")?;
+                let client = setup.lease_client.context("No monitor client ID")?;
                 match setup.monitor {
                     Some(target) => display::Screen::adopt_remote(
                         &setup.profile,
@@ -478,7 +473,7 @@ impl<'a> Session<'a> {
             return self.pause(f, &request, error);
         }
         if !self.pause_logged.is_empty() {
-            tracing::info!("Захват продолжен");
+            tracing::info!("Capture resumed");
             self.pause_logged.clear();
             self.first = true;
         }
@@ -517,8 +512,8 @@ impl<'a> Session<'a> {
                     self.input_bounds.set(self.capture.bounds());
                     self.first = true;
                 }
-                Some(Err(error)) => tracing::warn!("Переключение экрана: {error:#}"),
-                None => tracing::warn!("Экран {id} больше не подключён"),
+                Some(Err(error)) => tracing::warn!("Switching the display: {error:#}"),
+                None => tracing::warn!("Display {id} is no longer connected"),
             }
             self.displays_changed = true;
         }
@@ -532,7 +527,7 @@ impl<'a> Session<'a> {
         }
         let message = format!("{error:#}");
         if message != self.pause_logged {
-            tracing::warn!("Захват приостановлен: {message}");
+            tracing::warn!("Capture paused: {message}");
             self.pause_logged = message;
         }
         self.first |= request.idr || request.references.is_some();
@@ -595,7 +590,7 @@ impl<'a> Session<'a> {
                 Ok(frame) => frame,
                 Err(error) if self.locked => return Err(error),
                 Err(error) => {
-                    tracing::warn!("Захват: {error:#}");
+                    tracing::warn!("Capture: {error:#}");
                     self.awaiting_recovery_frame = true;
                     backpressure_idr = self.capture.take_backpressure_idr();
                     if self.reopen.attempt(self.capture.reopen(&self.setup.video)) {
@@ -726,7 +721,7 @@ pub fn worker(args: &[String]) -> Result<()> {
         }
         ensure!(
             start.elapsed() < Duration::from_secs(3),
-            "Процесс захвата не зарегистрирован службой Rustyshine"
+            "The capture process is not registered with the Rustyshine service"
         );
         thread::sleep(Duration::from_millis(40));
     }

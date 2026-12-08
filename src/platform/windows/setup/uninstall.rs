@@ -30,14 +30,14 @@ pub(super) fn uninstall(owner: &str) -> Result<()> {
     let recorded = fs::read_to_string(layout.install.join("owner.sid"))?;
     ensure!(
         recorded.trim() == owner,
-        "Удалите Rustyshine из учётной записи, которая его установила"
+        "Uninstall Rustyshine from the account that installed it"
     );
-    log("Удаление служб");
+    log("Removing services");
     win::delete_service(NETWORK)?;
     win::delete_service(CONSOLE)?;
     // No stream can hold a monitor or a pad once the services are gone.
     if let Err(error) = driver::uninstall(&layout.install, &mut |l| log(l)) {
-        log(&format!("Драйверы Rustyshine остались: {error:#}"));
+        log(&format!("Rustyshine drivers remain: {error:#}"));
     }
     win::delete_value(
         win::HKEY_LOCAL_MACHINE,

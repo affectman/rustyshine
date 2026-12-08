@@ -133,7 +133,7 @@ pub fn management(panel: crate::panel::Panel, stop: &AtomicBool) {
             let request: ManagementRequest = receive(&mut file)?;
             ensure!(
                 native::panel_client(file.as_handle()),
-                "Сеанс владельца завершён"
+                "The owner's session ended"
             );
             match request {
                 ManagementRequest::Bootstrap {
@@ -187,7 +187,7 @@ pub fn user_panel() -> Result<()> {
     while !current_owner_panel() {
         ensure!(
             start.elapsed() < Duration::from_secs(3),
-            "Этот процесс панели не зарегистрирован службой Rustyshine"
+            "This panel process is not registered with the Rustyshine service"
         );
         thread::sleep(Duration::from_millis(50));
     }
@@ -230,12 +230,12 @@ pub fn user_panel() -> Result<()> {
         },
         |listener| {
             if let Err(e) = request(&ManagementRequest::Listener { listener }) {
-                tracing::debug!("Не удалось обновить адрес панели: {e:#}");
+                tracing::debug!("Could not update the panel address: {e:#}");
             }
         },
     );
     // A clean exit tells the broker that the owner explicitly dismissed the tray.
-    ensure!(stop.load(Ordering::Acquire), "Сеанс владельца завершён");
+    ensure!(stop.load(Ordering::Acquire), "The owner's session ended");
     Ok(())
 }
 

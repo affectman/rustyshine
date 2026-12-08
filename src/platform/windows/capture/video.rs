@@ -82,7 +82,7 @@ pub(in crate::platform::windows) fn validate_stream_mode(s: &VideoStreamContext)
             && (64..=2160).contains(&s.height)
             && s.width.is_multiple_of(2)
             && s.height.is_multiple_of(2),
-        "Неподдерживаемый размер кадра или FPS"
+        "Unsupported frame size or FPS"
     );
     Ok(())
 }

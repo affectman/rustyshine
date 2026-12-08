@@ -378,7 +378,7 @@ def verify(host, moonlight, displays=False, output_directory=Path("target/moonli
                     before = pid_file.read_text()
                     invalid = client("stream", address, app, "--resolution", "1622x946", "--fps", "60",
                                      "--display-mode","windowed","--no-background-gamepad")
-                    wait_for(lambda: "не поддерживает" in (host_status(request("/state"), "launch_failed") or {}).get("detail", ""))
+                    wait_for(lambda: "does not support" in (host_status(request("/state"), "launch_failed") or {}).get("detail", ""))
                     wait_for(restored)
                     assert pid_file.read_text() == before, "Game started on an unsupported physical mode"
                     stop(invalid)

@@ -86,7 +86,7 @@ impl TestStore {
             self.polling.store(false, Ordering::Release);
         }
         if let Err(e) = self.absorb(snapshot) {
-            tracing::warn!("Результат проверки кодирования не сохранён: {e:#}");
+            tracing::warn!("The encoding check result was not saved: {e:#}");
         }
         let mut kept = snapshot.clone();
         // The outcome lives in the file once stored; /state does not need it.
@@ -97,7 +97,7 @@ impl TestStore {
     pub fn load(&self) -> Option<Stored> {
         let bytes = std::fs::read(&self.path).ok()?;
         serde_json::from_slice(&bytes)
-            .inspect_err(|e| tracing::warn!("{} не прочитан: {e}", self.path.display()))
+            .inspect_err(|e| tracing::warn!("{} was not read: {e}", self.path.display()))
             .ok()
     }
 

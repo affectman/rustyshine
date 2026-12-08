@@ -49,6 +49,7 @@ function Invoke-Step([string]$Name, [scriptblock]$Body) {
 }
 
 Invoke-Step 'cargo fmt' { cargo fmt --all -- --check }
+Invoke-Step 'log language' { python -B scripts/check-log-language.py }
 Invoke-Step 'cargo clippy (workspace, all targets)' { cargo clippy --workspace --all-targets --locked -- -D warnings }
 Invoke-Step 'cargo test (workspace)' { cargo test --workspace --locked }
 Invoke-Step 'cargo fmt (display driver)' { cargo fmt --manifest-path drivers/vdisplay/Cargo.toml -- --check }

@@ -135,10 +135,12 @@ impl Manager {
             // SAFETY: this guard owns the handle across the nonblocking wait.
             match unsafe { WaitForSingleObject(handle.as_raw_handle(), 0) } {
                 WAIT_OBJECT_0 => *previous = None,
-                WAIT_TIMEOUT => anyhow::bail!("Предыдущий процесс захвата ещё освобождает GPU"),
+                WAIT_TIMEOUT => {
+                    anyhow::bail!("The previous capture process is still releasing the GPU")
+                }
                 _ => {
                     return Err(io::Error::last_os_error())
-                        .context("Проверка предыдущего процесса захвата");
+                        .context("Checking the previous capture process");
                 }
             }
         }
@@ -152,7 +154,7 @@ impl Manager {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
-            .context("Запуск отдельного процесса захвата")?;
+            .context("Starting a separate capture process")?;
         let connection = Connection {
             output: child.stdin.take().context("Missing capture stdin")?,
             input: BufReader::new(child.stdout.take().context("Missing capture stdout")?),
@@ -161,7 +163,7 @@ impl Manager {
         *previous = Some(process.child.as_handle().try_clone_to_owned()?);
         process.job = Some(
             service_native::contain_capture_child(&process.child)
-                .context("Не удалось привязать процесс захвата к хосту")?,
+                .context("Could not tie the capture process to the host")?,
         );
         Ok((process, connection))
     }
@@ -174,7 +176,7 @@ pub(in crate::platform::windows) fn require_available() -> Result<()> {
 
 impl Process {
     pub fn open(setup: Setup, cancel: &AtomicBool) -> Result<(Self, Connection, Format)> {
-        ensure!(!cancel.load(Ordering::Acquire), "Подключение завершено");
+        ensure!(!cancel.load(Ordering::Acquire), "Connection ended");
         let mut command = Command::new(std::env::current_exe()?);
         command.arg("--portable-capture");
         let (process, connection) = MANAGER.spawn(&mut command)?;
@@ -201,20 +203,22 @@ impl Process {
             })?;
         let deadline = Instant::now() + timeout;
         loop {
-            ensure!(!cancel.load(Ordering::Acquire), "Подключение завершено");
+            ensure!(!cancel.load(Ordering::Acquire), "Connection ended");
             let remaining = deadline.saturating_duration_since(Instant::now());
             ensure!(
                 !remaining.is_zero(),
-                "Истекло время ожидания открытия захвата рабочего стола"
+                "Timed out waiting for the desktop capture to open"
             );
             match result.recv_timeout(remaining.min(Duration::from_millis(50))) {
                 Ok(open) => {
-                    ensure!(!cancel.load(Ordering::Acquire), "Подключение завершено");
+                    ensure!(!cancel.load(Ordering::Acquire), "Connection ended");
                     let (connection, format) = open?;
                     return Ok((process, connection, format));
                 }
                 Err(crossbeam_channel::RecvTimeoutError::Timeout) => {}
-                Err(error) => return Err(error).context("Процесс захвата не открыл рабочий стол"),
+                Err(error) => {
+                    return Err(error).context("The capture process did not open the desktop");
+                }
             }
         }
     }
@@ -227,11 +231,11 @@ impl Drop for Process {
         if self.job.take().is_none()
             && let Err(error) = self.child.kill()
         {
-            tracing::warn!("Остановка процесса захвата: {error}");
+            tracing::warn!("Stopping the capture process: {error}");
         }
         // SAFETY: Child owns the process handle throughout this bounded wait.
         if unsafe { WaitForSingleObject(self.child.as_raw_handle(), 1500) } != WAIT_OBJECT_0 {
-            tracing::error!("Windows не подтвердила завершение процесса захвата");
+            tracing::error!("Windows did not confirm that the capture process ended");
         }
     }
 }
@@ -296,8 +300,8 @@ pub fn worker() -> Result<()> {
         {
             match video::display_by_id(id).map(|name| capture.switch_output(&name, &setup.stream)) {
                 Some(Ok(())) => reply.need_idr = true,
-                Some(Err(error)) => tracing::warn!("Переключение экрана: {error:#}"),
-                None => tracing::warn!("Экран {id} больше не подключён"),
+                Some(Err(error)) => tracing::warn!("Switching the display: {error:#}"),
+                None => tracing::warn!("Display {id} is no longer connected"),
             }
             reply.format = Some(Format::read(&capture, &setup));
         }
@@ -337,7 +341,7 @@ pub fn worker() -> Result<()> {
                             Err(error) => {
                                 let reason = format!("{error:#}");
                                 if reason != previous {
-                                    tracing::warn!("Повтор захвата не удался: {reason}");
+                                    tracing::warn!("Capture retry failed: {reason}");
                                     previous = reason;
                                 }
                             }

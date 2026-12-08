@@ -56,7 +56,7 @@ fn recover(dir: &Path, mut restore: impl FnMut(&str) -> Result<()>) -> Result<()
         let path = match entry {
             Ok(entry) => entry.path(),
             Err(error) => {
-                tracing::warn!(%error, "Не удалось прочитать запись каталога звуковых журналов");
+                tracing::warn!(%error, "Could not read an entry of the sound journal directory");
                 continue;
             }
         };
@@ -66,7 +66,7 @@ fn recover(dir: &Path, mut restore: impl FnMut(&str) -> Result<()>) -> Result<()
         let bytes = match fs::read(&path) {
             Ok(bytes) => bytes,
             Err(error) => {
-                tracing::warn!(%error, ?path, "Не удалось прочитать журнал звука Windows");
+                tracing::warn!(%error, ?path, "Could not read the Windows sound journal");
                 continue;
             }
         };
@@ -76,10 +76,10 @@ fn recover(dir: &Path, mut restore: impl FnMut(&str) -> Result<()>) -> Result<()
                 let archived = path.with_extension(format!("{}.invalid", uuid::Uuid::new_v4()));
                 match fs::rename(&path, &archived) {
                     Ok(()) => {
-                        tracing::warn!(%error, ?archived, "Повреждённый журнал звука сохранён отдельно")
+                        tracing::warn!(%error, ?archived, "The damaged sound journal was saved separately")
                     }
                     Err(rename) => {
-                        tracing::warn!(%error, %rename, ?path, "Не удалось отложить повреждённый журнал звука")
+                        tracing::warn!(%error, %rename, ?path, "Could not set the damaged sound journal aside")
                     }
                 }
                 continue;
@@ -87,9 +87,9 @@ fn recover(dir: &Path, mut restore: impl FnMut(&str) -> Result<()>) -> Result<()
         };
         if let Err(error) = restore(&endpoint) {
             // A no-longer-active endpoint can become available again at any time.
-            tracing::debug!(error = %format!("{error:#}"), ?path, "Отложено восстановление звука Windows");
+            tracing::debug!(error = %format!("{error:#}"), ?path, "Windows sound recovery is postponed");
         } else if let Err(error) = fs::remove_file(&path) {
-            tracing::warn!(%error, ?path, "Не удалось удалить восстановленный журнал звука");
+            tracing::warn!(%error, ?path, "Could not delete the recovered sound journal");
         }
     }
     Ok(())
@@ -118,7 +118,7 @@ fn recover_playback_once() -> Result<()> {
 
 pub(super) fn recover_playback() {
     if let Err(error) = recover_playback_once() {
-        tracing::warn!("Восстановление звука Windows: {error:#}");
+        tracing::warn!("Windows sound recovery: {error:#}");
     }
 }
 
@@ -136,14 +136,14 @@ pub(crate) fn start_playback_recovery() {
                     if error != last_error
                         && let Some(error) = &error
                     {
-                        tracing::warn!("Восстановление звука Windows: {error}");
+                        tracing::warn!("Windows sound recovery: {error}");
                     }
                     last_error = error;
                     thread::sleep(Duration::from_secs(5));
                 }
             })
         {
-            tracing::warn!(%error, "Не удалось запустить восстановление звука Windows");
+            tracing::warn!(%error, "Could not start the Windows sound recovery");
         }
     });
 }
@@ -157,7 +157,7 @@ pub(super) struct MuteGuard {
 impl MuteGuard {
     pub(super) fn acquire(endpoint: &str) -> Result<Self> {
         let dir = state_dir()?;
-        let lock = try_lock(&dir)?.context("Звуком управляет другой экземпляр Rustyshine")?;
+        let lock = try_lock(&dir)?.context("Sound is managed by another Rustyshine instance")?;
         recover(&dir, |endpoint| unmute(&volume(endpoint)?))?;
         let mut guard = Self {
             control: volume(endpoint)?,
@@ -180,7 +180,7 @@ impl Drop for MuteGuard {
             && let Err(error) =
                 unmute(&self.control).and_then(|()| fs::remove_file(path).map_err(Into::into))
         {
-            tracing::warn!("Восстановление звука Windows: {error:#}");
+            tracing::warn!("Windows sound recovery: {error:#}");
         }
     }
 }

@@ -9,7 +9,7 @@ pub(super) fn root() -> Result<PathBuf> {
         .join("display-state"))
 }
 pub(super) fn lock(dir: &Path) -> Result<File> {
-    try_lock(dir)?.context("Экраны заняты другим экземпляром Rustyshine")
+    try_lock(dir)?.context("The displays are held by another Rustyshine instance")
 }
 pub(super) fn try_lock(dir: &Path) -> Result<Option<File>> {
     fs::create_dir_all(dir)?;
@@ -21,11 +21,13 @@ pub(super) fn try_lock(dir: &Path) -> Result<Option<File>> {
     match file.try_lock() {
         Ok(()) => Ok(Some(file)),
         Err(fs::TryLockError::WouldBlock) => Ok(None),
-        Err(fs::TryLockError::Error(error)) => Err(error).context("Блокировка журнала экранов"),
+        Err(fs::TryLockError::Error(error)) => Err(error).context("Locking the display journal"),
     }
 }
 pub(super) fn save_journal(path: &Path, journal: Journal) -> Result<()> {
-    let dir = path.parent().context("Не найден каталог журнала экранов")?;
+    let dir = path
+        .parent()
+        .context("The display journal directory was not found")?;
     let mut file = tempfile::NamedTempFile::new_in(dir)?;
     file.write_all(&serde_json::to_vec(&journal)?)?;
     file.as_file().sync_all()?;
@@ -42,7 +44,7 @@ impl std::fmt::Display for JournalArchived {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "Журнал экранов не применён и архивирован в {}: {}",
+            "The display journal was not applied and was archived to {}: {}",
             self.archive.display(),
             self.reason
         )
@@ -52,7 +54,7 @@ impl std::error::Error for JournalArchived {}
 pub(super) fn archive_journal(path: &Path) -> Result<PathBuf> {
     let failed = path.with_file_name("recovery.failed.json");
     let _ = fs::remove_file(&failed);
-    fs::rename(path, &failed).context("Архивирование журнала экранов")?;
+    fs::rename(path, &failed).context("Archiving the display journal")?;
     Ok(failed)
 }
 // An unusable journal must not block every later stream. Ask Windows for an
@@ -81,13 +83,13 @@ pub(super) fn restore_monitor_layout(
 ) -> Result<Option<anyhow::Error>> {
     let original_error = original().err();
     if let Some(error) = &original_error {
-        fallback().with_context(|| format!("Исходная раскладка не применена: {error:#}"))?;
+        fallback().with_context(|| format!("The original layout was not applied: {error:#}"))?;
     }
     remove()?;
     // Some drivers can only apply the exact layout after the virtual target departs.
     Ok(original_error.and_then(|first| {
         original()
-            .with_context(|| format!("Первая попытка восстановления: {first:#}"))
+            .with_context(|| format!("First recovery attempt: {first:#}"))
             .err()
     }))
 }
@@ -111,7 +113,7 @@ pub(super) fn restore_with_lease(path: &Path, lease: Option<Lease>, idle: bool) 
         Err(e) => {
             return Err(give_up_after(
                 path,
-                format!("повреждённый журнал: {e:#}"),
+                format!("damaged journal: {e:#}"),
                 || recover_extended_with_original(None),
             ));
         }
@@ -161,27 +163,16 @@ pub(super) fn native_session_monitor_departed() -> Result<bool> {
         let mut size = 0;
         // SAFETY: the enumerator is a static NUL-terminated string and size is writable.
         let status = unsafe { CM_Get_Device_ID_List_SizeW(&mut size, w!("DISPLAY"), flags) };
-        ensure!(
-            status == CR_SUCCESS,
-            "Список мониторов PnP: CM {}",
-            status.0
-        );
-        ensure!(
-            (1..=65536).contains(&size),
-            "Некорректный размер списка мониторов"
-        );
+        ensure!(status == CR_SUCCESS, "PnP monitor list: CM {}", status.0);
+        ensure!((1..=65536).contains(&size), "Invalid monitor list size");
         let mut ids = vec![0; size as usize];
         // SAFETY: ids has the capacity reported by Configuration Manager and is writable.
         let status = unsafe { CM_Get_Device_ID_ListW(w!("DISPLAY"), &mut ids, flags) };
         if status == CR_BUFFER_SMALL {
             continue;
         }
-        ensure!(
-            status == CR_SUCCESS,
-            "Список мониторов PnP: CM {}",
-            status.0
-        );
-        ensure!(ids.ends_with(&[0]), "Некорректный список мониторов PnP");
+        ensure!(status == CR_SUCCESS, "PnP monitor list: CM {}", status.0);
+        ensure!(ids.ends_with(&[0]), "Invalid PnP monitor list");
         for id in ids.split(|&word| word == 0).take_while(|id| !id.is_empty()) {
             if String::from_utf16(id)?
                 .to_ascii_uppercase()
@@ -192,7 +183,7 @@ pub(super) fn native_session_monitor_departed() -> Result<bool> {
         }
         return Ok(true);
     }
-    bail!("Список мониторов PnP продолжает меняться")
+    bail!("The PnP monitor list keeps changing")
 }
 pub(super) fn finish_rustyshine_restore(
     path: &Path,
@@ -203,11 +194,9 @@ pub(super) fn finish_rustyshine_restore(
         return match safe_partial_restore() {
             Ok(true) => Err(archive_failed_restore(path, format!("{error:#}"))),
             Ok(false) => {
-                Err(error).context("Исходная раскладка сохранена для повторного восстановления")
+                Err(error).context("The original layout is kept for another recovery attempt")
             }
-            Err(probe) => Err(error).context(format!(
-                "Не удалось подтвердить безопасную раскладку: {probe:#}"
-            )),
+            Err(probe) => Err(error).context(format!("Could not confirm a safe layout: {probe:#}")),
         };
     }
     fs::remove_file(path)?;
@@ -236,7 +225,7 @@ pub(super) fn recover_extended_with_original(journal: Option<&Journal>) -> Resul
                 .map(|saved| saved.original_output_active(&active))
                 .transpose()?
                 .unwrap_or(false),
-        "Windows не подтвердила активный исходный или физический выход"
+        "Windows did not confirm an active original or physical output"
     );
     Ok(())
 }

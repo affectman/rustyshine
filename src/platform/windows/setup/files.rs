@@ -16,7 +16,7 @@ pub(super) fn write_files<'a>(
         }
         ensure!(
             !win::is_reparse_point(&dest),
-            "Неожиданная ссылка: {}",
+            "Unexpected link: {}",
             dest.display()
         );
         let mut staged =
@@ -33,7 +33,7 @@ pub(super) fn write_files<'a>(
                     std::thread::sleep(Duration::from_millis(250));
                 }
                 Err(error) => {
-                    return Err(error).with_context(|| format!("Замена {}", dest.display()));
+                    return Err(error).with_context(|| format!("Replacing {}", dest.display()));
                 }
             }
         }
@@ -41,7 +41,7 @@ pub(super) fn write_files<'a>(
         replaced.push(entry);
         ensure!(
             payload::sha256(&fs::read(&dest)?) == entry.sha256,
-            "Контрольная сумма после записи: {}",
+            "Checksum after writing: {}",
             entry.path
         );
     }
@@ -90,7 +90,7 @@ pub(super) fn transaction<T>(
 ) -> Result<()> {
     let mut snapshot = None;
     if let Err(error) = apply(&mut snapshot, receipt) {
-        log(&format!("Откат: {error:#}"));
+        log(&format!("Rollback: {error:#}"));
         receipt.set("status", "rollback");
         if let Err(failure) = rollback(snapshot) {
             receipt.set("rollback_error", format!("{failure:#}"));

@@ -58,7 +58,7 @@ $env:RUST_LOG = 'debug'; .\rustyshine.exe
 
 ## Was sich in einem Protokoll zu finden lohnt
 
-Viele Protokollmeldungen sind auf Russisch; die Tabelle gibt ihre Bedeutung an.
+Protokollmeldungen sind auf Englisch, eine Zeile aus der Tabelle lässt sich also direkt suchen.
 
 | Zeile | Was sie bedeutet |
 |---|---|
@@ -68,8 +68,8 @@ Viele Protokollmeldungen sind auf Russisch; die Tabelle gibt ihre Bedeutung an.
 | `Stream ended: …` | Die Sitzung in einer Zeile: wie lange sie lief, der Encoder, Bildzähler und die letzten Messwerte |
 | `AMF H.264 encoder opened: …`, `AMF HEVC encoder opened: …` | AMD: die Version der AMF-Laufzeit und was der Encoder angenommen hat — Profil, Level, Modus, VBV |
 | `input=BGRA` oder `input=NV12` | Welche NVENC-Eingabe in der Sitzung geöffnet wurde |
-| «не поддерживает привязку UDP к сеансу» | „unterstützt keine Bindung von UDP an die Sitzung“: ein Client ohne die Erweiterungen `X-SS-*` — aktualisiere Moonlight |
-| «Эксперименты сброшены» | „Experimente zurückgesetzt“: Ein Experiment in `settings.json` lag außerhalb des Bereichs, und alle Experimente kehrten zu ihren Standardwerten zurück |
+| `does not support binding UDP to the session` | Ein Client ohne die Erweiterungen `X-SS-*` — aktualisiere Moonlight |
+| `Experiments were reset` | Ein Experiment in `settings.json` lag außerhalb des Bereichs, und alle Experimente kehrten zu ihren Standardwerten zurück |
 
 ## Was in eine Fehlermeldung gehört
 

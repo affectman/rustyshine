@@ -135,5 +135,5 @@ pub(super) fn select(name: &str) -> Result<Display> {
     displays()?
         .into_iter()
         .find(|d| name.is_empty() || d.name == name)
-        .context("Выбранный активный экран не найден")
+        .context("The selected active display was not found")
 }

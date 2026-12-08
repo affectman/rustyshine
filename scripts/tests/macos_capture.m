@@ -126,7 +126,7 @@ int main(void) {
             atomic_store(&cancelled, true);
         });
         NSString *error = waitForStart(s, dispatch_semaphore_create(0), 2, @"timeout");
-        assert([error isEqualToString:@"Подключение завершено"]);
+        assert([error isEqualToString:@"Connection ended"]);
 
         releasedKey = dispatch_semaphore_create(0);
         s->_input.keys['A'] = true;

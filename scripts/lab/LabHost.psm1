@@ -227,7 +227,7 @@ function Clear-LabRustyshine {
     if ((Invoke-LabGuest "Test-Path -LiteralPath '$exe'") -eq 'True') {
         $run = Invoke-LabSession "& '$exe' setup uninstall --confirmed 2>&1 | Where-Object { `$_ -is [string] }; exit `$LASTEXITCODE" -TimeoutSeconds 600 -PassThruExitCode
         if ($run.ExitCode -ne 0) { throw "setup uninstall exited with $($run.ExitCode)`n$($run.Output -join "`n")" }
-        $run.Output | Where-Object { $_ -match 'удален|Удаление' }
+        $run.Output | Where-Object { $_ -match 'удален|Removing' }
     }
     Invoke-LabGuest @'
 foreach ($dir in 'C:\Program Files\Rustyshine', 'C:\ProgramData\Rustyshine', 'C:\Users\rslab\AppData\Local\Rustyshine') {

@@ -120,7 +120,7 @@ fn read_plain(path: &Path, limit: u64) -> io::Result<Plain> {
         .open(path)?;
     let info = file.metadata()?;
     if !info.is_file() || info.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-        return Err(io::Error::other("не обычный файл"));
+        return Err(io::Error::other("not a regular file"));
     }
     let cut = info.len() > limit;
     if cut {
@@ -140,7 +140,7 @@ fn entries(dir: &Path) -> io::Result<Vec<fs::DirEntry>> {
     use std::os::windows::fs::MetadataExt;
     let info = fs::symlink_metadata(dir)?;
     if !info.is_dir() || info.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
-        return Err(io::Error::other("не обычная папка"));
+        return Err(io::Error::other("not a regular folder"));
     }
     fs::read_dir(dir)?.collect()
 }
@@ -557,7 +557,7 @@ mod tests {
         assert!(made.status.success(), "{made:?}");
         let mut notes = Vec::new();
         assert!(logs(&logs_dir, "logs/owner", &mut notes).is_empty());
-        assert_eq!(notes, ["logs/owner: не обычная папка"]);
+        assert_eq!(notes, ["logs/owner: not a regular folder"]);
     }
 
     #[test]

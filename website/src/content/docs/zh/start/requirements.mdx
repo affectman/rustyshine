@@ -37,7 +37,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 ## 客户端
 
-- **Moonlight**：请使用最新版本。主机通过 `X-SS-Ping-Payload` 和 `X-SS-Connect-Data` 扩展把 UDP 流绑定到会话上。不支持这些扩展的旧客户端仍然可用，但主机会在日志中记录它「не поддерживает привязку UDP к сеансу」（不支持将 UDP 绑定到会话），串流也就没有这层保护。
+- **Moonlight**：请使用最新版本。主机通过 `X-SS-Ping-Payload` 和 `X-SS-Connect-Data` 扩展把 UDP 流绑定到会话上。不支持这些扩展的旧客户端仍然可用，但主机会在日志中记录它`does not support binding UDP to the session`（不支持将 UDP 绑定到会话），串流也就没有这层保护。
 - **[Rustylight](https://github.com/affectman/rustylight)**：同一系列的客户端。配合 Windows 主机时可获得[额外功能](/zh/guides/rustylight/)。
 - 若要从互联网直接串流，客户端必须加密 RTSP、视频和音频。参见[在外使用](/zh/guides/outside-home/)。
 

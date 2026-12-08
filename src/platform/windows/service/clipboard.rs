@@ -64,7 +64,7 @@ fn owner_for(key: SessionKey) -> Result<Arc<Owner>> {
         .as_ref()
         .filter(|entry| entry.key == key)
         .map(|entry| entry.owner.clone())
-        .context("Рабочий стол сменился")?;
+        .context("The desktop changed")?;
     drop(entry);
     owner.checked()?;
     Ok(owner)
@@ -106,7 +106,7 @@ pub(super) fn serve_owner() {
                 match accept_pipe(kind) {
                     Ok(mut file) => {
                         if method(&mut file).is_err() {
-                            tracing::debug!("Обмен с рабочим столом завершён");
+                            tracing::debug!("The exchange with the desktop ended");
                         }
                     }
                     Err(_) => thread::sleep(binary_clipboard::POLL),
@@ -174,7 +174,7 @@ fn write_ok(file: &mut impl Write) -> Result<()> {
 fn read_ok(file: &mut impl Read) -> Result<()> {
     let mut status = [0];
     file.read_exact(&mut status)?;
-    ensure!(status == [OK], "Операция буфера обмена отменена");
+    ensure!(status == [OK], "The clipboard operation was cancelled");
     Ok(())
 }
 
@@ -250,7 +250,7 @@ impl Remote {
     }
 
     fn open_pipe(&self, kind: PipeKind) -> Result<Pipe> {
-        ensure!(self.active(), "Рабочий стол сменился");
+        ensure!(self.active(), "The desktop changed");
         let file = connect_pipe(self.pid, kind)?;
         let cancel = self.cancel.clone();
         let alive = self.alive.clone();
@@ -306,7 +306,7 @@ impl ClipboardProvider for Remote {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .remove(&offer.id)
-            .context("Предложение устарело")?;
+            .context("The offer is out of date")?;
         let pipe = self.data(Data::Download {
             key: self.key,
             id,

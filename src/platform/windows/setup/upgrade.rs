@@ -60,7 +60,7 @@ pub(super) fn require_idle(info: Result<ServerInfo>) -> Result<()> {
         info.context("Cannot establish whether a Moonlight session is active")?
             .state
             == "RUSTYSHINE_SERVER_FREE",
-        "Сейчас идёт трансляция Moonlight. Завершите её и повторите обновление"
+        "A Moonlight stream is running. End it and run the update again"
     );
     Ok(())
 }
@@ -72,7 +72,7 @@ pub(super) fn update_in_place(
     receipt: &mut Receipt,
     finalize: impl FnOnce(&mut Receipt) -> Result<()>,
 ) -> Result<()> {
-    let command = win::service_command(NETWORK)?.context("Нет службы RustyshineNetwork")?;
+    let command = win::service_command(NETWORK)?.context("No RustyshineNetwork service")?;
     let previous = service_states()?;
     let uuid = host_uuid(&layout.store)?;
     receipt.set(
@@ -93,7 +93,7 @@ pub(super) fn update_in_place(
         Ok(())
     };
     check_idle()?;
-    log("Сохранение предыдущей версии");
+    log("Saving the previous version");
     fs::create_dir(backup)?;
     let mut saved = Vec::new();
     for entry in entries {
@@ -112,14 +112,14 @@ pub(super) fn update_in_place(
     transaction(
         receipt,
         |restart_state, receipt| {
-            log("Остановка служб");
+            log("Stopping services");
             stop_services()?;
             let (_, replaced) =
                 restart_state.insert((profile::RestartState::read(&layout.store)?, Vec::new()));
-            log("Замена файлов");
+            log("Replacing files");
             write_files(layout, entries, replaced, REPLACE_TIMEOUT)?;
             configure(layout, owner)?;
-            log("Запуск служб");
+            log("Starting services");
             start_services()?;
             let info = wait_ready(
                 &listen_addresses(&layout.store, &command, true)?,

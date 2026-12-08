@@ -20,7 +20,7 @@ impl Panel {
         let fingerprint = body["fingerprint"].as_str().context("fingerprint")?;
         ensure!(
             self.engine.clients().iter().any(|x| x == fingerprint),
-            "Устройство не сопряжено"
+            "Device is not paired"
         );
         Ok(fingerprint)
     }
@@ -80,7 +80,7 @@ impl Panel {
             validate_virtual_monitor(&profile, old, &capabilities)?;
             ensure!(
                 !profile.match_mode || old.match_mode || capabilities.match_mode,
-                "Этот хост не поддерживает смену режима экрана"
+                "This host cannot change the display mode"
             );
             Ok(profile)
         })
@@ -101,7 +101,7 @@ impl Panel {
             Some("inherit") => None,
             _ => Some(tuning::find(
                 &catalog,
-                serde_json::from_value(body["id"].clone()).context("Неизвестный пресет")?,
+                serde_json::from_value(body["id"].clone()).context("Unknown preset")?,
             )?),
         };
         self.change_profile(fingerprint, body, |old| {
@@ -139,7 +139,7 @@ impl Panel {
                 .clients()
                 .iter()
                 .any(|client| client == fingerprint),
-            "Устройство снова сопряжено. Обновите список устройств."
+            "The device was paired again. Refresh the device list."
         );
         let mut profiles = self.profiles.lock().unwrap();
         remove_saved_profile(&mut profiles, &self.profiles_path, fingerprint)?;
@@ -155,18 +155,15 @@ fn finish_unpair(
     still_paired: bool,
 ) -> Result<()> {
     if still_paired {
-        revoked.context("Не удалось отозвать доверие устройства")?;
-        anyhow::bail!("Устройство по-прежнему сопряжено");
+        revoked.context("Could not revoke trust in the device")?;
+        anyhow::bail!("The device is still paired");
     }
     let removed = remove_saved_profile(profiles, path, fingerprint)
-        .context("Доверие отозвано, но профиль устройства не удалён")?;
-    ensure!(
-        removed || !matches!(revoked, Ok(false)),
-        "Устройство не найдено"
-    );
+        .context("Trust was revoked, but the device profile was not removed")?;
+    ensure!(removed || !matches!(revoked, Ok(false)), "Device not found");
     revoked
         .map(|_| ())
-        .context("Доверие отозвано, но завершение сеанса не подтверждено")
+        .context("Trust was revoked, but the end of the session was not confirmed")
 }
 
 fn remove_saved_profile(
@@ -235,14 +232,14 @@ mod tests {
         let no_inventory = || -> Capabilities { panic!("refused before the inventory is read") };
         let body = json!({"fingerprint": "stranger", "profile": {"name": "TV"}});
         let error = panel.save_profile(&body, no_inventory).unwrap_err();
-        assert_eq!(error.to_string(), "Устройство не сопряжено");
+        assert_eq!(error.to_string(), "Device is not paired");
         let error = panel
             .apply_device_preset(
                 &json!({"fingerprint": "stranger", "id": "inherit"}),
                 no_inventory,
             )
             .unwrap_err();
-        assert_eq!(error.to_string(), "Устройство не сопряжено");
+        assert_eq!(error.to_string(), "Device is not paired");
         assert!(panel.save_profile(&json!({}), no_inventory).is_err());
         assert!(!panel.profiles_path.exists());
         Ok(())

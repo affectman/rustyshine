@@ -67,7 +67,7 @@ fn run_with_main_loop(job: impl FnOnce() -> Result<()> + Send + 'static) -> Resu
     unsafe { rs_mac_main_loop(icon.as_ptr(), icon.len()) };
     worker
         .join()
-        .map_err(|_| anyhow::anyhow!("Поток хоста неожиданно завершился"))?
+        .map_err(|_| anyhow::anyhow!("The host thread ended unexpectedly"))?
 }
 
 /// ScreenCaptureKit capture and VideoToolbox encoding on Apple Silicon.
@@ -198,12 +198,12 @@ fn current_mode(display: &str) -> Result<(u32, u32, u32)> {
     // As in read_capabilities: a unit test process never started AppKit, and the first
     // CoreGraphics call there aborts in CGS_REQUIRE_INIT. The panel's screen label test
     // asks for the mode of a display that does not exist; it gets the same error.
-    ensure!(!cfg!(test), "Экран Mac недоступен");
+    ensure!(!cfg!(test), "The Mac display is unavailable");
     let id = CString::new(display)?;
     let (mut width, mut height, mut hz) = (0, 0, 0);
     ensure!(
         unsafe { rs_mac_mode(id.as_ptr(), &mut width, &mut height, &mut hz) },
-        "Экран Mac недоступен"
+        "The Mac display is unavailable"
     );
     Ok((width, height, hz))
 }
@@ -217,14 +217,14 @@ fn prepare(
     video: &VideoStreamContext,
     cancel: &AtomicBool,
 ) -> Result<Screen> {
-    ensure!(!cancel.load(Ordering::Acquire), "Подключение завершено");
+    ensure!(!cancel.load(Ordering::Acquire), "Connection ended");
     ensure!(
         !profile.virtual_monitor && !profile.match_mode,
-        "Выберите физический экран Mac в текущем режиме"
+        "Choose a physical Mac display in its current mode"
     );
     ensure!(
         video.video_format == VideoFormat::H264,
-        "Для хоста macOS выберите H.264 в Moonlight"
+        "For a macOS host choose H.264 in Moonlight"
     );
     let caps = super::capabilities();
     let id = if display.is_empty() {
@@ -232,7 +232,7 @@ fn prepare(
     } else {
         caps.displays.iter().find(|d| d.id == display)
     }
-    .context("Выбранный экран Mac недоступен")?
+    .context("The selected Mac display is unavailable")?
     .id
     .clone();
     current_mode(&id)?;
@@ -252,14 +252,17 @@ impl StreamScreen for Screen {
         audio: &str,
         io: StreamIo,
     ) -> Result<Box<dyn ActiveStream>> {
-        ensure!(audio.is_empty(), "На Mac доступен захват системного звука");
+        ensure!(
+            audio.is_empty(),
+            "On a Mac only system audio can be captured"
+        );
         let id = CString::new(self.id.as_str())?;
         let bitrate = u32::try_from(video.bitrate)?;
         let rec601_matrix = match video.color_space {
             ColorSpace::Rec601 => true,
             ColorSpace::Rec709 => false,
             ColorSpace::Rec2020 => bail!(
-                "Moonlight запросил SDR Rec.2020. Для захвата в macOS доступны матрицы Rec.601 и Rec.709."
+                "Moonlight asked for SDR Rec.2020. Capture on macOS offers the Rec.601 and Rec.709 matrices."
             ),
         };
         let mut error = ptr::null_mut();
@@ -284,7 +287,7 @@ impl StreamScreen for Screen {
                 "{}",
                 detail
                     .as_deref()
-                    .unwrap_or("Не удалось запустить трансляцию Mac")
+                    .unwrap_or("Could not start the Mac stream")
             );
         };
         Ok(Box::new(MacStream(handle)))

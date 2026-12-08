@@ -66,7 +66,7 @@ impl Clipboard {
             })?;
         let thread_id = ready
             .recv_timeout(Duration::from_secs(5))
-            .context("Буфер обмена не ответил")??;
+            .context("The clipboard did not respond")??;
         Ok(Self {
             thread_id,
             inbox,
@@ -88,7 +88,7 @@ impl Clipboard {
                 )?)
             })
         {
-            tracing::warn!("Не удалось передать текст в буфер обмена: {error}");
+            tracing::warn!("Could not pass the text to the clipboard: {error}");
         }
     }
 }
@@ -261,7 +261,7 @@ unsafe fn apply(hwnd: HWND, state: &State) {
         // SAFETY: `hwnd` is the window of this thread; `memory` came from `GlobalAlloc`
         // above and holds the text. A successful `SetClipboardData` takes it over.
         |memory| unsafe {
-            anyhow::ensure!(open(hwnd), "Буфер обмена занят другим приложением");
+            anyhow::ensure!(open(hwnd), "The clipboard is held by another application");
             let written = EmptyClipboard().and_then(|()| {
                 SetClipboardData(u32::from(CF_UNICODETEXT.0), Some(HANDLE(memory.0)))
             });
@@ -274,7 +274,7 @@ unsafe fn apply(hwnd: HWND, state: &State) {
         },
     );
     if let Err(error) = written {
-        tracing::warn!("Запись в буфер обмена: {error:#}");
+        tracing::warn!("Writing to the clipboard: {error:#}");
     }
 }
 

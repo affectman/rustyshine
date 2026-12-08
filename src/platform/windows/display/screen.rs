@@ -22,7 +22,7 @@ impl Screen {
         s: &VideoStreamContext,
     ) -> Result<Self> {
         Self::prepare_with(selected, profile, s, None, |_| {
-            anyhow::bail!("Виртуальному монитору нужен владелец аренды")
+            anyhow::bail!("A virtual monitor needs a lease holder")
         })
     }
 
@@ -37,7 +37,7 @@ impl Screen {
         let check = || {
             ensure!(
                 !cancel.load(std::sync::atomic::Ordering::Acquire),
-                "Подключение завершено"
+                "Connection ended"
             );
             Ok(())
         };
@@ -102,7 +102,7 @@ impl Screen {
             tracing::info!("The stream's monitor is set up again: {missing:#}");
             wait_for_console_attachment()
                 .and_then(|()| Topology::wait_until_stable())
-                .context("Ожидание готовности рабочего стола Windows")?;
+                .context("Waiting for the Windows desktop to be ready")?;
         }
         screen.show(target, s)?;
         let source = screen.capture_target();
@@ -115,10 +115,10 @@ impl Screen {
     fn show(&mut self, target: Target, s: &VideoStreamContext) -> Result<()> {
         let check = super::super::check_session;
         self.name = retry(|| Topology::activate(target, check))
-            .context("Активация виртуального монитора")?;
+            .context("Activating the virtual monitor")?;
         set_mode(&self.name, s, check).with_context(|| {
             format!(
-                "Виртуальный монитор Rustyshine не принял режим {}×{} {} Гц",
+                "The Rustyshine virtual monitor did not accept the mode {}×{} {} Hz",
                 s.width, s.height, s.fps
             )
         })?;
@@ -129,7 +129,7 @@ impl Screen {
             retry(|| {
                 ensure!(
                     video::output_is_hdr(&self.name),
-                    "Виртуальный монитор не перешёл в HDR10"
+                    "The virtual monitor did not switch to HDR10"
                 );
                 Ok(())
             })?;
@@ -139,7 +139,7 @@ impl Screen {
         if !layout.is_primary(target)? {
             layout
                 .prioritize(target, false, check)
-                .context("Назначение основного экрана")?;
+                .context("Making it the main display")?;
         }
         Ok(())
     }
@@ -164,7 +164,7 @@ impl Screen {
     ) -> Result<Self> {
         let client = if profile.virtual_monitor {
             validate_virtual_monitor(s)?;
-            Some(client.context("Нет идентификатора клиента виртуального монитора")?)
+            Some(client.context("No virtual monitor client ID")?)
         } else {
             None
         };
@@ -175,7 +175,7 @@ impl Screen {
         if profile.virtual_monitor || profile.match_mode || path.try_exists()? {
             wait_for_console_attachment()
                 .and_then(|()| Topology::wait_until_stable())
-                .context("Ожидание готовности рабочего стола Windows")?;
+                .context("Waiting for the Windows desktop to be ready")?;
             if profile.virtual_monitor && Topology::read()?.path_count == 0 {
                 // A console without a monitor can come back with no display at all.
                 // Nothing appears until a monitor does, so the stream's one goes in.
@@ -186,7 +186,7 @@ impl Screen {
         }
         match restore(&path) {
             Err(e) if e.is::<JournalArchived>() => tracing::warn!("{e:#}"),
-            result => result.context("Восстановление предыдущей конфигурации экранов")?,
+            result => result.context("Restoring the previous display configuration")?,
         }
         let mut screen = Self {
             _lock: lock,
@@ -205,14 +205,14 @@ impl Screen {
                 Some(client) => Journal::capture_rustyshine(client),
                 None => Journal::capture(),
             }
-            .context("Чтение исходной конфигурации экранов")?;
+            .context("Reading the original display configuration")?;
             save_journal(&screen.path, journal)?;
         }
         if let Some(client) = client {
             super::super::check_session()?;
             // The monitor renders on the GPU that encodes, and starts in the stream's mode.
             let request = MonitorRequest::new(client, s, lease::encoder_gpu(s));
-            let (target, lease) = acquire(request).context("Создание монитора Rustyshine")?;
+            let (target, lease) = acquire(request).context("Creating the Rustyshine monitor")?;
             screen.lease = lease;
             screen.target = Some(target);
             screen.show(target, s)?;
@@ -239,7 +239,7 @@ impl Screen {
         // service mode the broker holds the lease and the network service checks it
         // on every frame, so a lost lease ends the stream and restores the layout.
         self.check_lease()?;
-        let target = self.target.context("Виртуальный экран недоступен")?;
+        let target = self.target.context("The virtual display is unavailable")?;
         let layout = Topology::read()?;
         layout.find(target)?;
         if layout.path_count > 1 {
@@ -248,7 +248,7 @@ impl Screen {
             active.find(target)?;
             ensure!(
                 active.path_count == 1,
-                "Windows не подтвердила эксклюзивный виртуальный экран"
+                "Windows did not confirm the exclusive virtual display"
             );
         }
         Ok(())
@@ -280,17 +280,17 @@ fn shown(target: Target, s: &VideoStreamContext) -> Result<()> {
     let name = virtual_name(target)?;
     ensure!(
         Topology::read()?.is_primary(target)?,
-        "Виртуальный экран не основной"
+        "The virtual display is not the main one"
     );
     let (w, h, hz) = current_mode(&name)?;
     ensure!(
         (w, h, hz) == (s.width, s.height, s.fps),
-        "Фактический режим {w}×{h} {hz} Гц"
+        "Actual mode {w}×{h} {hz} Hz"
     );
     ensure!(
         s.video_format != rustyshine_protocol::seam::VideoFormat::HevcMain10
             || video::output_is_hdr(&name),
-        "HDR10 выключен"
+        "HDR10 is off"
     );
     Ok(())
 }
@@ -298,7 +298,7 @@ pub(in crate::platform::windows) fn validate_virtual_monitor(s: &VideoStreamCont
     ensure!(
         s.video_format != rustyshine_protocol::seam::VideoFormat::HevcMain10
             || lease::hdr_supported(),
-        "Виртуальный монитор Rustyshine не поддерживает HDR10 на этом компьютере"
+        "The Rustyshine virtual monitor does not support HDR10 on this computer"
     );
     Ok(())
 }
@@ -321,19 +321,20 @@ impl CaptureTarget {
         if let Some(target) = self.target {
             ensure!(
                 virtual_name(target)? == self.name,
-                "Изменилась привязка виртуального экрана"
+                "The virtual display binding changed"
             );
-            let rect = video::bounds(&self.name).context("Экран создан, но захват недоступен")?;
+            let rect = video::bounds(&self.name)
+                .context("The display was created, but capture is unavailable")?;
             ensure!(
                 !self.require_primary || (rect.left == 0 && rect.top == 0),
-                "Виртуальный экран не стал основным"
+                "The virtual display did not become the main one"
             );
         }
         let (w, h, hz) = current_mode(&self.name)?;
         if let Some((width, height, fps)) = self.expected_mode {
             ensure!(
                 (w, h, hz) == (width, height, fps),
-                "Фактический режим {w}×{h} {hz} Гц, запрошен {width}×{height} {fps} Гц"
+                "Actual mode {w}×{h} {hz} Hz, requested {width}×{height} {fps} Hz"
             );
         }
         Ok(())
@@ -380,7 +381,7 @@ impl CaptureTarget {
         self.check()?;
         let mut capture =
             video::Capture::new_with_virtual_wgc(&self.name, s, gdi, self.virtual_wgc_fallback)
-                .context("Экран выбран, но захват или кодировщик недоступен")?;
+                .context("The display was selected, but capture or the encoder is unavailable")?;
         let deadline = Instant::now() + Duration::from_secs(2);
         loop {
             if capture.next(true)?.is_some() {
@@ -392,7 +393,7 @@ impl CaptureTarget {
                 capture.use_gdi_until_present()?;
                 ensure!(
                     capture.next(true)?.is_some(),
-                    "Не удалось получить первый кадр экрана"
+                    "Could not get the first frame of the display"
                 );
                 break;
             }
@@ -407,7 +408,7 @@ impl Drop for Screen {
             return;
         }
         if let Err(e) = self.restore_displays() {
-            tracing::error!("Восстановление экранов: {e:#}");
+            tracing::error!("Restoring displays: {e:#}");
         }
     }
 }

@@ -41,12 +41,12 @@ pub fn request_session_access(body: serde_json::Value) -> Result<()> {
     let request: Request = serde_json::from_value(body)?;
     match native::request_session_access(request.mode == SessionAccess::Administrator) {
         0 => Ok(()),
-        1223 => bail!("Запрос Windows отменён. Права сеансов сохранены без изменений."),
+        1223 => bail!("The Windows prompt was canceled. Session permissions are unchanged."),
         5 => {
-            bail!("Подтвердите запрос с учётной записью администратора, которой принадлежит хост.")
+            bail!("Approve the request using the administrator account that owns this host.")
         }
         code => bail!(
-            "Не удалось изменить права сеансов: {}",
+            "Could not change session permissions: {}",
             std::io::Error::from_raw_os_error(code as i32)
         ),
     }
@@ -77,9 +77,9 @@ pub(super) fn keyboard_or_mouse(event: &InputEvent) -> bool {
 
 pub(super) fn connect() -> Result<(File, u32)> {
     let pid = native::input_pid();
-    ensure!(pid != 0, "Процесс ввода администратора недоступен");
+    ensure!(pid != 0, "The administrator input process is unavailable");
     let file = connect_pipe(pid, PipeKind::Input)
-        .context("Подключение к процессу ввода администратора")?;
+        .context("Connecting to the administrator input process")?;
     Ok((file, pid))
 }
 
@@ -112,7 +112,7 @@ fn input_session(file: &mut File, pending: &mut Held) -> Result<()> {
                     && source() == (hello.pid, Role::Owner)
                     && approved()
                     && native::input_pid() == std::process::id(),
-                "Права сеанса отозваны"
+                "Session rights were revoked"
             );
             check_session()
         })
@@ -153,7 +153,7 @@ pub fn session_input() -> Result<()> {
     while native::input_pid() != std::process::id() {
         ensure!(
             approved() && start.elapsed() < Duration::from_secs(3),
-            "Процесс ввода не зарегистрирован службой Rustyshine"
+            "The input process is not registered with the Rustyshine service"
         );
         thread::sleep(Duration::from_millis(40));
     }

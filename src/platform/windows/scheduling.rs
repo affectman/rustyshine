@@ -37,7 +37,7 @@ pub(super) fn raise_capture(enabled: bool) -> Option<CaptureTask> {
         // SAFETY: Pseudo handle of this process and a documented priority class.
         unsafe { SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS) }
     {
-        tracing::warn!("Класс приоритета процесса не изменён: {error}");
+        tracing::warn!("The process priority class was not changed: {error}");
     }
     let throttling = PROCESS_POWER_THROTTLING_STATE {
         Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
@@ -53,7 +53,7 @@ pub(super) fn raise_capture(enabled: bool) -> Option<CaptureTask> {
             size_of::<PROCESS_POWER_THROTTLING_STATE>() as u32,
         )
     } {
-        tracing::warn!("EcoQoS для процесса захвата не отключён: {error}");
+        tracing::warn!("EcoQoS was not turned off for the capture process: {error}");
     }
     let mut index = 0;
     // SAFETY: A documented MMCSS task name and an out parameter for its index.
@@ -61,13 +61,13 @@ pub(super) fn raise_capture(enabled: bool) -> Option<CaptureTask> {
         Ok(task) => {
             // SAFETY: The task handle was just returned for this thread.
             if let Err(error) = unsafe { AvSetMmThreadPriority(task, AVRT_PRIORITY_HIGH) } {
-                tracing::warn!("Приоритет MMCSS не поднят: {error}");
+                tracing::warn!("The MMCSS priority was not raised: {error}");
             }
-            tracing::info!("Поток захвата зарегистрирован в MMCSS «Capture»");
+            tracing::info!("The capture thread is registered with MMCSS «Capture»");
             Some(CaptureTask(task))
         }
         Err(error) => {
-            tracing::warn!("MMCSS для потока захвата недоступен: {error}");
+            tracing::warn!("MMCSS is unavailable for the capture thread: {error}");
             None
         }
     }
@@ -82,7 +82,7 @@ pub(super) fn raise_audio() -> Option<CaptureTask> {
     match unsafe { AvSetMmThreadCharacteristicsW(w!("Pro Audio"), &mut index) } {
         Ok(task) => Some(CaptureTask(task)),
         Err(error) => {
-            tracing::debug!("MMCSS для захвата звука недоступен: {error}");
+            tracing::debug!("MMCSS is unavailable for audio capture: {error}");
             None
         }
     }

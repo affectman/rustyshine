@@ -70,7 +70,7 @@ pub(super) fn serve(
             let reply = match &staged {
                 Ok(package) => json!({"receipt": format!("release-{}.json", package.id)}),
                 Err(e) => {
-                    tracing::warn!("Обновление отклонено: {e:#}");
+                    tracing::warn!("Update refused: {e:#}");
                     json!({"error": format!("{e:#}")})
                 }
             };
@@ -92,14 +92,14 @@ pub(super) fn serve(
                         .with_context(|| format!("{error:#}; writing launch failure receipt"))?;
                     return Err(error);
                 }
-                tracing::info!("Запущено обновление до {}", package.version);
+                tracing::info!("Update to {} started", package.version);
             }
             Ok(())
         });
         if let Err(e) = result {
             let message = format!("{e:#}");
             if message != last && !stopping() {
-                tracing::warn!("Канал обновления: {message}");
+                tracing::warn!("Update pipe: {message}");
                 last = message;
             }
             std::thread::sleep(Duration::from_millis(500));
@@ -206,7 +206,7 @@ fn accept(
             null_mut(),
         ) == 0
         {
-            bail!("SDDL канала: {}", std::io::Error::last_os_error());
+            bail!("Pipe SDDL: {}", std::io::Error::last_os_error());
         }
         let attributes = SECURITY_ATTRIBUTES {
             nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
@@ -226,7 +226,7 @@ fn accept(
         LocalFree(sd);
         ensure!(
             pipe != INVALID_HANDLE_VALUE,
-            "Создание канала: {}",
+            "Creating the pipe: {}",
             std::io::Error::last_os_error()
         );
         let pipe = OwnedHandle::from_raw_handle(pipe);
@@ -240,11 +240,11 @@ fn accept(
         let mut pid = 0;
         ensure!(
             GetNamedPipeClientProcessId(raw, &mut pid) != 0 && pid != 0,
-            "Неизвестный клиент канала обновления"
+            "Unknown update pipe client"
         );
         let user = super::super::service::native::process_user(pid)
-            .map_err(|code| anyhow::anyhow!("Пользователь клиента: код {code}"))?;
-        ensure!(user == owner, "Обновлять может только владелец хоста");
+            .map_err(|code| anyhow::anyhow!("Client user: code {code}"))?;
+        ensure!(user == owner, "Only the host owner can update");
         Ok(pipe)
     }
 }
@@ -273,7 +273,7 @@ fn receive_update<T>(
     let len = usize::try_from(u64::from_le_bytes(len))?;
     ensure!(
         len <= payload::LIMIT + 64 * 1024 * 1024,
-        "Пакет слишком большой"
+        "The package is too large"
     );
     let mut bytes = Vec::new();
     pipe.take(len as u64).read_to_end(&mut bytes)?;
@@ -288,7 +288,7 @@ fn stage(owner: &str, install: &Path, bytes: &[u8], version: &str) -> Result<Sta
     let lock = lifecycle_lock(install)?;
     ensure!(
         fs::read_to_string(install.join("owner.sid"))?.trim() == owner,
-        "Владелец установки изменился"
+        "The owner of the installation changed"
     );
     let staging = staging(install);
     clean_staging(&staging);
@@ -299,7 +299,7 @@ fn stage(owner: &str, install: &Path, bytes: &[u8], version: &str) -> Result<Sta
     fs::write(&exe, bytes)?;
     ensure!(
         payload::sha256(&fs::read(&exe)?) == payload::sha256(bytes),
-        "Пакет изменился при записи"
+        "The package changed while being written"
     );
     Ok(Staged {
         id,
@@ -314,17 +314,17 @@ fn stage(owner: &str, install: &Path, bytes: &[u8], version: &str) -> Result<Sta
 fn admit(package: payload::Package, own_serial: u64) -> Result<payload::Package> {
     ensure!(
         package.signed,
-        "Пакет не подписан ключом выпуска Rustyshine. Обновите через запуск от администратора"
+        "The package is not signed with a Rustyshine release key. Update by running the setup as administrator"
     );
     ensure!(
         package.manifest.serial > own_serial,
-        "Номер сборки {} должен быть больше установленного ({}). Для переустановки запустите установщик от администратора",
+        "Build number {} must be higher than the installed one ({}). To reinstall, run the setup as administrator",
         package.manifest.version,
         own_serial
     );
     ensure!(
         package.entries.iter().any(|e| e.path == "rustyshine.exe"),
-        "В пакете нет rustyshine.exe"
+        "The package has no rustyshine.exe"
     );
     Ok(package)
 }
@@ -344,7 +344,7 @@ fn spawn_apply(exe: &Path, id: &str, lock: &File) -> Result<()> {
     // the updater down with it.
     run(detached | CREATE_BREAKAWAY_FROM_JOB)
         .or_else(|_| run(detached))
-        .context("Запуск обновления")?;
+        .context("Starting the update")?;
     Ok(())
 }
 
@@ -352,7 +352,7 @@ fn spawn_apply(exe: &Path, id: &str, lock: &File) -> Result<()> {
 pub(super) fn request(install: &Path, log: &mut impl FnMut(&str)) -> Result<Value> {
     let bytes = fs::read(std::env::current_exe()?)?;
     let broker = super::super::service::native::broker_pid();
-    ensure!(broker != 0, "Служба RustyshineConsole не запущена");
+    ensure!(broker != 0, "The RustyshineConsole service is not running");
     let pipe = unsafe {
         let handle = CreateFileW(
             win::wide(PIPE).as_ptr(),
@@ -368,7 +368,7 @@ pub(super) fn request(install: &Path, log: &mut impl FnMut(&str)) -> Result<Valu
             if code == ERROR_FILE_NOT_FOUND {
                 bail!(NoBroker);
             }
-            bail!("Канал обновления: код {code}");
+            bail!("Update pipe: code {code}");
         }
         OwnedHandle::from_raw_handle(handle)
     };
@@ -376,21 +376,21 @@ pub(super) fn request(install: &Path, log: &mut impl FnMut(&str)) -> Result<Valu
     ensure!(
         unsafe { GetNamedPipeServerProcessId(pipe.as_raw_handle(), &mut server) } != 0
             && server == broker,
-        "Канал обновления открыт не службой Rustyshine"
+        "The update pipe was not opened by the Rustyshine service"
     );
     let mut file = CapturePipe::owned(
         File::from(pipe),
         Instant::now() + Duration::from_secs(90),
         Arc::new(|| false),
     )?;
-    log("Передача пакета службе Rustyshine");
+    log("Handing the package to the Rustyshine service");
     file.write_all(&(bytes.len() as u64).to_le_bytes())?;
     file.write_all(&bytes)?;
     file.flush()?;
     let mut len = [0u8; 4];
     file.read_exact(&mut len)?;
     let len = u32::from_le_bytes(len) as usize;
-    ensure!(len <= 64 * 1024, "Слишком длинный ответ службы");
+    ensure!(len <= 64 * 1024, "The service reply is too long");
     let mut body = vec![0; len];
     file.read_exact(&mut body)?;
     let reply: Value = serde_json::from_slice(&body)?;
@@ -399,13 +399,13 @@ pub(super) fn request(install: &Path, log: &mut impl FnMut(&str)) -> Result<Valu
     }
     let name = reply["receipt"]
         .as_str()
-        .context("Нет квитанции в ответе")?;
+        .context("No receipt in the reply")?;
     ensure!(
         name.starts_with("release-") && name.ends_with(".json") && !name.contains(['/', '\\']),
-        "Неверное имя квитанции"
+        "Wrong receipt name"
     );
     let receipt = install.join(name);
-    log("Служба обновляет Rustyshine, это займёт до минуты");
+    log("The service is updating Rustyshine; this takes up to a minute");
     let start = Instant::now();
     loop {
         if let Ok(text) = fs::read(&receipt)
@@ -416,7 +416,7 @@ pub(super) fn request(install: &Path, log: &mut impl FnMut(&str)) -> Result<Valu
         }
         ensure!(
             start.elapsed() < Duration::from_secs(180),
-            "Служба не завершила обновление за 3 минуты. Квитанция: {}",
+            "The service did not finish the update within 3 minutes. Receipt: {}",
             receipt.display()
         );
         std::thread::sleep(Duration::from_millis(500));
@@ -428,7 +428,7 @@ pub(super) fn request(install: &Path, log: &mut impl FnMut(&str)) -> Result<Valu
 pub(super) struct NoBroker;
 impl std::fmt::Display for NoBroker {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("Установленная версия Rustyshine не принимает обновления без UAC")
+        f.write_str("The installed Rustyshine does not accept updates without UAC")
     }
 }
 impl std::error::Error for NoBroker {}
@@ -476,14 +476,14 @@ fn dpapi(data: &[u8], protect: bool) -> Result<Vec<u8>> {
 pub(super) fn keygen(path: &Path) -> Result<String> {
     ensure!(
         !path.exists(),
-        "Файл ключа уже существует: {}",
+        "The key file already exists: {}",
         path.display()
     );
     let rng = ring::rand::SystemRandom::new();
     let pkcs8 = ring::signature::Ed25519KeyPair::generate_pkcs8(&rng)
-        .map_err(|_| anyhow::anyhow!("Не удалось создать ключ"))?;
+        .map_err(|_| anyhow::anyhow!("Could not create the key"))?;
     let key = ring::signature::Ed25519KeyPair::from_pkcs8(pkcs8.as_ref())
-        .map_err(|_| anyhow::anyhow!("Неверный ключ"))?;
+        .map_err(|_| anyhow::anyhow!("Invalid key"))?;
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
@@ -498,9 +498,9 @@ pub(super) fn keygen(path: &Path) -> Result<String> {
 }
 
 pub(super) fn load_key(path: &Path) -> Result<ring::signature::Ed25519KeyPair> {
-    let pkcs8 = dpapi(&fs::read(path)?, false).context("Ключ выпуска")?;
+    let pkcs8 = dpapi(&fs::read(path)?, false).context("Release key")?;
     ring::signature::Ed25519KeyPair::from_pkcs8(&pkcs8)
-        .map_err(|_| anyhow::anyhow!("Неверный ключ выпуска"))
+        .map_err(|_| anyhow::anyhow!("Invalid release key"))
 }
 
 pub(super) fn public_key(key: &ring::signature::Ed25519KeyPair) -> String {

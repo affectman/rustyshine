@@ -153,7 +153,7 @@ impl Excerpt {
             )
         };
         if results == 0 {
-            return Err(last_error(&format!("Журнал событий {}", self.channel)));
+            return Err(last_error(&format!("Event log {}", self.channel)));
         }
         let results = Handle(results);
         let mut text = String::new();
@@ -177,7 +177,7 @@ impl Excerpt {
                 let code = unsafe { GetLastError() };
                 ensure!(
                     code == ERROR_NO_MORE_ITEMS,
-                    "Журнал событий {}: код {code}",
+                    "Event log {}: code {code}",
                     self.channel
                 );
                 break;
@@ -188,7 +188,7 @@ impl Excerpt {
                 .map(|&event| Handle(event))
                 .collect();
             for event in &batch {
-                let xml = render(event).with_context(|| format!("Событие {}", self.channel))?;
+                let xml = render(event).with_context(|| format!("Event {}", self.channel))?;
                 if (self.keep)(&xml) {
                     text.push_str(&xml);
                     text.push('\n');
@@ -223,9 +223,12 @@ fn render(event: &Handle) -> Result<String> {
     };
     // SAFETY: Reads the error of the call above on this thread.
     if fits == 0 && unsafe { GetLastError() } != ERROR_INSUFFICIENT_BUFFER {
-        bail!(last_error("Размер события"));
+        bail!(last_error("Event size"));
     }
-    ensure!(used as usize <= TEXT, "Событие длиннее {TEXT} байт");
+    ensure!(
+        used as usize <= TEXT,
+        "The event is longer than {TEXT} bytes"
+    );
     let mut buffer = vec![0u16; (used as usize).div_ceil(2)];
     // SAFETY: The buffer holds the bytes its size says, and Windows writes UTF-16
     // text that ends with a zero into it.
@@ -241,7 +244,7 @@ fn render(event: &Handle) -> Result<String> {
         )
     };
     if rendered == 0 {
-        return Err(last_error("Текст события"));
+        return Err(last_error("Event text"));
     }
     let length = buffer
         .iter()

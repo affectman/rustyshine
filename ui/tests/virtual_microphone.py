@@ -80,7 +80,7 @@ class VirtualMicrophoneTests(unittest.IsolatedAsyncioTestCase):
         current = host()
         current["microphone_setup"] = dict(
             running=False, finished=1,
-            error="Запрос Windows отменён. Виртуальный микрофон не установлен.")
+            error="The Windows prompt was cancelled. The virtual microphone was not installed.")
         posts = []
         page = await self.open(current, posts)
         await expect(page.get_by_role("alert")).to_have_text(

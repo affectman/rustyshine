@@ -123,7 +123,7 @@ pub(super) fn accept_listener(pipe: &mut super::super::CapturePipe<'_>) -> anyho
     pipe.connect_server()?;
     anyhow::ensure!(
         network_client(pipe.as_handle()),
-        "Недоверенный клиент канала службы"
+        "Untrusted service pipe client"
     );
     Ok(())
 }

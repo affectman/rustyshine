@@ -58,15 +58,15 @@ pub(crate) fn launch<T>(
 ) -> Result<T> {
     let lock = lock_file(path)?;
     lock.try_lock_shared()
-        .context("Каталог обновляется. Повторите запуск")?;
+        .context("The catalog is being updated. Try launching again")?;
     let games = load(path)?;
     let game = games
         .iter()
         .find(|g| id(g) == app)
-        .context("Подтвердите запуск игры в локальной панели Rustyshine")?;
+        .context("Approve the game in the local Rustyshine panel")?;
     ensure!(
         fingerprint(game)? == expected,
-        "Команда запуска изменилась. Подтвердите игру в локальной панели"
+        "The launch command changed. Approve the game in the local panel"
     );
     run(game)
 }
@@ -103,7 +103,7 @@ pub(super) fn change(
         let app = id(&game);
         games.retain(|saved| id(saved) != app);
         games.push(game);
-        save_json(store, &games).context("Не удалось сохранить подтверждение игры")?;
+        save_json(store, &games).context("Could not save game approval")?;
         return Ok(result);
     }
 
@@ -135,7 +135,7 @@ pub(super) fn change(
         _ => anyhow::bail!("Unknown catalog change"),
     }
     if previous != games.len() {
-        save_json(store, &games).context("Не удалось отозвать подтверждение игры")?;
+        save_json(store, &games).context("Could not revoke game approval")?;
     }
     // Revoke the exact old command before the catalog write. A lost reply cannot
     // preserve consent for that command, and a stale edit cannot revoke a newer one.

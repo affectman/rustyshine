@@ -6,7 +6,7 @@ use std::{io::Write, path::Path};
 pub(crate) fn prepare(dir: &Path, default_profile: bool) -> Result<std::path::PathBuf> {
     let parent = dir
         .parent()
-        .context("Каталог профиля должен иметь родительскую папку")?;
+        .context("The profile directory must have a parent folder")?;
     if !parent.as_os_str().is_empty() {
         std::fs::create_dir_all(parent)?;
     }

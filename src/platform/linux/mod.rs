@@ -80,9 +80,12 @@ fn probe_output(command: &mut Command, timeout: Duration) -> Result<Vec<u8>> {
         .process_group(0)
         .stdout(Stdio::piped())
         .spawn()
-        .context("Не удалось запустить проверку Linux")?;
+        .context("Could not start the Linux check")?;
     let result = (|| {
-        let mut pipe = child.stdout.take().context("Нет вывода помощника Linux")?;
+        let mut pipe = child
+            .stdout
+            .take()
+            .context("No output from the Linux helper")?;
         let fd = pipe.as_raw_fd();
         // SAFETY: the pipe is a new read-only descriptor owned exclusively by this invocation.
         if unsafe { libc::fcntl(fd, libc::F_SETFL, libc::O_NONBLOCK) } < 0 {
@@ -93,7 +96,7 @@ fn probe_output(command: &mut Command, timeout: Duration) -> Result<Vec<u8>> {
         loop {
             ensure!(
                 Instant::now() < deadline,
-                "Истекло время проверки портала и GStreamer"
+                "The portal and GStreamer check timed out"
             );
             match pipe.read(&mut buf) {
                 Ok(0) => {
@@ -104,7 +107,7 @@ fn probe_output(command: &mut Command, timeout: Duration) -> Result<Vec<u8>> {
                 Ok(n) => {
                     ensure!(
                         output.len() + n <= 4 * 1024 * 1024,
-                        "Слишком большой ответ проверки Linux"
+                        "The Linux check reply is too large"
                     );
                     output.extend_from_slice(&buf[..n]);
                     continue;
@@ -118,10 +121,7 @@ fn probe_output(command: &mut Command, timeout: Duration) -> Result<Vec<u8>> {
     })();
     match result {
         Ok((status, output)) => {
-            ensure!(
-                status.success(),
-                "Проверка Linux завершилась с ошибкой: {status}"
-            );
+            ensure!(status.success(), "The Linux check failed: {status}");
             Ok(output)
         }
         Err(error) => {
@@ -158,7 +158,7 @@ mod probe_tests {
         );
         hung.arg(&pid_file);
         let error = probe_output(&mut hung, Duration::from_secs(1)).unwrap_err();
-        assert!(error.to_string().contains("Истекло"));
+        assert!(error.to_string().contains("timed out"));
         let pid: u32 = std::fs::read_to_string(pid_file)?.parse()?;
         let exited = || match std::fs::read_to_string(format!("/proc/{pid}/stat")) {
             Err(e) => e.kind() == std::io::ErrorKind::NotFound,
@@ -289,7 +289,7 @@ fn current_mode() -> Result<Mode> {
     CURRENT
         .lock()
         .unwrap()
-        .context("Портал не сообщает физический режим выбранного монитора")
+        .context("The portal does not report the physical mode of the selected monitor")
 }
 
 pub struct Screen {
@@ -300,13 +300,13 @@ pub struct Screen {
 fn stream_color(video: &VideoStreamContext) -> Result<&'static str> {
     ensure!(
         video.video_format == VideoFormat::H264,
-        "На Linux выберите H.264"
+        "Choose H.264 on Linux"
     );
     match video.color_space {
         ColorSpace::Rec601 => Ok("bt601"),
         ColorSpace::Rec709 => Ok("bt709"),
         ColorSpace::Rec2020 => {
-            bail!("Для Linux используйте SDR BT.601 или BT.709: BT.2020 пока недоступен")
+            bail!("On Linux use SDR BT.601 or BT.709: BT.2020 is not available yet")
         }
     }
 }
@@ -317,14 +317,14 @@ fn prepare(
     video: &VideoStreamContext,
     cancel: &AtomicBool,
 ) -> Result<Screen> {
-    ensure!(!cancel.load(Ordering::Acquire), "Подключение завершено");
+    ensure!(!cancel.load(Ordering::Acquire), "Connection ended");
     ensure!(
         !profile.virtual_monitor && !profile.match_mode && !profile.exclusive,
-        "Для Linux выберите физический экран с текущим режимом"
+        "On Linux choose a physical display in its current mode"
     );
     ensure!(
         display.is_empty() || display == "portal",
-        "Укажите экран через портал GNOME"
+        "Choose the display through the GNOME portal"
     );
     stream_color(video)?;
     Screen::select(cancel)
@@ -353,7 +353,7 @@ impl Screen {
         Ok(self
             .bridge
             .as_ref()
-            .context("Сеанс портала завершён")?
+            .context("The portal session ended")?
             .clone())
     }
 }
@@ -391,7 +391,7 @@ impl StreamScreen for Screen {
             Err(err) => {
                 bridge.detach();
                 if let Err(stop_error) = bridge.stop_capture(Duration::from_secs(2)) {
-                    tracing::warn!("Остановка захвата Linux: {stop_error:#}");
+                    tracing::warn!("Stopping Linux capture: {stop_error:#}");
                 }
                 return Err(err);
             }
@@ -465,7 +465,7 @@ impl Drop for Running {
             let _ = worker.join();
         }
         if let Err(error) = self.bridge.stop_capture(Duration::from_secs(2)) {
-            tracing::warn!("Остановка захвата Linux: {error:#}");
+            tracing::warn!("Stopping Linux capture: {error:#}");
         }
     }
 }

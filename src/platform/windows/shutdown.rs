@@ -44,7 +44,7 @@ impl Shutdown {
     pub fn register(stop: Arc<AtomicBool>) -> Result<Self> {
         ensure!(
             REQUESTED.set(stop).is_ok(),
-            "Обработчик завершения уже зарегистрирован"
+            "The shutdown handler is already registered"
         );
         unsafe {
             SetConsoleCtrlHandler(Some(console_event), true)?;

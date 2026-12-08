@@ -31,7 +31,7 @@ pub(super) fn elevated() -> Result<bool> {
     crate::platform::windows::service::native::current_user()
         .map(|(_, elevated)| elevated)
         .map_err(|code| std::io::Error::from_raw_os_error(code as i32))
-        .context("Токен процесса")
+        .context("Process token")
 }
 
 /// A folder in `%SystemRoot%\Temp` that only SYSTEM and administrators may change.
@@ -49,7 +49,7 @@ impl Workspace {
         } as usize;
         ensure!(
             length > 0 && length < buffer.len(),
-            "Папка Windows не найдена"
+            "The Windows folder was not found"
         );
         let path = PathBuf::from(OsString::from_wide(&buffer[..length]))
             .join("Temp")
@@ -57,7 +57,7 @@ impl Workspace {
                 "Rustyshine-VBCABLE-{}",
                 uuid::Uuid::new_v4().simple()
             ));
-        create_private_directory(&path).with_context(|| format!("Создание {}", path.display()))?;
+        create_private_directory(&path).with_context(|| format!("Creating {}", path.display()))?;
         Ok(Self(path))
     }
 
@@ -69,7 +69,7 @@ impl Workspace {
 impl Drop for Workspace {
     fn drop(&mut self) {
         if let Err(error) = fs::remove_dir_all(&self.0) {
-            tracing::warn!("Не удалось удалить {}: {error}", self.0.display());
+            tracing::warn!("Could not delete {}: {error}", self.0.display());
         }
     }
 }
@@ -139,18 +139,18 @@ pub(super) fn download(dir: &Path) -> Result<Vec<u8>> {
         match result {
             Ok(()) => break,
             Err(error) if attempt < 3 => {
-                tracing::warn!("Загрузка {URL}, попытка {attempt}: {error}");
+                tracing::warn!("Downloading {URL}, attempt {attempt}: {error}");
                 let _ = fs::remove_file(&file);
                 thread::sleep(Duration::from_secs(2));
                 attempt += 1;
             }
-            Err(error) => return Err(error).with_context(|| format!("Загрузка {URL}")),
+            Err(error) => return Err(error).with_context(|| format!("Downloading {URL}")),
         }
     }
     let size = fs::metadata(&file)?.len();
     ensure!(
         size <= MAX_SIZE as u64,
-        "Пакет VB-CABLE слишком велик: {size} байт"
+        "The VB-CABLE package is too large: {size} bytes"
     );
     Ok(fs::read(&file)?)
 }
@@ -159,7 +159,7 @@ pub(super) fn verify(archive: &[u8]) -> Result<()> {
     let digest = hex::encode(ring::digest::digest(&ring::digest::SHA256, archive));
     ensure!(
         digest == SHA256,
-        "SHA-256 пакета {digest}, а проверен {SHA256}"
+        "The package SHA-256 is {digest}, the checked one is {SHA256}"
     );
     Ok(())
 }
@@ -174,7 +174,7 @@ pub(super) fn unpack(archive: &[u8], dir: &Path) -> Result<usize> {
         }
         ensure!(
             plain_name(&entry.name),
-            "Неожиданный файл в пакете: {}",
+            "Unexpected file in the package: {}",
             entry.name
         );
         fs::write(dir.join(&entry.name), entry.read(archive)?)?;
@@ -182,7 +182,7 @@ pub(super) fn unpack(archive: &[u8], dir: &Path) -> Result<usize> {
     }
     ensure!(
         dir.join(SETUP).is_file(),
-        "В пакете нет установщика {SETUP}"
+        "The package has no installer {SETUP}"
     );
     Ok(written)
 }
@@ -193,16 +193,16 @@ pub(super) fn run_setup(dir: &Path) -> Result<()> {
         .args(["-i", "-h"])
         .current_dir(dir)
         .spawn()
-        .with_context(|| format!("Запуск {SETUP}"))?;
+        .with_context(|| format!("Starting {SETUP}"))?;
     let start = Instant::now();
     loop {
         if let Some(status) = child.try_wait()? {
-            tracing::info!("{SETUP} завершился: {status}");
+            tracing::info!("{SETUP} ended: {status}");
             return Ok(());
         }
         if start.elapsed() >= SETUP_TIMEOUT {
             let _ = child.kill();
-            bail!("{SETUP} не завершился за {} с", SETUP_TIMEOUT.as_secs());
+            bail!("{SETUP} did not end within {} s", SETUP_TIMEOUT.as_secs());
         }
         thread::sleep(Duration::from_millis(250));
     }
@@ -230,36 +230,42 @@ struct Entry {
 }
 
 fn u16_at(bytes: &[u8], at: usize) -> Result<u16> {
-    let field = bytes.get(at..at + 2).context("Архив обрезан")?;
+    let field = bytes.get(at..at + 2).context("The archive is truncated")?;
     Ok(u16::from_le_bytes([field[0], field[1]]))
 }
 
 fn u32_at(bytes: &[u8], at: usize) -> Result<u32> {
-    let field = bytes.get(at..at + 4).context("Архив обрезан")?;
+    let field = bytes.get(at..at + 4).context("The archive is truncated")?;
     Ok(u32::from_le_bytes([field[0], field[1], field[2], field[3]]))
 }
 
 /// The central directory: from the end record, which is 22 bytes plus a comment of
 /// at most 65535.
 fn entries(archive: &[u8]) -> Result<Vec<Entry>> {
-    let last = archive.len().checked_sub(22).context("Это не ZIP-архив")?;
+    let last = archive
+        .len()
+        .checked_sub(22)
+        .context("This is not a ZIP archive")?;
     let end = (last.saturating_sub(0xffff)..=last)
         .rev()
         .find(|&at| u32_at(archive, at).ok() == Some(END_OF_DIRECTORY))
-        .context("Это не ZIP-архив")?;
+        .context("This is not a ZIP archive")?;
     let count = usize::from(u16_at(archive, end + 10)?);
     let mut at = u32_at(archive, end + 16)? as usize;
     let mut found = Vec::with_capacity(count);
     for _ in 0..count {
         ensure!(
             u32_at(archive, at)? == CENTRAL_HEADER,
-            "Оглавление архива повреждено"
+            "The archive's central directory is damaged"
         );
-        ensure!(u16_at(archive, at + 8)? & 1 == 0, "Архив зашифрован");
+        ensure!(
+            u16_at(archive, at + 8)? & 1 == 0,
+            "The archive is encrypted"
+        );
         let name_length = usize::from(u16_at(archive, at + 28)?);
         let name = archive
             .get(at + 46..at + 46 + name_length)
-            .context("Архив обрезан")?;
+            .context("The archive is truncated")?;
         found.push(Entry {
             name: String::from_utf8_lossy(name).into_owned(),
             method: u16_at(archive, at + 10)?,
@@ -278,11 +284,11 @@ fn entries(archive: &[u8]) -> Result<Vec<Entry>> {
 
 impl Entry {
     fn read(&self, archive: &[u8]) -> Result<Vec<u8>> {
-        ensure!(self.size <= MAX_SIZE, "Файл {} слишком велик", self.name);
+        ensure!(self.size <= MAX_SIZE, "File {} is too large", self.name);
         let at = self.offset;
         ensure!(
             u32_at(archive, at)? == LOCAL_HEADER,
-            "Файл {} в архиве повреждён",
+            "File {} in the archive is damaged",
             self.name
         );
         let start = at
@@ -291,7 +297,7 @@ impl Entry {
             + usize::from(u16_at(archive, at + 28)?);
         let packed = archive
             .get(start..start + self.packed)
-            .context("Архив обрезан")?;
+            .context("The archive is truncated")?;
         let data = match self.method {
             0 => packed.to_vec(),
             8 => {
@@ -301,14 +307,21 @@ impl Entry {
                     .read_to_end(&mut data)?;
                 data
             }
-            method => bail!("Файл {} сжат неизвестным методом {method}", self.name),
+            method => bail!(
+                "File {} is compressed with unknown method {method}",
+                self.name
+            ),
         };
-        ensure!(data.len() == self.size, "Размер {} не сошёлся", self.name);
+        ensure!(
+            data.len() == self.size,
+            "The size of {} does not match",
+            self.name
+        );
         let mut checksum = flate2::Crc::new();
         checksum.update(&data);
         ensure!(
             checksum.sum() == self.checksum,
-            "Контрольная сумма {} не сошлась",
+            "The checksum of {} does not match",
             self.name
         );
         Ok(data)

@@ -367,7 +367,7 @@ impl SessionController {
         match self.backend.interrupt() {
             Ok(()) => *self.shared.status.lock().unwrap() = HostStatus::Reconnecting,
             Err(error) => {
-                tracing::warn!("Восстановление экранов: {error:#}");
+                tracing::warn!("Restoring displays: {error:#}");
                 self.shared.status.lock().unwrap().stopped(Err(error));
             }
         }
@@ -921,13 +921,13 @@ mod session_tests {
             .lock()
             .unwrap()
             .errors
-            .insert(DEVICE.into(), "FEC вне диапазона".into());
+            .insert(DEVICE.into(), "FEC out of range".into());
         host.reserve(1, None);
         host.negotiate(1);
         assert_eq!(host.log.take(), ["reserve fresh"]);
         assert_eq!(
             host.status().to_string(),
-            "Ошибка запуска: Профиль устройства device: FEC вне диапазона"
+            "Ошибка запуска: Device profile device: FEC out of range"
         );
         Ok(())
     }
