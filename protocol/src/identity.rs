@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeSet, HashMap},
     io::Write,
-    net::IpAddr,
+    net::{IpAddr, Ipv6Addr},
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::{Duration, Instant},
@@ -128,11 +128,26 @@ pub struct Identity {
 const PAIR_LIMIT: u32 = 8;
 const PAIR_WINDOW: Duration = Duration::from_secs(600);
 const PAIR_TTL: Duration = Duration::from_secs(120);
+/// Beyond this many sources in the window new ones are refused, so the map stays small.
+const PAIR_SOURCES: usize = 256;
+
+/// Where a pairing attempt comes from. A device picks any address in its IPv6 /64, so the
+/// network counts as one source, not each address.
+fn pair_source(ip: IpAddr) -> IpAddr {
+    match ip.to_canonical() {
+        IpAddr::V6(v6) => IpAddr::V6(Ipv6Addr::from(u128::from(v6) & !u128::from(u64::MAX))),
+        v4 => v4,
+    }
+}
 
 fn allow_attempt(attempts: &mut HashMap<IpAddr, (u32, Instant)>, ip: IpAddr) -> bool {
-    // Keep only addresses seen in the current window, so the map stays bounded.
+    // Keep only sources seen in the current window, and no more than `PAIR_SOURCES`.
     attempts.retain(|_, (_, since)| since.elapsed() < PAIR_WINDOW);
-    let entry = attempts.entry(ip).or_insert((0, Instant::now()));
+    let source = pair_source(ip);
+    if !attempts.contains_key(&source) && attempts.len() >= PAIR_SOURCES {
+        return false;
+    }
+    let entry = attempts.entry(source).or_insert((0, Instant::now()));
     if entry.1.elapsed() >= PAIR_WINDOW {
         *entry = (0, Instant::now());
     }
@@ -281,7 +296,7 @@ impl Identity {
         self.attempts
             .lock()
             .unwrap()
-            .insert(pair.ip, (PAIR_LIMIT, Instant::now()));
+            .insert(pair_source(pair.ip), (PAIR_LIMIT, Instant::now()));
         Ok(())
     }
     pub fn uuid(&self) -> String {
@@ -517,6 +532,54 @@ mod tests {
             &mut attempts,
             "203.0.113.9".parse().unwrap()
         ));
+    }
+
+    #[test]
+    fn addresses_of_one_ipv6_network_share_its_pairing_attempts() {
+        let mut attempts = HashMap::new();
+        for host in 0..u16::try_from(super::PAIR_LIMIT).unwrap() {
+            let ip = format!("fd00:1:2:3::{host:x}").parse().unwrap();
+            assert!(super::allow_attempt(&mut attempts, ip));
+        }
+        assert!(!super::allow_attempt(
+            &mut attempts,
+            "fd00:1:2:3:ffff::1".parse().unwrap()
+        ));
+        assert!(super::allow_attempt(
+            &mut attempts,
+            "fd00:1:2:4::1".parse().unwrap()
+        ));
+        // An IPv4 client seen through a dual-stack socket counts as its IPv4 address.
+        let mapped: IpAddr = "::ffff:203.0.113.8".parse().unwrap();
+        assert_eq!(
+            super::pair_source(mapped),
+            "203.0.113.8".parse::<IpAddr>().unwrap()
+        );
+    }
+
+    #[test]
+    fn new_pairing_sources_are_refused_once_the_window_holds_enough() {
+        let mut attempts = HashMap::new();
+        let source = |n: usize| IpAddr::from([10, 0, (n >> 8) as u8, n as u8]);
+        for n in 0..super::PAIR_SOURCES {
+            assert!(super::allow_attempt(&mut attempts, source(n)));
+        }
+        assert!(!super::allow_attempt(
+            &mut attempts,
+            source(super::PAIR_SOURCES)
+        ));
+        assert!(
+            super::allow_attempt(&mut attempts, source(0)),
+            "a known source still counts"
+        );
+        // Sources whose window has passed make room.
+        let expired = Instant::now() - super::PAIR_WINDOW;
+        attempts.values_mut().for_each(|entry| entry.1 = expired);
+        assert!(super::allow_attempt(
+            &mut attempts,
+            source(super::PAIR_SOURCES)
+        ));
+        assert_eq!(attempts.len(), 1);
     }
 
     #[test]
