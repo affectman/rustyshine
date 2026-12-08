@@ -195,6 +195,10 @@ fn read_capabilities() -> Capabilities {
 }
 
 fn current_mode(display: &str) -> Result<(u32, u32, u32)> {
+    // As in read_capabilities: a unit test process never started AppKit, and the first
+    // CoreGraphics call there aborts in CGS_REQUIRE_INIT. The panel's screen label test
+    // asks for the mode of a display that does not exist; it gets the same error.
+    ensure!(!cfg!(test), "Экран Mac недоступен");
     let id = CString::new(display)?;
     let (mut width, mut height, mut hz) = (0, 0, 0);
     ensure!(

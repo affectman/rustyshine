@@ -263,7 +263,7 @@ fn check_input(event: &InputEvent) {
 }
 
 /// Kinds worth reaching often: the core control messages and every extension.
-const CONTROL_KINDS: [u16; 11] = [
+const CONTROL_KINDS: [u16; 12] = [
     0x0206,
     0x0307,
     0x0301,
@@ -274,10 +274,11 @@ const CONTROL_KINDS: [u16; 11] = [
     ext::PROBE,
     ext::SELECT_DISPLAY,
     ext::MICROPHONE_AUDIO,
+    ext::CURSOR_MODE,
     0x56ff,
 ];
 /// Input packet kinds `control::input` decodes, and two it does not.
-const INPUT_KINDS: [u32; 17] = [
+const INPUT_KINDS: [u32; 18] = [
     3,
     4,
     0x17,
@@ -389,6 +390,7 @@ impl Extensions {
                     assert!((1..=998).contains(&opus.len()))
                 }
                 Some(ext::ClientMessage::SelectDisplay(_)) => assert!(payload.len() >= 4),
+                Some(ext::ClientMessage::CursorMode(_)) => assert!(!payload.is_empty()),
                 Some(ext::ClientMessage::Clipboard(_)) => {
                     panic!("clipboard text must come through the assembler")
                 }
