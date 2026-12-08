@@ -128,8 +128,11 @@ impl CursorImage {
         12 + 4 * CURSOR_SIDE_LIMIT as usize * CURSOR_SIDE_LIMIT as usize;
 }
 
-/// What the client needs to draw the host's pointer. `image` comes with a shape the
-/// capture has not reported before; `shape` always names the current one.
+/// What the client needs to draw the host's pointer. `shape` always names the current
+/// one. `image` comes with every change of shape, so an update without it names the shape
+/// of the previous update. The protocol relies on that: it keeps only the image of the
+/// latest shape, both while an update waits for the control thread and in the queue to
+/// the client.
 #[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct CursorUpdate {
     pub visible: bool,
@@ -204,6 +207,8 @@ impl HostUpdates {
             HostMessage::Cursor(mut update) => {
                 let mut updates = receiver.lock().unwrap();
                 // A state that only names the shape keeps the image still waiting for it.
+                // An image of another shape is not needed: a change of shape brings its
+                // image again (`CursorUpdate`).
                 if update.image.is_none()
                     && let Some(pending) = updates.cursor.take()
                     && pending.image.as_ref().is_some_and(|i| i.id == update.shape)
@@ -746,6 +751,30 @@ mod tests {
             capture.try_send(HostMessage::Clipboard("old session".into())),
             Err(crossbeam_channel::TrySendError::Disconnected(_))
         ));
+    }
+
+    #[test]
+    fn the_pending_pointer_update_keeps_the_image_of_its_shape() {
+        let (capture, updates) = HostUpdates::channel();
+        let arrow = CursorImage::new(1, 1, 0, 0, vec![1, 2, 3, 255]);
+        let beam = CursorImage::new(1, 1, 0, 0, vec![4, 5, 6, 255]);
+        let update = |image: &CursorImage, with_image: bool| {
+            HostMessage::Cursor(CursorUpdate {
+                visible: true,
+                available: true,
+                shape: image.id,
+                image: with_image.then(|| image.clone()),
+            })
+        };
+        // Arrow, text beam and arrow again before the control thread drains them.
+        for image in [&arrow, &beam, &arrow] {
+            capture.send(update(image, true)).unwrap();
+        }
+        assert_eq!(updates.take().cursor.unwrap().image, Some(arrow.clone()));
+        // A later state that only names the shape keeps its image.
+        capture.send(update(&beam, true)).unwrap();
+        capture.send(update(&beam, false)).unwrap();
+        assert_eq!(updates.take().cursor.unwrap().image, Some(beam));
     }
 
     #[test]
