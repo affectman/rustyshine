@@ -219,14 +219,19 @@ impl Nvenc {
         )?;
         Ok(state)
     }
-    pub(super) fn mask(dev: &ID3D11Device) -> Result<i32> {
-        let s = Self::session(dev)?;
+    /// The codecs the driver offers in this session.
+    fn codec_guids(&self) -> Result<Vec<_GUID>> {
         let mut n = 0;
-        nv!(s, nvEncGetEncodeGUIDCount, &mut n)?;
+        nv!(self, nvEncGetEncodeGUIDCount, &mut n)?;
         ensure!((1..=256).contains(&n), "Invalid NVENC codec count");
         let mut ids = vec![_GUID::default(); n as usize];
-        nv!(s, nvEncGetEncodeGUIDs, ids.as_mut_ptr(), n, &mut n)?;
-        let ids = ids.get(..n as usize).context("NVENC codec count changed")?;
+        nv!(self, nvEncGetEncodeGUIDs, ids.as_mut_ptr(), n, &mut n)?;
+        ensure!(n as usize <= ids.len(), "NVENC codec count changed");
+        ids.truncate(n as usize);
+        Ok(ids)
+    }
+    pub(super) fn mask(dev: &ID3D11Device) -> Result<i32> {
+        let ids = Self::session(dev)?.codec_guids()?;
         Ok(
             i32::from(ids.iter().any(|g| matches(g, NV_ENC_CODEC_H264_GUID)))
                 | (i32::from(ids.iter().any(|g| matches(g, NV_ENC_CODEC_HEVC_GUID))) << 1)
@@ -238,12 +243,7 @@ impl Nvenc {
     pub(super) fn caps(dev: &ID3D11Device) -> Result<crate::platform::hardware::NvencCaps> {
         use crate::platform::hardware::{NvencCaps, NvencCodecCaps};
         let s = Self::session(dev)?;
-        let mut n = 0;
-        nv!(s, nvEncGetEncodeGUIDCount, &mut n)?;
-        ensure!((1..=256).contains(&n), "Invalid NVENC codec count");
-        let mut ids = vec![_GUID::default(); n as usize];
-        nv!(s, nvEncGetEncodeGUIDs, ids.as_mut_ptr(), n, &mut n)?;
-        let ids = ids.get(..n as usize).context("NVENC codec count changed")?;
+        let ids = s.codec_guids()?;
         let mut caps = NvencCaps::default();
         for (id, codec) in [
             (NV_ENC_CODEC_H264_GUID, VideoFormat::H264),
