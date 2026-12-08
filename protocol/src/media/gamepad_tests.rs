@@ -18,6 +18,19 @@ fn send_control(client: &UdpSocket, channel: u8, sequence: u16, cipher_hex: &str
     test_client::send(client, channel, sequence, &hex::decode(cipher_hex)?)
 }
 
+/// The next reliable command after `acknowledged`. The host may send one more copy of
+/// that command while its acknowledgement is still on the way: a loaded macOS runner once
+/// delivered such a copy where the stop effect was expected. Copies are skipped.
+fn receive_after(client: &UdpSocket, acknowledged: &[u8]) -> Result<Vec<u8>> {
+    for _ in 0..8 {
+        let packet = receive(client, 0x86)?;
+        if packet[6..8] != acknowledged[6..8] {
+            return Ok(packet);
+        }
+    }
+    anyhow::bail!("the host kept repeating an acknowledged command")
+}
+
 #[test]
 fn early_arrival_rumble_retry_stop_and_termination_share_one_stream() -> Result<()> {
     for ending in [
@@ -106,12 +119,12 @@ fn verify_session(ending: Ending) -> Result<()> {
                 send_control(&client, 0x12, 3, NEXT_STATE)?;
             }
         }
-        let end_effect = receive(&client, 0x86)?;
+        let end_effect = receive_after(&client, &retry)?;
         assert_eq!(&end_effect[6..8], &[0, 2]);
         assert_eq!(&end_effect[10..], hex::decode(STOP_MOTORS)?);
         acknowledge(&client, &end_effect)?;
         stop.store(true, Ordering::Release);
-        let closed = receive(&client, 0x86)?;
+        let closed = receive_after(&client, &end_effect)?;
         assert_eq!(&closed[6..8], &[0, 3]);
         assert_eq!(&closed[10..], hex::decode(TERMINATION)?);
         acknowledge(&client, &closed)?;

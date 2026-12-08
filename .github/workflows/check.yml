@@ -1,7 +1,8 @@
 name: Check
 # Every pull request and every push to main. A manual run from the Actions tab or
 # `gh workflow run Check --ref <branch or tag>` on a `preview-*` tag also saves the
-# packages. scripts/check.ps1 runs the same steps locally before a push.
+# packages. scripts/check.ps1 runs the same steps locally before a push. The protocol
+# parsers are fuzzed by fuzz.yml.
 on:
   pull_request:
   push:
@@ -14,6 +15,33 @@ concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 jobs:
+  changes:
+    # A pull request that changes only documentation skips the host builds: the site and
+    # its settings reference are checked in `dependencies`. Pushes, tags and manual runs
+    # always build. README.md and docs/THIRD-PARTY.md go into the packages, so they count
+    # as code.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          code=true
+          if [ "$EVENT" = pull_request ]; then
+            docs='^(website/|docs/readme/|\.github/ISSUE_TEMPLATE/|\.github/[^/]+\.md$)'
+            git diff --name-only "$BASE...$HEAD" | grep -qvE "$docs" || code=false
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
   commit-language:
     # Commit messages and the pull request title are written in English (.github/CONTRIBUTING.md).
     if: github.event_name == 'pull_request'
@@ -55,7 +83,9 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
           key: cargo-licenses-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'deny.toml', '.github/workflows/check.yml') }}
-      - run: cargo install cargo-deny --version 0.20.2 --locked
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        with:
+          tool: cargo-deny@0.20.2
       - run: cargo deny --locked check
       - run: npm audit --prefix ui
       # The settings reference against the Rust structs and the panel's labels, the
@@ -63,6 +93,8 @@ jobs:
       - run: npm ci --prefix website --no-audit --no-fund
       - run: npm --prefix website run check
   host:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -79,12 +111,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The registry and the compiled dependencies. Only main saves it; pull requests
+      # start from main's and do not write their own.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-          key: cargo-host-${{ matrix.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock', 'fuzz/Cargo.lock', '.github/workflows/check.yml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - if: runner.os == 'Windows'
         name: Locate libclang for GPU SDK bindings
         shell: pwsh
@@ -104,30 +135,6 @@ jobs:
       # only build-drivers.ps1 fetches.
       - run: cargo test --locked --manifest-path drivers/vdisplay/Cargo.toml
       - run: cargo test --locked --manifest-path drivers/vgamepad/Cargo.toml
-      - if: runner.os == 'Linux'
-        name: Check the network parsers with libFuzzer
-        shell: bash
-        env:
-          FUZZ_TOOLCHAIN: nightly-2026-11-26
-        run: |
-          rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
-          cargo install cargo-fuzz --version 0.13.2 --locked
-          cargo +"$FUZZ_TOOLCHAIN" fetch --locked --manifest-path fuzz/Cargo.toml
-          export CARGO_NET_OFFLINE=true
-          cargo +"$FUZZ_TOOLCHAIN" fuzz build
-          git diff --exit-code -- fuzz/Cargo.lock
-          targets="$(cargo +"$FUZZ_TOOLCHAIN" fuzz list)"
-          test -n "$targets"
-          while IFS= read -r target; do
-            corpus="fuzz/corpus/$target"
-            mkdir -p "$corpus"
-            paths=("$corpus")
-            if [[ -d "fuzz/seeds/$target" ]]; then
-              paths+=("fuzz/seeds/$target")
-            fi
-            cargo +"$FUZZ_TOOLCHAIN" fuzz run "$target" "${paths[@]}" -- -max_total_time=60
-          done <<< "$targets"
-          git diff --exit-code -- fuzz/Cargo.lock
       - if: runner.os == 'Windows'
         run: |
           python -B -m unittest discover -s scripts/tests -v
@@ -149,9 +156,19 @@ jobs:
       - if: runner.os == 'macOS'
         run: bash scripts/package-macos.sh
       - if: runner.os == 'Linux'
+        # The packages apt downloads. A slow Ubuntu mirror once held this job for half an hour.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-archives
+          key: apt-${{ matrix.os }}-${{ hashFiles('.github/workflows/check.yml') }}
+          restore-keys: apt-${{ matrix.os }}-
+      - if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y python3-av python3-numpy python3-cryptography python3-gi python3-gst-1.0 gstreamer1.0-plugins-{base,good,bad} gstreamer1.0-pulseaudio pulseaudio pulseaudio-utils ffmpeg
+          mkdir -p ~/apt-archives/partial
+          apt="-o Dir::Cache::Archives=$HOME/apt-archives -o Acquire::Retries=3 -o Acquire::http::Timeout=20"
+          sudo apt-get $apt update
+          sudo apt-get $apt install -y python3-av python3-numpy python3-cryptography python3-gi python3-gst-1.0 gstreamer1.0-plugins-{base,good,bad} gstreamer1.0-pulseaudio pulseaudio pulseaudio-utils ffmpeg
+          sudo chown -R "$USER" ~/apt-archives
           /usr/bin/python3 -B -m unittest discover -s scripts/tests -v
           cmake -S scripts/fixtures/nanors -B target/qa-nanors -DCMAKE_BUILD_TYPE=Release
           cmake --build target/qa-nanors --config Release
