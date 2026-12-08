@@ -85,6 +85,7 @@ if ($Hardware) {
         'nvenc_retargets_bitrate_without_an_idr',
         'bgra_pilot_registers_distinct_surfaces_and_preserves_idr_order',
         'stationary_cursor_updates_shader_mode_and_rebinds_after_texture_change',
+        'a_new_shape_without_a_mouse_update_is_drawn_where_the_pointer_was',
         'fused_cursor_matches_separate_nv12_pass',
         'screen_of_another_shape_keeps_its_proportions',
         'nvenc_reference_invalidation_recovers_without_lost_frames',

@@ -443,8 +443,7 @@ mod tests {
                 overlay.suppress(suppress);
                 overlay.pointer(
                     &device,
-                    (x, y),
-                    visible,
+                    Some(((x, y), visible)),
                     PointerShape {
                         kind,
                         width: 2,

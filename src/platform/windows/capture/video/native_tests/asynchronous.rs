@@ -333,8 +333,8 @@ fn async_nvenc_parity_and_teardown() -> Result<()> {
                     ..Default::default()
                 };
                 let pixels = [0xce; 16 * 16 * 4];
-                control.pointer(&pos, &shape, &pixels)?;
-                candidate.pointer(&pos, &shape, &pixels)?;
+                control.pointer(Some(&pos), &shape, &pixels)?;
+                candidate.pointer(Some(&pos), &shape, &pixels)?;
             }
             let idr = i == 0 || i == 25;
             let mut reference = test_frame();

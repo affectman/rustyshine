@@ -131,14 +131,13 @@ impl Encoder {
     }
     pub(in crate::platform::windows) fn pointer(
         &mut self,
-        p: &DXGI_OUTDUPL_POINTER_POSITION,
+        p: Option<&DXGI_OUTDUPL_POINTER_POSITION>,
         s: &DXGI_OUTDUPL_POINTER_SHAPE_INFO,
         bytes: &[u8],
     ) -> Result<()> {
         self.overlay.pointer(
             &self.device,
-            (p.Position.x, p.Position.y),
-            p.Visible.as_bool(),
+            p.map(|p| ((p.Position.x, p.Position.y), p.Visible.as_bool())),
             cursor::PointerShape {
                 kind: s.Type as i32,
                 width: s.Width,
