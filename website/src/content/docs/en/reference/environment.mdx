@@ -33,7 +33,7 @@ Variables set to `=1` only **turn on**. They cannot turn off something that is o
 | `LIBCLANG_PATH` | The folder of `libclang.dll`, if LLVM is installed outside PATH |
 | `RUSTYSHINE_FXC` | The path to the HLSL compiler `fxc.exe`, if it is not in PATH or the Windows SDK |
 | `RUSTYSHINE_BUILD_LABEL` | A build label instead of the short commit hash. A local build of an uncommitted tree needs it so it does not pass itself off as the release built from the same commit |
-| `RUSTYSHINE_BUILD_SERIAL` | A build number instead of the commit time. The service uses it to decide whether an update is newer: it refuses an older one |
+| `RUSTYSHINE_BUILD_SERIAL` | A build number instead of the commit time. The service uses it to decide whether an update is newer: it refuses an older one. A build with neither this variable nor git history has no number, and its service accepts an update only through UAC |
 | `RUSTYSHINE_WDK_ROOT` | The `c` folder of the unpacked WDK NuGet — for building the drivers |
 
 See [Building from source](/en/dev/build/).

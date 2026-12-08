@@ -33,7 +33,7 @@ import { Aside } from '@astrojs/starlight/components';
 | `LIBCLANG_PATH` | LLVM が PATH の外にインストールされている場合の `libclang.dll` のフォルダー |
 | `RUSTYSHINE_FXC` | HLSL コンパイラー `fxc.exe` へのパス。PATH や Windows SDK にない場合 |
 | `RUSTYSHINE_BUILD_LABEL` | 短いコミットハッシュの代わりに使うビルドのラベル。コミットしていないツリーのローカルビルドでは、同じコミットからビルドしたリリースになりすまさないよう必要です |
-| `RUSTYSHINE_BUILD_SERIAL` | コミット時刻の代わりに使うビルド番号。サービスは更新が新しいかどうかの判断にこれを使い、古いものは拒否します |
+| `RUSTYSHINE_BUILD_SERIAL` | コミット時刻の代わりに使うビルド番号。サービスは更新が新しいかどうかの判断にこれを使い、古いものは拒否します。この変数も git の履歴もないビルドには番号がなく、そのサービスは UAC を通した更新しか受け付けません |
 | `RUSTYSHINE_WDK_ROOT` | 展開した WDK NuGet の `c` フォルダー。ドライバーのビルド用です |
 
 [ソースからのビルド](/ja/dev/build/)をご覧ください。

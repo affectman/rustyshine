@@ -33,7 +33,7 @@ Las variables con `=1` solo **activan**. No pueden desactivar algo que está act
 | `LIBCLANG_PATH` | La carpeta de `libclang.dll`, si LLVM está instalado fuera del PATH |
 | `RUSTYSHINE_FXC` | La ruta al compilador HLSL `fxc.exe`, si no está en el PATH ni en el Windows SDK |
 | `RUSTYSHINE_BUILD_LABEL` | Una etiqueta de compilación en lugar del hash corto del commit. Una compilación local de un árbol sin confirmar la necesita para no hacerse pasar por la versión compilada desde el mismo commit |
-| `RUSTYSHINE_BUILD_SERIAL` | Un número de compilación en lugar de la hora del commit. El servicio lo usa para decidir si una actualización es más nueva: rechaza una más antigua |
+| `RUSTYSHINE_BUILD_SERIAL` | Un número de compilación en lugar de la hora del commit. El servicio lo usa para decidir si una actualización es más nueva: rechaza una más antigua. Una compilación sin esta variable y sin historial de git no tiene número, y su servicio acepta una actualización solo mediante UAC |
 | `RUSTYSHINE_WDK_ROOT` | La carpeta `c` del NuGet del WDK descomprimido, para compilar los controladores |
 
 Consulta [Compilar desde el código fuente](/es/dev/build/).
