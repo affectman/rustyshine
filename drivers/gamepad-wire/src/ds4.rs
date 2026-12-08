@@ -5,7 +5,7 @@
 //! The report descriptor and the calibration, firmware and pairing feature
 //! reports below are taken from ViGEmBus, Copyright (c) 2016-2020, Nefarius
 //! Software Solutions e.U., under the BSD 3-Clause License. Its full text is in
-//! THIRD-PARTY.md at the root of the repository.
+//! docs/THIRD-PARTY.md in the repository.
 
 use crate::Hat;
 

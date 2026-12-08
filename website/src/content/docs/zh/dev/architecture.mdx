@@ -56,7 +56,7 @@ import { FileTree, Aside } from '@astrojs/starlight/components';
 - `approved` 保存游戏启动的批准；
 - `owner` 保存配置文件夹和打开面板的链接。
 
-`ui/` 中的界面使用 React 和 Vite。它每 2.5 秒轮询一次 `GET /state`，并用 JSON 请求保存设置。页面在严格的 CSP 下运行：只加载自己的文件，没有内联样式或脚本，没有 `data:`。`app`、`pages`、`widgets`、`features`、`entities` 和 `shared` 各层遵循 Feature-Sliced Design。界面的字符串在代码中用俄语编写，英文翻译位于 `ui/src/shared/i18n/en.json`。设计系统见 `DESIGN.md`。
+`ui/` 中的界面使用 React 和 Vite。它每 2.5 秒轮询一次 `GET /state`，并用 JSON 请求保存设置。页面在严格的 CSP 下运行：只加载自己的文件，没有内联样式或脚本，没有 `data:`。`app`、`pages`、`widgets`、`features`、`entities` 和 `shared` 各层遵循 Feature-Sliced Design。界面的字符串在代码中用俄语编写，英文翻译位于 `ui/src/shared/i18n/en.json`。设计系统见 `docs/DESIGN.md`。
 
 ## Windows 进程
 

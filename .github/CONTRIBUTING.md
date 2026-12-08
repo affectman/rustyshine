@@ -49,7 +49,7 @@ The documentation site lives in `website/`. English is the source; Russian, Chin
 
 ## License
 
-Rustyshine is licensed under the [GNU General Public License v3.0 only](LICENSE). By submitting a contribution you agree that it is licensed under the same terms. Code copied from another project must have a compatible license and keep its notice; mention it in the pull request and in [THIRD-PARTY.md](THIRD-PARTY.md).
+Rustyshine is licensed under the [GNU General Public License v3.0 only](../LICENSE). By submitting a contribution you agree that it is licensed under the same terms. Code copied from another project must have a compatible license and keep its notice; mention it in the pull request and in [THIRD-PARTY.md](../docs/THIRD-PARTY.md).
 
 ## Code of conduct
 

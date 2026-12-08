@@ -1,6 +1,6 @@
 #!/bin/sh
 # Rejects a commit message with Cyrillic text: commits in this repository are written in
-# English (CONTRIBUTING.md). Turn the hooks on once per clone:
+# English (.github/CONTRIBUTING.md). Turn the hooks on once per clone:
 #   git config core.hooksPath .githooks
 # CI repeats the check on every pull request (scripts/check-commit-language.py).
 if perl -CSD -ne 'next if /^#/; $bad = 1 if /\p{Script=Cyrillic}/; END { exit($bad ? 1 : 0) }' "$1"; then

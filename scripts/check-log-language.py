@@ -1,6 +1,6 @@
 """Fail when a log message or an error text in the Rust sources contains Cyrillic.
 
-Log messages and error texts are written in English (CONTRIBUTING.md): one language in
+Log messages and error texts are written in English (.github/CONTRIBUTING.md): one language in
 the log keeps issue reports readable for everyone. The check covers what reaches the log:
 `tracing` macros, `bail!`, `anyhow!`, `ensure!`, panics, `.context(…)`,
 `.with_context(…)`, `.expect(…)`, `io::Error::other(…)` and the log helpers

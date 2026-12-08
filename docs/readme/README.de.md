@@ -1,10 +1,10 @@
 # Rustyshine
 
-[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Español](README.es.md) · **Deutsch**
+[English](../../README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Español](README.es.md) · **Deutsch**
 
 Rustyshine streamt Desktop, Spiele und Systemton eines Computers mit Windows, macOS oder Linux an [Moonlight](https://moonlight-stream.org/) und [Rustylight](https://github.com/affectman/rustylight). Installiere den Host auf dem Computer, auf dem deine Programme laufen, und den Client auf dem Gerät, von dem aus du sie steuerst.
 
-![Das Rustyshine-Panel: Home mit der Adresse für Moonlight, der GPU und den gekoppelten Geräten](docs/images/panel-home.png)
+![Das Rustyshine-Panel: Home mit der Adresse für Moonlight, der GPU und den gekoppelten Geräten](../images/panel-home.png)
 
 **Dokumentation: [affectman.github.io/rustyshine](https://affectman.github.io/rustyshine/de/)** — auf Deutsch, Englisch, Russisch, Chinesisch, Japanisch und Spanisch. Die deutsche Übersetzung wurde mit KI erstellt; Korrekturen sind willkommen.
 
@@ -36,7 +36,7 @@ Das Panel gibt es vorerst nur auf Englisch und Russisch, deshalb stehen die Name
 - [Fehlerbehebung](https://affectman.github.io/rustyshine/de/troubleshooting/): was du je nach Symptom prüfst.
 - [Entwickler](https://affectman.github.io/rustyshine/de/dev/build/): Build, Prüfungen, der Aufbau des Codes, die Treiber.
 
-Die Quellen der Website liegen in [`website/`](website/).
+Die Quellen der Website liegen in [`website/`](../../website/).
 
 ## Aus dem Quellcode bauen
 
@@ -51,11 +51,11 @@ macOS, Linux und die Treiber sind unter [Aus dem Quellcode bauen](https://affect
 
 ## Mitwirken
 
-Fehlerberichte, Korrekturen und Übersetzungen sind willkommen. Lies zuerst [CONTRIBUTING.md](CONTRIBUTING.md): Commits, Pull Requests und Versionen werden auf Englisch geschrieben. Melde Sicherheitslücken vertraulich, wie in [SECURITY.md](SECURITY.md) beschrieben. Alle Beteiligten halten sich an den [Verhaltenskodex](CODE_OF_CONDUCT.md).
+Fehlerberichte, Korrekturen und Übersetzungen sind willkommen. Lies zuerst [CONTRIBUTING.md](../../.github/CONTRIBUTING.md): Commits, Pull Requests und Versionen werden auf Englisch geschrieben. Melde Sicherheitslücken vertraulich, wie in [SECURITY.md](../../.github/SECURITY.md) beschrieben. Alle Beteiligten halten sich an den [Verhaltenskodex](../../.github/CODE_OF_CONDUCT.md).
 
 ## Lizenz
 
-Rustyshine ist freie Software unter der [GNU General Public License v3.0 only](LICENSE). Komponenten Dritter und ihre Lizenzen stehen in [THIRD-PARTY.md](THIRD-PARTY.md).
+Rustyshine ist freie Software unter der [GNU General Public License v3.0 only](../../LICENSE). Komponenten Dritter und ihre Lizenzen stehen in [THIRD-PARTY.md](../THIRD-PARTY.md).
 
 Wie Versionen signiert werden, wer eine Signatur freigibt und was die Programme über das Netzwerk senden: [Richtlinie zur Codesignatur](https://affectman.github.io/rustyshine/de/about/code-signing/) (Code signing policy).
 
