@@ -56,7 +56,7 @@ Nothing in `host/` names a specific OS — that is `platform/`'s job.
 - `approved` holds game launch approvals;
 - `owner` holds the profile folder and the link that opens the panel.
 
-The interface in `ui/` is React and Vite. It polls `GET /state` every 2.5 s and saves settings with JSON requests. The page runs under a strict CSP: only its own files, no inline styles or scripts, no `data:`. The `app`, `pages`, `widgets`, `features`, `entities` and `shared` layers follow Feature-Sliced Design. The interface's strings are written in Russian in the code; the English translation is in `ui/src/shared/i18n/en.json`. The design system is in `DESIGN.md`.
+The interface in `ui/` is React and Vite. It polls `GET /state` every 2.5 s and saves settings with JSON requests. The page runs under a strict CSP: only its own files, no inline styles or scripts, no `data:`. The `app`, `pages`, `widgets`, `features`, `entities` and `shared` layers follow Feature-Sliced Design. The interface's strings are written in Russian in the code; the English translation is in `ui/src/shared/i18n/en.json`. The design system is in `docs/DESIGN.md`.
 
 ## Windows processes
 

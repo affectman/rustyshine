@@ -1,10 +1,10 @@
 # Rustyshine
 
-[English](README.md) · [Русский](README.ru.md) · **简体中文** · [日本語](README.ja.md) · [Español](README.es.md) · [Deutsch](README.de.md)
+[English](../../README.md) · [Русский](README.ru.md) · **简体中文** · [日本語](README.ja.md) · [Español](README.es.md) · [Deutsch](README.de.md)
 
 Rustyshine 把 Windows、macOS 或 Linux 电脑的桌面、游戏和系统声音串流到 [Moonlight](https://moonlight-stream.org/) 和 [Rustylight](https://github.com/affectman/rustylight)。把主机装在运行应用的电脑上，把客户端装在你用来操控它们的设备上。
 
-![Rustyshine 面板：Home 页面显示 Moonlight 使用的地址、GPU 和已配对的设备](docs/images/panel-home.png)
+![Rustyshine 面板：Home 页面显示 Moonlight 使用的地址、GPU 和已配对的设备](../images/panel-home.png)
 
 **文档：[affectman.github.io/rustyshine](https://affectman.github.io/rustyshine/zh/)**——提供简体中文、英语、俄语、日语、西班牙语和德语版本。中文翻译借助 AI 完成，欢迎指正。
 
@@ -36,7 +36,7 @@ Rustyshine 把 Windows、macOS 或 Linux 电脑的桌面、游戏和系统声音
 - [故障排除](https://affectman.github.io/rustyshine/zh/troubleshooting/)：按症状检查什么。
 - [开发者](https://affectman.github.io/rustyshine/zh/dev/build/)：构建、检查、代码结构、驱动。
 
-网站的源码位于 [`website/`](website/)。
+网站的源码位于 [`website/`](../../website/)。
 
 ## 从源码构建
 
@@ -51,11 +51,11 @@ macOS、Linux 和驱动见[从源码构建](https://affectman.github.io/rustyshi
 
 ## 参与贡献
 
-欢迎提交问题报告、修复和翻译。请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)：提交信息、pull request 和发布说明都用英语书写。请按照 [SECURITY.md](SECURITY.md) 中的说明私下报告漏洞。所有参与者都遵守[行为准则](CODE_OF_CONDUCT.md)。
+欢迎提交问题报告、修复和翻译。请先阅读 [CONTRIBUTING.md](../../.github/CONTRIBUTING.md)：提交信息、pull request 和发布说明都用英语书写。请按照 [SECURITY.md](../../.github/SECURITY.md) 中的说明私下报告漏洞。所有参与者都遵守[行为准则](../../.github/CODE_OF_CONDUCT.md)。
 
 ## 许可证
 
-Rustyshine 是自由软件，采用 [GNU General Public License v3.0 only](LICENSE) 许可证。第三方组件及其许可证列在 [THIRD-PARTY.md](THIRD-PARTY.md) 中。
+Rustyshine 是自由软件，采用 [GNU General Public License v3.0 only](../../LICENSE) 许可证。第三方组件及其许可证列在 [THIRD-PARTY.md](../THIRD-PARTY.md) 中。
 
 发布版本如何签名、谁批准签名、程序通过网络发送什么——见[代码签名政策](https://affectman.github.io/rustyshine/zh/about/code-signing/)（Code signing policy）。
 

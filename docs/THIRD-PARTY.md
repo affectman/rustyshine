@@ -1,6 +1,6 @@
 # Third-party components
 
-Rustyshine is free software, licensed under the GNU General Public License version 3 only (GPL-3.0-only). The full text is in [LICENSE](LICENSE). The components below keep their own licenses.
+Rustyshine is free software, licensed under the GNU General Public License version 3 only (GPL-3.0-only). The full text is in [LICENSE](../LICENSE). The components below keep their own licenses.
 
 Rustyshine is not affiliated with or endorsed by NVIDIA or the Moonlight project. GameStream is a trademark of NVIDIA Corporation; Moonlight is named only to describe compatibility.
 

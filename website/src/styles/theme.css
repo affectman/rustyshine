@@ -1,5 +1,5 @@
 /* Rustyshine documentation theme.
-   Dark is the panel itself (DESIGN.md, ui/src/app/theme.css): graphite, warm text,
+   Dark is the panel itself (docs/DESIGN.md, ui/src/app/theme.css): graphite, warm text,
    amber only for links, focus, the current item and the one primary action.
    Light is built from the same tokens: warm paper, graphite text, amber darkened
    until it reads at WCAG AA on that paper. */

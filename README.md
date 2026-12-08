@@ -1,6 +1,6 @@
 # Rustyshine
 
-**English** · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Deutsch](README.de.md)
+**English** · [Русский](docs/readme/README.ru.md) · [简体中文](docs/readme/README.zh-CN.md) · [日本語](docs/readme/README.ja.md) · [Español](docs/readme/README.es.md) · [Deutsch](docs/readme/README.de.md)
 
 Rustyshine streams the desktop, games and system sound of a Windows, macOS or Linux computer to [Moonlight](https://moonlight-stream.org/) and [Rustylight](https://github.com/affectman/rustylight). Install the host on the computer that runs your apps, and the client on the device you control them from.
 
@@ -49,11 +49,11 @@ macOS, Linux and the drivers are covered in [Building from source](https://affec
 
 ## Contributing
 
-Bug reports, fixes and translations are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: commits, pull requests and releases are written in English. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+Bug reports, fixes and translations are welcome. Read [CONTRIBUTING.md](.github/CONTRIBUTING.md) first: commits, pull requests and releases are written in English. Report vulnerabilities privately as described in [SECURITY.md](.github/SECURITY.md). Everyone taking part follows the [Code of Conduct](.github/CODE_OF_CONDUCT.md).
 
 ## License
 
-Rustyshine is free software under the [GNU General Public License v3.0 only](LICENSE). Third-party components and their licenses are listed in [THIRD-PARTY.md](THIRD-PARTY.md).
+Rustyshine is free software under the [GNU General Public License v3.0 only](LICENSE). Third-party components and their licenses are listed in [THIRD-PARTY.md](docs/THIRD-PARTY.md).
 
 Code signing policy: how releases are signed, who approves a signature, and what the programs send over the network — [Code signing policy](https://affectman.github.io/rustyshine/en/about/code-signing/).
 

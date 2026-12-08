@@ -1,10 +1,10 @@
 # Rustyshine
 
-[English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · **日本語** · [Español](README.es.md) · [Deutsch](README.de.md)
+[English](../../README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · **日本語** · [Español](README.es.md) · [Deutsch](README.de.md)
 
 Rustyshine は、Windows、macOS、Linux のコンピューターのデスクトップ、ゲーム、システムの音を [Moonlight](https://moonlight-stream.org/) と [Rustylight](https://github.com/affectman/rustylight) にストリーミングします。アプリを動かすコンピューターにホストを、操作に使うデバイスにクライアントをインストールします。
 
-![Rustyshine のパネル：Moonlight 用のアドレス、GPU、ペアリング済みのデバイスが表示された Home](docs/images/panel-home.png)
+![Rustyshine のパネル：Moonlight 用のアドレス、GPU、ペアリング済みのデバイスが表示された Home](../images/panel-home.png)
 
 **ドキュメント：[affectman.github.io/rustyshine](https://affectman.github.io/rustyshine/ja/)**（日本語、英語、ロシア語、中国語、スペイン語、ドイツ語）。日本語訳は AI を使って作られています。修正を歓迎します。
 
@@ -36,7 +36,7 @@ Rustyshine は、Windows、macOS、Linux のコンピューターのデスクト
 - [トラブルシューティング](https://affectman.github.io/rustyshine/ja/troubleshooting/)：症状ごとに確認すること。
 - [開発者向け](https://affectman.github.io/rustyshine/ja/dev/build/)：ビルド、チェック、コードの構成、ドライバー。
 
-サイトのソースは [`website/`](website/) にあります。
+サイトのソースは [`website/`](../../website/) にあります。
 
 ## ソースからのビルド
 
@@ -51,11 +51,11 @@ macOS、Linux、ドライバーについては[ソースからのビルド](http
 
 ## 貢献
 
-バグ報告、修正、翻訳を歓迎します。まず [CONTRIBUTING.md](CONTRIBUTING.md) をお読みください。コミット、pull request、リリースは英語で書きます。脆弱性は [SECURITY.md](SECURITY.md) の手順に従って非公開で報告してください。参加者は全員[行動規範](CODE_OF_CONDUCT.md)に従います。
+バグ報告、修正、翻訳を歓迎します。まず [CONTRIBUTING.md](../../.github/CONTRIBUTING.md) をお読みください。コミット、pull request、リリースは英語で書きます。脆弱性は [SECURITY.md](../../.github/SECURITY.md) の手順に従って非公開で報告してください。参加者は全員[行動規範](../../.github/CODE_OF_CONDUCT.md)に従います。
 
 ## ライセンス
 
-Rustyshine は [GNU General Public License v3.0 only](LICENSE) のもとで配布されるフリーソフトウェアです。サードパーティのコンポーネントとそのライセンスは [THIRD-PARTY.md](THIRD-PARTY.md) にあります。
+Rustyshine は [GNU General Public License v3.0 only](../../LICENSE) のもとで配布されるフリーソフトウェアです。サードパーティのコンポーネントとそのライセンスは [THIRD-PARTY.md](../THIRD-PARTY.md) にあります。
 
 リリースの署名方法、署名を承認する人、プログラムがネットワークに送るもの：[コード署名ポリシー](https://affectman.github.io/rustyshine/ja/about/code-signing/)（Code signing policy）。
 

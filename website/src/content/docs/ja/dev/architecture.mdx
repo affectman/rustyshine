@@ -56,7 +56,7 @@ import { FileTree, Aside } from '@astrojs/starlight/components';
 - `approved` はゲームの起動の承認を持ちます；
 - `owner` はプロファイルフォルダーと、パネルを開くリンクを持ちます。
 
-`ui/` のインターフェースは React と Vite です。2.5 秒ごとに `GET /state` をポーリングし、設定は JSON のリクエストで保存します。ページは厳格な CSP のもとで動きます：自分のファイルだけ、インラインのスタイルやスクリプトなし、`data:` なし。`app`、`pages`、`widgets`、`features`、`entities`、`shared` のレイヤーは Feature-Sliced Design に従っています。インターフェースの文字列はコードではロシア語で書かれ、英語の翻訳は `ui/src/shared/i18n/en.json` にあります。デザインシステムは `DESIGN.md` にあります。
+`ui/` のインターフェースは React と Vite です。2.5 秒ごとに `GET /state` をポーリングし、設定は JSON のリクエストで保存します。ページは厳格な CSP のもとで動きます：自分のファイルだけ、インラインのスタイルやスクリプトなし、`data:` なし。`app`、`pages`、`widgets`、`features`、`entities`、`shared` のレイヤーは Feature-Sliced Design に従っています。インターフェースの文字列はコードではロシア語で書かれ、英語の翻訳は `ui/src/shared/i18n/en.json` にあります。デザインシステムは `docs/DESIGN.md` にあります。
 
 ## Windows のプロセス
 

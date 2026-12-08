@@ -1,7 +1,7 @@
 """Fail when commit messages or a pull request title contain Cyrillic.
 
 Commits, pull requests, tags and releases of this repository are written in English
-(CONTRIBUTING.md). CI runs this on every pull request; .githooks/commit-msg does the
+(.github/CONTRIBUTING.md). CI runs this on every pull request; .githooks/commit-msg does the
 same check locally before a commit is made.
 
     python scripts/check-commit-language.py --range <base>..<head> [--text <title>]

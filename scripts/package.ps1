@@ -48,7 +48,7 @@ try {
         Add-ReleaseFile $archive 'README.md' 'README.md'
         Add-ReleaseFile $archive 'docs/images/panel-home.png' 'docs/images/panel-home.png'
         Add-ReleaseFile $archive 'LICENSE' 'LICENSE'
-        Add-ReleaseFile $archive 'THIRD-PARTY.md' 'THIRD-PARTY.md'
+        Add-ReleaseFile $archive 'docs/THIRD-PARTY.md' 'docs/THIRD-PARTY.md'
         Add-ReleaseFile $archive 'scripts/ConsoleService.ps1' 'ConsoleService.ps1'
         Add-ReleaseFile $archive 'scripts/Startup.ps1' 'Startup.ps1'
 
