@@ -3,14 +3,13 @@
 # code changes and should not hold back the safe ones.
 version: 2
 updates:
+  # Not /fuzz, /drivers/vgamepad or /scripts/lab/client: they reach root crates by path, those
+  # crates inherit the root's lints, and Dependabot does not fetch the root manifest for them,
+  # so every update there fails. Their lockfiles follow the root's by hand.
   - package-ecosystem: cargo
     directories:
       - /
       - /drivers/vdisplay
-      - /drivers/vgamepad
-      - /fuzz
-      # Not /scripts/lab/client: labclient builds Rustylight's core from a sibling checkout
-      # (../rustylight), which Dependabot cannot fetch, and the whole cargo job then fails.
     schedule:
       interval: weekly
     groups:
