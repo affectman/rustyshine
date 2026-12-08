@@ -364,9 +364,7 @@ mod tests {
     use rustyshine_protocol::seam::VideoStreamContext;
     use windows::Win32::{Foundation::HMODULE, Graphics::Direct3D::D3D_DRIVER_TYPE_WARP};
 
-    #[test]
-    #[ignore = "requires a Windows graphics runtime with planar render-target support"]
-    fn fused_cursor_matches_separate_nv12_pass() -> Result<()> {
+    fn warp_device() -> Result<ID3D11Device> {
         let mut device = None;
         // SAFETY: select the software driver with no adapter and receive an owned COM pointer.
         unsafe {
@@ -382,7 +380,75 @@ mod tests {
                 None,
             )?;
         }
-        let device = device.context("D3D11 WARP device")?;
+        device.context("D3D11 WARP device")
+    }
+
+    #[test]
+    #[ignore = "requires a Windows graphics runtime with planar render-target support"]
+    fn sdr_chroma_sits_on_the_left_luma_column() -> Result<()> {
+        let device = warp_device()?;
+        let (width, height) = (8u32, 4u32);
+        // Red in even columns, blue in odd ones: each chroma pixel covers one of each.
+        let desktop = texture(&device, width, height)?;
+        let pixels = (0..width * height)
+            .map(|index| {
+                if index % 2 == 0 {
+                    [0, 0, 255, 255]
+                } else {
+                    [255, 0, 0, 255]
+                }
+            })
+            .collect::<Vec<[u8; 4]>>();
+        // SAFETY: pixels describes all rows of the BGRA texture and is valid for the copy.
+        unsafe {
+            device.GetImmediateContext()?.UpdateSubresource(
+                &desktop,
+                0,
+                None,
+                pixels.as_ptr().cast(),
+                width * 4,
+                0,
+            );
+        }
+        let options = EncoderOptions {
+            preset: 3,
+            passes: rustyshine_protocol::seam::PassMode::Auto,
+            spatial_aq: None,
+            vbv_increase: 0,
+        };
+        let config = Config::for_stream(
+            width,
+            height,
+            &VideoStreamContext {
+                width,
+                height,
+                video_format: VideoFormat::Hevc,
+                ..Default::default()
+            },
+            &options,
+        )?;
+        let mut surface = ShaderNv12::new(&device, &config)?.surface()?;
+        surface.draw(&desktop, false)?;
+        let nv12 = readback(&device, &surface.texture)?;
+        let k = coefficients(config.matrix, config.full)?;
+        // Red alone (the R coefficients of Cb and Cr), not the mean of red and blue that
+        // the block's center would give.
+        let code = |coefficient: f32| ((coefficient + k[7]) * 255.0).round() as u8;
+        let red = [code(k[4]), code(k[8])];
+        let chroma = &nv12[(width * height) as usize..];
+        for (index, uv) in chroma.as_chunks::<2>().0.iter().enumerate() {
+            assert!(
+                uv[0].abs_diff(red[0]) <= 1 && uv[1].abs_diff(red[1]) <= 1,
+                "chroma pixel {index}: {uv:?}, red is {red:?}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires a Windows graphics runtime with planar render-target support"]
+    fn fused_cursor_matches_separate_nv12_pass() -> Result<()> {
+        let device = warp_device()?;
         let (width, height) = (32, 24);
         let desktop = texture(&device, width, height)?;
         let background = (0..width * height)
