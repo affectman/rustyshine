@@ -656,7 +656,9 @@ fn a_held_key_repeats_on_the_host_until_it_is_released() -> Result<()> {
         server.set_read_timeout(Some(Duration::from_millis(25)))?;
         let client = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))?;
         client.connect(server.local_addr()?)?;
-        client.set_read_timeout(Some(Duration::from_secs(2)))?;
+        // Only a broken run waits this long; a loaded CI runner once took over two
+        // seconds to answer the client over loopback.
+        client.set_read_timeout(Some(Duration::from_secs(10)))?;
         let (input, events) = bounded(64);
         let (idr, _recovery) = bounded(4);
         let gate = started_media_gate();
