@@ -35,8 +35,16 @@ float luma(Vertex v) : SV_Target {
     return dot(rgb.SampleLevel(linear_clamp, v.uv, 0).rgb, y_dot) + y_offset;
 }
 
+// H.264 and HEVC streams do not signal the chroma location, so a decoder takes the
+// default: chroma sits on the left luma column, halfway between the two rows. A chroma
+// pixel covers 2×2 luma pixels; that column is a quarter of a chroma pixel left of its
+// center. The HDR pass shifts by the same half luma texel.
+float2 sited(float2 uv) {
+    return uv - float2(0.25 * ddx(uv.x), 0.0);
+}
+
 float2 chroma(Vertex v) : SV_Target {
-    float3 color = rgb.SampleLevel(linear_clamp, v.uv, 0).rgb;
+    float3 color = rgb.SampleLevel(linear_clamp, sited(v.uv), 0).rgb;
     return float2(dot(color, u_dot), dot(color, v_dot)) + uv_offset;
 }
 
@@ -80,7 +88,7 @@ float luma_cursor(Vertex v) : SV_Target {
 }
 
 float2 chroma_cursor(Vertex v) : SV_Target {
-    float3 color = sample_composed(v.uv);
+    float3 color = sample_composed(sited(v.uv));
     return float2(dot(color, u_dot), dot(color, v_dot)) + uv_offset;
 }
 
