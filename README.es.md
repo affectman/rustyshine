@@ -57,6 +57,8 @@ Los informes de errores, las correcciones y las traducciones son bienvenidos. Le
 
 Rustyshine es software libre bajo la [GNU General Public License v3.0 only](LICENSE). Los componentes de terceros y sus licencias están en [THIRD-PARTY.md](THIRD-PARTY.md).
 
+Cómo se firman las versiones, quién aprueba una firma y qué envían los programas por la red: [Política de firma de código](https://affectman.github.io/rustyshine/es/about/code-signing/) (Code signing policy).
+
 Rustyshine es un proyecto independiente. No está afiliado a NVIDIA, al proyecto Moonlight ni al proyecto Sunshine, ni cuenta con su respaldo. GameStream es una marca comercial de NVIDIA Corporation.
 
 ## Agradecimientos

@@ -1,0 +1,48 @@
+---
+title: Code signing policy
+description: How Rustyshine and Rustylight releases are signed, who approves a signature, and what the programs send over the network.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+This policy covers Rustyshine and the client [Rustylight](https://github.com/affectman/rustylight). Their Windows releases are moving to code signing through the SignPath Foundation program for open source projects.
+
+<Aside type="note" title="Status">
+The application to SignPath Foundation is in progress. Releases up to and including 1.5.0 have no Authenticode signature, so Windows SmartScreen may warn before the first start. How those releases are signed is described under [Signatures today](#signatures-today).
+</Aside>
+
+## Code signing
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- **What is signed:** the Windows installers and executables of Rustyshine and Rustylight. Only files built from the source in [affectman/rustyshine](https://github.com/affectman/rustyshine) and [affectman/rustylight](https://github.com/affectman/rustylight) are signed.
+- **Where they are built:** in GitHub Actions on GitHub-hosted runners. The workflow uploads the unsigned files as a workflow artifact, and SignPath checks that they come from that build before it signs them.
+- **Approval:** every signing request is approved by hand by an approver.
+
+## Team roles
+
+- Committers and reviewers: [affectman](https://github.com/affectman)
+- Approvers: [affectman](https://github.com/affectman)
+
+Changes from other contributors are reviewed before they are merged. Team members use multi-factor authentication for GitHub and SignPath.
+
+## Privacy policy
+
+This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+In practice:
+
+- Rustyshine sends the picture, sound and input only to devices the owner paired with a PIN. The remote panel works only after the owner turns it on.
+- Automatic port forwarding (UPnP) is off by default.
+- The virtual microphone driver is downloaded from VB-Audio only when the owner clicks the button for it in the panel.
+- Neither program sends telemetry or checks for updates on its own. Rustylight's Discord status is off by default and goes only to the Discord app on the same device.
+- Diagnostics archives and session reports stay on the computer until the user sends them to someone.
+
+## Signatures today
+
+- `Rustyshine-Setup.exe` is signed with the Rustyshine release key (Ed25519). The installed Windows service installs an update without UAC only with this signature. See [Release and signing](/en/dev/release/).
+- The display and gamepad drivers are signed with the project's own certificate `CN=Rustyshine Driver Publisher`, which the installer adds to the Root and TrustedPublisher stores. See [Security](/en/about/security/#updates-and-drivers).
+- The Rustylight Android packages are signed with the project's stable key; the Mac apps have an ad hoc signature.
+- Every release lists the SHA-256 checksums of its files.

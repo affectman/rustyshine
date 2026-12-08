@@ -57,6 +57,8 @@ macOS、Linux 和驱动见[从源码构建](https://affectman.github.io/rustyshi
 
 Rustyshine 是自由软件，采用 [GNU General Public License v3.0 only](LICENSE) 许可证。第三方组件及其许可证列在 [THIRD-PARTY.md](THIRD-PARTY.md) 中。
 
+发布版本如何签名、谁批准签名、程序通过网络发送什么——见[代码签名政策](https://affectman.github.io/rustyshine/zh/about/code-signing/)（Code signing policy）。
+
 Rustyshine 是一个独立项目，与 NVIDIA、Moonlight 项目和 Sunshine 项目没有关联，也未获得它们的认可。GameStream 是 NVIDIA Corporation 的商标。
 
 ## 致谢
