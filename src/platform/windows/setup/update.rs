@@ -41,10 +41,12 @@ pub(super) fn available() -> bool {
     unsafe { WaitNamedPipeW(win::wide(PIPE).as_ptr(), NMPWAIT_NOWAIT) != 0 }
 }
 
-/// The build's commit time. The broker refuses a package with an older one.
+/// The build's commit time. The broker refuses a package with an older one. build.rs
+/// writes digits only; anything else stops the build rather than ordering it first. A tree
+/// without git and without `RUSTYSHINE_BUILD_SERIAL` builds with 0 (see `admit`).
 pub(super) const SERIAL: u64 = match u64::from_str_radix(env!("RUSTYSHINE_SERIAL"), 10) {
     Ok(serial) => serial,
-    Err(_) => 0,
+    Err(_) => panic!("RUSTYSHINE_SERIAL is not a build number"),
 };
 const APPLY_LOCK: &str = "apply.lock";
 
@@ -312,6 +314,12 @@ fn stage(owner: &str, install: &Path, bytes: &[u8], version: &str) -> Result<Sta
 /// The broker installs a package only when a release key signed it, it is newer
 /// than the running broker, and it carries the host.
 fn admit(package: payload::Package, own_serial: u64) -> Result<payload::Package> {
+    // A broker built without a number cannot tell an older release from a newer one, and
+    // would let any signed package replace it, a downgrade included.
+    ensure!(
+        own_serial != 0,
+        "This host was built without a build number and does not update without UAC. Run the setup as administrator"
+    );
     ensure!(
         package.signed,
         "Пакет не подписан ключом выпуска Rustyshine. Обновите через запуск от администратора"
@@ -612,6 +620,14 @@ mod tests {
         }
         receive(&valid)?;
         receive(&build(host, 102, Some(&key))?)?;
+        assert_eq!(launches.get(), 2);
+        // A broker built without a number refuses even a signed package with one.
+        let mut wire = &valid[..];
+        let unnumbered = receive_update(&mut wire, &trusted, 0, |_, _| {
+            launches.set(launches.get() + 1);
+            Ok(())
+        });
+        assert!(unnumbered.is_err());
         assert_eq!(launches.get(), 2);
         Ok(())
     }
