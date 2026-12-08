@@ -311,6 +311,8 @@ pub(crate) fn start(
     })
 }
 
+/// An error that ends one datagram, not the stream. A client that is gone for good is
+/// noticed by the control loop when its messages stop.
 fn transient_udp(error: &io::Error) -> bool {
     matches!(
         error.kind(),
@@ -319,7 +321,22 @@ fn transient_udp(error: &io::Error) -> bool {
             | io::ErrorKind::ConnectionReset
             | io::ErrorKind::ConnectionRefused
             | io::ErrorKind::Interrupted
+            // The client's network dropped for a moment: Wi-Fi power saving, roaming.
+            // On a connected socket Linux and macOS report it to the sender.
+            | io::ErrorKind::HostUnreachable
+            | io::ErrorKind::NetworkUnreachable
+            | io::ErrorKind::NetworkDown
     ) || no_buffer_space(error)
+        || host_down(error)
+}
+
+/// `EHOSTDOWN` has no `ErrorKind` of its own.
+fn host_down(error: &io::Error) -> bool {
+    #[cfg(unix)]
+    const EHOSTDOWN: i32 = libc::EHOSTDOWN;
+    #[cfg(windows)]
+    const EHOSTDOWN: i32 = windows_sys::Win32::Networking::WinSock::WSAEHOSTDOWN;
+    error.raw_os_error() == Some(EHOSTDOWN)
 }
 
 /// The adapter's queue is full. macOS returns this instead of blocking when a keyframe
@@ -435,5 +452,30 @@ mod transient_udp_tests {
             std::io::ErrorKind::NotConnected,
             "udp"
         )));
+    }
+
+    #[test]
+    fn a_client_network_that_drops_for_a_moment_is_transient() {
+        #[cfg(unix)]
+        let codes = [
+            libc::EHOSTUNREACH,
+            libc::ENETUNREACH,
+            libc::ENETDOWN,
+            libc::EHOSTDOWN,
+        ];
+        #[cfg(windows)]
+        let codes = {
+            use windows_sys::Win32::Networking::WinSock as ws;
+            [
+                ws::WSAEHOSTUNREACH,
+                ws::WSAENETUNREACH,
+                ws::WSAENETDOWN,
+                ws::WSAEHOSTDOWN,
+            ]
+        };
+        for code in codes {
+            let error = std::io::Error::from_raw_os_error(code);
+            assert!(transient_udp(&error), "{error}");
+        }
     }
 }
