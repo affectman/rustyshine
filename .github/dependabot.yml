@@ -9,7 +9,8 @@ updates:
       - /drivers/vdisplay
       - /drivers/vgamepad
       - /fuzz
-      - /scripts/lab/client
+      # Not /scripts/lab/client: labclient builds Rustylight's core from a sibling checkout
+      # (../rustylight), which Dependabot cannot fetch, and the whole cargo job then fails.
     schedule:
       interval: weekly
     groups:
