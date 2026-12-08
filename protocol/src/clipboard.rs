@@ -502,7 +502,16 @@ type HttpResult<T> = Result<T, HttpError>;
 
 pub(crate) const PREFIX: &str = "/rustylight/clipboard/v1/";
 pub(crate) const IO_TIMEOUT: Duration = Duration::from_secs(2);
-pub(crate) const TRANSFER_TIMEOUT: Duration = Duration::from_secs(180);
+/// A transfer has this long plus one second for every `TRANSFER_MIN_RATE` bytes it has
+/// moved. A link the stream itself works on (about 1 Mbit/s and up) finishes the
+/// largest file, however long that takes; a peer that trickles bytes runs out of time.
+const TRANSFER_GRACE: Duration = Duration::from_secs(30);
+const TRANSFER_MIN_RATE: f64 = (128 * 1024) as f64;
+
+/// When a transfer that started at `start` and has moved `bytes` runs out of time.
+pub(crate) fn transfer_deadline(start: Instant, bytes: u64) -> Instant {
+    start + TRANSFER_GRACE + Duration::from_secs_f64(bytes as f64 / TRANSFER_MIN_RATE)
+}
 const OFFER_JSON_LIMIT: usize = 4096;
 
 pub(crate) fn forbidden(io: &mut impl Write) -> Result<()> {
@@ -773,6 +782,25 @@ mod tests {
             name: "content.bin".into(),
             size,
         }
+    }
+
+    #[test]
+    fn the_transfer_deadline_grows_with_the_bytes_moved() {
+        let start = Instant::now();
+        // The largest file over a 1.5 Mbit/s link: the deadline stays ahead all the way.
+        let link = 1_500_000 / 8;
+        for bytes in (0..=FILE_LIMIT).step_by(1 << 20) {
+            let now = start + Duration::from_secs_f64(bytes as f64 / f64::from(link));
+            assert!(now < transfer_deadline(start, bytes), "{bytes} bytes");
+        }
+        // A peer that trickles 64 KiB a second runs out of time after a minute.
+        let trickle = 64 * 1024;
+        let expires = (0..)
+            .find(|&second: &u64| {
+                start + Duration::from_secs(second) >= transfer_deadline(start, second * trickle)
+            })
+            .unwrap();
+        assert_eq!(expires, 60);
     }
 
     #[test]
