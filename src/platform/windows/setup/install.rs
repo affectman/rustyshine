@@ -2,13 +2,13 @@
 //! installation and an update finish with.
 use super::*;
 /// Install, or update an installation that belongs to the same owner.
-pub(super) fn install(options: &Options, initiator: &win::Initiator) -> Result<String> {
+pub(super) fn install(options: &Options, initiator: &win::Initiator) -> Result<Outcome> {
     let layout = Layout::new()?;
     let _lock = update::lifecycle_lock(&layout.install)?;
     install_as(&layout, options, &initiator.sid, stamp(), Some(initiator))
 }
 /// `setup apply --id N`, started by the broker from the staging directory as SYSTEM.
-pub(super) fn apply(args: &[String]) -> Result<String> {
+pub(super) fn apply(args: &[String]) -> Result<Outcome> {
     let (args, inherited) = match args {
         [rest @ .., flag] if flag == "--inherited-lock" => (rest, true),
         _ => (args, false),
@@ -125,7 +125,7 @@ pub(super) fn reserve_owner(install: &Path, owner: &str, existing_service: bool)
     ensure!(!existing_service, "Existing service lacks an owner record");
     for child in fs::read_dir(install)? {
         ensure!(
-            child?.file_name() == "staging",
+            leftover_of_uninstall(&child?.file_name().to_string_lossy()),
             "Existing installation lacks an owner record"
         );
     }
@@ -135,13 +135,22 @@ pub(super) fn reserve_owner(install: &Path, owner: &str, existing_service: bool)
     tmp.persist_noclobber(sentinel)?;
     Ok(())
 }
+/// What may stand in an empty installation directory: the staging of an update, and
+/// the executable an uninstall left for Windows to delete at the next restart.
+pub(super) fn leftover_of_uninstall(name: &str) -> bool {
+    name == "staging"
+        || name
+            .strip_prefix("uninstalled-")
+            .and_then(|rest| rest.strip_suffix(".exe"))
+            .is_some_and(|stamp| !stamp.is_empty() && stamp.bytes().all(|b| b.is_ascii_digit()))
+}
 pub(super) fn install_as(
     layout: &Layout,
     options: &Options,
     owner: &str,
     id: String,
     initiator: Option<&win::Initiator>,
-) -> Result<String> {
+) -> Result<Outcome> {
     log(&format!("Rustyshine {VERSION}"));
     win::check_reboot_queue(&layout.exe())?;
     let entries = package_entries(layout)?;
@@ -183,6 +192,16 @@ pub(super) fn install_as(
     }
     if update && let Err(error) = prune_rollbacks(layout, &id) {
         log(&format!("Cleaning up old backups: {error:#}"));
+    }
+    // The startup entry of the owner, after the services are in place: for Task
+    // Manager and Settings it is the switch of Rustyshine.
+    match startup::register(layout, owner, !update) {
+        Ok(true) => receipt.set("autostart", "registered"),
+        Ok(false) => receipt.set("autostart", "owner signed out"),
+        Err(error) => receipt.set("autostart_error", format!("{error:#}")),
+    }
+    if let Err(error) = receipt.save() {
+        log(&format!("Amending the receipt: {error:#}"));
     }
     Ok(success_message(&receipt, update))
 }
@@ -281,6 +300,10 @@ fn finalize_installation(
             receipt.set("vdisplay", "disabled");
         }
         register_uninstall(layout)?;
+        match startup::create_shortcut(layout) {
+            Ok(link) => receipt.set("start_menu", link.display().to_string()),
+            Err(error) => receipt.set("start_menu_error", format!("{error:#}")),
+        }
         if display_enabled {
             install_display_driver(layout, receipt);
         }
@@ -306,7 +329,7 @@ fn finalize_installation(
 
 /// Write down why the run failed, unless the receipt already says how it ended, and
 /// hand the error on.
-fn record_failure(receipt: &mut Receipt, error: anyhow::Error) -> Result<String> {
+fn record_failure<T>(receipt: &mut Receipt, error: anyhow::Error) -> Result<T> {
     if receipt
         .data
         .get("status")
@@ -325,32 +348,46 @@ fn record_failure(receipt: &mut Receipt, error: anyhow::Error) -> Result<String>
 }
 
 /// What the owner reads when the run is over.
-fn success_message(receipt: &Receipt, update: bool) -> String {
-    let mut message = format!(
-        "Rustyshine {VERSION} {}. Откройте панель из значка Rustyshine в трее.",
-        if update {
-            "обновлён"
-        } else {
-            "установлен"
-        }
-    );
+fn success_message(receipt: &Receipt, update: bool) -> Outcome {
+    let mut notes = vec![
+        "Rustyshine запускается вместе с Windows. Панель открывается из значка в трее \
+         и из меню «Пуск»."
+            .to_owned(),
+    ];
     if let Some(error) = receipt
         .data
         .get("startup_cleanup_error")
         .and_then(Value::as_str)
     {
-        message.push_str(&format!(
-            "\n\nНе удалось полностью удалить прежний автозапуск: {error}"
+        notes.push(format!(
+            "Не удалось полностью удалить прежний автозапуск: {error}"
         ));
     }
     if receipt.data.contains_key("vdisplay_error") {
-        message
-            .push_str("\n\nВиртуальный монитор Rustyshine не установлен, подробности в квитанции.");
+        notes.push("Виртуальный монитор Rustyshine не установлен, подробности в квитанции.".into());
     } else if receipt.data.get("vdisplay_reboot") == Some(&Value::Bool(true)) {
-        message
-            .push_str("\n\nWindows завершит установку виртуального монитора после перезагрузки.");
+        notes.push("Windows завершит установку виртуального монитора после перезагрузки.".into());
     }
-    format!("{message}\n\nКвитанция: {}", receipt.path.display())
+    if receipt.data.contains_key("start_menu_error") {
+        notes.push("Ярлык в меню «Пуск» не создан, подробности в квитанции.".into());
+    }
+    if receipt.data.contains_key("autostart_error") {
+        notes.push(
+            "Rustyshine не добавлен в список автозагрузки Windows, подробности в квитанции.".into(),
+        );
+    }
+    Outcome {
+        headline: format!(
+            "Rustyshine {VERSION} {}",
+            if update {
+                "обновлён"
+            } else {
+                "установлен"
+            }
+        ),
+        message: notes.join("\n\n"),
+        details: format!("Квитанция: {}", receipt.path.display()),
+    }
 }
 pub(super) fn display_enabled(
     requested: bool,
@@ -465,6 +502,8 @@ pub(super) fn configure(layout: &Layout, owner: &str) -> Result<String> {
     win::set_privileges(NETWORK, &["SeChangeNotifyPrivilege"])?;
     for name in [CONSOLE, NETWORK] {
         win::set_recovery(name)?;
+        // The Start menu starts the services, and «Выход» in the tray stops them.
+        win::let_owner_control(name, owner)?;
     }
     let service = win::account_sid(ACCOUNT)?;
     win::set_security(
@@ -637,14 +676,11 @@ pub(super) fn fresh(
     }
     // The core install is committed. A cleanup failure leaves the verified services
     // running and the first terminal receipt available even if its amendment fails.
+    // The startup entry of the host without installation has the name of the one
+    // `install_as` writes next, which replaces it.
     let mut cleanup_errors = Vec::new();
     for result in [
         win::remove_startup_task(owner),
-        win::delete_value(
-            win::HKEY_USERS,
-            &format!(r"{owner}\Software\Microsoft\Windows\CurrentVersion\Run"),
-            "Rustyshine",
-        ),
         if retirement.is_some() {
             fs::remove_file(&retired).map_err(anyhow::Error::from)
         } else {

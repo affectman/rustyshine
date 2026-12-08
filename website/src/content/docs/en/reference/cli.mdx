@@ -78,12 +78,20 @@ Installer commands. `Rustyshine-Setup.exe` without arguments (a double-click, fo
 | Command | What it does |
 |---|---|
 | `setup install [--gui] [--bind ADDR] [--port N] [--no-virtual-display]` | Install or update the services. `--gui` asks for elevation through UAC. `--no-virtual-display` skips the virtual display driver |
-| `setup uninstall [--gui]` | Remove the services. The profile stays |
+| `setup uninstall [--gui] [--remove-profile]` | Remove Rustyshine: the services, the drivers, the Start menu shortcut, the startup entry and the program files. The settings and pairings stay unless `--remove-profile` is given; `--gui` asks in a window |
 | `setup verify` | Check the embedded package |
 | `setup remove-sudovda [--gui]` | Remove the third-party SudoVDA driver |
 | `setup version` | Print the version as `version+commit` |
 | `setup keygen <file>` | Create a DPAPI-protected release signing key. See [Release and signing](/en/dev/release/) |
 | `setup pack --payload F --out F [--key F]` | Build `Rustyshine-Setup.exe` from a package |
+
+### open
+
+```powershell
+& "$env:ProgramFiles\Rustyshine\rustyshine.exe" open
+```
+
+What the **Rustyshine** shortcut in the Start menu runs: it starts the services if they are stopped, waits for the tray icon and opens the panel. The startup entry in Task Manager runs `rustyshine.exe --autostart` at sign-in, which only starts stopped services.
 
 ### --console-host
 

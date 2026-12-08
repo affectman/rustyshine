@@ -34,6 +34,21 @@ use std::{
     },
 };
 
+/// Give up the console window Windows opened for this process alone, as it does for a
+/// double click on systems before Windows 11 24H2. From 24H2 on the manifest of
+/// rustyshine.exe asks for no console at all (`consoleAllocationPolicy`), and a
+/// terminal that started the process keeps its console.
+pub(in crate::platform::windows) fn release_own_console() {
+    use windows::Win32::System::Console::{FreeConsole, GetConsoleProcessList};
+    let mut processes = [0u32; 2];
+    // SAFETY: the call writes at most the length of the slice.
+    if unsafe { GetConsoleProcessList(&mut processes) } == 1 {
+        // SAFETY: detaching takes no arguments; Rust's standard streams treat the
+        // missing console as a sink afterwards.
+        let _ = unsafe { FreeConsole() };
+    }
+}
+
 /// A stream captures the owner's unlocked desktop on the local console.
 pub fn check_session() -> anyhow::Result<()> {
     display::require_local_console()?;
@@ -75,8 +90,18 @@ impl Platform for Windows {
         if let Some(result) = setup::launched_as_installer(args) {
             return Some(result);
         }
-        Some(match args.first()?.as_str() {
+        let first = args.first()?.as_str();
+        // What a person starts from Explorer, the Start menu or the startup apps has
+        // windows of its own: a console it got from Windows only gets in the way.
+        if matches!(first, "open" | "--autostart")
+            || first == "setup" && args.iter().any(|a| a == "--gui")
+        {
+            release_own_console();
+        }
+        Some(match first {
             "setup" => setup::run(&args[1..]),
+            "open" => setup::open_command(),
+            "--autostart" => setup::autostart_command(),
             "--network-service" | "--console-service" => service::dispatch(args),
             "--console-worker" => service::worker(&args[1..]),
             "--portable-capture" => portable_capture::worker(),

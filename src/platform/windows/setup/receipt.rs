@@ -1,33 +1,51 @@
 //! The receipt of a run: what was done, when, and how it ended.
 use super::*;
 
-pub(super) fn report_receipt(layout: &Layout, receipt: &Value) -> Result<()> {
+/// How a run of Setup ended: a headline, what the owner should know, and where the
+/// receipt is. The console prints all of it; a window shows the receipt under
+/// «Подробности».
+pub(super) struct Outcome {
+    pub headline: String,
+    pub message: String,
+    pub details: String,
+}
+impl std::fmt::Display for Outcome {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let parts = [&self.headline, &self.message, &self.details];
+        let parts: Vec<_> = parts.iter().filter(|p| !p.is_empty()).collect();
+        for (index, part) in parts.iter().enumerate() {
+            if index > 0 {
+                f.write_str("\n\n")?;
+            }
+            f.write_str(part)?;
+        }
+        Ok(())
+    }
+}
+/// The receipt the broker left for an update without UAC.
+pub(super) fn receipt_outcome(layout: &Layout, receipt: &Value) -> Result<Outcome> {
     let name = format!(
         "release-{}.json",
         receipt["id"].as_str().unwrap_or_default()
     );
     let path = layout.install.join(name);
     if receipt["status"] == "installed" {
-        let message = format!(
-            "Rustyshine обновлён до {}. Права администратора не понадобились.\n\nКвитанция: {}",
-            receipt["version"].as_str().unwrap_or(VERSION),
-            path.display()
-        );
-        println!("{message}");
-        win::tell(TITLE, &message, false);
-        Ok(())
+        Ok(Outcome {
+            headline: format!(
+                "Rustyshine обновлён до {}",
+                receipt["version"].as_str().unwrap_or(VERSION)
+            ),
+            message: "Права администратора не понадобились. Сопряжения и настройки сохранены."
+                .into(),
+            details: format!("Квитанция: {}", path.display()),
+        })
     } else {
-        let error = receipt["error"].as_str().unwrap_or("неизвестная ошибка");
+        let error = receipt["error"].as_str().unwrap_or("unknown error");
         let rollback = receipt["rollback"]
             .as_str()
-            .map(|_| "\nПрежняя версия восстановлена.")
+            .map(|_| "\nThe previous version is back.")
             .unwrap_or_default();
-        let message = format!(
-            "Обновление не выполнено: {error}{rollback}\n\nКвитанция: {}",
-            path.display()
-        );
-        win::tell(TITLE, &message, true);
-        bail!("{message}")
+        bail!("{error}{rollback}\n\nReceipt: {}", path.display())
     }
 }
 pub(super) struct Receipt {
@@ -54,4 +72,5 @@ pub(super) fn stamp() -> String {
 }
 pub(super) fn log(line: &str) {
     println!("· {line}");
+    ui::note(line);
 }

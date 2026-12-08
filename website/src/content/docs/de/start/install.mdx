@@ -33,7 +33,7 @@ Das brauchst du, um dich mit dem Windows-Anmeldebildschirm zu verbinden, nach ei
 
 1. Melde dich als Besitzer bei Windows an und starte `Rustyshine-Setup.exe`.
 2. Bestätige die Administratorabfrage.
-3. Warte, bis es fertig ist. Das Rustyshine-Symbol erscheint neben der Uhr, manchmal im Menü der ausgeblendeten Symbole **^**.
+3. Warte, bis das Fenster des Installers fertig ist: Es zeigt jeden Schritt, und die Schaltfläche auf seiner letzten Seite öffnet das Panel. Das Rustyshine-Symbol erscheint neben der Uhr, manchmal im Menü der ausgeblendeten Symbole **^**.
 
 </Steps>
 
@@ -43,7 +43,7 @@ Das Installationsprogramm:
 - verschiebt das Profil (Einstellungen und Kopplungen) nach `%ProgramFiles%\Rustyshine\profile`;
 - installiert die Treiber Rustyshine Virtual Display und Rustyshine Virtual Gamepads sowie ihr Herausgeberzertifikat `CN=Rustyshine Driver Publisher`;
 - entfernt SudoVDA, wenn ein früheres Rustyshine es installiert hat;
-- fügt Rustyshine zu den Windows-**Einstellungen → Apps** hinzu.
+- trägt **Rustyshine** ins Startmenü, in Windows-**Einstellungen → Apps → Installierte Apps** und in **Task-Manager → Autostart-Apps** ein.
 
 Netzwerkschnittstelle und Basisport kannst du vorab in einem Administrator-Terminal festlegen:
 
@@ -52,6 +52,12 @@ Netzwerkschnittstelle und Basisport kannst du vorab in einem Administrator-Termi
 ```
 
 Sind deine Firewall-Regeln an ein Programm gebunden, richte sie für den Dienst auf `%ProgramFiles%\Rustyshine\rustyshine.exe`.
+
+### Automatischen Start ausschalten
+
+Die Dienste starten mit Windows, damit Moonlight den Computer schon vor der Anmeldung erreicht. Brauchst du das nicht, schalte **Rustyshine** in **Task-Manager → Autostart-Apps** (oder **Einstellungen → Apps → Autostart**) aus, oder nimm im Panel unter **Settings → Startup** den Haken bei **Start Rustyshine with Windows** heraus. Beides ist derselbe Schalter. Die Dienste starten dann nur auf Anforderung: Nach einem Neustart läuft Rustyshine nicht, und Moonlight erreicht den Computer, auch den Anmeldebildschirm, erst, wenn du **Rustyshine** im Startmenü öffnest.
+
+**Exit** im Menü des Rustyshine-Symbols im Infobereich stoppt Rustyshine. Es startet wieder, wenn du es im Startmenü öffnest, und bei eingeschaltetem automatischem Start auch bei der nächsten Anmeldung oder beim nächsten Start von Windows.
 
 ### Ohne Installation
 

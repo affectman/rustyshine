@@ -29,30 +29,15 @@ pub(in crate::platform::windows::setup) fn system_file(name: &str) -> Result<std
 }
 pub(in crate::platform::windows::setup) fn remove_startup_task(owner: &str) -> Result<()> {
     use windows::Win32::{
-        Foundation::{ERROR_FILE_NOT_FOUND, RPC_E_CHANGED_MODE},
+        Foundation::ERROR_FILE_NOT_FOUND,
         System::{
-            Com::{
-                CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
-                CoUninitialize,
-            },
+            Com::{CLSCTX_INPROC_SERVER, CoCreateInstance},
             TaskScheduler::{ITaskService, TaskScheduler},
             Variant::VARIANT,
         },
     };
-    struct Apartment;
-    impl Drop for Apartment {
-        fn drop(&mut self) {
-            unsafe { CoUninitialize() }
-        }
-    }
+    let _apartment = Apartment::enter()?;
     unsafe {
-        let hr = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-        let _apartment = if hr == RPC_E_CHANGED_MODE {
-            None
-        } else {
-            hr.ok()?;
-            Some(Apartment)
-        };
         let tasks: ITaskService = CoCreateInstance(&TaskScheduler, None, CLSCTX_INPROC_SERVER)?;
         let default = VARIANT::default();
         tasks.Connect(&default, &default, &default, &default)?;
@@ -62,6 +47,61 @@ pub(in crate::platform::windows::setup) fn remove_startup_task(owner: &str) -> R
             result => Ok(result?),
         }
     }
+}
+/// The COM apartment of a short Shell or Task Scheduler call. A thread that already
+/// joined another apartment keeps it.
+struct Apartment(bool);
+impl Apartment {
+    fn enter() -> Result<Self> {
+        use windows::Win32::{
+            Foundation::RPC_E_CHANGED_MODE,
+            System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx},
+        };
+        let hr = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        if hr == RPC_E_CHANGED_MODE {
+            return Ok(Self(false));
+        }
+        hr.ok()?;
+        Ok(Self(true))
+    }
+}
+impl Drop for Apartment {
+    fn drop(&mut self) {
+        if self.0 {
+            unsafe { windows::Win32::System::Com::CoUninitialize() }
+        }
+    }
+}
+/// A shortcut in the Start menu of every user. Windows Search finds the program by it,
+/// and its context menu offers the removal from the list of installed apps.
+pub(in crate::platform::windows::setup) fn create_shortcut(
+    link: &Path,
+    target: &Path,
+    arguments: &str,
+    description: &str,
+) -> Result<()> {
+    use windows::{
+        Win32::{
+            System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile},
+            UI::Shell::{IShellLinkW, ShellLink},
+        },
+        core::{HSTRING, Interface},
+    };
+    let _apartment = Apartment::enter()?;
+    unsafe {
+        let shortcut: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+        shortcut.SetPath(&HSTRING::from(target.as_os_str()))?;
+        shortcut.SetArguments(&HSTRING::from(arguments))?;
+        if let Some(dir) = target.parent() {
+            shortcut.SetWorkingDirectory(&HSTRING::from(dir.as_os_str()))?;
+        }
+        shortcut.SetIconLocation(&HSTRING::from(target.as_os_str()), 0)?;
+        shortcut.SetDescription(&HSTRING::from(description))?;
+        shortcut
+            .cast::<IPersistFile>()?
+            .Save(&HSTRING::from(link.as_os_str()), true)?;
+    }
+    Ok(())
 }
 /// What became of asking Windows to run this executable again as an administrator.
 pub(in crate::platform::windows) enum Elevation {

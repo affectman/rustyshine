@@ -573,6 +573,10 @@ fn supervise(rt: &Runtime) -> WinResult<()> {
         let mut capture = Worker::new(Child::Capture, w!("Source"));
         let mut input = Worker::new(Child::Input, w!("Input"));
         let mut panel = Worker::new(Child::Panel, w!("Panel"));
+        // The startup entry of the owner decides whether the services start with
+        // Windows. Read every two seconds or so.
+        let mut autostart = crate::platform::windows::setup::AutostartMirror::default();
+        let mut ticks = 0u32;
         let result = (|| {
             input.publish(&key)?;
             capture.publish(&key)?;
@@ -626,6 +630,10 @@ fn supervise(rt: &Runtime) -> WinResult<()> {
                     remote.as_ref().map_or(local, |x| x.1.as_raw_handle()),
                     &rt.owner,
                 )?;
+                if ticks.is_multiple_of(13) {
+                    autostart.update(&rt.owner);
+                }
+                ticks = ticks.wrapping_add(1);
                 if WaitForSingleObject(rt.stop.as_raw_handle(), 150) != WAIT_TIMEOUT {
                     break;
                 }

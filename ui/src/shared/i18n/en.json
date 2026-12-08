@@ -1049,5 +1049,12 @@
   "ScreenCaptureKit не видит выбранный экран": "ScreenCaptureKit does not see the selected display",
   "Не удалось настроить потоки ScreenCaptureKit": "Could not set up the ScreenCaptureKit streams",
   "Истекло время запуска захвата экрана": "Screen capture timed out while starting",
-  "ScreenCaptureKit / VideoToolbox не выдали первый ключевой кадр": "ScreenCaptureKit / VideoToolbox did not produce the first keyframe"
+  "ScreenCaptureKit / VideoToolbox не выдали первый ключевой кадр": "ScreenCaptureKit / VideoToolbox did not produce the first keyframe",
+  "Автозапуск": "Startup",
+  "Запускать Rustyshine вместе с Windows": "Start Rustyshine with Windows",
+  "Диспетчер задач": "Task Manager",
+  "Moonlight подключается сразу после включения компьютера, в том числе к экрану входа Windows.": "Moonlight can connect as soon as the computer is on, including to the Windows sign-in screen.",
+  "После перезагрузки Rustyshine не запустится, и Moonlight не подключится, пока вы не откроете Rustyshine из меню «Пуск».": "After a restart Rustyshine does not start, and Moonlight cannot connect until you open Rustyshine from the Start menu.",
+  "Тот же переключатель есть в «Диспетчер задач → Автозагрузка». «Выход» в меню значка в трее останавливает Rustyshine до запуска из меню «Пуск».": "The same switch is in Task Manager → Startup apps. Exit in the tray icon menu stops Rustyshine until you start it from the Start menu.",
+  "Автозапуск настраивается у Rustyshine, установленного как служба Windows.": "Startup is set for Rustyshine installed as a Windows service."
 }

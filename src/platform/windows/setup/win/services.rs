@@ -147,8 +147,8 @@ pub(in crate::platform::windows::setup) fn set_privileges(
     }
     Ok(())
 }
-/// The registered command line of a service.
-pub(in crate::platform::windows::setup) fn service_command(name: &str) -> Result<Option<String>> {
+/// Read the configuration of a service, or None when it is not installed.
+fn config<T>(name: &str, read: impl FnOnce(&QUERY_SERVICE_CONFIGW) -> T) -> Result<Option<T>> {
     let Some(s) = query(name)? else {
         return Ok(None);
     };
@@ -159,9 +159,154 @@ pub(in crate::platform::windows::setup) fn service_command(name: &str) -> Result
         if QueryServiceConfigW(s.0, buf.as_mut_ptr().cast(), needed, &mut needed) == 0 {
             return Err(last_error(&format!("Settings of service {name}")));
         }
-        let config = &*buf.as_ptr().cast::<QUERY_SERVICE_CONFIGW>();
-        Ok(Some(pwstr(config.lpBinaryPathName)))
+        Ok(Some(read(&*buf.as_ptr().cast::<QUERY_SERVICE_CONFIGW>())))
     }
+}
+/// The registered command line of a service.
+pub(in crate::platform::windows::setup) fn service_command(name: &str) -> Result<Option<String>> {
+    // SAFETY: the configuration buffer outlives the read of its string.
+    config(name, |c| unsafe { pwstr(c.lpBinaryPathName) })
+}
+/// Whether a service starts with Windows, or None when it is not installed.
+pub(in crate::platform::windows::setup) fn starts_automatically(
+    name: &str,
+) -> Result<Option<bool>> {
+    config(name, |c| c.dwStartType == SERVICE_AUTO_START)
+}
+/// Start a service with Windows or only on request. The broker does this as SYSTEM.
+pub(in crate::platform::windows::setup) fn set_automatic_start(
+    name: &str,
+    automatic: bool,
+) -> Result<()> {
+    let s = open_with(name, SC_MANAGER_CONNECT, SERVICE_CHANGE_CONFIG)?
+        .with_context(|| format!("No service {name}"))?;
+    let start = if automatic {
+        SERVICE_AUTO_START
+    } else {
+        SERVICE_DEMAND_START
+    };
+    if unsafe {
+        ChangeServiceConfigW(
+            s.0,
+            SERVICE_NO_CHANGE,
+            start,
+            SERVICE_NO_CHANGE,
+            null(),
+            null(),
+            null_mut(),
+            null(),
+            null(),
+            null(),
+            null(),
+        )
+    } == 0
+    {
+        return Err(last_error(&format!("Start type of service {name}")));
+    }
+    Ok(())
+}
+/// The rights on a Rustyshine service: what Windows gives a new service, and the
+/// owner may also start and stop it, so the Start menu and the tray need no UAC.
+pub(in crate::platform::windows::setup) fn service_sddl(owner: &str) -> Result<String> {
+    ensure!(
+        owner.starts_with("S-1-")
+            && owner
+                .bytes()
+                .all(|b| b.is_ascii_digit() || b == b'-' || b == b'S'),
+        "Not a SID: {owner}"
+    );
+    Ok(format!(
+        "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)\
+         (A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)(A;;CCLCSWRPWPLORC;;;{owner})"
+    ))
+}
+pub(in crate::platform::windows::setup) fn let_owner_control(
+    name: &str,
+    owner: &str,
+) -> Result<()> {
+    let s = open(name)?.with_context(|| format!("No service {name}"))?;
+    let sddl = wide(service_sddl(owner)?);
+    unsafe {
+        let mut sd = null_mut();
+        if ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl.as_ptr(),
+            SDDL_REVISION_1,
+            &mut sd,
+            null_mut(),
+        ) == 0
+        {
+            return Err(last_error("Service security descriptor"));
+        }
+        let _free = LocalGuard(sd);
+        if SetServiceObjectSecurity(s.0, DACL_SECURITY_INFORMATION, sd) == 0 {
+            return Err(last_error(&format!("Rights on service {name}")));
+        }
+    }
+    Ok(())
+}
+/// Start a service with only the rights the owner has on it.
+pub(in crate::platform::windows::setup) fn start_as_owner(
+    name: &str,
+    timeout: Duration,
+) -> Result<()> {
+    let s = open_with(
+        name,
+        SC_MANAGER_CONNECT,
+        SERVICE_START | SERVICE_QUERY_STATUS,
+    )?
+    .with_context(|| format!("No service {name}"))?;
+    let start = Instant::now();
+    while state(&s)?.0 == SERVICE_STOP_PENDING {
+        ensure!(
+            start.elapsed() < timeout,
+            "Service {name} is still stopping"
+        );
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    if !matches!(state(&s)?.0, SERVICE_START_PENDING | SERVICE_RUNNING)
+        && unsafe { StartServiceW(s.0, 0, null()) } == 0
+        && unsafe { GetLastError() } != ERROR_SERVICE_ALREADY_RUNNING
+    {
+        return Err(last_error(&format!("Starting service {name}")));
+    }
+    while state(&s)?.0 != SERVICE_RUNNING {
+        ensure!(start.elapsed() < timeout, "Service {name} did not start");
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    Ok(())
+}
+/// Stop a service with only the rights the owner has on it. Without a timeout the
+/// request is sent and not waited for.
+pub(in crate::platform::windows::setup) fn stop_as_owner(
+    name: &str,
+    timeout: Option<Duration>,
+) -> Result<()> {
+    let Some(s) = open_with(
+        name,
+        SC_MANAGER_CONNECT,
+        SERVICE_STOP | SERVICE_QUERY_STATUS,
+    )?
+    else {
+        return Ok(());
+    };
+    if !matches!(state(&s)?.0, SERVICE_STOPPED | SERVICE_STOP_PENDING) {
+        let mut status = SERVICE_STATUS::default();
+        if unsafe { ControlService(s.0, SERVICE_CONTROL_STOP, &mut status) } == 0 {
+            let error = last_error(&format!("Stopping service {name}"));
+            if !matches!(state(&s)?.0, SERVICE_STOP_PENDING | SERVICE_STOPPED) {
+                return Err(error);
+            }
+        }
+    }
+    let Some(timeout) = timeout else {
+        return Ok(());
+    };
+    let start = Instant::now();
+    while state(&s)?.0 != SERVICE_STOPPED {
+        ensure!(start.elapsed() < timeout, "Service {name} did not stop");
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    Ok(())
 }
 pub(super) unsafe fn pwstr(p: *const u16) -> String {
     if p.is_null() {
