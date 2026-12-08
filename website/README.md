@@ -9,7 +9,7 @@ npm run check     # the reference against the code, translations, the build and 
 npm run preview   # the built site
 ```
 
-It needs Node.js 22.12 or later. Astro is pinned to 7.3.x: version 7.4 needs Node 22.23.4 or later.
+It needs Node.js 22.23.4 or later, the minimum of Astro 7.4. Building the host itself needs only Node.js 22.12 or later.
 
 The published site lives at https://affectman.github.io/rustyshine/ and is deployed by `.github/workflows/pages.yml`. A build for a subfolder sets `DOCS_SITE` (the origin, for example `https://affectman.github.io`) and `DOCS_BASE` (the folder, for example `/rustyshine/`); a local build needs neither.
 
