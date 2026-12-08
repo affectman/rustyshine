@@ -56,6 +56,21 @@ fn colors(matrix: ColorSpace, hdr: bool) -> (i64, i64) {
     }
 }
 
+/// `AMF_VIDEO_CONVERTER_COLOR_PROFILE_ENUM` (`components/ColorSpace.h`). The profile carries
+/// the range too: a driver that takes the range from it would otherwise describe full-range
+/// pixels as limited, and the client would crush the shadows and clip the highlights.
+/// `FullRangeColor` and `NominalRange` still go to drivers that read those instead.
+fn color_profile(matrix: ColorSpace, full: bool) -> i64 {
+    match (matrix, full) {
+        (ColorSpace::Rec601, false) => 0,
+        (ColorSpace::Rec709, false) => 1,
+        (ColorSpace::Rec2020, false) => 2,
+        (ColorSpace::Rec601, true) => 3,
+        (ColorSpace::Rec709, true) => 7,
+        (ColorSpace::Rec2020, true) => 8,
+    }
+}
+
 /// The runtime draws on the capture's device from its own threads.
 fn protect_device(device: &ID3D11Device) -> Result<()> {
     // SAFETY: the device is alive; its immediate context is reference counted.
@@ -206,7 +221,7 @@ impl Amf {
             Range::Nominal(property) => self.set(property, number(c.full.into()))?,
         }
         let (primaries, transfer) = colors(c.matrix, hdr);
-        self.set(codec.color_profile, number(c.matrix as i64))?;
+        self.set(codec.color_profile, number(color_profile(c.matrix, c.full)))?;
         self.set(codec.color_primaries, number(primaries))?;
         self.set(codec.color_transfer, number(transfer))?;
         // Extras an older driver may lack: a VBV of one frame, as NVENC uses, and the
@@ -581,6 +596,18 @@ mod tests {
             runtime_version((1 << 48) | (4 << 32) | (36 << 16)),
             "1.4.36.0"
         );
+    }
+
+    #[test]
+    fn full_range_picks_the_full_colour_profiles() {
+        for (matrix, limited, full) in [
+            (ColorSpace::Rec601, 0, 3),
+            (ColorSpace::Rec709, 1, 7),
+            (ColorSpace::Rec2020, 2, 8),
+        ] {
+            assert_eq!(color_profile(matrix, false), limited);
+            assert_eq!(color_profile(matrix, true), full);
+        }
     }
 
     #[test]

@@ -98,6 +98,7 @@ if ($Hardware) {
         'amf_hevc_retargets_bitrate_without_an_idr',
         'amf_hevc_takes_every_quality_choice',
         'amf_hdr10_encodes_main10_with_the_hdr_description',
+        'amf_full_range_streams_declare_the_full_range',
         'amf_av1_encodes_on_request_or_is_refused_with_a_reason'
     )
     Invoke-Step "GPU tests ($($tests.Count), results in $out)" {
@@ -115,6 +116,9 @@ if ($Hardware) {
     }
     Invoke-Step 'AMF HDR10 decoded by FFmpeg' {
         python -B scripts/fixtures/verify_hdr10.py (Join-Path $out 'amf-hdr10.hevc')
+    }
+    Invoke-Step 'AMF full range decoded by FFmpeg' {
+        python -B scripts/fixtures/verify_full_range.py (Join-Path $out 'amf-full-range.h264') (Join-Path $out 'amf-full-range.hevc')
     }
     if ($CompareWith) {
         Invoke-Step "GPU results match $CompareWith" {

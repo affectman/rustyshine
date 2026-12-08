@@ -397,6 +397,39 @@ fn amf_av1_encodes_on_request_or_is_refused_with_a_reason() -> Result<()> {
 }
 
 /// The NVENC HDR10 test on the Radeon: the PQ fixture through the P010 shader and AMF
+/// Full-range SDR in H.264 and HEVC. `scripts/fixtures/verify_full_range.py` checks that a
+/// decoder reads the full range from what this writes: AMF takes the range from the
+/// colour profile as well as from its range flag.
+#[test]
+#[ignore = "requires an AMD GPU with AMF"]
+fn amf_full_range_streams_declare_the_full_range() -> Result<()> {
+    let dev = radeon()?;
+    let tex = texture(&dev, 320, 180)?;
+    draw(&dev, &tex, 0)?;
+    let dir = std::env::var_os("RUSTYSHINE_GPU_QA_DIR");
+    for (format, name) in [
+        (VideoFormat::H264, "amf-full-range.h264"),
+        (VideoFormat::Hevc, "amf-full-range.hevc"),
+    ] {
+        let context = VideoStreamContext {
+            full_range: true,
+            ..stream(format, 320, 180, 60, 10_000_000)
+        };
+        let mut encoder = open(&dev, &context)?;
+        let mut frame = test_frame();
+        encoder.encode(&tex, true, true, &mut frame, None)?;
+        ensure!(
+            frame.is_key_frame && !frame.data.is_empty(),
+            "{format:?}: no key frame"
+        );
+        if let Some(dir) = &dir {
+            fs::create_dir_all(dir)?;
+            fs::write(Path::new(dir).join(name), &frame.data)?;
+        }
+    }
+    Ok(())
+}
+
 /// Main10. `scripts/fixtures/verify_hdr10.py` decodes what it writes.
 #[test]
 #[ignore = "requires an AMD GPU with AMF HEVC Main10"]
