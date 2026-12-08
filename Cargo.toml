@@ -50,7 +50,7 @@ serde_path_to_error = "0.1.20"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
-signal-hook = "0.3"
+signal-hook = "0.4"
 
 [target.'cfg(windows)'.dependencies]
 toml = "1"
