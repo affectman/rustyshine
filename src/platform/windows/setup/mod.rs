@@ -147,13 +147,18 @@ fn elevate_then(args: &str) -> Result<()> {
     }
 }
 /// The driver files a release must carry, and the versions their INFs declare.
-fn verify_driver_package(package: &payload::Package) -> Result<String> {
+/// The driver versions in a setup package, for `setup verify`. CI builds its package
+/// without drivers (`scripts/package.ps1 -WithoutDriver`), and verify says so; a package
+/// with only some of the driver files is broken.
+fn verify_driver_package(entries: &[payload::Entry]) -> Result<String> {
+    if !entries.iter().any(|e| e.path.starts_with("drivers/")) {
+        return Ok("не включён".into());
+    }
     let mut versions = Vec::new();
     for spec in [&driver::DISPLAY, &driver::GAMEPAD] {
         let entry = |file: &str| {
             let path = format!("{}/{file}", spec.package_dir);
-            package
-                .entries
+            entries
                 .iter()
                 .find(|e| e.path == path)
                 .with_context(|| format!("В пакете нет {path}"))
@@ -224,7 +229,7 @@ pub fn run(args: &[String]) -> Result<()> {
                 package.entries.iter().any(|e| e.path == "rustyshine.exe"),
                 "В пакете нет rustyshine.exe"
             );
-            let driver = verify_driver_package(&package)?;
+            let driver = verify_driver_package(&package.entries)?;
             Ok(format!(
                 "Rustyshine {}: пакет проверен, файлов: {}, сборка {}, драйвер {driver}, {}",
                 package.manifest.version,
@@ -307,6 +312,26 @@ pub fn run(args: &[String]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn entry(path: &str) -> payload::Entry {
+        payload::Entry {
+            path: path.into(),
+            sha256: [0; 32],
+            data: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn verify_names_a_package_without_drivers_and_refuses_a_partial_one() {
+        let ci = [entry("rustyshine.exe")];
+        assert_eq!(verify_driver_package(&ci).unwrap(), "не включён");
+        let partial = [
+            entry("rustyshine.exe"),
+            entry("drivers/vdisplay/RustyshineVDisplay.inf"),
+        ];
+        let error = verify_driver_package(&partial).unwrap_err().to_string();
+        assert!(error.contains("drivers/vdisplay/"), "{error}");
+    }
 
     fn test_layout(dir: &Path) -> Layout {
         Layout {
