@@ -20,6 +20,8 @@ banner of Rustylight are vector drawables with the same geometry.
 Usage: python scripts/render-mark.py [--rustylight ../rustylight]
 """
 import argparse
+import io
+import struct
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
@@ -105,6 +107,29 @@ def save_ico(path: Path, images):
     images[-1].save(path, format="ICO", sizes=[im.size for im in images], append_images=images[:-1])
 
 
+# ICNS element types and the pixel size each holds. Pillow's writer leaves out icp4 and
+# icp5, the 16 and 32 point images at 1x, which iconutil and Finder expect.
+ICNS_TYPES = [
+    (b"icp4", 16), (b"icp5", 32), (b"ic11", 32), (b"ic12", 64), (b"ic07", 128),
+    (b"ic13", 256), (b"ic08", 256), (b"ic14", 512), (b"ic09", 512), (b"ic10", 1024),
+]
+
+
+def save_icns(path: Path, images):
+    """Write every element as PNG, each from the image drawn at its own size, behind a
+    table of contents as iconutil writes it."""
+    by_size = {im.size[0]: im for im in images}
+    toc, elements = b"", b""
+    for kind, size in ICNS_TYPES:
+        data = io.BytesIO()
+        by_size[size].save(data, format="PNG", optimize=True)
+        header = kind + struct.pack(">I", 8 + len(data.getvalue()))
+        toc += header
+        elements += header + data.getvalue()
+    elements = b"TOC " + struct.pack(">I", 8 + len(toc)) + toc + elements
+    path.write_bytes(b"icns" + struct.pack(">I", 8 + len(elements)) + elements)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--rustylight", type=Path, help="Rustylight checkout to write its icons into")
@@ -124,8 +149,7 @@ def main() -> None:
         save_ico(path, [app_icon(s) for s in APP_SIZES])
         written.append(path)
         path = args.rustylight / "clients/desktop/packaging/macos/Rustylight.icns"
-        icons = [mac_icon(s) for s in MAC_SIZES]
-        icons[-1].save(path, format="ICNS", append_images=icons[:-1])
+        save_icns(path, [mac_icon(s) for s in MAC_SIZES])
         written.append(path)
     for path in written:
         print(f"{path}: {path.stat().st_size} bytes")
