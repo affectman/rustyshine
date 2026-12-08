@@ -174,6 +174,11 @@ impl CursorShare {
             .flatten();
         if image.is_some() {
             self.reported_image = Some(shape);
+        } else if self.image.is_none() {
+            // No shape now: none yet, or DXGI's could not be read. The protocol keeps only
+            // the image of the latest shape, so the one reported before may be gone if
+            // this update overtook it. The next shape, even that one, brings its image.
+            self.reported_image = None;
         }
         Some(CursorUpdate {
             visible: state.0,
@@ -295,6 +300,25 @@ mod tests {
         assert!(
             back.image.is_some(),
             "every change of shape carries its image"
+        );
+    }
+
+    #[test]
+    fn a_shape_that_could_not_be_read_makes_the_next_one_carry_its_image() {
+        let mut share = CursorShare::default();
+        let arrow: [u8; 4] = [10, 20, 30, 255];
+        share.record(Some(true), Some(raw(COLOR, 1, 1, 4, &arrow)));
+        let first = share.take_update(true).unwrap();
+        assert!(first.image.is_some());
+        share.record(None, Some(raw(3, 1, 1, 4, &[0; 4])));
+        let unreadable = share.take_update(true).unwrap();
+        assert!(unreadable.shape == 0 && unreadable.image.is_none());
+        share.record(None, Some(raw(COLOR, 1, 1, 4, &arrow)));
+        let back = share.take_update(true).unwrap();
+        assert_eq!(back.shape, first.shape);
+        assert_eq!(
+            back.image, first.image,
+            "the same shape brings its image again"
         );
     }
 }

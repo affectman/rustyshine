@@ -536,10 +536,9 @@ impl ExtensionQueue {
             .extend(parts.into_iter().map(|data| (kind, data)));
     }
 
-    /// Messages that must all arrive, in order, after what is already queued.
-    fn append(&mut self, kind: u16, parts: impl IntoIterator<Item = Vec<u8>>) {
-        self.messages
-            .extend(parts.into_iter().map(|data| (kind, data)));
+    /// Whether any part of a message of this kind still waits for the ENet window.
+    fn holds(&self, kind: u16) -> bool {
+        self.messages.iter().any(|(queued, _)| *queued == kind)
     }
 
     fn probe(&mut self, ack: Vec<u8>) {
@@ -605,7 +604,12 @@ impl AdaptiveBitrate {
 /// Pointer shapes sent in this session, most recent last. The client keeps more of them
 /// than this, so a shape listed here is one it still has.
 #[derive(Default)]
-struct SentShapes(VecDeque<u32>);
+struct SentShapes {
+    sent: VecDeque<u32>,
+    /// The shape whose image went into the queue last. While a part of it still waits
+    /// there, the client does not have it yet.
+    queued: Option<u32>,
+}
 
 impl SentShapes {
     const KEPT: usize = 32;
@@ -613,24 +617,34 @@ impl SentShapes {
     /// Whether the client has this shape. A known one becomes the most recent, as it does
     /// in the client's cache.
     fn known(&mut self, id: u32) -> bool {
-        let Some(index) = self.0.iter().position(|&sent| sent == id) else {
+        let Some(index) = self.sent.iter().position(|&sent| sent == id) else {
             return false;
         };
-        self.0.remove(index);
-        self.0.push_back(id);
+        self.sent.remove(index);
+        self.sent.push_back(id);
         true
     }
 
     fn sent(&mut self, id: u32) {
-        if self.0.len() >= Self::KEPT {
-            self.0.pop_front();
+        if self.sent.len() >= Self::KEPT {
+            self.sent.pop_front();
         }
-        self.0.push_back(id);
+        self.sent.push_back(id);
+    }
+
+    fn forget(&mut self, id: u32) {
+        self.sent.retain(|&sent| sent != id);
     }
 }
 
 /// A new shape goes before the state that names it; a shape the client has is not sent
 /// again. A newer state replaces one still waiting.
+///
+/// The queue holds at most one image, of the latest new shape: a stalled ENet window must
+/// not collect every shape the pointer takes. The image it replaces may have left in part;
+/// the client drops a transfer that a new one interrupts. That shape is forgotten, and its
+/// image goes again when the pointer takes it again: the capture sends the image with every
+/// change of shape (`CursorUpdate`).
 fn queue_cursor(
     update: ext::CursorUpdate,
     chunker: &mut Chunker,
@@ -640,8 +654,14 @@ fn queue_cursor(
     if !shapes.known(update.shape)
         && let Some(image) = update.image.as_ref().filter(|i| i.id == update.shape)
     {
-        outgoing.append(ext::CURSOR_SHAPE, chunker.split(&image.encode()));
+        if outgoing.holds(ext::CURSOR_SHAPE)
+            && let Some(unsent) = shapes.queued
+        {
+            shapes.forget(unsent);
+        }
+        outgoing.replace(ext::CURSOR_SHAPE, chunker.split(&image.encode()));
         shapes.sent(image.id);
+        shapes.queued = Some(image.id);
     }
     outgoing.replace(ext::CURSOR_STATE, [update.encode_state()]);
 }
@@ -863,27 +883,121 @@ mod queue_tests {
             host.try_send(message).unwrap();
             queue_host_messages(&options, &pipes, &mut chunker, &mut shapes, queue);
         };
+        // Each step leaves through an open ENet window before the next one.
+        let mut delivered = vec![];
         // The image waits with a later state that only names it.
         host.try_send(update(&big, true, true)).unwrap();
         send(update(&big, false, false), &mut queue);
+        delivered.extend(queue.messages.drain(..));
         send(update(&small, true, true), &mut queue);
+        delivered.extend(queue.messages.drain(..));
         // Back to a shape the client has: only the state.
         send(update(&big, true, true), &mut queue);
+        delivered.extend(queue.messages.drain(..));
         let mut assembler = Assembler::new(ext::CursorImage::LIMIT);
         let mut shapes_seen = vec![];
         let mut states = vec![];
-        for (kind, bytes) in queue.messages {
+        for (kind, bytes) in delivered {
             match kind {
                 ext::CURSOR_SHAPE => shapes_seen.extend(assembler.push(&bytes)),
-                ext::CURSOR_STATE => states.push(bytes),
+                ext::CURSOR_STATE => {
+                    let named = u32::from_le_bytes(bytes[1..5].try_into().unwrap());
+                    assert!(
+                        shapes_seen
+                            .iter()
+                            .any(|shape| shape[..4] == named.to_le_bytes()),
+                        "the image arrives before the state that names it"
+                    );
+                    states.push(bytes);
+                }
                 _ => panic!("unexpected extension {kind}"),
             }
         }
         assert_eq!(shapes_seen, [big.encode(), small.encode()]);
-        // Visible and available.
-        let mut last = vec![0b11];
-        last.extend(big.id.to_le_bytes());
-        assert_eq!(states, [last], "a newer state replaces the queued ones");
+        // Bit 0 visible, bit 1 available.
+        let state = |flags: u8, image: &ext::CursorImage| {
+            let mut state = vec![flags];
+            state.extend(image.id.to_le_bytes());
+            state
+        };
+        assert_eq!(
+            states,
+            [state(0b10, &big), state(0b11, &small), state(0b11, &big)]
+        );
+    }
+
+    #[test]
+    fn a_stalled_window_holds_only_the_latest_pointer_image() {
+        let options = Options {
+            extensions: ext::CLIENT_CURSOR,
+            ..crate::media::tests::audio_options(false)
+        };
+        let (host, to_client) = ext::HostUpdates::channel();
+        let pipes = ExtensionPipes {
+            to_client,
+            ..ExtensionPipes::idle()
+        };
+        let (mut queue, mut chunker, mut shapes) = (
+            ExtensionQueue::default(),
+            Chunker::default(),
+            SentShapes::default(),
+        );
+        let mut send = |image: &ext::CursorImage, queue: &mut ExtensionQueue| {
+            host.try_send(ext::HostMessage::Cursor(ext::CursorUpdate {
+                visible: true,
+                available: true,
+                shape: image.id,
+                image: Some(image.clone()),
+            }))
+            .unwrap();
+            queue_host_messages(&options, &pipes, &mut chunker, &mut shapes, queue);
+        };
+        let pointers: Vec<_> = (0..40u8)
+            .map(|n| ext::CursorImage::new(64, 64, 0, 0, vec![n; 64 * 64 * 4]))
+            .collect();
+        // The window does not open while the pointer takes forty new shapes.
+        for pointer in &pointers {
+            send(pointer, &mut queue);
+        }
+        let parts = |queue: &ExtensionQueue, kind| {
+            queue
+                .messages
+                .iter()
+                .filter(|(queued, _)| *queued == kind)
+                .count()
+        };
+        let last = &pointers[39];
+        assert_eq!(
+            parts(&queue, ext::CURSOR_SHAPE),
+            last.encode().len().div_ceil(ext::CHUNK)
+        );
+        assert_eq!(parts(&queue, ext::CURSOR_STATE), 1);
+
+        // Two parts of the last image leave, then the pointer goes back to the first shape.
+        let mut delivered: Vec<_> = queue.messages.drain(..2).collect();
+        send(&pointers[0], &mut queue);
+        delivered.extend(queue.messages.drain(..));
+        let mut assembler = Assembler::new(ext::CursorImage::LIMIT);
+        let assembled: Vec<_> = delivered
+            .iter()
+            .filter(|(kind, _)| *kind == ext::CURSOR_SHAPE)
+            .filter_map(|(_, bytes)| assembler.push(bytes))
+            .collect();
+        assert_eq!(
+            assembled,
+            [pointers[0].encode()],
+            "the client drops the interrupted transfer and gets the first shape"
+        );
+
+        // The last shape never arrived whole, so it goes again.
+        send(last, &mut queue);
+        let resent: Vec<_> = queue
+            .messages
+            .iter()
+            .filter(|(kind, _)| *kind == ext::CURSOR_SHAPE)
+            .filter_map(|(_, bytes)| assembler.push(bytes))
+            .collect();
+        assert_eq!(resent, [last.encode()]);
     }
 
     #[test]
