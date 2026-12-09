@@ -328,7 +328,11 @@ impl State {
                     .peer_certificates()
                     .and_then(|certs| certs.first())
                     .map(|cert| fingerprint(cert));
-                if head.request.target.starts_with(clipboard::PREFIX) {
+                let path = head.request.target.split('?').next().unwrap_or_default();
+                if path == report::ROUTE {
+                    io.sock.deadline = Instant::now() + report::REPORT_TIME;
+                    self.receive_report(&mut io, head, cert.as_deref(), peer)?;
+                } else if head.request.target.starts_with(clipboard::PREFIX) {
                     if let Some(session) = cert.as_deref().and_then(|fp| self.clipboard_owner(fp)) {
                         if head
                             .request

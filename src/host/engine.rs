@@ -1,9 +1,9 @@
 //! Starts the GameStream engine and tells it what this host offers each device.
-use super::{network::Network, shared::Shared};
+use super::{client_reports, network::Network, shared::Shared};
 use crate::platform::{Os, Platform};
 use anyhow::Result;
 use rustyshine_protocol::{config::Config, server::ProtocolServer};
-use std::path::Path;
+use std::{path::Path, time::SystemTime};
 
 pub(super) fn start(dir: &Path, active: Network, shared: &Shared) -> Result<ProtocolServer> {
     let cfg = Config {
@@ -46,6 +46,19 @@ pub(super) fn start(dir: &Path, active: Network, shared: &Shared) -> Result<Prot
         }
     });
     engine.set_restart_handler(Os::restart_computer);
+    engine.set_report_handler({
+        let folder = client_reports::directory(dir);
+        move |owner, report| {
+            let name = client_reports::save(&folder, owner, report, SystemTime::now())?;
+            tracing::info!(
+                device = %client_reports::device_label(owner),
+                bytes = report.len(),
+                file = %name,
+                "Client session report saved"
+            );
+            Ok(())
+        }
+    });
     engine.set_pointer_capabilities({
         let shared = shared.clone();
         move |owner| {

@@ -24,7 +24,11 @@ pub const REMOTE_RESTART: u32 = 1 << 7;
 /// The client may draw the host's pointer itself, as its own system cursor with the shape
 /// the host sends. The host then leaves the pointer out of the picture.
 pub const CLIENT_CURSOR: u32 = 1 << 8;
-pub const KNOWN: u32 = 0x1ff;
+/// A paired device may hand the host its session report with `POST /rustylight/report/v1`,
+/// and the host keeps it next to its logs. Like the restart it is not a stream feature: the
+/// device sends its reports from the launcher, after the stream.
+pub const CLIENT_REPORTS: u32 = 1 << 9;
+pub const KNOWN: u32 = 0x3ff;
 
 pub(crate) const NETWORK_REPORT: u16 = 0x5601;
 pub(crate) const BITRATE_CHANGED: u16 = 0x5602;

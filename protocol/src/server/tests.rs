@@ -352,6 +352,7 @@ fn command(
 }
 
 mod clipboard_tests;
+mod report_tests;
 
 fn play(host: &ProtocolServer, peer: IpAddr) -> (Receiver<crate::seam::ReceivedInput>, bool) {
     play_with_audio(host, peer, AudioLayout::Stereo)

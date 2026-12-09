@@ -189,6 +189,9 @@ impl ExtensionSettings {
             (!self.microphone_output.is_empty(), MICROPHONE),
             // A client that asks for it draws a smoother pointer than the stream can.
             (Os::CLIENT_CURSOR, CLIENT_CURSOR),
+            // A paired device may control the whole computer; a bounded report next to
+            // the logs asks nothing more of the host.
+            (true, CLIENT_REPORTS),
         ]
         .into_iter()
         .filter(|(on, _)| *on)

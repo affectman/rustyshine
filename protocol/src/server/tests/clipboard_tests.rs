@@ -56,7 +56,7 @@ impl ClipboardUpload for TestUpload {
     }
 }
 
-fn client(
+pub(super) fn client(
     host_dir: &std::path::Path,
     has_certificate: bool,
 ) -> Result<(Arc<ClientConfig>, String)> {
@@ -80,9 +80,9 @@ fn client(
     Ok((Arc::new(config), fp))
 }
 
-type Client = io::BufReader<StreamOwned<ClientConnection, TcpStream>>;
+pub(super) type Client = io::BufReader<StreamOwned<ClientConnection, TcpStream>>;
 
-fn connect(host: &ProtocolServer, config: &Arc<ClientConfig>) -> Result<Client> {
+pub(super) fn connect(host: &ProtocolServer, config: &Arc<ClientConfig>) -> Result<Client> {
     let socket = TcpStream::connect((Ipv4Addr::LOCALHOST, host.state.base - 5))?;
     socket.set_read_timeout(Some(Duration::from_secs(3)))?;
     socket.set_write_timeout(Some(Duration::from_secs(3)))?;
@@ -90,7 +90,7 @@ fn connect(host: &ProtocolServer, config: &Arc<ClientConfig>) -> Result<Client> 
     Ok(io::BufReader::new(StreamOwned::new(tls, socket)))
 }
 
-fn reply(reader: &mut Client) -> Result<(u16, Vec<u8>)> {
+pub(super) fn reply(reader: &mut Client) -> Result<(u16, Vec<u8>)> {
     let mut line = String::new();
     reader.read_line(&mut line)?;
     let status: u16 = line
