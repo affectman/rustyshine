@@ -76,16 +76,19 @@ impl Panel {
         platform::hardware::mark_bind(&mut snapshot.report.network, bind);
         let test = match self.test_validity(Some(&snapshot.report)) {
             Validity::None => {
-                json!({"state": "none", "stale_reason": null, "completed_at_ms": null, "rows": []})
+                json!({"state": "none", "stale_reason": null, "completed_at_ms": null, "steps": 0, "rows": []})
             }
+            // A step can fill two rows, so the panel counts the steps themselves.
             Validity::Valid(stored) => json!({
                 "state": "valid", "stale_reason": null,
                 "completed_at_ms": stored.completed_at_ms,
+                "steps": stored.outcome.steps.len(),
                 "rows": encoder_test::rows(&stored.outcome),
             }),
             Validity::Stale(stored, reason) => json!({
                 "state": "stale", "stale_reason": reason,
                 "completed_at_ms": stored.completed_at_ms,
+                "steps": stored.outcome.steps.len(),
                 "rows": encoder_test::rows(&stored.outcome),
             }),
         };

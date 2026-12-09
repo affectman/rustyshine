@@ -34,7 +34,7 @@ export function Quality({
   return (
     <>
       <Passport state={state} hardware={hardware} mode={mode} />
-      <EncoderTest state={state} post={post} hardware={hardware} />
+      <EncoderTest state={state} post={post} hardware={hardware} mode={mode} />
       {state.tuning ? (
         <>
           <PresetStrip state={state} post={post} mode={mode} />

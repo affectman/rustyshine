@@ -367,14 +367,7 @@ pub fn next_step(caps: &PlannerCaps, done: &[StepResult], elapsed: Duration) -> 
 /// What a step measures, for the progress line. `amf`: the test runs on AMD AMF,
 /// where a step without a quality preset uses the driver's own.
 pub fn label(step: &StepSpec, amf: bool) -> String {
-    let codec = match step.codec {
-        VideoFormat::H264 => "H.264",
-        VideoFormat::Hevc => "HEVC",
-        VideoFormat::HevcMain10 => "HEVC 10-bit",
-        VideoFormat::Hevc444 => "HEVC 4:4:4",
-        VideoFormat::Av1 => "AV1",
-    };
-    let mut text = format!("{codec} {}p{}", step.height, step.fps);
+    let mut text = format!("{} {}p{}", codec_name(step.codec), step.height, step.fps);
     match step.amf {
         Some(AmfQuality::Speed) => text.push_str(" · AMF speed"),
         Some(AmfQuality::Balanced) => text.push_str(" · AMF balanced"),
@@ -516,132 +509,213 @@ pub fn summarize(outcome: &TestOutcome) -> TestSummary {
     }
 }
 
-/// One line of the panel's result table.
+/// Which table of the panel a row belongs to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RowGroup {
+    /// The resolutions and codecs a client may ask for, on the paths presets use.
+    Modes,
+    /// The target mode at each NVENC preset P1–P7, or in each AMD quality mode.
+    Presets,
+    /// The target mode on each way the frame reaches NVENC.
+    Paths,
+    /// Adaptive quantization and two passes.
+    Options,
+}
+
+/// What a measured time means for streaming at that frame rate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Verdict {
+    /// p95 within 80% of the frame: the frame rate holds, with time left for
+    /// capture, sending and a busy moment.
+    Fits,
+    /// p95 within the frame, but with little to spare.
+    Tight,
+    /// p95 longer than the frame: the stream drops frames.
+    Over,
+    /// The step did not run to the end.
+    Failed,
+}
+
+impl Verdict {
+    /// Presets ask for more, half the frame ([`COMFORTABLE_US`]): they spend the
+    /// headroom on latency or quality. This only says whether a mode streams.
+    fn of(result: &StepResult, budget_us: u32) -> Self {
+        if !result.ok() {
+            Self::Failed
+        } else if u64::from(result.p95_us) * 5 <= u64::from(budget_us) * 4 {
+            Self::Fits
+        } else if result.p95_us <= budget_us {
+            Self::Tight
+        } else {
+            Self::Over
+        }
+    }
+}
+
+/// One line of the panel's result tables.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct TestRow {
+    pub group: RowGroup,
+    /// Russian, or language-neutral like "1440p120 · HEVC": the panel translates it.
     pub label: String,
     pub detail: String,
     pub p95_us: u32,
     pub budget_us: u32,
+    pub verdict: Verdict,
+    /// Why the step failed, in the host's English.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
-fn amf_rows(outcome: &TestOutcome) -> Vec<TestRow> {
-    let codec = amf_outcome_codec(outcome);
-    let name = |codec: VideoFormat| {
-        if codec == VideoFormat::Hevc {
-            "HEVC"
-        } else {
-            "H.264"
-        }
-    };
-    let row = |label: String, detail: &str, step: StepSpec| {
-        find(outcome, &step).map(|r| TestRow {
-            label,
-            detail: detail.into(),
-            p95_us: r.p95_us,
-            budget_us: 1_000_000 / r.spec.fps.max(1),
-        })
-    };
-    let target = format!("1440p120 · {}", name(codec));
-    [
-        row(
-            target.clone(),
-            "AMF, режим драйвера",
-            amf_target(codec, None),
-        ),
-        row(
-            format!("{target} · speed"),
-            "AMF, быстрый режим",
-            amf_target(codec, Some(AmfQuality::Speed)),
-        ),
-        row(
-            format!("{target} · quality"),
-            "AMF, тщательный режим",
-            amf_target(codec, Some(AmfQuality::Quality)),
-        ),
-        row(
-            "1080p60 · H.264".into(),
-            "AMF, режим драйвера",
-            spec(VideoFormat::H264, 1920, 1080, 60, 3),
-        ),
-        row(
-            format!("2160p60 · {}", name(codec)),
-            "AMF, режим драйвера",
-            spec(codec, 3840, 2160, 60, 3),
-        ),
-        (codec != VideoFormat::H264)
-            .then(|| {
-                row(
-                    "1440p120 · H.264".into(),
-                    "AMF, режим драйвера",
-                    spec(VideoFormat::H264, 2560, 1440, 120, 3),
-                )
-            })
-            .flatten(),
-        row(
-            "1440p120 · AV1".into(),
-            "AMF, режим драйвера",
-            spec(VideoFormat::Av1, 2560, 1440, 120, 3),
-        ),
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
-}
-
-pub fn rows(outcome: &TestOutcome) -> Vec<TestRow> {
-    if on_amf(outcome) {
-        return amf_rows(outcome);
+fn codec_name(codec: VideoFormat) -> &'static str {
+    match codec {
+        VideoFormat::H264 => "H.264",
+        VideoFormat::Hevc => "HEVC",
+        VideoFormat::HevcMain10 => "HEVC 10-bit",
+        VideoFormat::Hevc444 => "HEVC 4:4:4",
+        VideoFormat::Av1 => "AV1",
     }
-    let row = |label: &str, detail: &str, result: Option<&StepResult>| {
-        result.map(|r| TestRow {
-            label: label.into(),
-            detail: detail.into(),
-            p95_us: r.p95_us,
-            budget_us: 1_000_000 / r.spec.fps.max(1),
-        })
+}
+
+/// "1440p120 · HEVC".
+fn mode_name(step: &StepSpec) -> String {
+    format!("{}p{} · {}", step.height, step.fps, codec_name(step.codec))
+}
+
+/// The target mode first, then 4K and 1080p; HEVC before AV1 and H.264.
+fn mode_order(step: &StepSpec) -> u8 {
+    let resolution = match (step.height, step.fps) {
+        (1440, 120) => 0,
+        (2160, _) => 1,
+        (1080, _) => 2,
+        _ => 3,
     };
-    let shader = find(outcome, &paced(target(3), EncodePath::Shader));
-    [
-        match shader {
-            Some(r) => row("1440p120 · HEVC", "P3, шейдер NV12", Some(r)),
-            None => row("1440p120 · HEVC", "P3", find(outcome, &target(3))),
-        },
-        row(
-            "1440p120 · HEVC 4:4:4",
-            "P3, BGRA",
-            find(
-                outcome,
-                &paced(
-                    spec(VideoFormat::Hevc444, 2560, 1440, 120, 3),
-                    EncodePath::Bgra,
-                ),
-            ),
-        ),
-        row(
-            "1080p60 · H.264",
-            "P3",
-            find(outcome, &spec(VideoFormat::H264, 1920, 1080, 60, 3)),
-        ),
-        row(
-            "1440p120 · H.264",
-            "P3",
-            find(outcome, &spec(VideoFormat::H264, 2560, 1440, 120, 3)),
-        ),
-        row(
-            "2160p60 · HEVC",
-            "P3",
-            find(outcome, &spec(VideoFormat::Hevc, 3840, 2160, 60, 3)),
-        ),
-        row(
-            "1440p120 · AV1",
-            "P3",
-            find(outcome, &spec(VideoFormat::Av1, 2560, 1440, 120, 3)),
-        ),
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
+    let codec = match step.codec {
+        VideoFormat::Hevc => 0,
+        VideoFormat::HevcMain10 => 1,
+        VideoFormat::Hevc444 => 2,
+        VideoFormat::Av1 => 3,
+        VideoFormat::H264 => 4,
+    };
+    resolution * 10 + codec
+}
+
+/// Where a measured step shows up: the group, its place there, label and detail.
+/// A step that answers two questions shows up twice: P3 through the video
+/// processor is both a rung of the preset ladder and a frame preparation path.
+type Placement = (RowGroup, u8, String, String);
+
+fn nvenc_placements(outcome: &TestOutcome, step: &StepSpec) -> Vec<Placement> {
+    use RowGroup::*;
+    let mode = mode_name(step);
+    let in_target = step.codec == VideoFormat::Hevc && (step.height, step.fps) == (1440, 120);
+    if !in_target {
+        let detail = match (step.path, step.preset) {
+            (EncodePath::Bgra, 3) => "P3, BGRA".to_owned(),
+            (EncodePath::Shader, 3) => "P3, шейдер NV12".to_owned(),
+            (_, preset) => format!("P{preset}"),
+        };
+        return vec![(Modes, mode_order(step), mode, detail)];
+    }
+    let at = format!("{mode} · P{}", step.preset);
+    if step.spatial_aq || step.passes != PassMode::Auto {
+        let (order, name) = match (step.spatial_aq, step.passes) {
+            (true, _) => (0, "Адаптивное квантование"),
+            (_, PassMode::Quarter) => (1, "Два прохода, ¼ разрешения"),
+            _ => (2, "Два прохода, полное разрешение"),
+        };
+        return vec![(Options, order, name.into(), at)];
+    }
+    let (order, name) = match step.path {
+        EncodePath::Sync => (0, "Видеопроцессор"),
+        EncodePath::Shader => (1, "Шейдер NV12"),
+        EncodePath::AsyncVideoProcessor => (2, "Видеопроцессор, асинхронно"),
+        EncodePath::Bgra => (3, "BGRA без перевода в NV12"),
+    };
+    let mut placed = Vec::new();
+    if step.path == EncodePath::Sync {
+        placed.push((
+            Presets,
+            step.preset,
+            format!("P{}", step.preset),
+            mode.clone(),
+        ));
+    }
+    // The paths are compared at P3, the only preset the shader and BGRA open at.
+    if step.path != EncodePath::Sync || step.preset == 3 {
+        placed.push((Paths, order, name.into(), at));
+    }
+    // The target mode as the games preset streams it: the NV12 shader, or the
+    // video processor on a GPU that cannot encode asynchronously.
+    let shader = paced(target(3), EncodePath::Shader);
+    let streamed = match step.path {
+        _ if step.preset != 3 => None,
+        EncodePath::Shader => Some("P3, шейдер NV12"),
+        EncodePath::Sync if !outcome.steps.iter().any(|r| r.spec == shader) => Some("P3"),
+        _ => None,
+    };
+    if let Some(detail) = streamed {
+        placed.push((Modes, mode_order(step), mode, detail.into()));
+    }
+    placed
+}
+
+fn amf_placements(codec: VideoFormat, step: &StepSpec) -> Vec<Placement> {
+    use RowGroup::*;
+    let mode = mode_name(step);
+    let in_target = step.codec == codec && (step.height, step.fps) == (1440, 120);
+    if !in_target {
+        return vec![(Modes, mode_order(step), mode, "AMF, режим драйвера".into())];
+    }
+    let (order, name, short) = match step.amf {
+        None => (0, "Режим драйвера", "AMF"),
+        Some(AmfQuality::Speed) => (1, "Быстрый режим", "AMF speed"),
+        Some(AmfQuality::Balanced) => (2, "Сбалансированный режим", "AMF balanced"),
+        Some(AmfQuality::Quality) => (3, "Тщательный режим", "AMF quality"),
+    };
+    if step.spatial_aq {
+        return vec![(
+            Options,
+            order,
+            "Адаптивное квантование".into(),
+            format!("{mode} · {short}"),
+        )];
+    }
+    let mut placed = vec![(Presets, order, name.into(), mode.clone())];
+    if step.amf.is_none() {
+        placed.push((Modes, mode_order(step), mode, "AMF, режим драйвера".into()));
+    }
+    placed
+}
+
+/// Every step the test ran, failed ones too, grouped for the panel.
+pub fn rows(outcome: &TestOutcome) -> Vec<TestRow> {
+    let amf = on_amf(outcome).then(|| amf_outcome_codec(outcome));
+    let mut placed: Vec<(RowGroup, u8, TestRow)> = Vec::new();
+    for result in &outcome.steps {
+        let placements = match amf {
+            Some(codec) => amf_placements(codec, &result.spec),
+            None => nvenc_placements(outcome, &result.spec),
+        };
+        let budget_us = 1_000_000 / result.spec.fps.max(1);
+        for (group, order, label, detail) in placements {
+            let row = TestRow {
+                group,
+                label,
+                detail,
+                p95_us: result.p95_us,
+                budget_us,
+                verdict: Verdict::of(result, budget_us),
+                error: result.error.clone(),
+            };
+            placed.push((group, order, row));
+        }
+    }
+    // A stable sort keeps a repeated step in the order it ran.
+    placed.sort_by_key(|(group, order, _)| (*group, *order));
+    placed.into_iter().map(|(_, _, row)| row).collect()
 }
 
 /// Why the test cannot start right now, if it cannot.
@@ -879,21 +953,7 @@ mod tests {
 
     #[test]
     fn rtx_3080_ti_measurements_choose_p1_for_games() {
-        // p95 from the encoder test on a reference RTX 3080 Ti PC, driver 621.35, 2026-11-30.
-        let p95 = |s: &StepSpec| match (s.preset, s.path, s.spatial_aq, s.passes) {
-            (3, EncodePath::Shader, _, _) => 5_820,
-            (3, EncodePath::AsyncVideoProcessor, _, _) => 6_356,
-            (3, EncodePath::Bgra, _, _) => 5_793,
-            (1, _, true, _) => 3_485,
-            (1, _, _, PassMode::Quarter) => 3_601,
-            (1, _, _, PassMode::Full) => 4_415,
-            (1, ..) => 3_467,
-            (2, ..) => 5_015,
-            (3, ..) => 6_299,
-            (4, ..) => 6_057,
-            _ => 7_350,
-        };
-        let done = simulate(&caps(), |s| (p95(s), Duration::from_secs(1)));
+        let done = simulate(&caps(), |s| (rtx_3080_ti(s), Duration::from_secs(1)));
         let summary = summarize(&TestOutcome {
             steps: done,
             ..Default::default()
@@ -942,6 +1002,173 @@ mod tests {
             rows.iter()
                 .any(|r| r.label == "2160p60 · HEVC" && r.budget_us == 16_666)
         );
+    }
+
+    /// p95 from the encoder test on a reference RTX 3080 Ti PC, driver 621.35,
+    /// 2026-11-30; 4K and 1080p from the owner's run on 2026-12-08.
+    fn rtx_3080_ti(s: &StepSpec) -> u32 {
+        match (s.preset, s.path, s.spatial_aq, s.passes) {
+            (3, EncodePath::Shader, _, _) => 5_820,
+            (3, EncodePath::AsyncVideoProcessor, _, _) => 6_356,
+            (3, EncodePath::Bgra, _, _) => 5_793,
+            (1, _, true, _) => 3_485,
+            (1, _, _, PassMode::Quarter) => 3_601,
+            (1, _, _, PassMode::Full) => 4_415,
+            (1, ..) => 3_467,
+            (2, ..) => 5_015,
+            (3, ..) if s.height == 2160 => 11_800,
+            (3, ..) if s.height == 1080 => 3_200,
+            (3, ..) => 6_299,
+            (4, ..) => 6_057,
+            _ => 7_350,
+        }
+    }
+
+    #[test]
+    fn every_step_the_test_ran_shows_up() {
+        let done = simulate(&caps(), |s| (rtx_3080_ti(s), Duration::from_secs(1)));
+        assert_eq!(done.len(), 17);
+        let rows = rows(&TestOutcome {
+            steps: done,
+            ..Default::default()
+        });
+        let table: Vec<_> = rows
+            .iter()
+            .map(|r| (r.group, r.label.as_str(), r.detail.as_str(), r.verdict))
+            .collect();
+        use {RowGroup::*, Verdict::*};
+        let target = "1440p120 · HEVC";
+        let (p1, p3) = ("1440p120 · HEVC · P1", "1440p120 · HEVC · P3");
+        assert_eq!(
+            table,
+            [
+                (Modes, target, "P3, шейдер NV12", Fits),
+                (Modes, "1440p120 · HEVC 4:4:4", "P3, BGRA", Fits),
+                (Modes, "1440p120 · H.264", "P3", Fits),
+                (Modes, "2160p60 · HEVC", "P3", Fits),
+                (Modes, "1080p60 · H.264", "P3", Fits),
+                (Presets, "P1", target, Fits),
+                (Presets, "P2", target, Fits),
+                (Presets, "P3", target, Fits),
+                (Presets, "P4", target, Fits),
+                (Presets, "P5", target, Tight),
+                (Presets, "P6", target, Tight),
+                (Presets, "P7", target, Tight),
+                (Paths, "Видеопроцессор", p3, Fits),
+                (Paths, "Шейдер NV12", p3, Fits),
+                (Paths, "Видеопроцессор, асинхронно", p3, Fits),
+                (Paths, "BGRA без перевода в NV12", p3, Fits),
+                (Options, "Адаптивное квантование", p1, Fits),
+                (Options, "Два прохода, ¼ разрешения", p1, Fits),
+                (Options, "Два прохода, полное разрешение", p1, Fits),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_mode_fits_while_it_leaves_a_fifth_of_the_frame() {
+        let verdict = |p95: u32| Verdict::of(&result(target(3), p95), 8_333);
+        assert_eq!(verdict(4_100), Verdict::Fits);
+        assert_eq!(verdict(6_666), Verdict::Fits);
+        assert_eq!(verdict(6_667), Verdict::Tight);
+        assert_eq!(verdict(8_333), Verdict::Tight);
+        assert_eq!(verdict(8_334), Verdict::Over);
+        // The owner's RTX 3080 Ti, 2026-12-08: 4K60 at 11.8 ms of 16.7 streams fine.
+        assert_eq!(
+            Verdict::of(
+                &result(spec(VideoFormat::Hevc, 3840, 2160, 60, 3), 11_800),
+                16_666
+            ),
+            Verdict::Fits
+        );
+    }
+
+    #[test]
+    fn a_failed_step_shows_up_with_its_error() {
+        let mut done = simulate(&caps(), |s| (ladder(s), Duration::from_secs(1)));
+        let av1 = spec(VideoFormat::Av1, 2560, 1440, 120, 3);
+        done.push(StepResult {
+            error: Some("Open the AV1 encoder: unsupported".into()),
+            ..result(av1, 0)
+        });
+        let rows = rows(&TestOutcome {
+            steps: done,
+            ..Default::default()
+        });
+        let failed = rows.iter().find(|r| r.label == "1440p120 · AV1").unwrap();
+        assert_eq!(
+            (failed.group, failed.verdict),
+            (RowGroup::Modes, Verdict::Failed)
+        );
+        assert_eq!(
+            failed.error.as_deref(),
+            Some("Open the AV1 encoder: unsupported")
+        );
+        assert!(
+            rows.iter()
+                .filter(|r| r.verdict != Verdict::Failed)
+                .all(|r| r.error.is_none())
+        );
+    }
+
+    #[test]
+    fn a_radeon_shows_its_quality_modes_and_vbaq() {
+        let done = simulate(&radeon(true), |s| (ladder(s), Duration::from_secs(1)));
+        let rows = rows(&on_radeon(done));
+        let labels = |group| {
+            rows.iter()
+                .filter(|r| r.group == group)
+                .map(|r| r.label.as_str())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            labels(RowGroup::Modes),
+            [
+                "1440p120 · HEVC",
+                "1440p120 · H.264",
+                "2160p60 · HEVC",
+                "1080p60 · H.264"
+            ]
+        );
+        assert_eq!(
+            labels(RowGroup::Presets),
+            [
+                "Режим драйвера",
+                "Быстрый режим",
+                "Сбалансированный режим",
+                "Тщательный режим"
+            ]
+        );
+        assert_eq!(labels(RowGroup::Options), ["Адаптивное квантование"]);
+        assert!(labels(RowGroup::Paths).is_empty());
+    }
+
+    #[test]
+    fn every_text_of_the_tables_has_an_english_translation() {
+        let english: std::collections::BTreeMap<String, String> =
+            serde_json::from_str(include_str!("../../ui/src/shared/i18n/en.json")).unwrap();
+        let nvenc = simulate(
+            &PlannerCaps {
+                av1: true,
+                ..caps()
+            },
+            |s| (rtx_3080_ti(s), Duration::from_secs(1)),
+        );
+        let mut texts: Vec<String> = rows(&TestOutcome {
+            steps: nvenc,
+            ..Default::default()
+        })
+        .into_iter()
+        .chain(rows(&on_radeon(simulate(&radeon(true), |s| {
+            (ladder(s), Duration::from_secs(1))
+        }))))
+        .flat_map(|r| [r.label, r.detail])
+        .filter(|text| text.chars().any(|c| ('\u{0400}'..='\u{04ff}').contains(&c)))
+        .collect();
+        texts.sort_unstable();
+        texts.dedup();
+        let missing: Vec<_> = texts.iter().filter(|t| !english.contains_key(*t)).collect();
+        assert!(missing.is_empty(), "Add to en.json: {missing:#?}");
     }
 
     #[test]

@@ -26,6 +26,7 @@ Available on Windows with NVIDIA NVENC or AMD AMF. Rustyshine encodes a syntheti
 - **What it checks on NVIDIA:** HEVC 1440p120 on every frame preparation path, a ladder of presets P1–P7, AQ and two-pass mode, BGRA and 4:4:4, 2160p60, H.264, and AV1 if the GPU encodes it.
 - **What it checks on AMD:** 1440p120 in HEVC (or H.264 when there is no HEVC) in the mode the driver picks, then the Speed, Balanced and Quality modes, adaptive quantization, 1080p60 and 2160p60, and H.264 1440p120 to compare.
 - **How long:** about 20 seconds on an RTX 3080 Ti, about 7 on an integrated Radeon. The cancel button and a connecting client stop it. You cannot start it during a stream.
+- **How to read it:** the main table lists the modes a client can ask for, with the p95 time to encode a frame against the frame time. **with headroom** means up to 80% of the frame, **tight** up to the whole frame, **too slow** longer than a frame. The test runs without a game: under GPU load encoding takes longer. **All measurements** opens every other step: presets P1–P7 (or the AMD modes), the frame preparation paths, AQ and two passes. In the **Manual** mode it is open from the start.
 - **Where the result goes:** `hardware-test.json` in the profile. After a driver update or a GPU change the result is marked outdated — worth running the test again.
 
 ## Presets

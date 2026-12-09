@@ -26,6 +26,7 @@ Disponible en Windows con NVIDIA NVENC o AMD AMF. Rustyshine codifica una imagen
 - **Qué comprueba en NVIDIA:** HEVC 1440p120 en cada forma de preparar los fotogramas, una escala de preajustes P1–P7, AQ y el modo de dos pasadas, BGRA y 4:4:4, 2160p60, H.264 y AV1 si la GPU lo codifica.
 - **Qué comprueba en AMD:** 1440p120 en HEVC (o H.264 si no hay HEVC) en el modo que elige el controlador, luego los modos Speed, Balanced y Quality, la cuantización adaptativa, 1080p60 y 2160p60, y H.264 1440p120 para comparar.
 - **Cuánto tarda:** unos 20 segundos en una RTX 3080 Ti y unos 7 en una Radeon integrada. El botón de cancelar y la conexión de un cliente la detienen. No se puede iniciar durante una transmisión.
+- **Cómo leer el resultado:** la tabla principal muestra los modos que puede pedir un cliente, con el tiempo p95 de codificar un fotograma junto al tiempo de fotograma. **with headroom** significa hasta el 80 % del fotograma, **tight** hasta el fotograma entero, **too slow** más que un fotograma. La prueba se hace sin juego: con la GPU cargada, la codificación tarda más. **All measurements** abre todos los demás pasos: los preajustes P1–P7 (o los modos de AMD), las vías de preparación del fotograma, AQ y las dos pasadas. En el modo **Manual** está abierto desde el principio.
 - **Dónde va el resultado:** `hardware-test.json` en el perfil. Tras actualizar el controlador o cambiar de GPU, el resultado se marca como obsoleto: conviene repetir la prueba.
 
 ## Preajustes

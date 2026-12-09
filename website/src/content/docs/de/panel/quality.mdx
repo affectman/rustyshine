@@ -26,6 +26,7 @@ Verfügbar unter Windows mit NVIDIA NVENC oder AMD AMF. Rustyshine kodiert in ei
 - **Was er bei NVIDIA prüft:** HEVC 1440p120 auf jedem Weg der Bildvorbereitung, eine Staffel der Presets P1–P7, AQ und den Zwei-Pass-Modus, BGRA und 4:4:4, 2160p60, H.264 und AV1, wenn die GPU es kodiert.
 - **Was er bei AMD prüft:** 1440p120 in HEVC (oder H.264, wenn es kein HEVC gibt) in dem Modus, den der Treiber wählt, dann die Modi Speed, Balanced und Quality, die adaptive Quantisierung, 1080p60 und 2160p60 sowie H.264 1440p120 zum Vergleich.
 - **Wie lange:** etwa 20 Sekunden auf einer RTX 3080 Ti, etwa 7 auf einer integrierten Radeon. Die Abbrechen-Schaltfläche und ein sich verbindender Client stoppen ihn. Während eines Streams lässt er sich nicht starten.
+- **Wie man das Ergebnis liest:** Die Haupttabelle zeigt die Modi, die ein Client anfordern kann, mit der p95-Zeit für die Kodierung eines Bildes neben der Bildzeit. **with headroom** heißt bis zu 80 % des Bildes, **tight** bis zum ganzen Bild, **too slow** länger als ein Bild. Der Test läuft ohne Spiel: Unter GPU-Last dauert das Kodieren länger. **All measurements** öffnet alle übrigen Schritte: die Voreinstellungen P1–P7 (oder die AMD-Modi), die Wege der Bildvorbereitung, AQ und zwei Durchläufe. Im Modus **Manual** ist der Bereich von Anfang an offen.
 - **Wohin das Ergebnis geht:** `hardware-test.json` im Profil. Nach einem Treiber-Update oder einem GPU-Wechsel wird das Ergebnis als veraltet markiert — es lohnt sich, den Test erneut laufen zu lassen.
 
 ## Voreinstellungen

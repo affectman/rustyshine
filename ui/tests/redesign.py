@@ -101,21 +101,47 @@ class RedesignTests(unittest.IsolatedAsyncioTestCase):
         await self.post("/hardware/test/cancel", self.page.get_by_role("button", name="Отменить").click())
         self.assertEqual(self.posts[-1], ("/hardware/test/cancel", {}))
 
-    async def test_encoder_test_results_and_the_streaming_block(self):
+    @staticmethod
+    def measured():
+        def row(group, label, detail, p95, budget, verdict, **extra):
+            return dict(group=group, label=label, detail=detail, p95_us=p95, budget_us=budget,
+                        verdict=verdict, **extra)
         hardware = copy.deepcopy(HARDWARE)
         hardware["test"] = dict(state="stale", stale_reason="Драйвер обновлён: 566.36 → 572.16",
-                                completed_at_ms=1764500000000, rows=[
-                                    dict(label="1440p120 · HEVC", detail="P3, шейдер NV12", p95_us=2100, budget_us=8333),
-                                    dict(label="2160p60 · HEVC", detail="P3", p95_us=12000, budget_us=16666),
-                                    dict(label="1440p120 · AV1", detail="P3", p95_us=9000, budget_us=8333)])
+                                completed_at_ms=1764500000000, steps=5, rows=[
+                                    row("modes", "1440p120 · HEVC", "P3, шейдер NV12", 5900, 8333, "fits"),
+                                    row("modes", "2160p60 · HEVC", "P3", 15000, 16666, "tight"),
+                                    row("modes", "1440p120 · AV1", "P3", 9000, 8333, "over"),
+                                    row("presets", "P1", "1440p120 · HEVC", 3500, 8333, "fits"),
+                                    row("options", "Адаптивное квантование", "1440p120 · HEVC · P1", 0, 8333,
+                                        "failed", error="A frame took 160 ms to encode")])
+        return hardware
+
+    async def test_encoder_test_results_and_the_streaming_block(self):
         streaming = state(hardware_test=dict(
             state="idle", available=False, unavailable_reason="Идёт трансляция: проверка заняла бы тот же кодировщик",
             progress=None, elapsed_ms=0, error=None))
-        await self.open(lambda: streaming, "#quality", hardware=hardware)
-        await expect(self.page.locator(".test-verdict")).to_have_text(["с запасом", "впритык", "не успевает"])
+        await self.open(lambda: streaming, "#quality", hardware=self.measured())
+        main = self.page.locator(".test-table:not(.compact)")
+        await expect(main.locator(".test-verdict")).to_have_text(["с запасом", "впритык", "не успевает"])
+        await expect(self.page.locator(".test .block-head .hint")).to_contain_text("замеров: 5")
         await expect(self.page.locator(".notice")).to_contain_text("Драйвер обновлён: 566.36 → 572.16")
         await expect(self.page.get_by_role("button", name="Проверить ещё раз")).to_be_disabled()
         await expect(self.page.get_by_text("Идёт трансляция: проверка заняла бы тот же кодировщик")).to_be_visible()
+        # The other measurements wait behind "Все замеры" in the simple mode.
+        more = self.page.locator(".test-more")
+        await expect(more.locator(".test-table.compact").first).to_be_hidden()
+        await more.get_by_text("Все замеры").click()
+        await expect(more.get_by_role("heading")).to_have_text(["Пресеты кодировщика", "Настройки качества"])
+        await expect(more.locator("tr.fits")).to_contain_text("P1")
+        failed = more.locator("tr.failed")
+        await expect(failed.locator(".test-value")).to_have_text("—")
+        await expect(failed.locator(".test-verdict")).to_have_text("не удалось")
+        await expect(failed.locator(".test-error")).to_have_text("A frame took 160 ms to encode")
+
+    async def test_the_manual_mode_opens_every_measurement(self):
+        await self.open(lambda: state(), "#quality", hardware=self.measured(), panel_mode="manual")
+        await expect(self.page.locator(".test-more .test-table.compact").first).to_be_visible()
 
     async def test_wizard_recommends_applies_and_finishes(self):
         current = state(onboarding=dict(done=False), clients=[], profiles={})
