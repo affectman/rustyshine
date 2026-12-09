@@ -66,6 +66,23 @@ pub(in crate::platform::windows) fn russian_interface() -> bool {
     })
 }
 
+/// A text of a window in the language of the Windows interface.
+pub(in crate::platform::windows) fn pick(ru: &'static str, en: &'static str) -> &'static str {
+    if russian_interface() { ru } else { en }
+}
+
+/// `pick` for text with format arguments: `say!("Обновить до {v}?", "Update to {v}?")`.
+macro_rules! say {
+    ($ru:literal, $en:literal $(, $arg:expr)* $(,)?) => {
+        if $crate::platform::windows::russian_interface() {
+            format!($ru $(, $arg)*)
+        } else {
+            format!($en $(, $arg)*)
+        }
+    };
+}
+pub(in crate::platform::windows) use say;
+
 /// A stream captures the owner's unlocked desktop on the local console.
 pub fn check_session() -> anyhow::Result<()> {
     display::require_local_console()?;

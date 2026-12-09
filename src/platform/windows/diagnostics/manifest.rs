@@ -1,6 +1,7 @@
 //! `MANIFEST.txt`: the first file of a diagnostics archive. It says when and where the
 //! archive was made, lists every file in it, and tells the person who sends it what
-//! is inside and what is not.
+//! is inside and what is not. It speaks the language of the windows: Russian on a
+//! Russian Windows, English everywhere else.
 use super::{archive::Stamp, sources::Item};
 use std::time::{SystemTime, UNIX_EPOCH};
 use windows::Win32::{
@@ -40,16 +41,17 @@ impl Clock {
         )
     }
 
-    fn collected(&self) -> String {
+    fn collected(&self, words: &Words) -> String {
         let (l, u) = (&self.local, &self.utc);
         format!(
-            "{:04}-{:02}-{:02} {:02}:{:02}:{:02} по местному времени, {:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z UTC",
+            "{:04}-{:02}-{:02} {:02}:{:02}:{:02} {}, {:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z UTC",
             l.wYear,
             l.wMonth,
             l.wDay,
             l.wHour,
             l.wMinute,
             l.wSecond,
+            words.local_time,
             u.wYear,
             u.wMonth,
             u.wDay,
@@ -94,7 +96,7 @@ pub(super) struct Facts {
     pub version: &'static str,
     pub executable: String,
     pub computer: String,
-    /// "Windows 11 24H2, сборка 26100.2314", when the hardware was read.
+    /// "Windows 11 24H2, build 26100.2314", when the hardware was read.
     pub system: Option<String>,
     pub installation: String,
     pub rights: &'static str,
@@ -102,43 +104,148 @@ pub(super) struct Facts {
     pub host: String,
 }
 
-/// The folders of an archive and what each one holds.
-const FOLDERS: [(&str, &str); 10] = [
+/// The folders of an archive and what each one holds, in Russian and in English.
+const FOLDERS: [(&str, &str, &str); 10] = [
     (
         "logs/owner/",
         "журналы процессов владельца: хост, панель, захват экрана, ввод",
+        "logs of the owner's processes: host, panel, screen capture, input",
     ),
     (
         "logs/network/",
         "журнал сетевой службы: подключения, сеансы, статистика кадров",
+        "log of the network service: connections, sessions, frame statistics",
     ),
     (
         "logs/system/",
         "журналы службы консоли и захвата экрана входа (учётная запись SYSTEM)",
+        "logs of the console service and the sign-in screen capture (SYSTEM account)",
     ),
-    ("profile-service/", "настройки установленного хоста"),
+    (
+        "profile-service/",
+        "настройки установленного хоста",
+        "settings of the installed host",
+    ),
     (
         "profile-owner/",
         "настройки хоста, запущенного без установки",
+        "settings of a host started without installation",
     ),
     (
         "host/",
         "ответы работающего хоста: состояние (/state) и паспорт (/hardware)",
+        "answers of the running host: state (/state) and passport (/hardware)",
     ),
     (
         "local/",
         "паспорт и возможности компьютера, прочитанные этой командой",
+        "hardware passport and capabilities as this command read them",
     ),
     (
         "state/",
         "журналы экранов и звука: что трансляция изменила и ещё не вернула",
+        "journals of the screens and sound: what a stream changed and has not restored",
     ),
-    ("setup/", "квитанции установщика"),
+    ("setup/", "квитанции установщика", "receipts of Setup"),
     (
         "events/",
         "события Windows за 48 часов: драйвер дисплея, питание, сбои Rustyshine",
+        "Windows events of 48 hours: display driver, power, Rustyshine crashes",
     ),
 ];
+
+/// The fixed text of a manifest in one language.
+struct Words {
+    title: &'static str,
+    underline: &'static str,
+    version: &'static str,
+    program: &'static str,
+    collected: &'static str,
+    local_time: &'static str,
+    utc_note: &'static str,
+    computer: &'static str,
+    system: &'static str,
+    installation: &'static str,
+    rights: &'static str,
+    services: &'static str,
+    host: &'static str,
+    notes: &'static str,
+    contents: &'static str,
+    files_in: &'static str,
+    files: &'static str,
+    /// What the archive leaves out and what personal data it holds.
+    privacy: [&'static str; 13],
+}
+
+const RUSSIAN: Words = Words {
+    title: "Диагностика Rustyshine (Rustyshine diagnostics)",
+    underline: "===============================================",
+    version: "Версия:",
+    program: "Программа:",
+    collected: "Собрано:",
+    local_time: "по местному времени",
+    utc_note: "Время в журналах и в списке файлов — UTC.",
+    computer: "Компьютер:",
+    system: "Система:",
+    installation: "Установка:",
+    rights: "Права:",
+    services: "Службы:",
+    host: "Хост:",
+    notes: "Замечания",
+    contents: "Что в архиве",
+    files_in: "файлов",
+    files: "Файлы",
+    privacy: [
+        "",
+        "Чего в архиве нет",
+        "-----------------",
+        "Ключа хоста (host-key.pem), списка сопряжённых устройств (trust.toml), пароля",
+        "и ключей панели (panel-access.json, panel-url, service-panel-url). Аргументы",
+        "запуска игр заменены на <hidden>.",
+        "",
+        "Что в архиве есть личного",
+        "-------------------------",
+        "Имя компьютера и имя пользователя Windows (в путях), адреса в локальной сети,",
+        "названия сопряжённых устройств, мониторов и звуковых устройств, список игр и",
+        "пути к ним. Если это важно, просмотрите архив перед отправкой.",
+        "",
+    ],
+};
+
+const ENGLISH: Words = Words {
+    title: "Rustyshine diagnostics",
+    underline: "======================",
+    version: "Version:",
+    program: "Program:",
+    collected: "Collected:",
+    local_time: "local time",
+    utc_note: "Times in the logs and in the file list are UTC.",
+    computer: "Computer:",
+    system: "System:",
+    installation: "Runs as:",
+    rights: "Rights:",
+    services: "Services:",
+    host: "Host:",
+    notes: "Notes",
+    contents: "What the archive holds",
+    files_in: "files",
+    files: "Files",
+    privacy: [
+        "",
+        "What the archive leaves out",
+        "---------------------------",
+        "The host key (host-key.pem), the list of paired devices (trust.toml), the",
+        "password and the keys of the panel (panel-access.json, panel-url,",
+        "service-panel-url). The launch arguments of games are replaced with <hidden>.",
+        "",
+        "What personal data the archive holds",
+        "------------------------------------",
+        "The computer name and the Windows user name (in paths), local network addresses,",
+        "the names of paired devices, monitors and sound devices, the list of games and",
+        "their paths. If that matters, look through the archive before sending it.",
+        "",
+    ],
+};
 
 fn grouped(number: usize) -> String {
     let digits = number.to_string();
@@ -152,51 +259,61 @@ fn grouped(number: usize) -> String {
     text
 }
 
-/// The text of `MANIFEST.txt`, with the line ends Notepad expects.
-pub(super) fn text(facts: &Facts, clock: &Clock, items: &[Item], notes: &[String]) -> String {
-    let mut lines = vec![
-        "Диагностика Rustyshine (Rustyshine diagnostics)".to_owned(),
-        "===============================================".to_owned(),
+/// A heading of a section with its underline.
+fn heading(lines: &mut Vec<String>, title: &str) {
+    lines.extend([
         String::new(),
-        format!("Версия:      {}", facts.version),
-        format!("Программа:   {}", facts.executable),
-        format!("Собрано:     {}", clock.collected()),
-        "             Время в журналах и в списке файлов — UTC.".to_owned(),
-        format!("Компьютер:   {}", facts.computer),
+        title.to_owned(),
+        "-".repeat(title.chars().count()),
+    ]);
+}
+
+/// The text of `MANIFEST.txt`, with the line ends Notepad expects.
+pub(super) fn text(
+    facts: &Facts,
+    clock: &Clock,
+    items: &[Item],
+    notes: &[String],
+    russian: bool,
+) -> String {
+    let words = if russian { &RUSSIAN } else { &ENGLISH };
+    let field = |label: &str, value: &str| format!("{label:<12} {value}");
+    let mut lines = vec![
+        words.title.to_owned(),
+        words.underline.to_owned(),
+        String::new(),
+        field(words.version, facts.version),
+        field(words.program, &facts.executable),
+        field(words.collected, &clock.collected(words)),
+        field("", words.utc_note),
+        field(words.computer, &facts.computer),
     ];
     if let Some(system) = &facts.system {
-        lines.push(format!("Система:     {system}"));
+        lines.push(field(words.system, system));
     }
-    lines.push(format!("Установка:   {}", facts.installation));
-    lines.push(format!("Права:       {}", facts.rights));
+    lines.push(field(words.installation, &facts.installation));
+    lines.push(field(words.rights, facts.rights));
     for (index, service) in facts.services.iter().enumerate() {
-        let label = if index == 0 { "Службы:" } else { "" };
-        lines.push(format!("{label:<12} {service}"));
+        let label = if index == 0 { words.services } else { "" };
+        lines.push(field(label, service));
     }
-    lines.push(format!("Хост:        {}", facts.host));
+    lines.push(field(words.host, &facts.host));
     if !notes.is_empty() {
-        lines.extend([
-            "".to_owned(),
-            "Замечания".to_owned(),
-            "---------".to_owned(),
-        ]);
+        heading(&mut lines, words.notes);
         lines.extend(notes.iter().map(|note| format!("- {note}")));
     }
-    lines.extend([
-        "".to_owned(),
-        "Что в архиве".to_owned(),
-        "------------".to_owned(),
-    ]);
-    for (folder, holds) in FOLDERS {
+    heading(&mut lines, words.contents);
+    for (folder, ru, en) in FOLDERS {
         let count = items
             .iter()
             .filter(|item| item.name.starts_with(folder))
             .count();
         if count > 0 {
-            lines.push(format!("{folder:<17}{holds} (файлов: {count})"));
+            let holds = if russian { ru } else { en };
+            lines.push(format!("{folder:<17}{holds} ({}: {count})", words.files_in));
         }
     }
-    lines.extend(["".to_owned(), "Файлы".to_owned(), "-----".to_owned()]);
+    heading(&mut lines, words.files);
     for item in items {
         lines.push(format!(
             "{:>12}  {}  {}",
@@ -205,24 +322,7 @@ pub(super) fn text(facts: &Facts, clock: &Clock, items: &[Item], notes: &[String
             item.name
         ));
     }
-    lines.extend(
-        [
-            "",
-            "Чего в архиве нет",
-            "-----------------",
-            "Ключа хоста (host-key.pem), списка сопряжённых устройств (trust.toml), пароля",
-            "и ключей панели (panel-access.json, panel-url, service-panel-url). Аргументы",
-            "запуска игр заменены на <hidden>.",
-            "",
-            "Что в архиве есть личного",
-            "-------------------------",
-            "Имя компьютера и имя пользователя Windows (в путях), адреса в локальной сети,",
-            "названия сопряжённых устройств, мониторов и звуковых устройств, список игр и",
-            "пути к ним. Если это важно, просмотрите архив перед отправкой.",
-            "",
-        ]
-        .map(str::to_owned),
-    );
+    lines.extend(words.privacy.map(str::to_owned));
     lines.join("\r\n")
 }
 
@@ -253,12 +353,12 @@ mod tests {
         assert_eq!(stamp.len(), 15);
         assert_eq!(stamp.as_bytes()[8], b'-');
         assert!(stamp.bytes().filter(u8::is_ascii_digit).count() == 14);
-        assert!(clock.collected().ends_with("Z UTC"));
+        assert!(clock.collected(&ENGLISH).ends_with("Z UTC"));
+        assert!(clock.collected(&RUSSIAN).contains(" по местному времени, "));
     }
 
-    #[test]
-    fn the_manifest_lists_the_files_and_what_is_left_out() {
-        let items = [
+    fn items() -> [Item; 2] {
+        [
             Item {
                 name: "logs/owner/host-1.log".into(),
                 data: vec![b'x'; 1_234_567],
@@ -269,7 +369,23 @@ mod tests {
                 data: vec![b'{', b'}'],
                 modified: None,
             },
-        ];
+        ]
+    }
+
+    /// Every line is found whole in the manifest.
+    fn has_lines(text: &str, lines: &[&str]) {
+        assert!(text.contains("\r\n") && !text.replace("\r\n", "").contains('\n'));
+        for line in lines {
+            assert!(
+                text.split("\r\n").any(|have| have == *line),
+                "no line {line:?} in\n{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_manifest_lists_the_files_and_what_is_left_out() {
+        let items = items();
         let facts = Facts {
             version: "1.3.0+abcdef0",
             executable: r"C:\Program Files\Rustyshine\rustyshine.exe".into(),
@@ -284,30 +400,87 @@ mod tests {
             host: "не отвечает".into(),
         };
         let notes = ["logs/system: Отказано в доступе.".to_owned()];
-        let text = text(&facts, &Clock::now(), &items, &notes);
-        assert!(text.contains("\r\n") && !text.replace("\r\n", "").contains('\n'));
-        for line in [
-            "Версия:      1.3.0+abcdef0",
-            "Компьютер:   TESTER-PC",
-            "Система:     Windows 11 24H2, сборка 26100.2314",
-            "Службы:      RustyshineConsole — работает (PID 1200)",
-            "             RustyshineNetwork — остановлена",
-            "Хост:        не отвечает",
-            "- logs/system: Отказано в доступе.",
-            "logs/owner/      журналы процессов владельца: хост, панель, захват экрана, ввод (файлов: 1)",
-            "   1 234 567  2026-12-05T10:18:50Z  logs/owner/host-1.log",
-            "           2  --------------------  local/hardware.json",
-            "Ключа хоста (host-key.pem), списка сопряжённых устройств (trust.toml), пароля",
-        ] {
-            assert!(
-                text.split("\r\n").any(|have| have == line),
-                "no line {line:?} in\n{text}"
-            );
-        }
+        let text = text(&facts, &Clock::now(), &items, &notes, true);
+        has_lines(
+            &text,
+            &[
+                "Диагностика Rustyshine (Rustyshine diagnostics)",
+                "Версия:      1.3.0+abcdef0",
+                "             Время в журналах и в списке файлов — UTC.",
+                "Компьютер:   TESTER-PC",
+                "Система:     Windows 11 24H2, сборка 26100.2314",
+                "Службы:      RustyshineConsole — работает (PID 1200)",
+                "             RustyshineNetwork — остановлена",
+                "Хост:        не отвечает",
+                "Замечания",
+                "---------",
+                "- logs/system: Отказано в доступе.",
+                "logs/owner/      журналы процессов владельца: хост, панель, захват экрана, ввод (файлов: 1)",
+                "   1 234 567  2026-12-05T10:18:50Z  logs/owner/host-1.log",
+                "           2  --------------------  local/hardware.json",
+                "Ключа хоста (host-key.pem), списка сопряжённых устройств (trust.toml), пароля",
+            ],
+        );
         // A folder with no files is not described.
         assert!(!text.contains("events/"));
         // Without notes the section is left out.
-        let quiet = super::text(&facts, &Clock::now(), &items, &[]);
+        let quiet = super::text(&facts, &Clock::now(), &items, &[], true);
         assert!(!quiet.contains("Замечания"));
+    }
+
+    #[test]
+    fn an_english_windows_gets_an_english_manifest() {
+        let facts = Facts {
+            version: "1.3.0+abcdef0",
+            executable: r"C:\Program Files\Rustyshine\rustyshine.exe".into(),
+            computer: "TESTER-PC".into(),
+            system: Some("Windows 11 24H2, build 26100.2314".into()),
+            installation: r"Windows service, C:\Program Files\Rustyshine".into(),
+            rights: "administrator",
+            services: vec![
+                "RustyshineConsole — running (PID 1200)".into(),
+                "RustyshineNetwork — stopped".into(),
+            ],
+            host: "does not answer".into(),
+        };
+        let notes = ["logs/system: Access is denied.".to_owned()];
+        let text = text(&facts, &Clock::now(), &items(), &notes, false);
+        has_lines(
+            &text,
+            &[
+                "Rustyshine diagnostics",
+                "======================",
+                "Version:     1.3.0+abcdef0",
+                "Program:     C:\\Program Files\\Rustyshine\\rustyshine.exe",
+                "             Times in the logs and in the file list are UTC.",
+                "Computer:    TESTER-PC",
+                "System:      Windows 11 24H2, build 26100.2314",
+                r"Runs as:     Windows service, C:\Program Files\Rustyshine",
+                "Rights:      administrator",
+                "Services:    RustyshineConsole — running (PID 1200)",
+                "             RustyshineNetwork — stopped",
+                "Host:        does not answer",
+                "Notes",
+                "-----",
+                "- logs/system: Access is denied.",
+                "What the archive holds",
+                "----------------------",
+                "logs/owner/      logs of the owner's processes: host, panel, screen capture, input (files: 1)",
+                "   1 234 567  2026-12-05T10:18:50Z  logs/owner/host-1.log",
+                "What the archive leaves out",
+                "What personal data the archive holds",
+            ],
+        );
+        assert!(
+            text.split("\r\n")
+                .find(|line| line.starts_with("Collected:"))
+                .is_some_and(|line| line.contains(" local time, ") && line.ends_with("Z UTC")),
+            "{text}"
+        );
+        // Nothing of the Russian text is left.
+        assert!(
+            !text.chars().any(|c| ('\u{400}'..='\u{4ff}').contains(&c)),
+            "{text}"
+        );
     }
 }

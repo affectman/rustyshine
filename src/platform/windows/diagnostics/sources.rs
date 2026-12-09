@@ -219,8 +219,9 @@ fn logs(dir: &Path, prefix: &str, notes: &mut Vec<String>) -> Vec<Item> {
         }
     }
     if items.len() < total {
-        notes.push(format!(
+        notes.push(crate::platform::windows::say!(
             "{prefix}: в архиве {} из {total} файлов журнала, самые новые.",
+            "{prefix}: the archive holds the newest {} of {total} log files.",
             items.len()
         ));
     }
@@ -518,8 +519,9 @@ mod tests {
         }
         assert_eq!(
             notes,
-            [format!(
-                "logs/owner: в архиве {LOG_FILES} из {count} файлов журнала, самые новые."
+            [crate::platform::windows::say!(
+                "logs/owner: в архиве {LOG_FILES} из {count} файлов журнала, самые новые.",
+                "logs/owner: the archive holds the newest {LOG_FILES} of {count} log files."
             )]
         );
     }
