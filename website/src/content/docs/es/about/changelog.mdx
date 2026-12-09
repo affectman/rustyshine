@@ -9,6 +9,29 @@ tableOfContents:
 
 Los archivos de las versiones están en [GitHub Releases](https://github.com/affectman/rustyshine/releases). El cliente correspondiente es [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.6.0
+
+En Windows, Rustyshine se comporta ahora como una aplicación normal de Windows: está en Inicio, se puede desactivar entre las aplicaciones de arranque y se desinstala por completo. Los informes de sesión del televisor llegan ahora al ordenador. El cliente correspondiente es Rustylight 1.6.0.
+
+### Nuevo
+
+- **Inicio.** Rustyshine está en el menú Inicio y en la búsqueda de Windows. Abre el panel de control y, si el host estaba detenido, primero lo inicia.
+- **Arranque.** Rustyshine aparece en Administrador de tareas → Aplicaciones de arranque y en Configuración → Aplicaciones → Inicio. El panel de control tiene el mismo interruptor en **Startup**. Con el arranque desactivado, los dos servicios se inician a mano. Tras reiniciar, la pantalla de inicio de sesión no es accesible desde Moonlight hasta que se inicie Rustyshine.
+- **Exit detiene el host.** **Exit** en el menú del área de notificación detiene los servicios. Siguen detenidos hasta que abras Rustyshine desde Inicio o, con el arranque activado, hasta el siguiente inicio de sesión. Antes, Exit solo ocultaba el icono y el host seguía transmitiendo.
+- **Desinstalación completa.** Se desinstala desde Configuración → Aplicaciones → Aplicaciones instaladas o desde el menú contextual de Inicio. Se quitan los servicios, los controladores, la entrada de Inicio, la de arranque, los archivos del programa y los registros de los servicios. **Also remove settings and pairings** quita también el perfil. Sin esa casilla, los ajustes se quedan para una instalación posterior.
+- **El instalador en diálogos de Windows.** El instalador muestra la pregunta, el progreso y el resultado en diálogos de Windows en lugar de una ventana de consola, con el registro en **Details**. El instalador, **Collect diagnostics…** y el `MANIFEST.txt` del archivo de diagnóstico siguen el idioma de Windows: ruso en un Windows en ruso, inglés en cualquier otro.
+- **Informes de sesión de Rustylight.** En Android y Android TV, Rustylight 1.6.0 envía sus informes de sesión al ordenador con el que se hizo la sesión. El host los guarda junto a sus registros: 14 días, como mucho 40 archivos y 32 MiB. El archivo de diagnóstico los incluye en `client-reports/`.
+
+### Cambiado
+
+- **Prueba del codificador.** El resultado muestra todas las mediciones, también los pasos fallidos con su error. Un modo cuenta como **with headroom** si codificar ocupa hasta el 80 % del tiempo de fotograma, en lugar del 50 %. **All measurements**, bajo la tabla, lista los preajustes, la preparación del fotograma y los pasos de calidad. Los preajustes siguen eligiendo modos que ocupan como mucho medio fotograma.
+- `rustyshine.exe` lleva datos de versión (Propiedades → Detalles). En Windows 11 24H2 y posteriores, abrirlo desde el Explorador, Inicio o el arranque ya no abre una ventana de consola.
+- El TLS de GameStream y del panel remoto usa ahora el proveedor aws-lc-rs de rustls. Las dependencias están actualizadas.
+
+### Antes de actualizar
+
+Rustyshine 1.6.0 se instala sobre 1.5.1 como una actualización normal y conserva los ajustes y los dispositivos emparejados. Tras actualizar, Rustyshine está en Inicio y entre las aplicaciones de arranque, con el arranque activado. **Exit** en el área de notificación detiene ahora el host. Para enviar informes de sesión desde un televisor, actualiza también Rustylight a 1.6.0.
+
 ## 1.5.1
 
 Correcciones surgidas de una revisión del código del protocolo, la captura y los codificadores. El cliente correspondiente es Rustylight 1.5.1.

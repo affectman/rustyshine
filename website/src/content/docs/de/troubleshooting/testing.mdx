@@ -111,7 +111,7 @@ Wenn du auf „Fortsetzen“ drückst, gibt der Explorer deinem Konto dauerhafte
 ### Daten des Clients
 
 - **Rustylight unter Windows oder Mac.** Schalte vor der Sitzung **Settings → Diagnostics → Save session metrics to a file** ein. Drücke nach der Sitzung **Open reports folder** und nimm die neueste `rustylight-*.jsonl`. Hat sich das Stream-Fenster mit einem Fehler geschlossen, hänge auch `viewer-last.log` aus demselben Ordner an. **Ctrl+Shift+Alt+S**, auf einem Mac **Ctrl+Shift+Option+S**, zeigt die Metriken über dem Stream.
-- **Rustylight unter Android und Android TV.** Schalte dieselbe Einstellung ein und wähle nach der Sitzung **Export latest session report**. Hat der Fernseher keine Dateiauswahl des Systems, schalte **Show metrics over the stream** ein und fotografiere den Bildschirm während des Problems.
+- **Rustylight unter Android und Android TV.** Schalte dieselbe Einstellung ein und wähle nach der Sitzung **Send session reports**. Jeder Bericht geht an den Computer, mit dem die Sitzung lief, und wird danach vom Gerät gelöscht. Auf dem Host liegen die Berichte neben den Protokollen und kommen im Archiv in den Ordner `client-reports/`. Nimmt der Host keine Berichte an, etwa Sunshine, speichert die App den letzten Bericht stattdessen als Datei; auf einem Fernseher ohne Dateiauswahl des Systems landet er im Ordner „Downloads“.
 - **Moonlight.** Schalte in seinen Einstellungen das Statistik-Overlay ein und fotografiere den Bildschirm während des Problems. In Moonlight für Computer schaltet **Ctrl+Alt+Shift+S** es um.
 
 ## Was du schreibst

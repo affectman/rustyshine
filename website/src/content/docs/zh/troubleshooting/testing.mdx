@@ -111,7 +111,7 @@ AV1 一列放在最后：开启该设置，重新连接客户端，并在客户�
 ### 客户端数据
 
 - **Windows 或 Mac 上的 Rustylight。** 会话开始前，开启 **Settings → Diagnostics → Save session metrics to a file**。会话结束后，按 **Open reports folder** 并取最新的 `rustylight-*.jsonl`。如果串流窗口因错误关闭，也请附上同一文件夹中的 `viewer-last.log`。**Ctrl+Shift+Alt+S**（Mac 上为 **Ctrl+Shift+Option+S**）可以在串流画面上显示指标。
-- **Android 和 Android TV 上的 Rustylight。** 开启同样的设置，会话结束后选择 **Export latest session report**。如果电视没有系统文件选择器，请开启 **Show metrics over the stream**，并在问题发生时拍下屏幕。
+- **Android 和 Android TV 上的 Rustylight。** 开启同样的设置，会话结束后选择 **Send session reports**。每份报告会发送到该会话所连接的电脑，发送后从设备上删除。在主机上，报告与日志保存在一起，并放入归档的 `client-reports/` 文件夹。如果主机不接收报告（例如 Sunshine），应用会把最新的报告另存为文件；在没有系统文件选择器的电视上，报告会保存到“下载”文件夹。
 - **Moonlight。** 在其设置中开启统计信息叠加层，并在问题发生时拍下屏幕。在电脑版 Moonlight 中，**Ctrl+Alt+Shift+S** 可以开关它。
 
 ## 要写什么
