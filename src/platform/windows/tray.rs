@@ -53,8 +53,7 @@ struct MenuLabels {
 
 impl MenuLabels {
     fn for_language(language: u16) -> Self {
-        // The primary language of a LANGID is its low ten bits; 0x19 is Russian.
-        if language & 0x3ff == 0x19 {
+        if super::is_russian(language) {
             Self {
                 open: w!("Открыть панель"),
                 diagnostics: w!("Собрать диагностику…"),

@@ -349,44 +349,60 @@ fn record_failure<T>(receipt: &mut Receipt, error: anyhow::Error) -> Result<T> {
 
 /// What the owner reads when the run is over.
 fn success_message(receipt: &Receipt, update: bool) -> Outcome {
-    let mut notes = vec![
+    let mut notes =
+        vec![ui::pick(
         "Rustyshine запускается вместе с Windows. Панель открывается из значка в трее \
-         и из меню «Пуск»."
-            .to_owned(),
-    ];
+         и из меню «Пуск».",
+        "Rustyshine starts with Windows. Open the panel from the tray icon or the Start menu.",
+    )
+    .to_owned()];
     if let Some(error) = receipt
         .data
         .get("startup_cleanup_error")
         .and_then(Value::as_str)
     {
-        notes.push(format!(
-            "Не удалось полностью удалить прежний автозапуск: {error}"
+        notes.push(say!(
+            "Не удалось полностью удалить прежний автозапуск: {error}",
+            "The previous startup entry was not removed completely: {error}"
         ));
     }
     if receipt.data.contains_key("vdisplay_error") {
-        notes.push("Виртуальный монитор Rustyshine не установлен, подробности в квитанции.".into());
+        notes.push(say!(
+            "Виртуальный монитор Rustyshine не установлен, подробности в квитанции.",
+            "The Rustyshine virtual display was not installed; the receipt has the details."
+        ));
     } else if receipt.data.get("vdisplay_reboot") == Some(&Value::Bool(true)) {
-        notes.push("Windows завершит установку виртуального монитора после перезагрузки.".into());
+        notes.push(say!(
+            "Windows завершит установку виртуального монитора после перезагрузки.",
+            "Windows finishes installing the virtual display after a restart."
+        ));
     }
     if receipt.data.contains_key("start_menu_error") {
-        notes.push("Ярлык в меню «Пуск» не создан, подробности в квитанции.".into());
+        notes.push(say!(
+            "Ярлык в меню «Пуск» не создан, подробности в квитанции.",
+            "The Start menu shortcut was not created; the receipt has the details."
+        ));
     }
     if receipt.data.contains_key("autostart_error") {
-        notes.push(
-            "Rustyshine не добавлен в список автозагрузки Windows, подробности в квитанции.".into(),
-        );
+        notes.push(say!(
+            "Rustyshine не добавлен в список автозагрузки Windows, подробности в квитанции.",
+            "Rustyshine was not added to the Windows startup apps; the receipt has the details."
+        ));
     }
     Outcome {
-        headline: format!(
-            "Rustyshine {VERSION} {}",
-            if update {
-                "обновлён"
-            } else {
-                "установлен"
-            }
-        ),
+        headline: if update {
+            say!(
+                "Rustyshine {VERSION} обновлён",
+                "Rustyshine updated to {VERSION}"
+            )
+        } else {
+            say!(
+                "Rustyshine {VERSION} установлен",
+                "Rustyshine {VERSION} installed"
+            )
+        },
         message: notes.join("\n\n"),
-        details: format!("Квитанция: {}", receipt.path.display()),
+        details: say!("Квитанция: {}", "Receipt: {}", receipt.path.display()),
     }
 }
 pub(super) fn display_enabled(
