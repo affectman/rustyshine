@@ -63,7 +63,9 @@ impl HostStatus {
 
 impl HostStatus {
     /// The status in English, as the panel shows it on a system that is not Russian
-    /// (`ui/src/entities/host/status.ts` with `ui/src/shared/i18n/en.json`).
+    /// (`ui/src/entities/host/status.ts` with `ui/src/shared/i18n/en.json`). The diagnostics
+    /// of Windows read it; the test checks it everywhere.
+    #[cfg(any(windows, test))]
     pub(crate) fn english(&self) -> String {
         match self {
             Self::Waiting => "Waiting for connection".into(),
