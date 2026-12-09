@@ -7,6 +7,7 @@
 pub(crate) mod backend;
 pub mod benchmark;
 mod cli;
+pub(crate) mod client_reports;
 mod controller;
 mod engine;
 pub(crate) mod games;

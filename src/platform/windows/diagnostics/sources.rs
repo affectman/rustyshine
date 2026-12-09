@@ -2,7 +2,7 @@
 //! these lists is never opened, so the host key, the trusted devices and the keys of
 //! the panel cannot reach an archive by accident.
 use super::archive::is_entry_name;
-use crate::trace_log;
+use crate::{host::client_reports, trace_log};
 use serde_json::Value;
 use std::{
     fs,
@@ -67,7 +67,9 @@ pub(super) struct OwnerFiles {
 }
 
 pub(super) fn owner_files(local: &Path, notes: &mut Vec<String>) -> OwnerFiles {
-    let mut items = logs(&local.join(trace_log::OWNER_LOGS), "logs/owner", notes);
+    let owner_logs = local.join(trace_log::OWNER_LOGS);
+    let mut items = logs(&owner_logs, "logs/owner", notes);
+    items.extend(reports(&owner_logs, "client-reports/owner"));
     items.extend(profile(local, "profile-owner", notes));
     for (folder, prefix) in JOURNALS {
         items.extend(journals(&local.join(folder), prefix, notes));
@@ -98,6 +100,11 @@ pub(super) fn service_files(
         ] {
             items.extend(logs(&logs_root.join(folder), prefix, notes));
         }
+        // The network service takes the reports of the devices.
+        items.extend(reports(
+            &logs_root.join(trace_log::NETWORK_LOGS),
+            "client-reports/network",
+        ));
         items.extend(profile(store, "profile-service", notes));
     }
     items
@@ -198,7 +205,22 @@ fn newest(
 /// The logs of one folder. When a folder outgrew the archive, its oldest files stay
 /// behind and a note says so.
 fn logs(dir: &Path, prefix: &str, notes: &mut Vec<String>) -> Vec<Item> {
-    let found = newest(dir, prefix, trace_log::is_log, notes);
+    logs_matching(dir, prefix, trace_log::is_log, notes)
+}
+
+/// The session reports devices sent, kept in a log folder. A folder that cannot be read
+/// was already noted for its logs.
+fn reports(dir: &Path, prefix: &str) -> Vec<Item> {
+    logs_matching(dir, prefix, client_reports::is_report, &mut Vec::new())
+}
+
+fn logs_matching(
+    dir: &Path,
+    prefix: &str,
+    wanted: fn(&str) -> bool,
+    notes: &mut Vec<String>,
+) -> Vec<Item> {
+    let found = newest(dir, prefix, wanted, notes);
     let total = found.len();
     let mut budget = LOG_BUDGET;
     let mut items = Vec::new();
@@ -219,8 +241,9 @@ fn logs(dir: &Path, prefix: &str, notes: &mut Vec<String>) -> Vec<Item> {
         }
     }
     if items.len() < total {
-        notes.push(format!(
+        notes.push(crate::platform::windows::say!(
             "{prefix}: в архиве {} из {total} файлов журнала, самые новые.",
+            "{prefix}: the archive holds the newest {} of {total} log files.",
             items.len()
         ));
     }
@@ -518,8 +541,9 @@ mod tests {
         }
         assert_eq!(
             notes,
-            [format!(
-                "logs/owner: в архиве {LOG_FILES} из {count} файлов журнала, самые новые."
+            [crate::platform::windows::say!(
+                "logs/owner: в архиве {LOG_FILES} из {count} файлов журнала, самые новые.",
+                "logs/owner: the archive holds the newest {LOG_FILES} of {count} log files."
             )]
         );
     }

@@ -9,7 +9,7 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{self, Write},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{Arc, Mutex, MutexGuard, OnceLock},
     time::{Duration, SystemTime},
 };
 use tracing_subscriber::{EnvFilter, Layer, fmt::MakeWriter, prelude::*};
@@ -29,6 +29,14 @@ pub(crate) const SYSTEM_LOGS: &str = "system";
 #[cfg(windows)]
 pub(crate) const NETWORK_LOGS: &str = "network";
 
+/// The folder this process writes its log file to, once it does.
+static DIRECTORY: OnceLock<PathBuf> = OnceLock::new();
+
+/// The folder of this process's log file. None while the log goes to the console only.
+pub(crate) fn directory() -> Option<&'static Path> {
+    DIRECTORY.get().map(PathBuf::as_path)
+}
+
 /// The owner's log folder: the host started by its owner and every process of the
 /// owner's session write here.
 pub(crate) fn owner_directory() -> Option<PathBuf> {
@@ -47,8 +55,10 @@ pub fn service_writer() -> Option<SharedRolling> {
     };
     let _ = prune(&dir);
     let path = dir.join(format!("{role}-{}.log", std::process::id()));
+    let log = RollingFile::open(path, LIMIT).ok()?;
+    let _ = DIRECTORY.set(dir);
     Some(SharedRolling {
-        log: Arc::new(Mutex::new(RollingFile::open(path, LIMIT).ok()?)),
+        log: Arc::new(Mutex::new(log)),
         _directories: directories,
     })
 }

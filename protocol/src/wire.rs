@@ -89,15 +89,23 @@ impl RequestHead {
         })
     }
 
-    pub(crate) fn complete(mut self, reader: &mut impl Read, limit: usize) -> Result<Request> {
+    pub(crate) fn complete(self, reader: &mut impl Read, limit: usize) -> Result<Request> {
+        self.complete_within(reader, limit, Duration::from_secs(3))
+    }
+
+    /// [`Self::complete`] for a body that may take longer than the usual three seconds,
+    /// counted from the first byte of the request.
+    pub(crate) fn complete_within(
+        mut self,
+        reader: &mut impl Read,
+        limit: usize,
+        time: Duration,
+    ) -> Result<Request> {
         ensure!(self.length <= limit, "request body too large");
         self.prefetched.truncate(self.length);
-        let mut buf = [0; 2048];
+        let mut buf = [0; 16 * 1024];
         while self.prefetched.len() < self.length {
-            ensure!(
-                self.started.elapsed() < Duration::from_secs(3),
-                "request timeout"
-            );
+            ensure!(self.started.elapsed() < time, "request timeout");
             let remaining = (self.length - self.prefetched.len()).min(buf.len());
             let n = reader.read(&mut buf[..remaining])?;
             ensure!(n > 0, "incomplete request body");

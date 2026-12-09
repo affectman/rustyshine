@@ -157,6 +157,8 @@ struct State {
     takeover: AtomicBool,
     /// Restarts the host computer for the paired device that asks, where the host can.
     restart: RwLock<Option<Arc<RestartHandler>>>,
+    /// Keeps the session report a paired device sends, where the host can.
+    report: RwLock<Option<Arc<report::ReportHandler>>>,
     /// HTTPS authority of the remote panel, offered to unpaired LAN/VPN clients for QR pairing.
     panel: RwLock<Option<(String, Instant)>>,
     check_session: Box<dyn Fn(Option<i32>) -> Result<()> + Send + Sync>,
@@ -251,6 +253,7 @@ impl ProtocolServer {
             extension_policy: RwLock::new(Arc::new(|_| 0)),
             takeover: AtomicBool::new(true),
             restart: RwLock::new(None),
+            report: RwLock::new(None),
             panel: RwLock::new(None),
             check_session: Box::new(check_session),
             session: Mutex::new(None),
@@ -337,6 +340,15 @@ impl ProtocolServer {
         restart: impl Fn(&str) -> Result<()> + Send + Sync + 'static,
     ) {
         *self.state.restart.write().unwrap() = Some(Arc::new(restart));
+    }
+    /// Where the host keeps a paired device's session report, named by certificate
+    /// fingerprint. The report reaches it validated, from devices that are offered
+    /// `extensions::CLIENT_REPORTS` only.
+    pub fn set_report_handler(
+        &self,
+        keep: impl Fn(&str, &[u8]) -> Result<()> + Send + Sync + 'static,
+    ) {
+        *self.state.report.write().unwrap() = Some(Arc::new(keep));
     }
     /// Resolve offers by paired certificate fingerprint. Running streams keep
     /// their negotiated masks when the policy changes.
@@ -491,6 +503,7 @@ impl Drop for ProtocolServer {
 
 mod http;
 mod listener;
+mod report;
 mod rtsp;
 mod session;
 #[cfg(fuzzing)]

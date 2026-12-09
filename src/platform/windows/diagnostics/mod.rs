@@ -18,7 +18,7 @@ mod manifest;
 mod sources;
 
 use super::{
-    local_panel,
+    local_panel, pick, russian_interface, say,
     service::native::current_user,
     setup::{self, Elevation, Initiator, Layout},
 };
@@ -32,9 +32,13 @@ use std::{
 };
 use windows_sys::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_LocalAppData};
 
-const TITLE: &str = "Диагностика Rustyshine";
 /// The most the running host may answer one request with.
 const ANSWER: u64 = 8 * 1024 * 1024;
+
+/// The title of every window of the command.
+fn title() -> &'static str {
+    pick("Диагностика Rustyshine", "Rustyshine diagnostics")
+}
 
 /// The arguments of the command, shared with the host's `--help`.
 macro_rules! usage {
@@ -122,8 +126,9 @@ impl Owner {
         Self(
             Initiator::resolve(caller)
                 .inspect_err(|error| {
-                    notes.push(format!(
-                        "Папки владельца прочитаны от имени администратора: {error:#}."
+                    notes.push(say!(
+                        "Папки владельца прочитаны от имени администратора: {error:#}.",
+                        "The owner's folders were read as the administrator: {error:#}."
                     ));
                 })
                 .ok(),
@@ -158,18 +163,24 @@ struct Saved {
 
 impl Saved {
     fn message(&self) -> String {
-        let mut text = format!(
+        let mut text = say!(
             "Архив диагностики сохранён:\n{}\n\n\
              Отправьте этот файл разработчику вместе с описанием: что случилось, \
              во сколько и как это повторить.\n\n\
              Что в архиве и чего в нём нет, написано в файле MANIFEST.txt внутри.",
+            "The diagnostics archive is saved:\n{}\n\n\
+             Send this file to the developer with a description: what happened, \
+             at what time and how to make it happen again.\n\n\
+             MANIFEST.txt inside says what the archive holds and what it leaves out.",
             self.path.display()
         );
         if self.partial {
-            text.push_str(
+            text.push_str(pick(
                 "\n\nПрава администратора не получены: журналы служб и настройки \
                  установленного хоста в архив не попали.",
-            );
+                "\n\nAdministrator rights were not granted: the service logs and the \
+                 settings of the installed host are not in the archive.",
+            ));
         }
         text
     }
@@ -186,13 +197,16 @@ pub fn run(args: &[String]) -> Result<()> {
             }
             println!("{}", saved.path.display());
             if request.gui {
-                setup::tell(TITLE, &saved.message(), false);
+                setup::tell(title(), &saved.message(), false);
                 reveal(&saved.path);
             }
         }
         Err(error) if request.gui => setup::tell(
-            TITLE,
-            &format!("Архив диагностики не собран.\n\n{error:#}"),
+            title(),
+            &say!(
+                "Архив диагностики не собран.\n\n{error:#}",
+                "The diagnostics archive was not collected.\n\n{error:#}"
+            ),
             true,
         ),
         Err(_) => {}
@@ -208,7 +222,7 @@ fn reveal(path: &Path) {
         .raw_arg(format!("/select,\"{}\"", path.display()))
         .spawn();
     if let Err(error) = shown {
-        eprintln!("Проводник не открыт: {error}");
+        eprintln!("Explorer did not start: {error}");
     }
 }
 
@@ -231,13 +245,26 @@ fn produce(request: &Request) -> Result<Saved> {
             }
         }
         notes.push(
-            "Без прав администратора журналы служб Rustyshine и настройки установленного \
-             хоста не читаются. Полный архив собирает пункт «Собрать диагностику…» в меню \
-             значка Rustyshine или эта команда в консоли администратора."
-                .to_owned(),
+            pick(
+                "Без прав администратора журналы служб Rustyshine и настройки установленного \
+                 хоста не читаются. Полный архив собирает пункт «Собрать диагностику…» в меню \
+                 значка Rustyshine или эта команда в консоли администратора.",
+                "Without administrator rights the logs of the Rustyshine services and the \
+                 settings of the installed host cannot be read. The full archive comes from \
+                 Collect diagnostics… in the menu of the Rustyshine icon, or from this command \
+                 in an administrator console.",
+            )
+            .to_owned(),
         );
     }
-    println!("Rustyshine {}: собираю диагностику…", setup::VERSION);
+    println!(
+        "{}",
+        say!(
+            "Rustyshine {}: собираю диагностику…",
+            "Rustyshine {}: collecting diagnostics…",
+            setup::VERSION
+        )
+    );
     let owner = Owner::resolve(elevated, request.caller, &mut notes);
     let clock = manifest::Clock::now();
     let mut items = Vec::new();
@@ -248,7 +275,10 @@ fn produce(request: &Request) -> Result<Saved> {
             Ok(files.links)
         })
         .unwrap_or_else(|error| {
-            notes.push(format!("Папка владельца не прочитана: {error:#}."));
+            notes.push(say!(
+                "Папка владельца не прочитана: {error:#}.",
+                "The owner's folder was not read: {error:#}."
+            ));
             Vec::new()
         });
     if installed {
@@ -265,9 +295,13 @@ fn produce(request: &Request) -> Result<Saved> {
     if host.streaming {
         // Reading the hardware opens encoder sessions; the host has answered for it.
         notes.push(
-            "Идёт трансляция: кодировщики заново не опрашивались, паспорт компьютера — \
-             в host/hardware.json."
-                .to_owned(),
+            pick(
+                "Идёт трансляция: кодировщики заново не опрашивались, паспорт компьютера — \
+                 в host/hardware.json.",
+                "A stream is running: the encoders were not probed again, the hardware \
+                 passport is in host/hardware.json.",
+            )
+            .to_owned(),
         );
     } else {
         system = read_computer(&mut items).or(system);
@@ -287,19 +321,27 @@ fn produce(request: &Request) -> Result<Saved> {
         computer: std::env::var("COMPUTERNAME").unwrap_or_default(),
         system,
         installation: if installed {
-            format!("служба Windows, {}", layout.install.display())
+            say!(
+                "служба Windows, {}",
+                "Windows service, {}",
+                layout.install.display()
+            )
         } else {
-            "обычный запуск, без установки службы".to_owned()
+            pick(
+                "обычный запуск, без установки службы",
+                "a plain program, no service installed",
+            )
+            .to_owned()
         },
         rights: if elevated {
-            "администратор"
+            pick("администратор", "administrator")
         } else {
-            "без прав администратора"
+            pick("без прав администратора", "no administrator rights")
         },
         services: if installed { services() } else { Vec::new() },
         host: host.answer,
     };
-    let manifest = manifest::text(&facts, &clock, &items, &notes);
+    let manifest = manifest::text(&facts, &clock, &items, &notes, russian_interface());
     let mut archive = archive::Archive::new(clock.stamp());
     archive.add("MANIFEST.txt", manifest.as_bytes())?;
     for item in &items {
@@ -354,8 +396,11 @@ fn ask_host(links: &[String], items: &mut Vec<Item>) -> HostAnswer {
         if let Some(fields) = state.as_object_mut() {
             fields.remove("token");
         }
-        let status = state["status"].as_str().unwrap_or("состояние неизвестно");
-        let answer = format!("отвечает на 127.0.0.1:{port}, состояние «{status}»");
+        let status = host_status(&state, russian_interface());
+        let answer = say!(
+            "отвечает на 127.0.0.1:{port}, состояние «{status}»",
+            "answers on 127.0.0.1:{port}, state \"{status}\""
+        );
         let streaming = state["session"]["active"] == true;
         items.push(Item::made("host/state.json", pretty(&state)));
         // The passport goes through the capture process of a service and may take longer.
@@ -375,14 +420,37 @@ fn ask_host(links: &[String], items: &mut Vec<Item>) -> HostAnswer {
     HostAnswer {
         answer: match asked {
             // The panel of a service runs in the session of its owner at the computer.
-            Some(port) => format!(
+            Some(port) => say!(
                 "панель владельца на 127.0.0.1:{port} не отвечает: хост не запущен \
-                 или его владелец не вошёл в Windows за этим компьютером"
+                 или его владелец не вошёл в Windows за этим компьютером",
+                "the owner's panel on 127.0.0.1:{port} does not answer: the host is not \
+                 running, or its owner has not signed in to Windows at this computer"
             ),
-            None => "не спрошен: в папке владельца нет ссылки на панель".to_owned(),
+            None => pick(
+                "не спрошен: в папке владельца нет ссылки на панель",
+                "not asked: the owner's folder holds no link to the panel",
+            )
+            .to_owned(),
         },
         streaming: false,
         system: None,
+    }
+}
+
+/// The state of the host in the language of the windows. The host sends it as Russian
+/// text (`status`) and as data (`host_status`): an English manifest reads the data the
+/// way the panel shows it.
+fn host_status(state: &Value, russian: bool) -> String {
+    if !russian
+        && let Ok(status) =
+            serde_json::from_value::<crate::host::HostStatus>(state["host_status"].clone())
+    {
+        return status.english();
+    }
+    match state["status"].as_str() {
+        Some(status) => status.to_owned(),
+        None if russian => "состояние неизвестно".to_owned(),
+        None => "state unknown".to_owned(),
     }
 }
 
@@ -390,11 +458,11 @@ fn pretty(value: &impl serde::Serialize) -> Vec<u8> {
     serde_json::to_vec_pretty(value).unwrap_or_default()
 }
 
-/// "Windows 11 24H2, сборка 26100.2314" from the system part of a hardware passport.
+/// "Windows 11 24H2, build 26100.2314" from the system part of a hardware passport.
 fn system_line(system: &Value) -> Option<String> {
     let os = system["os"].as_str().filter(|os| !os.is_empty())?;
     Some(match system["build"].as_str() {
-        Some(build) if !build.is_empty() => format!("{os}, сборка {build}"),
+        Some(build) if !build.is_empty() => say!("{os}, сборка {build}", "{os}, build {build}"),
         _ => os.to_owned(),
     })
 }
@@ -420,7 +488,7 @@ fn services() -> Vec<String> {
         .iter()
         .map(|name| match setup::service_state(name) {
             Ok(Some((state, process))) => format!("{name} — {}", state_name(state, process)),
-            Ok(None) => format!("{name} — не установлена"),
+            Ok(None) => say!("{name} — не установлена", "{name} — not installed"),
             Err(error) => format!("{name} — {error:#}"),
         })
         .collect()
@@ -431,11 +499,11 @@ fn state_name(state: u32, process: u32) -> String {
         SERVICE_RUNNING, SERVICE_START_PENDING, SERVICE_STOP_PENDING, SERVICE_STOPPED,
     };
     match state {
-        SERVICE_RUNNING => format!("работает (PID {process})"),
-        SERVICE_STOPPED => "остановлена".to_owned(),
-        SERVICE_START_PENDING => "запускается".to_owned(),
-        SERVICE_STOP_PENDING => "останавливается".to_owned(),
-        other => format!("состояние {other}"),
+        SERVICE_RUNNING => say!("работает (PID {process})", "running (PID {process})"),
+        SERVICE_STOPPED => pick("остановлена", "stopped").to_owned(),
+        SERVICE_START_PENDING => pick("запускается", "starting").to_owned(),
+        SERVICE_STOP_PENDING => pick("останавливается", "stopping").to_owned(),
+        other => say!("состояние {other}", "state {other}"),
     }
 }
 
@@ -538,8 +606,11 @@ mod tests {
     fn the_system_line_comes_from_a_passport() {
         let system = serde_json::json!({"os": "Windows 11 24H2", "build": "26100.2314"});
         assert_eq!(
-            system_line(&system).as_deref(),
-            Some("Windows 11 24H2, сборка 26100.2314")
+            system_line(&system),
+            Some(say!(
+                "Windows 11 24H2, сборка 26100.2314",
+                "Windows 11 24H2, build 26100.2314"
+            ))
         );
         assert_eq!(
             system_line(&serde_json::json!({"os": "Windows 11", "build": ""})).as_deref(),
@@ -547,6 +618,30 @@ mod tests {
         );
         assert_eq!(system_line(&serde_json::json!({"os": ""})), None);
         assert_eq!(system_line(&Value::Null), None);
+    }
+
+    #[test]
+    fn the_state_of_the_host_reads_in_the_language_of_the_windows() {
+        let state = serde_json::json!({
+            "status": "Соединение прервано. Ожидание клиента до 60 секунд",
+            "host_status": {"kind": "reconnecting"},
+        });
+        assert_eq!(
+            host_status(&state, true),
+            "Соединение прервано. Ожидание клиента до 60 секунд"
+        );
+        assert_eq!(
+            host_status(&state, false),
+            "Disconnected. Waiting up to 60 seconds for the client"
+        );
+        // A host older than the structured status, or one this build does not know,
+        // is quoted as it said it.
+        let older = serde_json::json!({"status": "Ожидание подключения"});
+        assert_eq!(host_status(&older, false), "Ожидание подключения");
+        let newer = serde_json::json!({"status": "x", "host_status": {"kind": "sleeping"}});
+        assert_eq!(host_status(&newer, false), "x");
+        assert_eq!(host_status(&Value::Null, false), "state unknown");
+        assert_eq!(host_status(&Value::Null, true), "состояние неизвестно");
     }
 
     #[test]
@@ -559,15 +654,21 @@ mod tests {
         ];
         let host = ask_host(&links, &mut items);
         assert!(
-            host.answer
-                .starts_with("панель владельца на 127.0.0.1:1 не отвечает"),
+            host.answer.starts_with(pick(
+                "панель владельца на 127.0.0.1:1 не отвечает",
+                "the owner's panel on 127.0.0.1:1 does not answer"
+            )),
             "{}",
             host.answer
         );
         assert!(!host.streaming && host.system.is_none() && items.is_empty());
         // No link: nobody to ask.
         let host = ask_host(&[], &mut items);
-        assert!(host.answer.starts_with("не спрошен"), "{}", host.answer);
+        assert!(
+            host.answer.starts_with(pick("не спрошен", "not asked")),
+            "{}",
+            host.answer
+        );
     }
 
     /// A panel that answers like a host, behind a link of a host that has gone.
@@ -591,6 +692,10 @@ mod tests {
                     |path, _| match path {
                         "/state" => Ok(serde_json::json!({
                             "status": "Трансляция 2560×1440 · 120 FPS · Hevc",
+                            "host_status": {
+                                "kind": "streaming", "width": 2560, "height": 1440,
+                                "fps": 120, "codec": "Hevc",
+                            },
                             "session": {"active": true},
                             "settings": {"games": [{"name": "Game", "args": ["-token", "abc"]}]},
                         })),
@@ -611,16 +716,21 @@ mod tests {
         let host = ask_host(&links, &mut items);
         stop.store(true, std::sync::atomic::Ordering::Release);
         server.join().unwrap();
+        // The state in the language of the windows, as the panel shows it.
         assert_eq!(
             host.answer,
-            format!(
-                "отвечает на 127.0.0.1:{port}, состояние «Трансляция 2560×1440 · 120 FPS · Hevc»"
+            say!(
+                "отвечает на 127.0.0.1:{port}, состояние «Трансляция 2560×1440 · 120 FPS · Hevc»",
+                "answers on 127.0.0.1:{port}, state \"Streaming 2560×1440 · 120 FPS · Hevc\""
             )
         );
         assert!(host.streaming);
         assert_eq!(
-            host.system.as_deref(),
-            Some("Windows 11 24H2, сборка 26100.1")
+            host.system,
+            Some(say!(
+                "Windows 11 24H2, сборка 26100.1",
+                "Windows 11 24H2, build 26100.1"
+            ))
         );
         let names: Vec<_> = items.iter().map(|item| item.name.as_str()).collect();
         assert_eq!(names, ["host/state.json", "host/hardware.json"]);

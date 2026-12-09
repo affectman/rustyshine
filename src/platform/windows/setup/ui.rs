@@ -41,27 +41,9 @@ const WIDTH: u32 = 260;
 const RUNNING_LINES: usize = 12;
 const FINISHED_LINES: usize = 40;
 
-/// Whether Setup speaks Russian: the interface of this user's Windows is Russian.
-pub(super) fn russian() -> bool {
-    crate::platform::windows::russian_interface()
-}
-
-/// The text of a window in the language of Setup.
-pub(super) fn pick(ru: &'static str, en: &'static str) -> &'static str {
-    if russian() { ru } else { en }
-}
-
-/// `pick` for text with format arguments: `say!("Обновить до {v}?", "Update to {v}?")`.
-macro_rules! say {
-    ($ru:literal, $en:literal $(, $arg:expr)* $(,)?) => {
-        if $crate::platform::windows::setup::ui::russian() {
-            format!($ru $(, $arg)*)
-        } else {
-            format!($en $(, $arg)*)
-        }
-    };
-}
-pub(super) use say;
+/// The text of a window in the language of the Windows interface, shared with the
+/// windows of the diagnostics.
+pub(super) use crate::platform::windows::{pick, say};
 
 /// The buttons many pages share.
 pub(super) fn close() -> &'static str {
