@@ -12,7 +12,12 @@ Each picture is laid out as HTML with the panel's own fonts and rendered by Chro
 Needs ui/dist (`npm run build` in ui), `pip install playwright` and
 `python -m playwright install chromium`; with --rustylight also cargo.
 
-Usage: python scripts/readme-hero.py [--rustylight ../rustylight]
+--social <dir> writes the repositories' social preview cards instead: the same picture at
+1280 × 640 with the product's name beside the icon and 40 px clear of the edges, as
+<dir>/rustyshine-social-preview.png and rustylight-social-preview.png.
+GitHub has no API for them: Settings → General → Social preview → Edit → Upload an image.
+
+Usage: python scripts/readme-hero.py [--rustylight ../rustylight] [--social target/social]
 """
 import argparse
 import asyncio
@@ -78,7 +83,9 @@ body{position:relative;background:
  radial-gradient(40% 55% at 8% 100%,rgb(${second}/.07),transparent 70%),
  linear-gradient(180deg,#0f1219,#0b0e13);color:#f6f3ec;font-family:F,sans-serif}
 .copy{position:absolute;left:64px;top:50%;transform:translateY(-50%);width:400px}
+.brand{display:flex;align-items:center;gap:20px}
 .icon{width:72px;height:72px;filter:drop-shadow(0 10px 18px rgb(0 0 0/.55))}
+.name{font-family:XC,sans-serif;font-weight:700;font-size:44px;letter-spacing:.01em}
 h1{font-family:XC,sans-serif;font-weight:700;font-size:58px;line-height:.95;letter-spacing:-.005em;
  text-transform:uppercase;margin-top:28px;white-space:nowrap}
 p{color:#b5b9c2;font-size:18.5px;line-height:1.45;margin-top:20px}
@@ -92,15 +99,15 @@ p{color:#b5b9c2;font-size:18.5px;line-height:1.45;margin-top:20px}
  border-bottom:1px solid #222836}
 .bar i{width:9px;height:9px;border-radius:50%;background:#3a4150}
 .window img{display:block;width:100%}
-</style>
+${extra}</style>
 <div class="copy">
- <svg class="icon" viewBox="0 0 48 48"><defs>
+ <div class="brand"><svg class="icon" viewBox="0 0 48 48"><defs>
   <linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1F2430"/><stop offset="1" stop-color="#0B0E13"/></linearGradient>
   <linearGradient id="c" gradientUnits="userSpaceOnUse" x1="24" y1="16.74" x2="24" y2="34.14"><stop offset="0" stop-color="${apex}"/><stop offset="1" stop-color="${feet}"/></linearGradient></defs>
   <rect width="48" height="48" rx="9.6" fill="url(#t)"/>
   <rect x=".15" y=".15" width="47.7" height="47.7" rx="9.45" fill="none" stroke="#2A3140" stroke-width=".3"/>
   <path d="M12.04,34.14L24,16.74L35.96,34.14" fill="none" stroke="url(#c)" stroke-width="3.92" stroke-linecap="round" stroke-linejoin="round"/>
- </svg>
+ </svg>${name}</div>
  <h1>${title}</h1>
  <p>${lead}</p>
  <div class="chips">${chips}</div>
@@ -122,15 +129,20 @@ async def capture_panel(browser) -> bytes:
     return shot
 
 
-async def compose(browser, app: str, shot: bytes, out: Path) -> None:
+async def compose(browser, app: str, shot: bytes, out: Path, social: bool = False) -> None:
     spec = APPS[app]
     html = Template(PAGE).substitute(
         glow=spec["glow"], second=spec["second"], apex=spec["accent"][0], feet=spec["accent"][1],
+        # A link preview is small: the card names the product, the README has its own heading.
+        name=f'<span class="name">{app.upper()}</span>' if social else "",
+        # GitHub asks for 40 px clear of a card's edges: a smaller window keeps its frame inside.
+        extra=".window{width:600px;left:520px}" if social else "",
         title="<br>".join(spec["title"]), lead=spec["lead"],
         chips="".join(f"<span>{chip}</span>" for chip in spec["chips"]),
         shot=base64.b64encode(shot).decode(),
     )
-    page = await browser.new_page(viewport=dict(width=1200, height=600), device_scale_factor=2)
+    scale = 1280 / 1200 if social else 2
+    page = await browser.new_page(viewport=dict(width=1200, height=600), device_scale_factor=scale)
 
     async def serve(route):
         path = route.request.url.split("hero.test", 1)[1]
@@ -159,15 +171,22 @@ def launcher_home(checkout: Path) -> bytes:
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--rustylight", type=Path, help="Rustylight checkout to write its picture into")
+    parser.add_argument("--social", type=Path, metavar="DIR",
+                        help="write the social preview cards into DIR instead of the README pictures")
     args = parser.parse_args()
     if not (UI / "dist/index.html").is_file():
         sys.exit("ui/dist is missing: run `npm run build` in ui first")
+
+    def target(app: str, repo: Path) -> Path:
+        return args.social / f"{app}-social-preview.png" if args.social else repo / "docs/images/hero.png"
+
     async with async_playwright() as playwright:
         browser = await playwright.chromium.launch()
-        await compose(browser, "rustyshine", await capture_panel(browser), ROOT / "docs/images/hero.png")
+        social = bool(args.social)
+        await compose(browser, "rustyshine", await capture_panel(browser), target("rustyshine", ROOT), social)
         if args.rustylight:
             await compose(browser, "rustylight", launcher_home(args.rustylight),
-                          args.rustylight / "docs/images/hero.png")
+                          target("rustylight", args.rustylight), social)
         await browser.close()
 
 
