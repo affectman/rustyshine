@@ -72,6 +72,8 @@ impl MenuLabels {
 const DIAGNOSTICS: usize = 3;
 
 pub struct Tray {
+    /// The owner chose «Выход», unlike the end of the session, which stops it too.
+    exit: Arc<AtomicBool>,
     owner: isize,
     thread_id: u32,
     worker: Option<thread::JoinHandle<Result<()>>>,
@@ -85,12 +87,14 @@ impl Tray {
     pub fn with_url(url: String, stop: Arc<AtomicBool>) -> Result<Self> {
         let (ready, opened) = mpsc::channel();
         let queue = Queue::default();
+        let exit = Arc::new(AtomicBool::new(false));
         let endpoint = super::local_panel::endpoint(&url);
         let worker = thread::Builder::new()
             .name("notification-area".into())
             .spawn({
                 let queue = queue.clone();
-                move || run(url, stop, ready, queue)
+                let exit = exit.clone();
+                move || run(url, stop, exit, ready, queue)
             })?;
         match opened.recv() {
             Ok((owner, thread_id)) => {
@@ -104,6 +108,7 @@ impl Tray {
                         .ok()
                 });
                 Ok(Self {
+                    exit,
                     owner,
                     thread_id,
                     worker: Some(worker),
@@ -118,6 +123,13 @@ impl Tray {
                 Err(anyhow!("Could not create the icon window"))
             }
         }
+    }
+}
+
+impl Tray {
+    /// Whether the owner ended the tray with «Выход».
+    pub fn exit_chosen(&self) -> bool {
+        self.exit.load(Ordering::Acquire)
     }
 }
 
@@ -167,6 +179,7 @@ fn watch(port: u16, key: &str, owner: isize, queue: &Queue, closed: &AtomicBool)
 
 struct State {
     stop: Arc<AtomicBool>,
+    exit: Arc<AtomicBool>,
     queue: Queue,
     url: HSTRING,
     icon: HICON,
@@ -184,13 +197,14 @@ impl Drop for State {
 fn run(
     url: String,
     stop: Arc<AtomicBool>,
+    exit: Arc<AtomicBool>,
     ready: mpsc::Sender<(isize, u32)>,
     queue: Queue,
 ) -> Result<()> {
     // The tray thread owns the window, menu and all Shell callbacks for their full lifetimes.
     unsafe {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
-        let result = run_window(url, stop, ready, queue);
+        let result = run_window(url, stop, exit, ready, queue);
         CoUninitialize();
         result
     }
@@ -199,6 +213,7 @@ fn run(
 fn run_window(
     url: String,
     stop: Arc<AtomicBool>,
+    exit: Arc<AtomicBool>,
     ready: mpsc::Sender<(isize, u32)>,
     queue: Queue,
 ) -> Result<()> {
@@ -215,6 +230,7 @@ fn run_window(
         .context("Could not load the icon from Rustyshine.exe")?;
         let state = State {
             stop,
+            exit,
             queue,
             url: url.into(),
             icon: HICON(image.0),
@@ -359,6 +375,7 @@ impl State {
         } else if id == DIAGNOSTICS {
             collect_diagnostics();
         } else if id == EXIT {
+            self.exit.store(true, Ordering::Release);
             self.stop.store(true, Ordering::Release);
         }
     }

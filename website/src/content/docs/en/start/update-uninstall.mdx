@@ -36,9 +36,9 @@ On the first normal start with the standard profile the host moves the current s
 
 ### Uninstall
 
-**Settings → Apps → Rustyshine**. The services, both drivers and the driver publisher certificate are removed. The profile stays so a normal start can use it.
+**Settings → Apps → Installed apps → Rustyshine → Uninstall**, or right-click **Rustyshine** in the Start menu and choose **Uninstall**. The window asks once more; its check box also removes the settings and pairings. Removed are the services, both drivers and the driver publisher certificate, the Start menu shortcut, the startup entry, the program files and the service logs. Without the check box the settings and pairings stay, so a reinstall or a normal start picks them up. Files in use Windows removes at the next restart.
 
-From the command line, `rustyshine.exe setup uninstall --gui` does the same. SudoVDA installed by something other than Rustyshine (Apollo, for example) stays. If you do not need it, remove it with `rustyshine.exe setup remove-sudovda`.
+From the command line, `rustyshine.exe setup uninstall --gui` does the same; `--remove-profile` also removes the settings and pairings. SudoVDA installed by something other than Rustyshine (Apollo, for example) stays. If you do not need it, remove it with `rustyshine.exe setup remove-sudovda`.
 
 </TabItem>
 <TabItem label="macOS" icon="apple">

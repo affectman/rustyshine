@@ -78,12 +78,20 @@ rustyshine [--bind IPv4|IPv6] [--port 47989] [--data-dir PATH]
 | コマンド | 働き |
 |---|---|
 | `setup install [--gui] [--bind ADDR] [--port N] [--no-virtual-display]` | サービスをインストールまたは更新します。`--gui` は UAC で昇格を求めます。`--no-virtual-display` は仮想ディスプレイのドライバーを省きます |
-| `setup uninstall [--gui]` | サービスを削除します。プロファイルは残ります |
+| `setup uninstall [--gui] [--remove-profile]` | Rustyshine を削除します。サービス、ドライバー、スタート メニューのショートカット、自動起動の項目、プログラムのファイルが対象です。`--remove-profile` がなければ設定とペアリングは残ります。`--gui` はウィンドウで確認します |
 | `setup verify` | 埋め込まれたパッケージを確認します |
 | `setup remove-sudovda [--gui]` | サードパーティの SudoVDA ドライバーを削除します |
 | `setup version` | バージョンを `version+commit` の形で表示します |
 | `setup keygen <file>` | DPAPI で保護したリリース署名用の鍵を作ります。[リリースと署名](/ja/dev/release/)をご覧ください |
 | `setup pack --payload F --out F [--key F]` | パッケージから `Rustyshine-Setup.exe` を作ります |
+
+### open
+
+```powershell
+& "$env:ProgramFiles\Rustyshine\rustyshine.exe" open
+```
+
+スタート メニューの **Rustyshine** ショートカットが実行するコマンドです。サービスが止まっていれば起動し、トレイ アイコンを待ってからパネルを開きます。タスク マネージャーの自動起動の項目は、サインイン時に `rustyshine.exe --autostart` を実行します。これは止まっているサービスを起動するだけです。
 
 ### --console-host
 

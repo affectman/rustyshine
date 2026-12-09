@@ -22,11 +22,14 @@ pub(super) fn register_uninstall(layout: &Layout) -> Result<()> {
     }
     Ok(())
 }
-/// Remove the services. The profile stays and the ordinary host imports it, as
-/// `Startup.ps1 Disable` did.
-pub(super) fn uninstall(owner: &str) -> Result<()> {
+/// Remove Rustyshine: the services, both drivers, the shortcut, the startup entry,
+/// the program files and the service logs. Without `remove_profile` the profile of the
+/// network service stays, and the ordinary host imports it, as `Startup.ps1 Disable`
+/// did. With it the settings and pairings of both hosts go as well.
+pub(super) fn uninstall(initiator: &win::Initiator, remove_profile: bool) -> Result<Outcome> {
+    let owner = initiator.sid.as_str();
     let layout = Layout::new()?;
-    let _lock = update::lifecycle_lock(&layout.install)?;
+    let lock = update::lifecycle_lock(&layout.install)?;
     let recorded = fs::read_to_string(layout.install.join("owner.sid"))?;
     ensure!(
         recorded.trim() == owner,
@@ -45,7 +48,14 @@ pub(super) fn uninstall(owner: &str) -> Result<()> {
         "ApprovedInputOwner",
     )?;
     win::delete_tree(win::HKEY_LOCAL_MACHINE, EVENT_SOURCE)?;
-    if layout.store.exists() {
+    // What Windows lists of a program: the shortcut and the startup entry.
+    if let Err(error) = startup::remove_shortcut() {
+        log(&format!("Start menu shortcut remains: {error:#}"));
+    }
+    if let Err(error) = startup::unregister(owner) {
+        log(&format!("Startup entry remains: {error:#}"));
+    }
+    if !remove_profile && layout.store.exists() {
         // The next ordinary host imports the snapshot with the owner token.
         win::set_security(
             &layout.store,
@@ -58,22 +68,108 @@ pub(super) fn uninstall(owner: &str) -> Result<()> {
         )?;
     }
     win::delete_tree(win::HKEY_LOCAL_MACHINE, UNINSTALL_KEY)?;
-    // The running executable is removed at the next reboot; the profile stays.
+    log("Removing files");
+    let mut later = Vec::new();
+    // The running executable, of this Setup or the tray, goes at the next restart.
     let exe = layout.exe();
-    if exe.exists() {
-        retire_executable(&exe, |path| fs::remove_file(path), win::delete_at_reboot)?;
+    let retired = if exe.exists() {
+        retire_executable(&exe, |path| fs::remove_file(path), win::delete_at_reboot)?
+    } else {
+        None
+    };
+    later.extend(retired.clone());
+    for entry in fs::read_dir(&layout.install)? {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name == "staging" || Some(entry.path()) == retired || kept(&name, remove_profile) {
+            continue;
+        }
+        remove_tree(&entry.path(), &mut later)?;
+    }
+    drop(lock);
+    remove_tree(&update::staging(&layout.install), &mut later)?;
+    remove_tree(&layout.logs_root, &mut later)?;
+    if remove_profile {
+        if let Err(error) = initiator.with_profile(|local| match fs::remove_dir_all(local) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
+            _ => Ok(()),
+        }) {
+            log(&format!("The owner's Rustyshine folder remains: {error:#}"));
+        }
+        remove_tree(&layout.install, &mut later)?;
+    }
+    // The executable in use is met twice: once retired, once inside the folder.
+    later.sort();
+    later.dedup();
+    Ok(uninstalled(remove_profile, &later))
+}
+/// What an uninstall leaves when the settings stay: the profile, the owner's folder
+/// with the mark that hands the profile back, and the virtual display choice.
+pub(super) fn kept(name: &str, remove_profile: bool) -> bool {
+    !remove_profile
+        && matches!(
+            name,
+            "profile" | "owner" | "owner.sid" | "virtual-display.json"
+        )
+}
+/// Delete a file or a directory with everything in it. What is in use, Windows
+/// deletes at the next restart; those paths are added to `later`.
+pub(super) fn remove_tree(path: &Path, later: &mut Vec<PathBuf>) -> Result<()> {
+    let meta = match fs::symlink_metadata(path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        meta => meta?,
+    };
+    if meta.is_dir() && !win::is_reparse_point(path) {
+        for entry in fs::read_dir(path)? {
+            remove_tree(&entry?.path(), later)?;
+        }
+        if fs::remove_dir(path).is_err() {
+            win::delete_at_reboot(path)?;
+            later.push(path.to_owned());
+        }
+    } else if let Err(error) = if meta.is_dir() {
+        fs::remove_dir(path)
+    } else {
+        fs::remove_file(path)
+    } {
+        win::delete_at_reboot(path)
+            .with_context(|| format!("Removing {}: {error}", path.display()))?;
+        later.push(path.to_owned());
     }
     Ok(())
+}
+/// The last words of an uninstall.
+fn uninstalled(remove_profile: bool, later: &[PathBuf]) -> Outcome {
+    let mut message = if remove_profile {
+        "Настройки и сопряжения удалены вместе с программой.".to_owned()
+    } else {
+        "Настройки и сопряжения сохранены: если установить Rustyshine снова или запустить \
+         его без установки, они подхватятся."
+            .to_owned()
+    };
+    if !later.is_empty() {
+        message.push_str("\n\nЧасть файлов сейчас занята, Windows удалит их после перезагрузки.");
+    }
+    Outcome {
+        headline: "Rustyshine удалён".into(),
+        message,
+        details: later
+            .iter()
+            .map(|path| format!("После перезагрузки: {}", path.display()))
+            .collect::<Vec<_>>()
+            .join("\n"),
+    }
 }
 pub(super) fn retire_executable(
     exe: &Path,
     remove: impl FnOnce(&Path) -> std::io::Result<()>,
     schedule: impl FnOnce(&Path) -> Result<()>,
-) -> Result<()> {
+) -> Result<Option<PathBuf>> {
     let retired = exe.with_file_name(format!("uninstalled-{}.exe", stamp()));
     fs::rename(exe, &retired)?;
     if let Err(error) = remove(&retired) {
         schedule(&retired).with_context(|| format!("Removing {}: {error}", retired.display()))?;
+        return Ok(Some(retired));
     }
-    Ok(())
+    Ok(None)
 }

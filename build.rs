@@ -198,7 +198,8 @@ fn build_panel() {
 }
 
 /// The commit the binary is built from, for the installer and its receipts.
-fn embed_commit() {
+/// Returns that label for the version resource.
+fn embed_commit() -> String {
     let git = |args: &[&str]| {
         std::process::Command::new("git")
             .args(args)
@@ -230,22 +231,71 @@ fn embed_commit() {
             println!("cargo:rerun-if-changed={}", dir.join(head).display());
         }
     }
+    commit
+}
+
+/// The VERSIONINFO of rustyshine.exe. Without it Explorer, Task Manager and the list
+/// of startup apps show a bare file name. rustyshine.rc includes this file, which
+/// embed-resource finds in OUT_DIR. The numeric constants stand in for <winver.h>,
+/// which rc.exe sees only with the SDK headers in INCLUDE.
+fn version_resource(commit: &str) {
+    let version = env::var("CARGO_PKG_VERSION").unwrap();
+    let numbers = ["MAJOR", "MINOR", "PATCH"]
+        .map(|part| env::var(format!("CARGO_PKG_VERSION_{part}")).unwrap())
+        .join(",");
+    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    fs::write(
+        out.join("version.rc"),
+        format!(
+            r#"1 VERSIONINFO
+ FILEVERSION {numbers},0
+ PRODUCTVERSION {numbers},0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+ FILESUBTYPE 0x0L
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "CompanyName", "Rustyshine"
+      VALUE "FileDescription", "Rustyshine"
+      VALUE "FileVersion", "{version}"
+      VALUE "InternalName", "rustyshine"
+      VALUE "OriginalFilename", "rustyshine.exe"
+      VALUE "ProductName", "Rustyshine"
+      VALUE "ProductVersion", "{version}+{commit}"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
+"#
+        ),
+    )
+    .unwrap();
 }
 
 fn main() {
-    embed_commit();
+    let commit = embed_commit();
     build_panel();
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         build_windows_shaders();
+        version_resource(&commit);
         println!("cargo:rerun-if-changed=src/platform/windows/native/rustyshine.rc");
         println!("cargo:rerun-if-changed=src/platform/windows/native/rustyshine.ico");
         println!("cargo:rerun-if-changed=src/platform/windows/native/rustyshine-tray.ico");
+        println!("cargo:rerun-if-changed=src/platform/windows/native/rustyshine.manifest");
         embed_resource::compile(
             "src/platform/windows/native/rustyshine.rc",
             embed_resource::NONE,
         )
         .manifest_required()
-        .expect("Failed to embed the Windows application icon");
+        .expect("Failed to embed the Windows icons and version");
         println!("cargo:rerun-if-changed=src/platform/windows/native/sdk");
         println!("cargo:rerun-if-changed=src/platform/windows/native/nvEncodeAPI.h");
         sdk_bindings();

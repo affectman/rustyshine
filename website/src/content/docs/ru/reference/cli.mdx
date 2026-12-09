@@ -78,12 +78,20 @@ rustyshine [--bind IPv4|IPv6] [--port 47989] [--data-dir PATH]
 | Команда | Что делает |
 |---|---|
 | `setup install [--gui] [--bind ADDR] [--port N] [--no-virtual-display]` | Установить или обновить службы. `--gui` запрашивает повышение прав через UAC. `--no-virtual-display` не ставит драйвер виртуального монитора |
-| `setup uninstall [--gui]` | Удалить службы. Профиль остаётся |
+| `setup uninstall [--gui] [--remove-profile]` | Удалить Rustyshine: службы, драйверы, ярлык в меню «Пуск», запись автозагрузки и файлы программы. Настройки и сопряжения остаются, если не указан `--remove-profile`; `--gui` спрашивает в окне |
 | `setup verify` | Проверить встроенный пакет |
 | `setup remove-sudovda [--gui]` | Удалить сторонний драйвер SudoVDA |
 | `setup version` | Напечатать версию в виде `версия+коммит` |
 | `setup keygen <файл>` | Создать ключ подписи выпусков, защищённый DPAPI. См. [Выпуск и подпись](/ru/dev/release/) |
 | `setup pack --payload F --out F [--key F]` | Собрать `Rustyshine-Setup.exe` из пакета |
+
+### open
+
+```powershell
+& "$env:ProgramFiles\Rustyshine\rustyshine.exe" open
+```
+
+Эту команду запускает ярлык **Rustyshine** в меню «Пуск»: она запускает службы, если они остановлены, дожидается значка в трее и открывает панель. Запись автозагрузки в диспетчере задач при входе в Windows запускает `rustyshine.exe --autostart`, который только запускает остановленные службы.
 
 ### --console-host
 

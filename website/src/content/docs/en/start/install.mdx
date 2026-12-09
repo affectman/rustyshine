@@ -33,7 +33,7 @@ You need this to connect to the Windows sign-in screen, after a reboot and after
 
 1. Sign in to Windows as the owner and run `Rustyshine-Setup.exe`.
 2. Approve the administrator prompt.
-3. Wait for it to finish. The Rustyshine icon appears next to the clock, sometimes in the hidden icons menu **^**.
+3. Wait for the installer window to finish: it shows each step, and the button on its last page opens the panel. The Rustyshine icon appears next to the clock, sometimes in the hidden icons menu **^**.
 
 </Steps>
 
@@ -43,7 +43,7 @@ The installer:
 - moves the profile (settings and pairings) to `%ProgramFiles%\Rustyshine\profile`;
 - installs the Rustyshine Virtual Display and Rustyshine Virtual Gamepads drivers and their publisher certificate `CN=Rustyshine Driver Publisher`;
 - removes SudoVDA if an earlier Rustyshine installed it;
-- adds Rustyshine to **Settings → Apps**.
+- adds **Rustyshine** to the Start menu, to **Settings → Apps → Installed apps** and to **Task Manager → Startup apps**.
 
 You can set the network interface and base port up front in an administrator terminal:
 
@@ -52,6 +52,12 @@ You can set the network interface and base port up front in an administrator ter
 ```
 
 If your firewall rules are tied to a program, point them at `%ProgramFiles%\Rustyshine\rustyshine.exe` for the service.
+
+### Turn automatic start off
+
+The services start with Windows, so Moonlight reaches the computer even before anyone signs in. When you do not need that, switch **Rustyshine** off in **Task Manager → Startup apps** (or **Settings → Apps → Startup**), or clear **Start Rustyshine with Windows** in the panel under **Settings → Startup**. Both are the same switch. The services then start only on request: after a restart Rustyshine is not running, and Moonlight cannot reach the computer, the sign-in screen included, until you open **Rustyshine** from the Start menu.
+
+**Exit** in the tray icon menu stops Rustyshine. It starts again when you open it from the Start menu and, with automatic start on, at the next sign-in or the next start of Windows.
 
 ### Without installing
 

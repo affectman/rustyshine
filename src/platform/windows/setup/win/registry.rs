@@ -67,10 +67,19 @@ pub(in crate::platform::windows::setup) fn set_machine_value(
     name: &str,
     value: Value,
 ) -> Result<()> {
+    set_value(HKEY_LOCAL_MACHINE, key, name, value)
+}
+/// Create the key and set the value.
+pub(in crate::platform::windows::setup) fn set_value(
+    root: HKEY,
+    key: &str,
+    name: &str,
+    value: Value,
+) -> Result<()> {
     unsafe {
         let mut hkey: HKEY = null_mut();
         let rc = RegCreateKeyExW(
-            HKEY_LOCAL_MACHINE,
+            root,
             wide(key).as_ptr(),
             0,
             null(),
@@ -128,4 +137,52 @@ pub(in crate::platform::windows::setup) fn delete_value(
         "Registry {key}\\{name}: code {rc}"
     );
     Ok(())
+}
+/// The type and data of a value, or None when the key or the value is missing.
+pub(in crate::platform::windows::setup) fn read_value(
+    root: HKEY,
+    key: &str,
+    name: &str,
+) -> Result<Option<(u32, Vec<u8>)>> {
+    let (key, name) = (wide(key), wide(name));
+    let read = |bytes, size: &mut u32, kind: &mut u32| unsafe {
+        RegGetValueW(
+            root,
+            key.as_ptr(),
+            name.as_ptr(),
+            RRF_RT_ANY | RRF_NOEXPAND,
+            kind,
+            bytes,
+            size,
+        )
+    };
+    let (mut size, mut kind) = (0, 0);
+    let result = read(null_mut(), &mut size, &mut kind);
+    if matches!(result, ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND) {
+        return Ok(None);
+    }
+    ensure!(
+        result == ERROR_SUCCESS && size <= 64 * 1024,
+        "Reading registry value: {result}"
+    );
+    let mut bytes = vec![0u8; size as usize];
+    let result = read(bytes.as_mut_ptr().cast(), &mut size, &mut kind);
+    ensure!(result == ERROR_SUCCESS, "Reading registry value: {result}");
+    bytes.truncate(size as usize);
+    Ok(Some((kind, bytes)))
+}
+/// Whether the key exists, such as the hive of a user under HKEY_USERS, which
+/// Windows loads only while that user is signed in.
+pub(in crate::platform::windows::setup) fn key_exists(root: HKEY, key: &str) -> Result<bool> {
+    let mut hkey: HKEY = null_mut();
+    let rc = unsafe { RegOpenKeyExW(root, wide(key).as_ptr(), 0, KEY_READ, &mut hkey) };
+    if rc == ERROR_SUCCESS {
+        unsafe { RegCloseKey(hkey) };
+        return Ok(true);
+    }
+    ensure!(
+        matches!(rc, ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND),
+        "Registry {key}: code {rc}"
+    );
+    Ok(false)
 }

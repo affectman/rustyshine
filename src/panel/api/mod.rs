@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use settings::SettingsEdit;
 
 /// A request the API serves. The transport adds its own: `/admin/…`,
-/// `/settings/session-access` and `/virtual-microphone/install`.
+/// `/settings/session-access`, `/settings/autostart` and `/virtual-microphone/install`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Route {
     State,
@@ -220,6 +220,7 @@ pub(super) mod tests {
             "/admin/login",
             "/admin/logout",
             "/settings/session-access",
+            "/settings/autostart",
             "/virtual-microphone/install",
         ];
         let unknown: Vec<_> = posted

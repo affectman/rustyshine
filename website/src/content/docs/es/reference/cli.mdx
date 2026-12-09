@@ -78,12 +78,20 @@ Comandos del instalador. `Rustyshine-Setup.exe` sin argumentos (con un doble cli
 | Comando | Qué hace |
 |---|---|
 | `setup install [--gui] [--bind ADDR] [--port N] [--no-virtual-display]` | Instala o actualiza los servicios. `--gui` pide la elevación a través de UAC. `--no-virtual-display` omite el controlador de la pantalla virtual |
-| `setup uninstall [--gui]` | Quita los servicios. El perfil se queda |
+| `setup uninstall [--gui] [--remove-profile]` | Quita Rustyshine: los servicios, los controladores, el acceso directo del menú Inicio, la entrada de inicio automático y los archivos del programa. Los ajustes y los emparejamientos se quedan salvo con `--remove-profile`; `--gui` pregunta en una ventana |
 | `setup verify` | Comprueba el paquete incrustado |
 | `setup remove-sudovda [--gui]` | Quita el controlador SudoVDA de terceros |
 | `setup version` | Muestra la versión como `version+commit` |
 | `setup keygen <file>` | Crea una clave de firma de versiones protegida con DPAPI. Consulta [Versiones y firma](/es/dev/release/) |
 | `setup pack --payload F --out F [--key F]` | Construye `Rustyshine-Setup.exe` a partir de un paquete |
+
+### open
+
+```powershell
+& "$env:ProgramFiles\Rustyshine\rustyshine.exe" open
+```
+
+Es lo que ejecuta el acceso directo **Rustyshine** del menú Inicio: arranca los servicios si están detenidos, espera al icono de la bandeja y abre el panel. La entrada de inicio automático del Administrador de tareas ejecuta `rustyshine.exe --autostart` al iniciar sesión, que solo arranca los servicios detenidos.
 
 ### --console-host
 

@@ -129,6 +129,8 @@ export type HostState = {
   tuning?: import("./tuning").Tuning;
   hardware_test?: HardwareTest;
   session_access?: SessionAccess;
+  /** The installed host starts with Windows; absent where there is no such switch. */
+  autostart?: boolean;
   pending: string | null;
   pending_label?: string | null;
   status: string;

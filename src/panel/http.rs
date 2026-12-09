@@ -83,6 +83,14 @@ pub trait OwnerSession: Send {
     fn input_access(&self) -> Value;
     /// The owner changes that from the local panel.
     fn request_input_access(&self, request: Value) -> Result<()>;
+    /// Whether the host starts with the computer, as `/state` reports it; None where
+    /// the host has no such switch.
+    fn autostart(&self) -> Option<bool> {
+        None
+    }
+    fn set_autostart(&self, _enabled: bool) -> Result<()> {
+        anyhow::bail!("This host has no startup switch")
+    }
 }
 
 pub struct PanelHttp {
@@ -409,6 +417,9 @@ impl PanelHttp {
                 let mut state = api("/state", None)?;
                 if let Some(owner) = &self.owner_session {
                     state["session_access"] = owner.input_access();
+                    if let Some(enabled) = owner.autostart() {
+                        state["autostart"] = json!(enabled);
+                    }
                 }
                 state["admin"] = admin.view(remote);
                 state["token"] = json!(self.csrf_token(admin, remote));
@@ -458,6 +469,21 @@ impl PanelHttp {
                 _ => {
                     return Ok(Reply::refused(
                         "Откройте локальную панель владельца из трея Windows.",
+                    ));
+                }
+            },
+            ("/settings/autostart", _) => match &self.owner_session {
+                Some(owner) => {
+                    let enabled = body
+                        .get("enabled")
+                        .and_then(Value::as_bool)
+                        .context("enabled: true or false")?;
+                    owner.set_autostart(enabled)?;
+                    json!({})
+                }
+                None => {
+                    return Ok(Reply::refused(
+                        "Автозапуск настраивается у Rustyshine, установленного как служба Windows.",
                     ));
                 }
             },
@@ -726,6 +752,62 @@ mod tests {
             view(),
             json!({"running": false, "error": "Запрос Windows отменён", "finished": 1})
         );
+        Ok(())
+    }
+
+    /// The owner session of a service, reduced to its startup switch.
+    struct Switch(Arc<Mutex<bool>>);
+    impl OwnerSession for Switch {
+        fn holds_panel(&self) -> bool {
+            true
+        }
+        fn at_desktop(&self) -> bool {
+            true
+        }
+        fn input_access(&self) -> Value {
+            json!("standard")
+        }
+        fn request_input_access(&self, _: Value) -> Result<()> {
+            Ok(())
+        }
+        fn autostart(&self) -> Option<bool> {
+            Some(*self.0.lock().unwrap())
+        }
+        fn set_autostart(&self, enabled: bool) -> Result<()> {
+            *self.0.lock().unwrap() = enabled;
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn the_startup_switch_belongs_to_the_owner_session_of_a_service() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut http = PanelHttp::for_test(dir.path(), 47990);
+        let mut admin = admin::Admin::open(dir.path(), 47990, None);
+        let mut post = |http: &PanelHttp, body: &'static [u8]| -> Result<u16> {
+            let request = Request::post("/settings/autostart")
+                .header("Host", "127.0.0.1:47990")
+                .header("X-Rustyshine-Token", "csrf")
+                .header("X-Rustyshine-Access", "owner")
+                .body(Bytes::from_static(body))?;
+            Ok(http
+                .handle(
+                    &request,
+                    &|_, _| panic!("Must not forward the startup switch"),
+                    &mut admin,
+                    false,
+                    Ipv4Addr::LOCALHOST.into(),
+                )
+                .map_or(0, |reply| reply.status))
+        };
+        // A host without installation has no such switch.
+        assert_eq!(post(&http, br#"{"enabled":false}"#)?, 403);
+        let switch = Arc::new(Mutex::new(true));
+        http.owner_session = Some(Box::new(Switch(switch.clone())));
+        assert_eq!(post(&http, br#"{"enabled":false}"#)?, 200);
+        assert!(!*switch.lock().unwrap());
+        assert_ne!(post(&http, br#"{"enabled":"no"}"#)?, 200);
+        assert!(!*switch.lock().unwrap());
         Ok(())
     }
 

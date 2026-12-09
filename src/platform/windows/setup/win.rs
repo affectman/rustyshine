@@ -47,7 +47,9 @@ pub(super) fn wide(s: impl AsRef<OsStr>) -> Vec<u16> {
 fn last_error(what: &str) -> anyhow::Error {
     anyhow::Error::from(std::io::Error::last_os_error()).context(what.to_owned())
 }
-pub(super) use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, HKEY_USERS};
+pub(super) use windows_sys::Win32::System::Registry::{
+    HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, HKEY_USERS, REG_BINARY, REG_SZ,
+};
 pub(super) use windows_sys::Win32::System::Services::{SERVICE_RUNNING, SERVICE_STOPPED};
 #[cfg(test)]
 mod tests {

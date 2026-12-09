@@ -36,9 +36,9 @@ Setup イメージの確認が修正される前のリリースのサービス�
 
 ### アンインストール
 
-Windows の**設定 → アプリ → Rustyshine**。サービス、2 つのドライバー、ドライバー発行元の証明書が削除されます。プロファイルは、ふつうの起動で使えるように残ります。
+Windows の**設定 → アプリ → インストールされているアプリ → Rustyshine → アンインストール**、またはスタート メニューで **Rustyshine** を右クリックして**アンインストール**を選びます。ウィンドウがもう一度確認し、そのチェックボックスをオンにすると設定とペアリングも削除されます。削除されるのは、サービス、2 つのドライバーとドライバー発行元の証明書、スタート メニューのショートカット、自動起動の項目、プログラムのファイル、サービスのログです。チェックボックスがオフなら設定とペアリングは残り、再インストールやふつうの起動で引き継がれます。使用中のファイルは、次の再起動時に Windows が削除します。
 
-コマンドラインでは `rustyshine.exe setup uninstall --gui` が同じことをします。Rustyshine 以外（たとえば Apollo）がインストールした SudoVDA は残ります。不要なら `rustyshine.exe setup remove-sudovda` で削除してください。
+コマンドラインでは `rustyshine.exe setup uninstall --gui` が同じことをします。`--remove-profile` を付けると設定とペアリングも削除します。Rustyshine 以外（たとえば Apollo）がインストールした SudoVDA は残ります。不要なら `rustyshine.exe setup remove-sudovda` で削除してください。
 
 </TabItem>
 <TabItem label="macOS" icon="apple">

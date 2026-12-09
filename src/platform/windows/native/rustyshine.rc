@@ -1,2 +1,4 @@
 101 ICON "rustyshine.ico"
 102 ICON "rustyshine-tray.ico"
+1 24 "rustyshine.manifest"
+#include "version.rc"

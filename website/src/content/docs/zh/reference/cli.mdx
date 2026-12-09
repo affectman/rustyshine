@@ -78,12 +78,20 @@ rustyshine [--bind IPv4|IPv6] [--port 47989] [--data-dir PATH]
 | 命令 | 作用 |
 |---|---|
 | `setup install [--gui] [--bind ADDR] [--port N] [--no-virtual-display]` | 安装或更新服务。`--gui` 通过 UAC 请求提权。`--no-virtual-display` 跳过虚拟显示器驱动 |
-| `setup uninstall [--gui]` | 移除服务。配置文件夹会保留 |
+| `setup uninstall [--gui] [--remove-profile]` | 移除 Rustyshine：服务、驱动、开始菜单快捷方式、自动启动项和程序文件。除非指定 `--remove-profile`，否则设置和配对会保留；`--gui` 会在窗口中询问 |
 | `setup verify` | 检查内嵌的软件包 |
 | `setup remove-sudovda [--gui]` | 移除第三方的 SudoVDA 驱动 |
 | `setup version` | 以 `version+commit` 的形式打印版本 |
 | `setup keygen <file>` | 创建受 DPAPI 保护的发布签名密钥。参见[发布与签名](/zh/dev/release/) |
 | `setup pack --payload F --out F [--key F]` | 从软件包构建 `Rustyshine-Setup.exe` |
+
+### open
+
+```powershell
+& "$env:ProgramFiles\Rustyshine\rustyshine.exe" open
+```
+
+这是开始菜单中 **Rustyshine** 快捷方式运行的命令：如果服务已停止就启动它们，等待托盘图标出现，然后打开面板。任务管理器中的自动启动项在登录时运行 `rustyshine.exe --autostart`，它只会启动已停止的服务。
 
 ### --console-host
 

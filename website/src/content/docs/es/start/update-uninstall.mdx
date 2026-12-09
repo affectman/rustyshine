@@ -36,9 +36,9 @@ En el primer inicio normal con el perfil estándar, el host devuelve los ajustes
 
 ### Desinstalar
 
-**Configuración → Aplicaciones → Rustyshine** de Windows. Se eliminan los servicios, los dos controladores y el certificado del editor de controladores. El perfil se queda para que lo use un inicio normal.
+**Configuración → Aplicaciones → Aplicaciones instaladas → Rustyshine → Desinstalar** de Windows, o clic derecho en **Rustyshine** en el menú Inicio y **Desinstalar**. La ventana pregunta otra vez; su casilla quita también los ajustes y los emparejamientos. Se eliminan los servicios, los dos controladores y el certificado del editor de controladores, el acceso directo del menú Inicio, la entrada de inicio automático, los archivos del programa y los registros de los servicios. Sin la casilla, los ajustes y los emparejamientos se quedan, y una reinstalación o un inicio normal los recupera. Los archivos en uso los elimina Windows en el siguiente reinicio.
 
-Desde la línea de comandos, `rustyshine.exe setup uninstall --gui` hace lo mismo. Un SudoVDA instalado por otra cosa que no sea Rustyshine (Apollo, por ejemplo) se queda. Si no lo necesitas, quítalo con `rustyshine.exe setup remove-sudovda`.
+Desde la línea de comandos, `rustyshine.exe setup uninstall --gui` hace lo mismo; `--remove-profile` quita también los ajustes y los emparejamientos. Un SudoVDA instalado por otra cosa que no sea Rustyshine (Apollo, por ejemplo) se queda. Si no lo necesitas, quítalo con `rustyshine.exe setup remove-sudovda`.
 
 </TabItem>
 <TabItem label="macOS" icon="apple">

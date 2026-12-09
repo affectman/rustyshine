@@ -33,7 +33,7 @@ Lo necesitas para conectarte a la pantalla de inicio de sesión de Windows, tras
 
 1. Inicia sesión en Windows como propietario y ejecuta `Rustyshine-Setup.exe`.
 2. Acepta la solicitud de administrador.
-3. Espera a que termine. El icono de Rustyshine aparece junto al reloj, a veces en el menú de iconos ocultos **^**.
+3. Espera a que termine la ventana del instalador: muestra cada paso, y el botón de su última página abre el panel. El icono de Rustyshine aparece junto al reloj, a veces en el menú de iconos ocultos **^**.
 
 </Steps>
 
@@ -43,7 +43,7 @@ El instalador:
 - traslada el perfil (ajustes y emparejamientos) a `%ProgramFiles%\Rustyshine\profile`;
 - instala los controladores Rustyshine Virtual Display y Rustyshine Virtual Gamepads y su certificado de editor `CN=Rustyshine Driver Publisher`;
 - elimina SudoVDA si lo instaló un Rustyshine anterior;
-- añade Rustyshine a **Configuración → Aplicaciones** de Windows.
+- añade **Rustyshine** al menú Inicio, a **Configuración → Aplicaciones → Aplicaciones instaladas** y a **Administrador de tareas → Aplicaciones de arranque** de Windows.
 
 Puedes fijar de antemano la interfaz de red y el puerto base en una terminal de administrador:
 
@@ -52,6 +52,12 @@ Puedes fijar de antemano la interfaz de red y el puerto base en una terminal de 
 ```
 
 Si tus reglas de firewall están ligadas a un programa, apúntalas a `%ProgramFiles%\Rustyshine\rustyshine.exe` para el servicio.
+
+### Desactivar el inicio automático
+
+Los servicios arrancan con Windows, así Moonlight llega al equipo incluso antes de que alguien inicie sesión. Si no lo necesitas, desactiva **Rustyshine** en **Administrador de tareas → Aplicaciones de arranque** (o **Configuración → Aplicaciones → Inicio**), o desmarca **Start Rustyshine with Windows** en el panel, en **Settings → Startup**. Los dos son el mismo interruptor. Entonces los servicios solo arrancan cuando se piden: tras reiniciar, Rustyshine no está en marcha, y Moonlight no llega al equipo, tampoco a la pantalla de inicio de sesión, hasta que abras **Rustyshine** desde el menú Inicio.
+
+**Exit** en el menú del icono de la bandeja detiene Rustyshine. Vuelve a arrancar cuando lo abres desde el menú Inicio y, con el inicio automático activado, también en el siguiente inicio de sesión o el siguiente arranque de Windows.
 
 ### Sin instalar
 

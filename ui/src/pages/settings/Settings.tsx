@@ -10,6 +10,7 @@ import { AdminSettings, NetworkSettings } from "../../features/network/NetworkSe
 import { RustylightSettings, rustylightNames } from "../../features/rustylight/RustylightSettings";
 import { SessionAccessSettings, accessLabels } from "../../features/stream-settings/SessionAccess";
 import { StreamSettings, settingNames, type Group } from "../../features/stream-settings/StreamSettings";
+import { StartupSettings, startupNames } from "../../features/startup/StartupSettings";
 import { diagnostic, tr } from "../../shared/i18n";
 import { Icon, type IconName } from "../../shared/ui/Icon";
 import { go } from "../../shared/router";
@@ -145,6 +146,19 @@ export function Settings({
       keys: ["Сеть", "Подключение", "Базовый порт", "IP-адрес", "Адрес VPN", "Прямой стрим из интернета", "UPnP"],
       render: (simple) => <NetworkSettings {...props} brief={simple} />,
     },
+    ...(state.autostart !== undefined
+      ? [
+          {
+            id: "startup",
+            title: "Автозапуск",
+            icon: "power" as const,
+            simple: true,
+            single: true,
+            keys: [...startupNames],
+            render: () => <StartupSettings {...props} />,
+          },
+        ]
+      : []),
     ...(state.admin && !state.admin.remote
       ? [
           {

@@ -78,12 +78,20 @@ Befehle des Installationsprogramms. `Rustyshine-Setup.exe` ohne Argumente (etwa 
 | Befehl | Was er tut |
 |---|---|
 | `setup install [--gui] [--bind ADDR] [--port N] [--no-virtual-display]` | Die Dienste installieren oder aktualisieren. `--gui` fragt über UAC nach erhöhten Rechten. `--no-virtual-display` lässt den Treiber für den virtuellen Monitor aus |
-| `setup uninstall [--gui]` | Die Dienste entfernen. Das Profil bleibt |
+| `setup uninstall [--gui] [--remove-profile]` | Rustyshine entfernen: Dienste, Treiber, Startmenü-Verknüpfung, Autostart-Eintrag und Programmdateien. Einstellungen und Kopplungen bleiben, außer mit `--remove-profile`; `--gui` fragt in einem Fenster |
 | `setup verify` | Das eingebettete Paket prüfen |
 | `setup remove-sudovda [--gui]` | Den SudoVDA-Treiber eines Drittanbieters entfernen |
 | `setup version` | Die Version als `version+commit` ausgeben |
 | `setup keygen <file>` | Einen mit DPAPI geschützten Schlüssel zum Signieren von Versionen erzeugen. Siehe [Versionen und Signatur](/de/dev/release/) |
 | `setup pack --payload F --out F [--key F]` | `Rustyshine-Setup.exe` aus einem Paket bauen |
+
+### open
+
+```powershell
+& "$env:ProgramFiles\Rustyshine\rustyshine.exe" open
+```
+
+Das führt die Verknüpfung **Rustyshine** im Startmenü aus: Sie startet die Dienste, falls sie gestoppt sind, wartet auf das Symbol im Infobereich und öffnet das Panel. Der Autostart-Eintrag im Task-Manager führt bei der Anmeldung `rustyshine.exe --autostart` aus, das nur gestoppte Dienste startet.
 
 ### --console-host
 

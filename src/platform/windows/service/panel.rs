@@ -172,6 +172,12 @@ impl crate::panel::http::OwnerSession for ConsoleOwner {
     fn request_input_access(&self, request: serde_json::Value) -> Result<()> {
         super::request_session_access(request)
     }
+    fn autostart(&self) -> Option<bool> {
+        crate::platform::windows::setup::autostart()
+    }
+    fn set_autostart(&self, enabled: bool) -> Result<()> {
+        crate::platform::windows::setup::set_autostart(enabled)
+    }
 }
 
 pub fn panel_port() -> Result<u16> {
@@ -203,7 +209,7 @@ pub fn user_panel() -> Result<()> {
     let dir = crate::panel::owner::prepare(&dir, true)?;
     let access_key = owner_access(&dir, network.instance)?;
     let url = crate::panel::owner::publish(&dir, "service-panel-url", port, &access_key)?;
-    let _tray = tray::Tray::with_url(url, stop.clone())?;
+    let tray = tray::Tray::with_url(url, stop.clone())?;
     crate::panel::PanelHttp::for_service_owner(
         dir,
         port,
@@ -234,6 +240,23 @@ pub fn user_panel() -> Result<()> {
             }
         },
     );
+    let exit = tray.exit_chosen();
+    // The icon goes at once, before the services take their time to stop.
+    drop(tray);
+    if exit {
+        // «Выход» stops Rustyshine until the Start menu, the next sign-in or the next
+        // start of Windows. Stopping the console service ends this process too.
+        if let Err(error) = crate::platform::windows::setup::stop_services_as_owner() {
+            crate::platform::windows::setup::tell(
+                "Rustyshine",
+                &format!("Не удалось остановить Rustyshine.\n\n{error:#}"),
+                true,
+            );
+            // An error brings the icon back: Rustyshine is still running.
+            return Err(error.context("Stopping Rustyshine from the tray"));
+        }
+        return Ok(());
+    }
     // A clean exit tells the broker that the owner explicitly dismissed the tray.
     ensure!(stop.load(Ordering::Acquire), "The owner's session ended");
     Ok(())
