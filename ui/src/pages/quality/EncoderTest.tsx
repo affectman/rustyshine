@@ -1,20 +1,45 @@
 import { useEffect, useRef } from "react";
 import type { PageProps } from "../../entities/host/model";
-import type { Hardware } from "../../entities/host/hardware";
+import type { Hardware, TestRow } from "../../entities/host/hardware";
+import type { Mode } from "../../entities/mode/useMode";
 import { diagnostic, language, tr } from "../../shared/i18n";
 import { Icon } from "../../shared/ui/Icon";
 
 const number = new Intl.NumberFormat(language, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 const date = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" });
 
+/** The host decides the verdict: "fits" leaves a fifth of the frame free. */
+const verdicts: Record<TestRow["verdict"], string> = {
+  fits: "с запасом",
+  tight: "впритык",
+  over: "не успевает",
+  failed: "не удалось",
+};
+
+/** The tables under "Все замеры", in this order. */
+const groups: [TestRow["group"], string][] = [
+  ["presets", "Пресеты кодировщика"],
+  ["paths", "Подготовка кадра"],
+  ["options", "Настройки качества"],
+];
+
 /** The offscreen encoder test: start, progress, and what it measured.
     Hidden on a host that does not offer it. */
-export function EncoderTest({ state, post, hardware }: PageProps & { hardware: Hardware | null }) {
+export function EncoderTest({
+  state,
+  post,
+  hardware,
+  mode = "simple",
+}: PageProps & { hardware: Hardware | null; mode?: Mode }) {
   const job = state.hardware_test;
   const result = hardware?.test;
   if (!job) return null;
   const running = job.state === "running";
   const rows = result && result.state !== "none" ? result.rows : [];
+  const modes = rows.filter((row) => row.group === "modes");
+  const more = groups
+    .map(([group, title]) => [title, rows.filter((row) => row.group === group)] as const)
+    .filter(([, list]) => list.length > 0);
   return (
     <section className="block test" aria-labelledby="test-title">
       <div className="block-head">
@@ -24,6 +49,7 @@ export function EncoderTest({ state, post, hardware }: PageProps & { hardware: H
         {result?.completed_at_ms && result.state !== "none" && !running && (
           <p className="hint">
             {tr("Проверено {date}").replace("{date}", date.format(new Date(result.completed_at_ms)))}
+            {result.steps > 0 && " · " + tr("замеров: {value}").replace("{value}", String(result.steps))}
           </p>
         )}
       </div>
@@ -44,43 +70,23 @@ export function EncoderTest({ state, post, hardware }: PageProps & { hardware: H
         <Progress done={job.progress?.done ?? 0} total={job.progress?.total ?? 1} label={job.progress?.label ?? ""} />
       ) : (
         rows.length > 0 && (
-          <table className="test-table">
-            <caption className="visually-hidden">{tr("Время кодирования кадра, p95")}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{tr("Режим")}</th>
-                <th scope="col">{tr("Кодирование кадра, p95")}</th>
-                <th scope="col">
-                  <span className="visually-hidden">{tr("Запас")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => {
-                const share = row.p95_us / row.budget_us;
-                // Half the frame leaves room for capture and sending; up to the
-                // whole frame still keeps the rate, with less headroom.
-                const verdict = share <= 0.5 ? "fits" : share <= 1 ? "tight" : "over";
-                return (
-                  <tr key={row.label} className={verdict}>
-                    <th scope="row">
-                      <span className="test-mode">{row.label}</span>
-                      <span className="test-detail">{tr(row.detail)}</span>
-                    </th>
-                    <td className="test-value">
-                      {number.format(row.p95_us / 1000)} <span className="dim">/ {number.format(row.budget_us / 1000)} {tr("мс")}</span>
-                    </td>
-                    <td className="test-bar">
-                      <Bar value={share} />
-                      <span className="test-verdict">
-                        {tr(verdict === "fits" ? "с запасом" : verdict === "tight" ? "впритык" : "не успевает")}
-                      </span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <>
+            {modes.length > 0 && <Results rows={modes} />}
+            <p className="hint test-note">
+              {tr("«С запасом» — кодирование занимает до 80 % времени кадра. Проверка идёт без игры: под нагрузкой видеокарта кодирует дольше.")}
+            </p>
+            {more.length > 0 && (
+              <details className="test-more" open={mode === "manual"}>
+                <summary>{tr("Все замеры")}</summary>
+                {more.map(([title, list]) => (
+                  <section key={title} className="test-group" aria-label={tr(title)}>
+                    <h3>{tr(title)}</h3>
+                    <Results rows={list} compact />
+                  </section>
+                ))}
+              </details>
+            )}
+          </>
         )
       )}
       {job.error && !running && (
@@ -110,6 +116,58 @@ export function EncoderTest({ state, post, hardware }: PageProps & { hardware: H
         )}
       </div>
     </section>
+  );
+}
+
+function Results({ rows, compact }: { rows: TestRow[]; compact?: boolean }) {
+  const header = (text: string) => (compact ? <span className="visually-hidden">{tr(text)}</span> : tr(text));
+  return (
+    <table className={"test-table" + (compact ? " compact" : "")}>
+      <caption className="visually-hidden">{tr("Время кодирования кадра, p95")}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{header("Режим")}</th>
+          <th scope="col">{header("Кодирование кадра, p95")}</th>
+          <th scope="col">
+            <span className="visually-hidden">{tr("Запас")}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <Result key={row.label + "|" + row.detail} row={row} />
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function Result({ row }: { row: TestRow }) {
+  const failed = row.verdict === "failed";
+  return (
+    <tr className={row.verdict}>
+      <th scope="row">
+        <span className="test-mode">{tr(row.label)}</span>
+        {row.detail && <span className="test-detail">{tr(row.detail)}</span>}
+      </th>
+      <td className="test-value">
+        {failed ? (
+          "—"
+        ) : (
+          <>
+            {number.format(row.p95_us / 1000)}{" "}
+            <span className="dim">
+              / {number.format(row.budget_us / 1000)} {tr("мс")}
+            </span>
+          </>
+        )}
+      </td>
+      <td className="test-bar">
+        {!failed && <Bar value={row.p95_us / row.budget_us} />}
+        <span className="test-verdict">{tr(verdicts[row.verdict])}</span>
+        {row.error && <span className="test-error">{diagnostic(row.error)}</span>}
+      </td>
+    </tr>
   );
 }
 

@@ -84,6 +84,19 @@
   max-width: 920px;
   border-collapse: collapse;
 }
+/* Fixed columns, so the tables under "Все замеры" line up with the modes.
+   A phone stacks each row instead. */
+@media (min-width: 721px) {
+  .test-table {
+    table-layout: fixed;
+  }
+  .test-table thead th:first-child {
+    width: 36%;
+  }
+  .test-table thead th:nth-child(2) {
+    width: 24%;
+  }
+}
 .test-table thead th {
   padding: 0 0 10px;
   color: var(--dim);
@@ -137,8 +150,57 @@
 tr.tight .test-verdict {
   color: var(--warn-text);
 }
-tr.over .test-verdict {
+tr.over .test-verdict,
+tr.failed .test-verdict {
   color: var(--live-text);
+}
+.test-error {
+  display: block;
+  margin-top: 2px;
+  color: var(--dim);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.test-note {
+  margin-top: 12px;
+}
+/* Every other measurement, a level below the modes. */
+.test-more {
+  max-width: 920px;
+  margin-top: 8px;
+}
+.test-more > summary {
+  width: fit-content;
+  padding: 6px 0;
+  color: var(--strong);
+  font-weight: 600;
+  cursor: pointer;
+}
+.test-group {
+  margin-top: 20px;
+}
+.test-group h3 {
+  margin-bottom: 6px;
+  color: var(--label);
+  font-size: 15px;
+  font-weight: 600;
+}
+.test-table.compact thead th {
+  padding: 0;
+}
+.test-table.compact tbody th,
+.test-table.compact td {
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+.test-table.compact .test-mode {
+  font-size: 18px;
+}
+.test-table.compact .test-value {
+  font-size: 20px;
+}
+.test-table.compact .test-value .dim {
+  font-size: 15px;
 }
 .bar {
   position: relative;

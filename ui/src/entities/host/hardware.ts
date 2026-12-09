@@ -67,17 +67,23 @@ export type HardwareReport = {
   network: NetworkAdapter[];
   diagnostics: string[];
 };
-/** One measured mode of the encoder test, ready to show. */
+/** One measured step of the encoder test, ready to show. Mirrors `TestRow` in
+    src/platform/encoder_test.rs. */
 export type TestRow = {
+  group: "modes" | "presets" | "paths" | "options";
   label: string;
   detail: string;
   p95_us: number;
   budget_us: number;
+  verdict: "fits" | "tight" | "over" | "failed";
+  error?: string;
 };
 export type TestResult = {
   state: "none" | "valid" | "stale";
   stale_reason: string | null;
   completed_at_ms: number | null;
+  /** Steps the test ran; a step can fill two rows. */
+  steps: number;
   rows: TestRow[];
 };
 export type Hardware = {
