@@ -49,6 +49,23 @@ pub(in crate::platform::windows) fn release_own_console() {
     }
 }
 
+/// The tray, Setup and the names of the sound cable speak the language of the Windows
+/// interface: Russian on a Russian Windows, English everywhere else.
+pub(in crate::platform::windows) fn is_russian(language: u16) -> bool {
+    // The primary language of a LANGID is its low ten bits; 0x19 is Russian.
+    language & 0x3ff == 0x19
+}
+
+/// Whether the interface of this user's Windows is Russian.
+pub(in crate::platform::windows) fn russian_interface() -> bool {
+    static RUSSIAN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *RUSSIAN.get_or_init(|| {
+        // SAFETY: GetUserDefaultUILanguage takes no arguments and only reads the user's settings.
+        let language = unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() };
+        is_russian(language)
+    })
+}
+
 /// A stream captures the owner's unlocked desktop on the local console.
 pub fn check_session() -> anyhow::Result<()> {
     display::require_local_console()?;

@@ -247,9 +247,14 @@ pub fn user_panel() -> Result<()> {
         // «Выход» stops Rustyshine until the Start menu, the next sign-in or the next
         // start of Windows. Stopping the console service ends this process too.
         if let Err(error) = crate::platform::windows::setup::stop_services_as_owner() {
+            let failed = if crate::platform::windows::russian_interface() {
+                "Не удалось остановить Rustyshine."
+            } else {
+                "Could not stop Rustyshine."
+            };
             crate::platform::windows::setup::tell(
                 "Rustyshine",
-                &format!("Не удалось остановить Rustyshine.\n\n{error:#}"),
+                &format!("{failed}\n\n{error:#}"),
                 true,
             );
             // An error brings the icon back: Rustyshine is still running.

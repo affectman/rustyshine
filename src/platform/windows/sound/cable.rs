@@ -76,8 +76,7 @@ impl Names {
     /// The names Rustyshine gives the sides, in the language of Windows: every
     /// application shows them, not only the panel.
     fn for_language(language: u16) -> Self {
-        // The primary language of a LANGID is its low ten bits; 0x19 is Russian.
-        if language & 0x3ff == 0x19 {
+        if crate::platform::windows::is_russian(language) {
             RUSSIAN
         } else {
             ENGLISH

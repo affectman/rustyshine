@@ -141,21 +141,37 @@ pub(super) fn remove_tree(path: &Path, later: &mut Vec<PathBuf>) -> Result<()> {
 /// The last words of an uninstall.
 fn uninstalled(remove_profile: bool, later: &[PathBuf]) -> Outcome {
     let mut message = if remove_profile {
-        "Настройки и сопряжения удалены вместе с программой.".to_owned()
+        say!(
+            "Настройки и сопряжения удалены вместе с программой.",
+            "Settings and pairings were removed with the program."
+        )
     } else {
-        "Настройки и сопряжения сохранены: если установить Rustyshine снова или запустить \
-         его без установки, они подхватятся."
-            .to_owned()
+        say!(
+            "Настройки и сопряжения сохранены: если установить Rustyshine снова или запустить \
+             его без установки, они подхватятся.",
+            "Settings and pairings are kept: Rustyshine picks them up when you install it \
+             again or run it without installing."
+        )
     };
     if !later.is_empty() {
-        message.push_str("\n\nЧасть файлов сейчас занята, Windows удалит их после перезагрузки.");
+        message.push_str("\n\n");
+        message.push_str(ui::pick(
+            "Часть файлов сейчас занята, Windows удалит их после перезагрузки.",
+            "Some files are in use; Windows removes them after a restart.",
+        ));
     }
     Outcome {
-        headline: "Rustyshine удалён".into(),
+        headline: say!("Rustyshine удалён", "Rustyshine uninstalled"),
         message,
         details: later
             .iter()
-            .map(|path| format!("После перезагрузки: {}", path.display()))
+            .map(|path| {
+                say!(
+                    "После перезагрузки: {}",
+                    "After a restart: {}",
+                    path.display()
+                )
+            })
             .collect::<Vec<_>>()
             .join("\n"),
     }

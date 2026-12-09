@@ -1,6 +1,7 @@
 //! The windows of Setup. A question, the run itself and its outcome are task dialogs
 //! of Windows: what is asked, which step is under way, how it ended, and the log of
-//! the run under «Подробности». Where the task dialog is unavailable, message boxes ask.
+//! the run under Details. Where the task dialog is unavailable, message boxes ask.
+//! Like the tray, they speak Russian on a Russian Windows and English everywhere else.
 use super::*;
 use std::{
     cell::{Cell, RefCell},
@@ -28,17 +29,50 @@ use windows::{
     core::{BOOL, HRESULT, PCWSTR, s, w},
 };
 
-/// Esc, the close box and every «Отмена» or «Закрыть» end a dialog with this button.
+/// Esc, the close box and every Cancel or Close end a dialog with this button.
 pub(super) const CANCEL: i32 = 2;
 /// The first button of a page that has its own.
 pub(super) const ACCEPT: i32 = 100;
-/// «Открыть панель Rustyshine» on the last page of an installation.
+/// Open the Rustyshine panel, on the last page of an installation.
 pub(super) const OPEN_PANEL: i32 = 101;
 /// The width of every page in dialog units, so a long step does not resize it.
 const WIDTH: u32 = 260;
-/// How many lines of the log a running page shows under «Подробности».
+/// How many lines of the log a running page shows under Details.
 const RUNNING_LINES: usize = 12;
 const FINISHED_LINES: usize = 40;
+
+/// Whether Setup speaks Russian: the interface of this user's Windows is Russian.
+pub(super) fn russian() -> bool {
+    crate::platform::windows::russian_interface()
+}
+
+/// The text of a window in the language of Setup.
+pub(super) fn pick(ru: &'static str, en: &'static str) -> &'static str {
+    if russian() { ru } else { en }
+}
+
+/// `pick` for text with format arguments: `say!("Обновить до {v}?", "Update to {v}?")`.
+macro_rules! say {
+    ($ru:literal, $en:literal $(, $arg:expr)* $(,)?) => {
+        if $crate::platform::windows::setup::ui::russian() {
+            format!($ru $(, $arg)*)
+        } else {
+            format!($en $(, $arg)*)
+        }
+    };
+}
+pub(super) use say;
+
+/// The buttons many pages share.
+pub(super) fn close() -> &'static str {
+    pick("Закрыть", "Close")
+}
+pub(super) fn cancel() -> &'static str {
+    pick("Отмена", "Cancel")
+}
+pub(super) fn open_panel() -> &'static str {
+    pick("Открыть панель Rustyshine", "Open the Rustyshine panel")
+}
 
 /// How a page looks: the icon of Rustyshine, or the error sign of Windows.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -182,8 +216,8 @@ fn build(
     if !page.details.is_empty() {
         flags |= TDF_EXPAND_FOOTER_AREA;
         config.pszExpandedInformation = keep(&page.details);
-        config.pszCollapsedControlText = keep("Подробности");
-        config.pszExpandedControlText = keep("Скрыть подробности");
+        config.pszCollapsedControlText = keep(pick("Подробности", "Details"));
+        config.pszExpandedControlText = keep(pick("Скрыть подробности", "Hide details"));
     }
     match page.look {
         Look::App => match app_icon() {
@@ -297,34 +331,42 @@ pub(super) fn note(line: &str) {
     if let Some(progress) = active {
         let mut progress = progress.lock().unwrap_or_else(|e| e.into_inner());
         progress.lines.push(line.to_owned());
-        if let Some(step) = step(line) {
-            progress.step = Some(step);
+        if let Some((ru, en)) = step(line) {
+            progress.step = Some(pick(ru, en));
         }
         progress.changed = true;
     }
 }
 
-/// The step a line of the log begins, as the page names it.
-pub(super) fn step(line: &str) -> Option<&'static str> {
+/// The step a line of the log begins, as the page names it in Russian and in English.
+pub(super) fn step(line: &str) -> Option<(&'static str, &'static str)> {
+    const DRIVERS: (&str, &str) = ("Установка драйверов…", "Installing drivers…");
     Some(match line {
-        "Copying files" => "Копирование файлов…",
-        "Registering services" => "Регистрация служб…",
-        "Starting services" => "Запуск служб…",
-        "Stopping services" => "Остановка служб…",
-        "Saving the previous version" => "Сохранение прежней версии…",
-        "Replacing files" => "Замена файлов…",
-        "Removing services" => "Удаление служб…",
-        "Removing files" => "Удаление файлов…",
+        "Copying files" => ("Копирование файлов…", "Copying files…"),
+        "Registering services" => ("Регистрация служб…", "Registering services…"),
+        "Starting services" => ("Запуск служб…", "Starting services…"),
+        "Stopping services" => ("Остановка служб…", "Stopping services…"),
+        "Saving the previous version" => {
+            ("Сохранение прежней версии…", "Saving the previous version…")
+        }
+        "Replacing files" => ("Замена файлов…", "Replacing files…"),
+        "Removing services" => ("Удаление служб…", "Removing services…"),
+        "Removing files" => ("Удаление файлов…", "Removing files…"),
         "Handing the package to the Rustyshine service"
-        | "The service is updating Rustyshine; this takes up to a minute" => {
-            "Служба Rustyshine устанавливает обновление…"
+        | "The service is updating Rustyshine; this takes up to a minute" => (
+            "Служба Rustyshine устанавливает обновление…",
+            "The Rustyshine service is installing the update…",
+        ),
+        "Registering the Rustyshine driver publisher" => DRIVERS,
+        "Removing SudoVDA: Rustyshine Virtual Display replaced it" => {
+            ("Удаление SudoVDA…", "Removing SudoVDA…")
         }
-        "Registering the Rustyshine driver publisher" => "Установка драйверов…",
-        "Removing SudoVDA: Rustyshine Virtual Display replaced it" => "Удаление SudoVDA…",
         _ if line.starts_with("Installing driver") || line.starts_with("Creating device") => {
-            "Установка драйверов…"
+            DRIVERS
         }
-        _ if line.starts_with("Removing Rustyshine Virtual") => "Удаление драйверов…",
+        _ if line.starts_with("Removing Rustyshine Virtual") => {
+            ("Удаление драйверов…", "Removing drivers…")
+        }
         _ => return None,
     })
 }
@@ -431,9 +473,15 @@ pub(super) fn run<R: Send>(
                 }
                 Err(panic) => {
                     progress.done = Some(
-                        Page::new(title, "Работа прервалась из-за внутренней ошибки")
-                            .error()
-                            .button(CANCEL, "Закрыть"),
+                        Page::new(
+                            title,
+                            pick(
+                                "Работа прервалась из-за внутренней ошибки",
+                                "Setup stopped on an internal error",
+                            ),
+                        )
+                        .error()
+                        .button(CANCEL, close()),
                     );
                     Err(panic)
                 }
@@ -444,7 +492,7 @@ pub(super) fn run<R: Send>(
             page.details = "…".into();
         }
         if !page.buttons.iter().any(|(id, _)| *id == CANCEL) {
-            page.buttons.push((CANCEL, "Закрыть".into()));
+            page.buttons.push((CANCEL, close().into()));
         }
         let built = build(
             &page,
@@ -497,18 +545,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn steps_of_the_log_name_the_page() {
-        assert_eq!(step("Copying files"), Some("Копирование файлов…"));
+    fn steps_of_the_log_name_the_page_in_both_languages() {
+        assert_eq!(
+            step("Copying files"),
+            Some(("Копирование файлов…", "Copying files…"))
+        );
         assert_eq!(
             step("Installing driver Rustyshine Virtual Display"),
-            Some("Установка драйверов…")
+            Some(("Установка драйверов…", "Installing drivers…"))
         );
         assert_eq!(
             step("Removing Rustyshine Virtual Gamepads"),
-            Some("Удаление драйверов…")
+            Some(("Удаление драйверов…", "Removing drivers…"))
         );
         assert_eq!(step("Rustyshine 1.6.0+abcdef0"), None);
         assert_eq!(tail(&["a".into(), "b".into(), "c".into()], 2), "b\nc");
+    }
+
+    #[test]
+    fn setup_speaks_russian_only_on_a_russian_windows() {
+        let is_russian = crate::platform::windows::is_russian;
+        assert!(is_russian(0x0419));
+        assert!(!is_russian(0x0409), "English (United States)");
+        assert!(!is_russian(0x0809), "English (United Kingdom)");
+        assert!(!is_russian(0x0422), "Ukrainian");
+        assert!(!is_russian(0x0407), "German");
     }
 
     /// The windows as the owner sees them, for a look by eye:
@@ -516,9 +577,14 @@ mod tests {
     #[test]
     #[ignore = "opens windows on the desktop and waits for a person"]
     fn preview_of_the_setup_windows() {
+        let title = super::super::title();
         show(&super::super::uninstall_question());
         run(
-            Page::new(TITLE, "Установка Rustyshine 1.6.0").content("Подготовка…"),
+            Page::new(
+                title,
+                pick("Установка Rustyshine 1.6.0", "Installing Rustyshine 1.6.0"),
+            )
+            .content(pick("Подготовка…", "Preparing…")),
             || {
                 for line in [
                     "Rustyshine 1.6.0+0000000",
@@ -531,14 +597,20 @@ mod tests {
                     note(line);
                     std::thread::sleep(std::time::Duration::from_millis(1500));
                 }
-                let page = Page::new(TITLE, "Rustyshine 1.6.0 установлен")
-                    .content(
-                        "Rustyshine запускается вместе с Windows. Панель открывается из значка \
-                         в трее и из меню «Пуск».",
-                    )
-                    .details(r"Квитанция: C:\Program Files\Rustyshine\release-1.json")
-                    .button(OPEN_PANEL, "Открыть панель Rustyshine")
-                    .button(CANCEL, "Закрыть");
+                let receipt = std::path::Path::new(r"C:\Program Files\Rustyshine\release-1.json");
+                let page = Page::new(
+                    title,
+                    pick("Rustyshine 1.6.0 установлен", "Rustyshine 1.6.0 installed"),
+                )
+                .content(pick(
+                    "Rustyshine запускается вместе с Windows. Панель открывается из значка \
+                     в трее и из меню «Пуск».",
+                    "Rustyshine starts with Windows. Open the panel from the tray icon or \
+                     the Start menu.",
+                ))
+                .details(say!("Квитанция: {}", "Receipt: {}", receipt.display()))
+                .button(OPEN_PANEL, open_panel())
+                .button(CANCEL, close());
                 ((), page)
             },
         );

@@ -36,7 +36,7 @@ Beim ersten normalen Start mit dem Standardprofil verschiebt der Host die aktuel
 
 ### Deinstallieren
 
-Windows-**Einstellungen → Apps → Installierte Apps → Rustyshine → Deinstallieren**, oder Rechtsklick auf **Rustyshine** im Startmenü und **Deinstallieren**. Das Fenster fragt noch einmal; sein Kontrollkästchen entfernt auch die Einstellungen und Kopplungen. Entfernt werden die Dienste, beide Treiber und das Zertifikat des Treiberherausgebers, die Verknüpfung im Startmenü, der Autostart-Eintrag, die Programmdateien und die Dienstprotokolle. Ohne das Kontrollkästchen bleiben Einstellungen und Kopplungen, sodass eine Neuinstallation oder ein normaler Start sie übernimmt. Dateien, die gerade benutzt werden, entfernt Windows beim nächsten Neustart.
+Windows-**Einstellungen → Apps → Installierte Apps → Rustyshine → Deinstallieren**, oder Rechtsklick auf **Rustyshine** im Startmenü und **Deinstallieren**. Das Fenster fragt noch einmal; sein Kontrollkästchen **Also remove settings and pairings** entfernt auch die Einstellungen und Kopplungen. Entfernt werden die Dienste, beide Treiber und das Zertifikat des Treiberherausgebers, die Verknüpfung im Startmenü, der Autostart-Eintrag, die Programmdateien und die Dienstprotokolle. Ohne das Kontrollkästchen bleiben Einstellungen und Kopplungen, sodass eine Neuinstallation oder ein normaler Start sie übernimmt. Dateien, die gerade benutzt werden, entfernt Windows beim nächsten Neustart.
 
 Auf der Befehlszeile erledigt `rustyshine.exe setup uninstall --gui` dasselbe; `--remove-profile` entfernt auch die Einstellungen und Kopplungen. Ein SudoVDA, das nicht Rustyshine installiert hat (zum Beispiel Apollo), bleibt. Brauchst du es nicht, entferne es mit `rustyshine.exe setup remove-sudovda`.
 

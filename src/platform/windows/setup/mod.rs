@@ -37,6 +37,7 @@ use std::{
     path::{Path, PathBuf},
     time::{Duration, Instant},
 };
+use ui::say;
 use uninstall::*;
 use upgrade::*;
 use win::{SERVICE_RUNNING, ServiceSpec};
@@ -54,10 +55,14 @@ const ACCOUNT: &str = r"NT SERVICE\RustyshineNetwork";
 const NOT_INSTALLED: [&str; 2] = ["ConsoleService.ps1", "Startup.ps1"];
 const UNINSTALL_KEY: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Rustyshine";
 const EVENT_SOURCE: &str = r"SYSTEM\CurrentControlSet\Services\EventLog\Application\Rustyshine";
-const TITLE: &str = "Установка Rustyshine";
-const UNINSTALL_TITLE: &str = "Удаление Rustyshine";
-/// The exit code of an elevated Setup whose owner pressed «Открыть панель»: the
-/// process that asked for elevation opens the panel, with the owner's own rights.
+fn title() -> &'static str {
+    ui::pick("Установка Rustyshine", "Rustyshine Setup")
+}
+fn uninstall_title() -> &'static str {
+    ui::pick("Удаление Rustyshine", "Uninstall Rustyshine")
+}
+/// The exit code of an elevated Setup whose owner pressed Open the Rustyshine panel:
+/// the process that asked for elevation opens the panel, with the owner's own rights.
 const OPEN_PANEL_EXIT: u32 = 0x5253_0001;
 pub const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), "+", env!("RUSTYSHINE_COMMIT"));
 /// A setup executable started without arguments, for example by a double click.
@@ -74,15 +79,25 @@ pub fn launched_as_installer(args: &[String]) -> Option<Result<()>> {
             return update_through_broker(&layout, &installed);
         }
         let answer = ui::show(
-            &ui::Page::new(TITLE, format!("Установить Rustyshine {VERSION}?"))
-                .content(
-                    "Rustyshine установится как служба Windows: он будет запускаться вместе с \
-                     Windows и принимать Moonlight ещё до входа в систему. Если Rustyshine уже \
-                     установлен, он обновится, сопряжения и настройки сохранятся.\n\n\
-                     Windows попросит подтвердить права администратора.",
-                )
-                .button(ui::ACCEPT, "Установить")
-                .button(ui::CANCEL, "Отмена"),
+            &ui::Page::new(
+                title(),
+                say!(
+                    "Установить Rustyshine {VERSION}?",
+                    "Install Rustyshine {VERSION}?"
+                ),
+            )
+            .content(ui::pick(
+                "Rustyshine установится как служба Windows: он будет запускаться вместе с \
+                 Windows и принимать Moonlight ещё до входа в систему. Если Rustyshine уже \
+                 установлен, он обновится, сопряжения и настройки сохранятся.\n\n\
+                 Windows попросит подтвердить права администратора.",
+                "Rustyshine installs as a Windows service: it starts with Windows and accepts \
+                 Moonlight before anyone signs in. If Rustyshine is already installed, it is \
+                 updated, and its pairings and settings stay.\n\n\
+                 Windows will ask for administrator rights.",
+            ))
+            .button(ui::ACCEPT, ui::pick("Установить", "Install"))
+            .button(ui::CANCEL, ui::cancel()),
         );
         if answer.button != ui::ACCEPT {
             return Ok(());
@@ -93,38 +108,64 @@ pub fn launched_as_installer(args: &[String]) -> Option<Result<()>> {
 /// A signed package for the owner: the broker installs it without UAC, and this
 /// window follows it to the end.
 fn update_through_broker(layout: &Layout, installed: &str) -> Result<()> {
+    let update_button = || ui::pick("Обновить", "Update");
     let answer = ui::show(
-        &ui::Page::new(TITLE, format!("Обновить Rustyshine до {VERSION}?"))
-            .content(format!(
-                "Сейчас установлен Rustyshine {installed}. Пакет подписан ключом выпуска, \
-                 поэтому служба Rustyshine установит его сама, без запроса прав администратора.\n\n\
-                 Сопряжения и настройки сохранятся. Во время трансляции Moonlight обновление \
-                 не начнётся."
-            ))
-            .button(ui::ACCEPT, "Обновить")
-            .button(ui::CANCEL, "Отмена"),
+        &ui::Page::new(
+            title(),
+            say!(
+                "Обновить Rustyshine до {VERSION}?",
+                "Update Rustyshine to {VERSION}?"
+            ),
+        )
+        .content(say!(
+            "Сейчас установлен Rustyshine {installed}. Пакет подписан ключом выпуска, \
+             поэтому служба Rustyshine установит его сама, без запроса прав администратора.\n\n\
+             Сопряжения и настройки сохранятся. Во время трансляции Moonlight обновление \
+             не начнётся.",
+            "Installed now: Rustyshine {installed}. The package is signed with the release key, \
+             so the Rustyshine service installs it by itself, without asking for administrator \
+             rights.\n\n\
+             Pairings and settings stay. The update does not start while Moonlight is streaming."
+        ))
+        .button(ui::ACCEPT, update_button())
+        .button(ui::CANCEL, ui::cancel()),
     );
     if answer.button != ui::ACCEPT {
         return Ok(());
     }
     let (result, answer) = ui::run(
-        ui::Page::new(TITLE, format!("Обновление до Rustyshine {VERSION}"))
-            .content("Служба Rustyshine устанавливает обновление…"),
+        ui::Page::new(
+            title(),
+            say!(
+                "Обновление до Rustyshine {VERSION}",
+                "Updating to Rustyshine {VERSION}"
+            ),
+        )
+        .content(ui::pick(
+            "Служба Rustyshine устанавливает обновление…",
+            "The Rustyshine service is installing the update…",
+        )),
         || {
             let result = update::request(&layout.install, &mut |l| log(l))
                 .and_then(|receipt| receipt_outcome(layout, &receipt));
             let page = match &result {
-                Ok(outcome) => outcome_page(TITLE, outcome, true),
+                Ok(outcome) => outcome_page(title(), outcome, true),
                 Err(error) if error.is::<update::NoBroker>() => ui::Page::new(
-                    TITLE,
-                    "Нужны права администратора",
+                    title(),
+                    ui::pick("Нужны права администратора", "Administrator rights needed"),
                 )
-                .content(format!(
-                    "{error}.\n\nОбновите Rustyshine с правами администратора. Это нужно один раз."
+                .content(say!(
+                    "{error}.\n\nОбновите Rustyshine с правами администратора. Это нужно один раз.",
+                    "{error}.\n\nUpdate Rustyshine with administrator rights. This is needed \
+                     only once."
                 ))
-                .button(ui::ACCEPT, "Обновить")
-                .button(ui::CANCEL, "Отмена"),
-                Err(error) => failure_page(TITLE, "Обновление не выполнено", error),
+                .button(ui::ACCEPT, update_button())
+                .button(ui::CANCEL, ui::cancel()),
+                Err(error) => failure_page(
+                    title(),
+                    ui::pick("Обновление не выполнено", "The update failed"),
+                    error,
+                ),
             };
             (result, page)
         },
@@ -146,15 +187,15 @@ fn outcome_page(title: &'static str, outcome: &Outcome, panel: bool) -> ui::Page
         .content(&outcome.message)
         .details(&outcome.details);
     if panel {
-        page = page.button(ui::OPEN_PANEL, "Открыть панель Rustyshine");
+        page = page.button(ui::OPEN_PANEL, ui::open_panel());
     }
-    page.button(ui::CANCEL, "Закрыть")
+    page.button(ui::CANCEL, ui::close())
 }
 fn failure_page(title: &'static str, headline: &str, error: &anyhow::Error) -> ui::Page {
     ui::Page::new(title, headline)
         .content(format!("{error:#}"))
         .error()
-        .button(ui::CANCEL, "Закрыть")
+        .button(ui::CANCEL, ui::close())
 }
 /// Run a step of Setup under its window. The owner may open the panel from the last
 /// page of an installation.
@@ -166,7 +207,7 @@ fn with_window(
     work: impl FnOnce() -> Result<Outcome> + Send,
 ) -> (Result<Outcome>, ui::Answer) {
     ui::run(
-        ui::Page::new(title, running).content("Подготовка…"),
+        ui::Page::new(title, running).content(ui::pick("Подготовка…", "Preparing…")),
         || {
             let result = work();
             let page = match &result {
@@ -177,8 +218,8 @@ fn with_window(
         },
     )
 }
-/// The end of a run with a window. An elevated Setup hands «Открыть панель» to the
-/// process that asked for elevation: that one runs with the owner's own rights.
+/// The end of a run with a window. An elevated Setup hands Open the Rustyshine panel to
+/// the process that asked for elevation: that one runs with the owner's own rights.
 fn finish(result: Result<Outcome>, answer: ui::Answer, caller: Option<u32>) -> Result<()> {
     if let Err(error) = &result {
         eprintln!("{error:#}");
@@ -213,7 +254,7 @@ fn installed_version(layout: &Layout) -> String {
         .filter(|o| o.status.success())
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
         .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| "текущей версии".into())
+        .unwrap_or_else(|| ui::pick("текущей версии", "(version unknown)").into())
 }
 /// Run by the broker: accept signed updates from the owner until the service stops.
 pub fn serve_updates(owner: &str) {
@@ -235,7 +276,7 @@ fn elevate_then(args: &str) -> Result<()> {
         Ok(OPEN_PANEL_EXIT) => startup::open_command(),
         Ok(code) => std::process::exit(code as i32),
         Err(e) => {
-            win::tell(TITLE, &format!("{e:#}"), true);
+            win::tell(title(), &format!("{e:#}"), true);
             Err(e)
         }
     }
@@ -283,15 +324,71 @@ pub(crate) fn apply_pending_drivers() -> Result<()> {
 }
 /// The question before an uninstall. Its check box removes the settings and pairings too.
 fn uninstall_question() -> ui::Page {
-    ui::Page::new(UNINSTALL_TITLE, "Удалить Rustyshine с этого компьютера?")
-        .content(
-            "Будут удалены службы Rustyshine, драйверы виртуального монитора и геймпадов, \
-             ярлык в меню «Пуск», автозапуск и файлы программы. Moonlight больше не сможет \
-             подключиться к этому компьютеру.",
-        )
-        .check("Удалить также настройки и сопряжения", false)
-        .button(ui::ACCEPT, "Удалить")
-        .button(ui::CANCEL, "Отмена")
+    ui::Page::new(
+        uninstall_title(),
+        ui::pick(
+            "Удалить Rustyshine с этого компьютера?",
+            "Remove Rustyshine from this computer?",
+        ),
+    )
+    .content(ui::pick(
+        "Будут удалены службы Rustyshine, драйверы виртуального монитора и геймпадов, \
+         ярлык в меню «Пуск», автозапуск и файлы программы. Moonlight больше не сможет \
+         подключиться к этому компьютеру.",
+        "This removes the Rustyshine services, the virtual display and gamepad drivers, \
+         the Start menu shortcut, the startup entry and the program files. Moonlight will \
+         no longer connect to this computer.",
+    ))
+    .check(
+        ui::pick(
+            "Удалить также настройки и сопряжения",
+            "Also remove settings and pairings",
+        ),
+        false,
+    )
+    .button(ui::ACCEPT, ui::pick("Удалить", "Uninstall"))
+    .button(ui::CANCEL, ui::cancel())
+}
+/// `setup uninstall [--gui] [--confirmed] [--remove-profile]`: with a window it asks
+/// first, unless the elevated run carries the answer.
+fn uninstall_command(args: &[String], gui: bool, caller: Option<u32>) -> Result<()> {
+    let mut remove_profile = args.iter().any(|a| a == "--remove-profile");
+    if gui && !args.iter().any(|a| a == "--confirmed") {
+        let answer = ui::show(&uninstall_question());
+        if answer.button != ui::ACCEPT {
+            return Ok(());
+        }
+        remove_profile = answer.checked;
+    }
+    if !current_user()?.1 {
+        return elevate_then(&format!(
+            "setup uninstall --gui --confirmed{}",
+            if remove_profile {
+                " --remove-profile"
+            } else {
+                ""
+            }
+        ));
+    }
+    let initiator = win::Initiator::resolve(caller)?;
+    if !gui {
+        return finish(
+            uninstall(&initiator, remove_profile),
+            ui::Answer::default(),
+            caller,
+        );
+    }
+    let (result, answer) = with_window(
+        uninstall_title(),
+        ui::pick("Удаление Rustyshine", "Uninstalling Rustyshine"),
+        ui::pick(
+            "Rustyshine удалён не полностью",
+            "Rustyshine was not removed completely",
+        ),
+        false,
+        || uninstall(&initiator, remove_profile),
+    );
+    finish(result, answer, caller)
 }
 /// `rustyshine.exe setup install|uninstall [--gui] [--bind IPv4] [--port N] [--no-virtual-display] [--remove-profile]`
 pub fn run(args: &[String]) -> Result<()> {
@@ -312,50 +409,18 @@ pub fn run(args: &[String]) -> Result<()> {
                 return finish(install(&options, &initiator), ui::Answer::default(), caller);
             }
             let (result, answer) = with_window(
-                TITLE,
-                &format!("Установка Rustyshine {VERSION}"),
-                "Установка не выполнена",
+                title(),
+                &say!(
+                    "Установка Rustyshine {VERSION}",
+                    "Installing Rustyshine {VERSION}"
+                ),
+                ui::pick("Установка не выполнена", "The installation failed"),
                 true,
                 || install(&options, &initiator),
             );
             return finish(result, answer, caller);
         }
-        Some("uninstall") => {
-            let mut remove_profile = args.iter().any(|a| a == "--remove-profile");
-            if gui && !args.iter().any(|a| a == "--confirmed") {
-                let answer = ui::show(&uninstall_question());
-                if answer.button != ui::ACCEPT {
-                    return Ok(());
-                }
-                remove_profile = answer.checked;
-            }
-            if !current_user()?.1 {
-                return elevate_then(&format!(
-                    "setup uninstall --gui --confirmed{}",
-                    if remove_profile {
-                        " --remove-profile"
-                    } else {
-                        ""
-                    }
-                ));
-            }
-            let initiator = win::Initiator::resolve(caller)?;
-            if !gui {
-                return finish(
-                    uninstall(&initiator, remove_profile),
-                    ui::Answer::default(),
-                    caller,
-                );
-            }
-            let (result, answer) = with_window(
-                UNINSTALL_TITLE,
-                "Удаление Rustyshine",
-                "Rustyshine удалён не полностью",
-                false,
-                || uninstall(&initiator, remove_profile),
-            );
-            return finish(result, answer, caller);
-        }
+        Some("uninstall") => return uninstall_command(args, gui, caller),
         Some("verify") => {
             let package = payload::read(&std::env::current_exe()?)?;
             ensure!(
@@ -381,7 +446,11 @@ pub fn run(args: &[String]) -> Result<()> {
                 return elevate_then("setup remove-sudovda --gui");
             }
             driver::remove_sudovda()?;
-            Ok("SudoVDA удалён: устройство, пакет драйвера и сертификат издателя.".to_owned())
+            Ok(ui::pick(
+                "SudoVDA удалён: устройство, пакет драйвера и сертификат издателя.",
+                "SudoVDA removed: the device, the driver package and the publisher certificate.",
+            )
+            .to_owned())
         }
         Some("protect-lifecycle") => {
             ensure!(current_user()?.1, "Administrator required");
@@ -430,13 +499,17 @@ pub fn run(args: &[String]) -> Result<()> {
         Ok(message) => {
             println!("{message}");
             if gui {
-                win::tell(TITLE, message, false);
+                win::tell(title(), message, false);
             }
         }
         Err(e) => {
             eprintln!("{e:#}");
             if gui {
-                win::tell(TITLE, &format!("Установка не выполнена.\n\n{e:#}"), true);
+                win::tell(
+                    title(),
+                    &say!("Установка не выполнена.\n\n{e:#}", "Setup failed.\n\n{e:#}"),
+                    true,
+                );
             }
         }
     }

@@ -2,8 +2,7 @@
 use super::*;
 
 /// How a run of Setup ended: a headline, what the owner should know, and where the
-/// receipt is. The console prints all of it; a window shows the receipt under
-/// «Подробности».
+/// receipt is. The console prints all of it; a window shows the receipt under Details.
 pub(super) struct Outcome {
     pub headline: String,
     pub message: String,
@@ -30,14 +29,17 @@ pub(super) fn receipt_outcome(layout: &Layout, receipt: &Value) -> Result<Outcom
     );
     let path = layout.install.join(name);
     if receipt["status"] == "installed" {
+        let version = receipt["version"].as_str().unwrap_or(VERSION);
         Ok(Outcome {
-            headline: format!(
-                "Rustyshine обновлён до {}",
-                receipt["version"].as_str().unwrap_or(VERSION)
+            headline: say!(
+                "Rustyshine обновлён до {version}",
+                "Rustyshine updated to {version}"
             ),
-            message: "Права администратора не понадобились. Сопряжения и настройки сохранены."
-                .into(),
-            details: format!("Квитанция: {}", path.display()),
+            message: say!(
+                "Права администратора не понадобились. Сопряжения и настройки сохранены.",
+                "No administrator rights were needed. Pairings and settings are kept."
+            ),
+            details: say!("Квитанция: {}", "Receipt: {}", path.display()),
         })
     } else {
         let error = receipt["error"].as_str().unwrap_or("unknown error");

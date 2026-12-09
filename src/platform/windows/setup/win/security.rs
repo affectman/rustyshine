@@ -61,7 +61,11 @@ pub(super) fn owner_sid(path: &Path) -> Result<String> {
             null_mut(),
             &mut sd,
         );
-        ensure!(rc == 0, "Владелец {}: код {rc}", path.display());
+        ensure!(
+            rc == 0,
+            "Reading the owner of {}: error {rc}",
+            path.display()
+        );
         let _free = LocalGuard(sd);
         sid_string(owner)
     }

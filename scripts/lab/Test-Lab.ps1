@@ -60,7 +60,7 @@ if ($Setup) {
         Copy-ToLabGuest -Path $build -Destination 'C:\lab\builds\current'
         $run = Invoke-LabSession "& 'C:\lab\builds\current\$(Split-Path -Leaf $build)' setup install 2>&1 | Where-Object { `$_ -is [string] -or `$_.Exception }; exit `$LASTEXITCODE" -TimeoutSeconds 900 -PassThruExitCode
         if ($run.ExitCode -ne 0) { throw "setup install exited with $($run.ExitCode)`n$($run.Output -join "`n")" }
-        $run.Output | Where-Object { $_ -match 'установлен|Квитанция' }
+        $run.Output | Where-Object { $_ -match 'установлен|Квитанция|installed|Receipt' }
     }
 }
 

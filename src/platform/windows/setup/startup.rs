@@ -199,10 +199,13 @@ pub(crate) fn open_command() -> Result<()> {
     let result = open_panel();
     if let Err(error) = &result {
         ui::show(
-            &ui::Page::new("Rustyshine", "Не удалось открыть Rustyshine")
-                .content(format!("{error:#}"))
-                .error()
-                .button(ui::CANCEL, "Закрыть"),
+            &ui::Page::new(
+                "Rustyshine",
+                ui::pick("Не удалось открыть Rustyshine", "Could not open Rustyshine"),
+            )
+            .content(format!("{error:#}"))
+            .error()
+            .button(ui::CANCEL, ui::close()),
         );
     }
     result
