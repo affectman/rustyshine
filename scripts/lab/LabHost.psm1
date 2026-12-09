@@ -452,7 +452,13 @@ The Default Switch hands out a new subnet after a host reboot.
 function Start-LabVm {
     [CmdletBinding()]
     param([int]$TimeoutSeconds = 600)
-    if ((Get-LabVm).State -ne 'Running') { Start-VM -Name $script:VmName -ErrorAction Stop }
+    if ((Get-LabVm).State -ne 'Running') {
+        # Checkpoints keep the absolute path of the ISO in the DVD drive. Once that file is moved,
+        # Hyper-V refuses to start the guest, and the lab never needs the disc, so it is ejected.
+        Get-VMDvdDrive -VMName $script:VmName | Where-Object { $_.Path -and -not (Test-Path -LiteralPath $_.Path) } |
+            ForEach-Object { Set-VMDvdDrive -VMName $script:VmName -ControllerNumber $_.ControllerNumber -ControllerLocation $_.ControllerLocation -Path $null -ErrorAction Stop }
+        Start-VM -Name $script:VmName -ErrorAction Stop
+    }
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $address = $null
     while (-not $address) {
