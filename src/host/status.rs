@@ -1,7 +1,7 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::fmt;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(crate) enum HostStatus {
     Waiting,
@@ -57,6 +57,29 @@ impl HostStatus {
                 *self = Self::Waiting;
             }
             Ok(()) => {}
+        }
+    }
+}
+
+impl HostStatus {
+    /// The status in English, as the panel shows it on a system that is not Russian
+    /// (`ui/src/entities/host/status.ts` with `ui/src/shared/i18n/en.json`).
+    pub(crate) fn english(&self) -> String {
+        match self {
+            Self::Waiting => "Waiting for connection".into(),
+            Self::Preparing => "Preparing display and audio".into(),
+            Self::Streaming {
+                width,
+                height,
+                fps,
+                codec,
+            } => format!("Streaming {width}×{height} · {fps} FPS · {codec}"),
+            Self::AudioWarning { detail } => format!("Audio: {detail}"),
+            Self::RestoringDisplays { detail } => format!("Restoring displays: {detail}"),
+            Self::LaunchFailed { detail } => format!("Launch failed: {detail}"),
+            Self::CaptureInterrupted { detail } => format!("Capture interrupted: {detail}"),
+            Self::Moving => "The session is moving to another device".into(),
+            Self::Reconnecting => "Disconnected. Waiting up to 60 seconds for the client".into(),
         }
     }
 }
@@ -134,10 +157,69 @@ mod tests {
         };
         assert_eq!(status.to_string(), "Трансляция 1920×1080 · 60 FPS · H264");
         assert_eq!(
-            serde_json::to_value(status).unwrap(),
+            serde_json::to_value(&status).unwrap(),
             json!({
                 "kind": "streaming", "width": 1920, "height": 1080, "fps": 60, "codec": "H264"
             })
         );
+        // The diagnostics read it back from the state the host answers with.
+        let read: HostStatus = serde_json::from_value(serde_json::to_value(&status).unwrap())
+            .expect("the status reads back");
+        assert_eq!(read, status);
+    }
+
+    /// The English of every status is the panel's: the translation in `en.json` of the
+    /// Russian text the panel looks up.
+    #[test]
+    fn the_english_status_is_the_one_the_panel_shows() {
+        let en: serde_json::Value =
+            serde_json::from_str(include_str!("../../ui/src/shared/i18n/en.json"))
+                .expect("en.json is JSON");
+        let english = |russian: &str| {
+            en[russian]
+                .as_str()
+                .unwrap_or_else(|| panic!("no {russian:?} in en.json"))
+                .to_owned()
+        };
+        for status in [
+            HostStatus::Waiting,
+            HostStatus::Preparing,
+            HostStatus::Moving,
+            HostStatus::Reconnecting,
+        ] {
+            assert_eq!(status.english(), english(&status.to_string()), "{status:?}");
+        }
+        let streaming = HostStatus::Streaming {
+            width: 2560,
+            height: 1440,
+            fps: 120,
+            codec: "Hevc".into(),
+        };
+        assert_eq!(
+            streaming.english(),
+            english("Трансляция {width}×{height} · {fps} FPS · {codec}")
+                .replace("{width}", "2560")
+                .replace("{height}", "1440")
+                .replace("{fps}", "120")
+                .replace("{codec}", "Hevc")
+        );
+        let detail = || "device lost".to_owned();
+        for (status, label) in [
+            (HostStatus::AudioWarning { detail: detail() }, "Звук"),
+            (
+                HostStatus::RestoringDisplays { detail: detail() },
+                "Восстановление экранов",
+            ),
+            (
+                HostStatus::LaunchFailed { detail: detail() },
+                "Ошибка запуска",
+            ),
+            (
+                HostStatus::CaptureInterrupted { detail: detail() },
+                "Захват прерван",
+            ),
+        ] {
+            assert_eq!(status.english(), format!("{}: device lost", english(label)));
+        }
     }
 }

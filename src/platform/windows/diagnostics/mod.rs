@@ -396,9 +396,7 @@ fn ask_host(links: &[String], items: &mut Vec<Item>) -> HostAnswer {
         if let Some(fields) = state.as_object_mut() {
             fields.remove("token");
         }
-        let status = state["status"]
-            .as_str()
-            .unwrap_or(pick("состояние неизвестно", "state unknown"));
+        let status = host_status(&state, russian_interface());
         let answer = say!(
             "отвечает на 127.0.0.1:{port}, состояние «{status}»",
             "answers on 127.0.0.1:{port}, state \"{status}\""
@@ -436,6 +434,23 @@ fn ask_host(links: &[String], items: &mut Vec<Item>) -> HostAnswer {
         },
         streaming: false,
         system: None,
+    }
+}
+
+/// The state of the host in the language of the windows. The host sends it as Russian
+/// text (`status`) and as data (`host_status`): an English manifest reads the data the
+/// way the panel shows it.
+fn host_status(state: &Value, russian: bool) -> String {
+    if !russian
+        && let Ok(status) =
+            serde_json::from_value::<crate::host::HostStatus>(state["host_status"].clone())
+    {
+        return status.english();
+    }
+    match state["status"].as_str() {
+        Some(status) => status.to_owned(),
+        None if russian => "состояние неизвестно".to_owned(),
+        None => "state unknown".to_owned(),
     }
 }
 
@@ -606,6 +621,30 @@ mod tests {
     }
 
     #[test]
+    fn the_state_of_the_host_reads_in_the_language_of_the_windows() {
+        let state = serde_json::json!({
+            "status": "Соединение прервано. Ожидание клиента до 60 секунд",
+            "host_status": {"kind": "reconnecting"},
+        });
+        assert_eq!(
+            host_status(&state, true),
+            "Соединение прервано. Ожидание клиента до 60 секунд"
+        );
+        assert_eq!(
+            host_status(&state, false),
+            "Disconnected. Waiting up to 60 seconds for the client"
+        );
+        // A host older than the structured status, or one this build does not know,
+        // is quoted as it said it.
+        let older = serde_json::json!({"status": "Ожидание подключения"});
+        assert_eq!(host_status(&older, false), "Ожидание подключения");
+        let newer = serde_json::json!({"status": "x", "host_status": {"kind": "sleeping"}});
+        assert_eq!(host_status(&newer, false), "x");
+        assert_eq!(host_status(&Value::Null, false), "state unknown");
+        assert_eq!(host_status(&Value::Null, true), "состояние неизвестно");
+    }
+
+    #[test]
     fn a_host_that_is_not_running_is_reported_and_not_waited_for() {
         let mut items = Vec::new();
         // A link of a host that has gone, and text that is no link at all.
@@ -653,6 +692,10 @@ mod tests {
                     |path, _| match path {
                         "/state" => Ok(serde_json::json!({
                             "status": "Трансляция 2560×1440 · 120 FPS · Hevc",
+                            "host_status": {
+                                "kind": "streaming", "width": 2560, "height": 1440,
+                                "fps": 120, "codec": "Hevc",
+                            },
                             "session": {"active": true},
                             "settings": {"games": [{"name": "Game", "args": ["-token", "abc"]}]},
                         })),
@@ -673,12 +716,12 @@ mod tests {
         let host = ask_host(&links, &mut items);
         stop.store(true, std::sync::atomic::Ordering::Release);
         server.join().unwrap();
-        let status = "Трансляция 2560×1440 · 120 FPS · Hevc";
+        // The state in the language of the windows, as the panel shows it.
         assert_eq!(
             host.answer,
             say!(
-                "отвечает на 127.0.0.1:{port}, состояние «{status}»",
-                "answers on 127.0.0.1:{port}, state \"{status}\""
+                "отвечает на 127.0.0.1:{port}, состояние «Трансляция 2560×1440 · 120 FPS · Hevc»",
+                "answers on 127.0.0.1:{port}, state \"Streaming 2560×1440 · 120 FPS · Hevc\""
             )
         );
         assert!(host.streaming);
