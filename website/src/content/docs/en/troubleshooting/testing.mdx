@@ -111,7 +111,7 @@ When you press "Continue", Explorer gives your account lasting access to `%Progr
 ### Client data
 
 - **Rustylight on Windows or Mac.** Before the session, turn on **Settings → Diagnostics → Save session metrics to a file**. After the session press **Open reports folder** and take the latest `rustylight-*.jsonl`. If the stream window closed with an error, attach `viewer-last.log` from the same folder too. **Ctrl+Shift+Alt+S**, on a Mac **Ctrl+Shift+Option+S**, shows the metrics over the stream.
-- **Rustylight on Android and Android TV.** Turn on the same setting, and after the session choose **Export latest session report**. If the TV has no system file picker, turn on **Show metrics over the stream** and photograph the screen during the problem.
+- **Rustylight on Android and Android TV.** Turn on the same setting, and after the session choose **Send session reports**. Each report goes to the computer the session ran on and is then removed from the device. On the host, reports are kept next to the logs and go into the archive under `client-reports/`. If the host does not take reports, Sunshine for example, the app saves the latest report as a file instead; on a TV without a system file picker it goes to the Downloads folder.
 - **Moonlight.** Turn on the statistics overlay in its settings and photograph the screen during the problem. In Moonlight for computers **Ctrl+Alt+Shift+S** toggles it.
 
 ## What to write

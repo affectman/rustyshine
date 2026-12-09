@@ -111,7 +111,7 @@ Windows で：
 ### クライアントのデータ
 
 - **Windows または Mac の Rustylight。** セッションの前に **Settings → Diagnostics → Save session metrics to a file** をオンにします。セッションの後で **Open reports folder** を押し、最新の `rustylight-*.jsonl` を取ります。ストリームのウィンドウがエラーで閉じた場合は、同じフォルダーの `viewer-last.log` も添付してください。**Ctrl+Shift+Alt+S**（Mac では **Ctrl+Shift+Option+S**）でストリームの上にメトリクスが表示されます。
-- **Android と Android TV の Rustylight。** 同じ設定をオンにし、セッションの後で **Export latest session report** を選びます。テレビにシステムのファイル選択画面がなければ、**Show metrics over the stream** をオンにして、問題が起きている間の画面を撮影してください。
+- **Android と Android TV の Rustylight。** 同じ設定をオンにし、セッションの後で **Send session reports** を選びます。各レポートはそのセッションのコンピューターに送られ、送信後はデバイスから削除されます。ホストではレポートがログの隣に保存され、アーカイブの `client-reports/` フォルダーに入ります。ホストがレポートを受け付けない場合（Sunshine など）、アプリは最新のレポートをファイルとして保存します。システムのファイル選択画面がないテレビでは、ダウンロード フォルダーに保存されます。
 - **Moonlight。** 設定で統計情報のオーバーレイをオンにし、問題が起きている間の画面を撮影します。コンピューター版の Moonlight では **Ctrl+Alt+Shift+S** で切り替わります。
 
 ## 書くこと

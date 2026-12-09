@@ -9,6 +9,29 @@ tableOfContents:
 
 Release files are on [GitHub Releases](https://github.com/affectman/rustyshine/releases). The matching client is [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.6.0
+
+On Windows, Rustyshine now behaves like a regular Windows app: you can find it in Start, turn it off among the startup apps and uninstall it completely. Session reports from a TV now reach the computer. The matching client is Rustylight 1.6.0.
+
+### New
+
+- **Start.** Rustyshine is in Start and in Windows search. It opens the control panel and starts the host first if it was stopped.
+- **Startup.** Rustyshine is listed under Task Manager → Startup apps and Settings → Apps → Startup. The control panel has the same switch under **Startup**. When startup is off, both services start manually. After a reboot, the sign-in screen cannot be reached from Moonlight until Rustyshine is started.
+- **Exit stops the host.** **Exit** in the tray menu stops the services. They stay stopped until you start Rustyshine from Start or, with startup on, until the next sign-in. Before, Exit only hid the icon and the host kept streaming.
+- **Complete uninstall.** Uninstall from Settings → Apps → Installed apps, or from the context menu in Start. It removes the services, the drivers, the Start entry, the startup entry, the program files and the service logs. **Also remove settings and pairings** removes the profile as well. Without that check box the settings stay for a later installation.
+- **Setup in Windows dialogs.** Setup shows its question, its progress and its result in Windows dialogs instead of a console window, with the log under **Details**. Setup, **Collect diagnostics…** and the `MANIFEST.txt` of the diagnostics archive follow the language of Windows: Russian on a Russian Windows, English everywhere else.
+- **Session reports from Rustylight.** On Android and Android TV, Rustylight 1.6.0 sends its session reports to the computer the session ran on. The host keeps them next to its logs for 14 days, at most 40 files and 32 MiB. The diagnostics archive carries them under `client-reports/`.
+
+### Changed
+
+- **Encoder test.** The result shows every measurement, failed steps with their error included. A mode counts as **with headroom** up to 80 % of the frame time instead of 50 %. **All measurements** under the table lists the presets, frame preparation and quality steps. The presets still pick modes that take at most half a frame.
+- `rustyshine.exe` carries version details (Properties → Details). On Windows 11 24H2 and later, starting it from Explorer, Start or startup no longer opens a console window.
+- TLS for GameStream and the remote panel now runs on the aws-lc-rs provider of rustls. Dependencies are updated.
+
+### Before you update
+
+Rustyshine 1.6.0 installs over 1.5.1 as a normal update and keeps the settings and paired devices. After the update Rustyshine is in Start and among the startup apps, with startup on. **Exit** in the tray now stops the host. To send session reports from a TV, update Rustylight to 1.6.0 as well.
+
 ## 1.5.1
 
 Fixes found by a review of the protocol, capture and encoder code. The matching client is Rustylight 1.5.1.

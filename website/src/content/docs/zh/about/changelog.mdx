@@ -9,6 +9,29 @@ tableOfContents:
 
 发布文件在 [GitHub Releases](https://github.com/affectman/rustyshine/releases) 上。配套的客户端是 [Rustylight](https://github.com/affectman/rustylight/releases)。
 
+## 1.6.0
+
+在 Windows 上，Rustyshine 现在像普通的 Windows 应用一样：可以在“开始”菜单中找到它，可以在启动应用中关闭它，也可以完整卸载。电视上的会话报告现在会发送到电脑。配套的客户端是 Rustylight 1.6.0。
+
+### 新增
+
+- **“开始”菜单。** Rustyshine 出现在“开始”菜单和 Windows 搜索中。它会打开控制面板；如果主机已停止，会先启动主机。
+- **启动。** Rustyshine 出现在“任务管理器 → 启动应用”和“设置 → 应用 → 启动”中。控制面板的 **Startup** 里也有同样的开关。关闭启动后，两个服务都改为手动启动。重启后，在启动 Rustyshine 之前，无法从 Moonlight 访问登录界面。
+- **Exit 会停止主机。** 托盘菜单中的 **Exit** 会停止服务。服务会一直停止，直到从“开始”菜单启动 Rustyshine；如果开启了启动，则到下次登录为止。以前 Exit 只是隐藏图标，主机仍在串流。
+- **完整卸载。** 可以在“设置 → 应用 → 已安装的应用”中卸载，也可以在“开始”菜单的右键菜单中卸载。卸载会删除服务、驱动程序、“开始”菜单项、启动项、程序文件和服务日志。勾选 **Also remove settings and pairings** 会同时删除配置文件。不勾选时，设置会保留，供以后重新安装使用。
+- **在 Windows 对话框中安装。** 安装程序在 Windows 对话框中显示提问、进度和结果，不再打开控制台窗口，日志在 **Details** 下。安装程序、**Collect diagnostics…** 和诊断归档中的 `MANIFEST.txt` 跟随 Windows 的语言：俄语 Windows 上显示俄语，其他系统上显示英语。
+- **来自 Rustylight 的会话报告。** 在 Android 和 Android TV 上，Rustylight 1.6.0 会把会话报告发送到该会话所连接的电脑。主机把它们保存在日志旁边：保留 14 天，最多 40 个文件、32 MiB。诊断归档会把它们放在 `client-reports/` 下。
+
+### 变更
+
+- **编码器测试。** 结果显示每一项测量，失败的步骤也会连同错误一起显示。编码时间不超过帧时间的 80%（原来是 50%）时，模式记为 **with headroom**。表格下方的 **All measurements** 列出预设、帧准备和画质步骤。预设仍然只选择最多占用半帧时间的模式。
+- `rustyshine.exe` 带有版本信息（属性 → 详细信息）。在 Windows 11 24H2 及更高版本上，从资源管理器、“开始”菜单或启动项运行它时不再打开控制台窗口。
+- GameStream 和远程面板的 TLS 现在使用 rustls 的 aws-lc-rs 提供程序。依赖项已更新。
+
+### 更新之前
+
+Rustyshine 1.6.0 作为普通更新安装在 1.5.1 之上，并保留设置和已配对的设备。更新后，Rustyshine 会出现在“开始”菜单和启动应用中，启动处于开启状态。托盘中的 **Exit** 现在会停止主机。要从电视发送会话报告，请同时把 Rustylight 更新到 1.6.0。
+
 ## 1.5.1
 
 对协议、捕获和编码器代码审查中发现的问题的修复。配套的客户端是 Rustylight 1.5.1。
