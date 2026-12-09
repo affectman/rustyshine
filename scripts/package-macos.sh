@@ -30,7 +30,7 @@ chmod 755 "$app/Contents/MacOS/rustyshine"
 mkdir -p "$app/Contents/Resources"
 cp README.md LICENSE "$app/Contents/Resources/"
 mkdir -p "$app/Contents/Resources/docs/images"
-cp docs/images/panel-home.png "$app/Contents/Resources/docs/images/"
+cp docs/images/hero.png "$app/Contents/Resources/docs/images/"
 cp docs/THIRD-PARTY.md "$app/Contents/Resources/docs/"
 "${PYTHON:-python3}" scripts/package-notices.py aarch64-apple-darwin "$app/Contents/Resources/licenses"
 cat > "$app/Contents/Info.plist" <<PLIST

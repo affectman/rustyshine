@@ -46,7 +46,7 @@ try {
     try {
         Add-ReleaseFile $archive $executable 'rustyshine.exe'
         Add-ReleaseFile $archive 'README.md' 'README.md'
-        Add-ReleaseFile $archive 'docs/images/panel-home.png' 'docs/images/panel-home.png'
+        Add-ReleaseFile $archive 'docs/images/hero.png' 'docs/images/hero.png'
         Add-ReleaseFile $archive 'LICENSE' 'LICENSE'
         Add-ReleaseFile $archive 'docs/THIRD-PARTY.md' 'docs/THIRD-PARTY.md'
         Add-ReleaseFile $archive 'scripts/ConsoleService.ps1' 'ConsoleService.ps1'

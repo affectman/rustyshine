@@ -4,7 +4,7 @@
 
 Rustyshine は、Windows、macOS、Linux のコンピューターのデスクトップ、ゲーム、システムの音を [Moonlight](https://moonlight-stream.org/) と [Rustylight](https://github.com/affectman/rustylight) にストリーミングします。アプリを動かすコンピューターにホストを、操作に使うデバイスにクライアントをインストールします。
 
-![Rustyshine のパネル：Moonlight 用のアドレス、GPU、ペアリング済みのデバイスが表示された Home](../images/panel-home.png)
+![Rustyshine：テレビへのストリーミング中のパネルの Home](../images/hero.png)
 
 **ドキュメント：[affectman.github.io/rustyshine](https://affectman.github.io/rustyshine/ja/)**（日本語、英語、ロシア語、中国語、スペイン語、ドイツ語）。日本語訳は AI を使って作られています。修正を歓迎します。
 
