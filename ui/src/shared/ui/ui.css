@@ -543,6 +543,8 @@ dialog.sheet.danger .sheet-title {
 }
 .tile-title,
 .tile-sub {
+  /* Block in an action tile too, where they sit in an inline wrapper: the sub goes under the title. */
+  display: block;
   position: relative;
   z-index: 1;
 }

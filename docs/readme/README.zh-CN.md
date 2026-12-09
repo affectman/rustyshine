@@ -4,7 +4,7 @@
 
 Rustyshine 把 Windows、macOS 或 Linux 电脑的桌面、游戏和系统声音串流到 [Moonlight](https://moonlight-stream.org/) 和 [Rustylight](https://github.com/affectman/rustylight)。把主机装在运行应用的电脑上，把客户端装在你用来操控它们的设备上。
 
-![Rustyshine 面板：Home 页面显示 Moonlight 使用的地址、GPU 和已配对的设备](../images/panel-home.png)
+![Rustyshine：向电视串流时的面板 Home 页面](../images/hero.png)
 
 **文档：[affectman.github.io/rustyshine](https://affectman.github.io/rustyshine/zh/)**——提供简体中文、英语、俄语、日语、西班牙语和德语版本。中文翻译借助 AI 完成，欢迎指正。
 

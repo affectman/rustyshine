@@ -4,7 +4,7 @@
 
 Rustyshine streamt Desktop, Spiele und Systemton eines Computers mit Windows, macOS oder Linux an [Moonlight](https://moonlight-stream.org/) und [Rustylight](https://github.com/affectman/rustylight). Installiere den Host auf dem Computer, auf dem deine Programme laufen, und den Client auf dem Gerät, von dem aus du sie steuerst.
 
-![Das Rustyshine-Panel: Home mit der Adresse für Moonlight, der GPU und den gekoppelten Geräten](../images/panel-home.png)
+![Rustyshine: Home im Panel während eines Streams auf einen Fernseher](../images/hero.png)
 
 **Dokumentation: [affectman.github.io/rustyshine](https://affectman.github.io/rustyshine/de/)** — auf Deutsch, Englisch, Russisch, Chinesisch, Japanisch und Spanisch. Die deutsche Übersetzung wurde mit KI erstellt; Korrekturen sind willkommen.
 
