@@ -33,7 +33,7 @@ rustyshine-protocol = { path = "protocol" }
 subtle = "2.6"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-dirs = "6"
+dirs = "7"
 if-addrs = "0.15"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["http1", "server"] }
