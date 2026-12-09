@@ -244,11 +244,14 @@ impl Identity {
         let private = PrivateKeyDer::from_pem_slice(key.as_bytes()).context("host key")?;
         let signer = ring::signature::RsaKeyPair::from_pkcs8(private.secret_der())
             .map_err(|_| anyhow!("Invalid RSA private key"))?;
-        let tls =
-            ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-                .with_safe_default_protocol_versions()?
-                .with_client_cert_verifier(Arc::new(ClientProof))
-                .with_single_cert(vec![pem_der.into()], private)?;
+        // The TLS of GameStream runs on aws-lc-rs, the provider rustls keeps developing. The
+        // stream ciphers and the pairing signatures still use ring directly.
+        let tls = ServerConfig::builder_with_provider(Arc::new(
+            rustls::crypto::aws_lc_rs::default_provider(),
+        ))
+        .with_safe_default_protocol_versions()?
+        .with_client_cert_verifier(Arc::new(ClientProof))
+        .with_single_cert(vec![pem_der.into()], private)?;
         let path = dir.join("trust.toml");
         let state = match std::fs::read_to_string(&path) {
             Ok(text) => toml::from_str(&text)?,

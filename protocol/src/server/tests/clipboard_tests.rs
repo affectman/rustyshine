@@ -62,10 +62,11 @@ pub(super) fn client(
 ) -> Result<(Arc<ClientConfig>, String)> {
     let mut roots = RootCertStore::empty();
     roots.add(CertificateDer::from_pem_file(host_dir.join("host.pem"))?)?;
-    let builder =
-        ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
-            .with_safe_default_protocol_versions()?
-            .with_root_certificates(roots);
+    let builder = ClientConfig::builder_with_provider(Arc::new(
+        rustls::crypto::aws_lc_rs::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()?
+    .with_root_certificates(roots);
     if !has_certificate {
         return Ok((Arc::new(builder.with_no_client_auth()), String::new()));
     }
