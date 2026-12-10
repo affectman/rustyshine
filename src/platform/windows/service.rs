@@ -63,7 +63,7 @@ fn report(level: tracing::Level, message: &str) {
     native::event(level, message)
 }
 pub(super) fn input_blocked() {
-    let message = "Windows отклонила удалённый ввод. Если активно окно администратора, Win+D возвращает на рабочий стол.";
+    let message = "Windows refused remote input. If an administrator window is active, Win+D returns to the desktop.";
     if source().0 == std::process::id() {
         report(tracing::Level::WARN, message);
     } else {
