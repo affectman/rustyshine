@@ -715,6 +715,12 @@ fn client_extension(
             let Some(report) = ext::NetworkReport::parse(payload) else {
                 return;
             };
+            extensions
+                .client
+                .lock()
+                .unwrap()
+                .get_or_insert_default()
+                .add(&report);
             let ceiling = extensions.bitrate_ceiling.load(Ordering::Acquire);
             if ceiling == 0 {
                 return;

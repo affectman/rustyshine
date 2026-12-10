@@ -3,8 +3,8 @@ use crate::{
     extensions::{self as ext, HostUpdateReceiver, ProbeAck, Probes},
     feedback::ControlWake,
     seam::{
-        AudioLayout, AudioMetrics, ClientMessage, Extensions, GamepadFeedbackSink, HostUpdates,
-        MediaInput, MediaReady, Metrics, ReceivedInput,
+        AudioLayout, AudioMetrics, ClientMessage, ClientReports, Extensions, GamepadFeedbackSink,
+        HostUpdates, MediaInput, MediaReady, ReceivedInput, StreamStats,
     },
 };
 use anyhow::{Context, Result, ensure};
@@ -126,6 +126,8 @@ struct ExtensionPipes {
     bitrate_ceiling: Arc<AtomicU32>,
     /// What gamepad effects and `to_client` use to wake the control loop.
     wake: ControlWake,
+    /// The client's network reports, for the video sender's next sample.
+    client: ClientReports,
 }
 
 #[cfg(test)]
@@ -138,6 +140,7 @@ impl ExtensionPipes {
             probe_acks: bounded(1).1,
             bitrate_ceiling: Default::default(),
             wake: Default::default(),
+            client: Default::default(),
         }
     }
 }
@@ -199,6 +202,7 @@ pub(crate) fn start(
     let (probe_tx, probe_acks) = bounded(32);
     let probes = Arc::new(Mutex::new(Probes::default()));
     let bitrate_ceiling = Arc::new(AtomicU32::new(0));
+    let stats = StreamStats::default();
     let pipes_ext = ExtensionPipes {
         from_client: from_client_tx,
         to_client: to_client_rx,
@@ -206,6 +210,7 @@ pub(crate) fn start(
         probe_acks,
         bitrate_ceiling: bitrate_ceiling.clone(),
         wake: wake.clone(),
+        client: stats.client.clone(),
     };
     let extensions = Extensions {
         mask: options.extensions,
@@ -220,8 +225,8 @@ pub(crate) fn start(
     let input_epoch = options.input_epoch.clone();
     let ready = Arc::new(MediaReady::default());
     let video_fec_percent = options.fec_percent.clone();
-    let metrics = Metrics::default();
-    let live_metrics = metrics.clone();
+    let (metrics, timeline) = (stats.metrics.clone(), stats.timeline.clone());
+    let live_stats = stats.clone();
     let audio_metrics = Arc::<AudioMetrics>::default();
     let audio_stats = audio_metrics.clone();
     let gate = MediaGate {
@@ -257,7 +262,7 @@ pub(crate) fn start(
                                 video_idr,
                                 gate,
                                 running,
-                                live_metrics,
+                                live_stats,
                                 video_probes,
                             );
                             if let Err(e) = result {
@@ -314,6 +319,7 @@ pub(crate) fn start(
         input_epoch,
         video_fec_percent,
         metrics,
+        timeline,
         audio_metrics,
         ready,
         cancel,

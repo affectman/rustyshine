@@ -17,6 +17,7 @@ use anyhow::Result;
 use crossbeam_channel::{Receiver, RecvError};
 use rustyshine_protocol::{seam::*, server::ProtocolServer};
 use std::{
+    path::PathBuf,
     sync::{Arc, Mutex, atomic::Ordering},
     time::{Duration, Instant},
 };
@@ -38,6 +39,8 @@ pub(super) struct SessionController {
     awake: Option<crate::platform::Guard>,
     /// When the running stream started, for the line the log gets at its end.
     started: Option<Instant>,
+    /// Where a stream's timeline is kept when it ends. Tests keep none.
+    timelines: Option<PathBuf>,
 }
 
 /// A stream the engine negotiated: the fields of `SessionEvent::StreamsStarted`.
@@ -69,7 +72,13 @@ impl SessionController {
             next_recovery: Instant::now(),
             awake: None,
             started: None,
+            timelines: None,
         }
+    }
+
+    /// Keep the timeline of every stream that ends in `dir`.
+    pub(super) fn keep_timelines(&mut self, dir: PathBuf) {
+        self.timelines = Some(dir);
     }
 
     /// One pass of the host loop: watch the running stream, and while the displays
@@ -329,6 +338,7 @@ impl SessionController {
             screen: mode_label(&screen).unwrap_or(screen),
             metrics: pipes.metrics,
             audio_metrics: pipes.audio_metrics,
+            timeline: pipes.timeline,
             telemetry: control.telemetry.clone(),
         };
     }
@@ -386,6 +396,9 @@ impl SessionController {
                     "Stream ended: {}",
                     serde_json::to_string(&*summary).unwrap_or_default()
                 );
+                if let Some(dir) = &self.timelines {
+                    keep_timeline(dir.clone(), &summary, started);
+                }
             }
             summary.active = false;
             summary.inherited_clipboard_generation = None;
@@ -398,6 +411,34 @@ impl SessionController {
         *self.shared.status.lock().unwrap() = HostStatus::LaunchFailed { detail };
         self.engine.end_session_if_current(generation);
     }
+}
+
+/// Write the timeline of a stream that ended on a thread of its own: hours of a stream make
+/// megabytes, and the host loop does not wait for the disk.
+fn keep_timeline(dir: PathBuf, summary: &SessionSummary, started: Instant) {
+    let points = summary.timeline.lock().unwrap().since(0).0;
+    if points.is_empty() {
+        return;
+    }
+    let header = SessionSummary {
+        client: summary.client.clone(),
+        application: summary.application.clone(),
+        screen: summary.screen.clone(),
+        width: summary.width,
+        height: summary.height,
+        fps: summary.fps,
+        codec: summary.codec,
+        bitrate: summary.bitrate,
+        ..Default::default()
+    };
+    let started = std::time::SystemTime::now() - started.elapsed();
+    crate::platform::spawn_named(
+        "stream-timeline",
+        move || match super::stream_timeline::save(&dir, &header, &points, started) {
+            Ok(file) => tracing::info!(file, seconds = points.len(), "Stream timeline saved"),
+            Err(error) => tracing::warn!("Stream timeline not saved: {error:#}"),
+        },
+    );
 }
 
 /// Whether a reservation continues the one the backend already holds.
@@ -726,6 +767,7 @@ mod session_tests {
                     input_epoch: Default::default(),
                     video_fec_percent: Default::default(),
                     metrics: Default::default(),
+                    timeline: Default::default(),
                     audio_metrics: Default::default(),
                     ready: Default::default(),
                     cancel,

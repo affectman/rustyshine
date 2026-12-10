@@ -266,7 +266,35 @@ pub struct NetworkReport {
     pub dropped: u16,
     pub rtt_us: u32,
     pub jitter_us: u32,
+    /// What the client's own pipeline did over the interval. Rustylight 1.7 and later send it
+    /// after the 22 bytes above; older clients do not.
+    pub pipeline: Option<ClientPipeline>,
 }
+
+/// The client's video pipeline over one report interval.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ClientPipeline {
+    /// Complete frames the client stream dropped before its decoder: a full queue, or
+    /// waiting for a keyframe after one.
+    pub queue_drops: u16,
+    /// What the client's decoder reported, when its application reports.
+    pub decoder: Option<ClientDecoder>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ClientDecoder {
+    pub decoded: u16,
+    /// Frames the decoder or the display path discarded.
+    pub dropped: u16,
+    /// The 95th percentile of the decode times, when the client measures them.
+    pub decode_p95_us: Option<u32>,
+}
+
+/// Bits of the pipeline's decoder flags.
+const DECODER_COUNTS: u8 = 1;
+const DECODER_TIMES: u8 = 2;
+/// The report with the pipeline fields.
+const PIPELINE_REPORT: usize = 33;
 
 impl NetworkReport {
     pub(crate) fn parse(p: &[u8]) -> Option<Self> {
@@ -278,11 +306,34 @@ impl NetworkReport {
             dropped: le_u16(p, 12)?,
             rtt_us: le_u32(p, 14)?,
             jitter_us: le_u32(p, 18)?,
+            pipeline: Self::pipeline(p),
+        })
+    }
+    fn pipeline(p: &[u8]) -> Option<ClientPipeline> {
+        if p.len() < PIPELINE_REPORT {
+            return None;
+        }
+        let flags = p[24];
+        Some(ClientPipeline {
+            queue_drops: le_u16(p, 22)?,
+            decoder: if flags & DECODER_COUNTS == 0 {
+                None
+            } else {
+                Some(ClientDecoder {
+                    decoded: le_u16(p, 25)?,
+                    dropped: le_u16(p, 27)?,
+                    decode_p95_us: if flags & DECODER_TIMES == 0 {
+                        None
+                    } else {
+                        Some(le_u32(p, 29)?)
+                    },
+                })
+            },
         })
     }
     #[cfg(test)]
     pub(crate) fn encode(&self) -> Vec<u8> {
-        let mut out = Vec::with_capacity(22);
+        let mut out = Vec::with_capacity(PIPELINE_REPORT);
         out.extend(self.interval_ms.to_le_bytes());
         out.extend(self.expected.to_le_bytes());
         out.extend(self.lost.to_le_bytes());
@@ -290,6 +341,22 @@ impl NetworkReport {
         out.extend(self.dropped.to_le_bytes());
         out.extend(self.rtt_us.to_le_bytes());
         out.extend(self.jitter_us.to_le_bytes());
+        if let Some(pipeline) = self.pipeline {
+            out.extend(pipeline.queue_drops.to_le_bytes());
+            let decoder = pipeline.decoder.unwrap_or_default();
+            let flags = pipeline.decoder.map_or(0, |d| {
+                DECODER_COUNTS
+                    | if d.decode_p95_us.is_some() {
+                        DECODER_TIMES
+                    } else {
+                        0
+                    }
+            });
+            out.push(flags);
+            out.extend(decoder.decoded.to_le_bytes());
+            out.extend(decoder.dropped.to_le_bytes());
+            out.extend(decoder.decode_p95_us.unwrap_or(0).to_le_bytes());
+        }
         out
     }
 }
@@ -1073,9 +1140,47 @@ mod tests {
             dropped: 3,
             rtt_us: 4,
             jitter_us: 5,
+            pipeline: None,
         };
         assert_eq!(NetworkReport::parse(&report.encode()), Some(report));
         assert_eq!(NetworkReport::parse(&[0; 21]), None);
+        // Rustylight 1.7 appends its pipeline; a report from an older client stays without one.
+        let piped = NetworkReport {
+            pipeline: Some(ClientPipeline {
+                queue_drops: 6,
+                decoder: Some(ClientDecoder {
+                    decoded: 58,
+                    dropped: 2,
+                    decode_p95_us: Some(9_500),
+                }),
+            }),
+            ..report
+        };
+        let wire = piped.encode();
+        assert_eq!(wire.len(), 33);
+        assert_eq!(NetworkReport::parse(&wire), Some(piped));
+        assert_eq!(NetworkReport::parse(&wire[..32]), Some(report));
+        let untimed = NetworkReport {
+            pipeline: Some(ClientPipeline {
+                queue_drops: 0,
+                decoder: Some(ClientDecoder {
+                    decode_p95_us: None,
+                    ..piped.pipeline.unwrap().decoder.unwrap()
+                }),
+            }),
+            ..report
+        };
+        assert_eq!(NetworkReport::parse(&untimed.encode()), Some(untimed));
+        let silent = NetworkReport {
+            pipeline: Some(ClientPipeline::default()),
+            ..report
+        };
+        assert_eq!(NetworkReport::parse(&silent.encode()), Some(silent));
+        // The exact bytes Rustylight 1.7 sends for the same report.
+        let mut rustylight = report.encode();
+        rustylight.extend([6, 0, 3, 58, 0, 2, 0]);
+        rustylight.extend(9_500u32.to_le_bytes());
+        assert_eq!(NetworkReport::parse(&rustylight), Some(piped));
         assert_eq!(required(CLIPBOARD_TEXT), CLIPBOARD);
         assert_eq!(required(0x56ff), u32::MAX);
         assert_eq!(

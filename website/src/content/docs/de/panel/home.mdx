@@ -33,6 +33,9 @@ Im Manual-Modus sind die Details unter den Geräten gruppiert:
 - **Host-Latenzen**: Bildvorbereitung und Wartezeit, die Warteschlange, das Senden des ersten und letzten Pakets;
 - **Netzwerk und FEC**: die Zahl gesendeter Daten- und Korrekturpakete, Auslassungen und Sendefehler;
 - **Audio**: die Zähler **Discarded audio** und **Inserted silence** in Millisekunden. Der erste wächst, wenn die Warteschlange überläuft, der zweite, wenn Daten fehlen.
+- **Client**: was Rustylight über die letzte Sekunde gemeldet hat: Paketverlust, RTT, vor der Anzeige verworfene Bilder und ab Rustylight 1.7 auch Dekodierrate und Dekodierzeit.
+
+Darunter stehen die **letzten 10 Minuten** Sekunde für Sekunde: was der Host gesendet und was der Client gemeldet hat, jede Größe auf ihrer eigenen Skala. Zeige auf das Diagramm, um die Werte einer Sekunde zu sehen; die letzte Minute gibt es auch als Tabelle. Verwirft der Client Bilder, obwohl das Netzwerk fast nichts verliert, rät ein Hinweis über dem Diagramm zu einer niedrigeren Bildrate oder Auflösung im Geräteprofil: Sein Decoder kommt nicht hinterher. Wenn der Stream endet, speichert der Host den ganzen Verlauf in einer Datei, und das Diagnosearchiv legt ihn unter `timelines/` ab.
 
 Wie du diese Zahlen liest, wenn das Bild ruckelt, steht in der [Fehlerbehebung](/de/troubleshooting/#das-bild-ruckelt).
 

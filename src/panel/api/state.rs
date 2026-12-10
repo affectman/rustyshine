@@ -114,6 +114,17 @@ impl Panel {
     }
 
     /// `/state`: everything the pages of the panel show.
+    /// `/timeline`: the last ten minutes of the running or last stream, one point a second.
+    pub(super) fn timeline(&self) -> Value {
+        let timeline = self.session.lock().unwrap().timeline.clone();
+        let timeline = timeline.lock().unwrap();
+        let from = timeline
+            .end()
+            .saturating_sub(crate::host::stream_timeline::PANEL_POINTS);
+        let (points, _) = timeline.since(from);
+        json!({ "points": points })
+    }
+
     pub(super) fn state(&self, mut capabilities: Capabilities) -> Value {
         let (pending, pending_label) = self.engine.pending_pairing().unzip();
         let clients = self.engine.clients();
@@ -340,6 +351,37 @@ mod tests {
         panel.screen_is_labelled = true;
         *panel.detail.lock().unwrap() = "DISPLAY1 · 2560×1440 · 120 Гц".into();
         assert_eq!(panel.screen(), "DISPLAY1 · 2560×1440 · 120 Гц");
+        Ok(())
+    }
+
+    #[test]
+    fn the_timeline_gives_the_chart_its_last_ten_minutes() -> Result<()> {
+        use rustyshine_protocol::seam::TimelinePoint;
+        let dir = tempfile::tempdir()?;
+        let panel = loopback_panel(dir.path())?;
+        let points = |panel: &Panel| -> Result<Vec<Value>> {
+            let reply = panel.api("/timeline", None, || unreachable!())?;
+            Ok(reply["points"].as_array().cloned().unwrap_or_default())
+        };
+        // No stream yet: an empty chart.
+        assert!(points(&panel)?.is_empty());
+        let timeline = panel.session.lock().unwrap().timeline.clone();
+        for second in 1..=700 {
+            timeline.lock().unwrap().push(TimelinePoint {
+                t: f64::from(second),
+                send_fps: 60.,
+                update_fps: 60.,
+                video_mbps: 20.,
+                p95_ms: Some(7.),
+                present_lag_p95_ms: None,
+                client: None,
+            });
+        }
+        let chart = points(&panel)?;
+        assert_eq!(chart.len(), crate::host::stream_timeline::PANEL_POINTS);
+        assert_eq!(chart[0]["t"], 101.0);
+        assert_eq!(chart[599]["t"], 700.0);
+        assert!(chart[599]["client"].is_null());
         Ok(())
     }
 }

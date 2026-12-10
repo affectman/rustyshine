@@ -105,7 +105,7 @@ pub(super) struct Facts {
 }
 
 /// The folders of an archive and what each one holds, in Russian and in English.
-const FOLDERS: [(&str, &str, &str); 11] = [
+const FOLDERS: [(&str, &str, &str); 12] = [
     (
         "logs/owner/",
         "журналы процессов владельца: хост, панель, захват экрана, ввод",
@@ -125,6 +125,11 @@ const FOLDERS: [(&str, &str, &str); 11] = [
         "client-reports/",
         "отчёты сеансов, присланные устройствами Rustylight",
         "session reports sent by Rustylight devices",
+    ),
+    (
+        "timelines/",
+        "сеансы по секундам: что отправил хост и что сообщил клиент",
+        "streams second by second: what the host sent and what the client reported",
     ),
     (
         "profile-service/",

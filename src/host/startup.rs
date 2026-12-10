@@ -120,7 +120,8 @@ impl Host {
             Some((_, access_key)) => publish_owner_link(&dir, port, access_key, &stop)?,
             None => None,
         };
-        let sessions = SessionController::new(engine.clone(), shared, backend);
+        let mut sessions = SessionController::new(engine.clone(), shared, backend);
+        sessions.keep_timelines(super::client_reports::directory(&dir));
         let panel = platform::spawn_named("panel", {
             let stop = stop.clone();
             move || serve_panel(panel, local_panel, external_panel, dir, port, vpn, stop)

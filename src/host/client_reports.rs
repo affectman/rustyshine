@@ -28,7 +28,12 @@ pub(crate) fn directory(profile: &Path) -> PathBuf {
 
 /// Whether a file name is a report this module writes: `client-<device>-<time>.jsonl`.
 pub(crate) fn is_report(name: &str) -> bool {
-    name.strip_prefix(PREFIX)
+    is_named(PREFIX, name)
+}
+
+/// Whether a file name is `<prefix><device>-<time>.jsonl`, as [`keep`] names its files.
+pub(crate) fn is_named(prefix: &str, name: &str) -> bool {
+    name.strip_prefix(prefix)
         .and_then(|rest| rest.strip_suffix(SUFFIX))
         .is_some_and(|stem| {
             !stem.is_empty() && stem.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
@@ -49,6 +54,18 @@ pub(crate) fn device_label(fingerprint: &str) -> String {
 /// Keep a validated report from the device with this certificate fingerprint, then drop
 /// what is too old or too many. Returns the file name.
 pub(crate) fn save(dir: &Path, device: &str, report: &[u8], now: SystemTime) -> Result<String> {
+    keep(dir, PREFIX, device, report, now)
+}
+
+/// Keep `bytes` as `<prefix><device>-<time>.jsonl`, then drop the files of that prefix that
+/// are too old or too many. Returns the file name.
+pub(crate) fn keep(
+    dir: &Path,
+    prefix: &str,
+    device: &str,
+    bytes: &[u8],
+    now: SystemTime,
+) -> Result<String> {
     fs::create_dir_all(dir).context("could not create the session report folder")?;
     let device = device_label(device);
     let device = if device.is_empty() {
@@ -60,27 +77,27 @@ pub(crate) fn save(dir: &Path, device: &str, report: &[u8], now: SystemTime) -> 
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis();
-    let mut name = format!("{PREFIX}{device}-{millis}{SUFFIX}");
+    let mut name = format!("{prefix}{device}-{millis}{SUFFIX}");
     let mut again = 1;
     while dir.join(&name).exists() {
-        name = format!("{PREFIX}{device}-{millis}-{again}{SUFFIX}");
+        name = format!("{prefix}{device}-{millis}-{again}{SUFFIX}");
         again += 1;
     }
     let part = dir.join(format!("{name}{PART}"));
-    let written = fs::write(&part, report)
+    let written = fs::write(&part, bytes)
         .and_then(|()| fs::rename(&part, dir.join(&name)))
         .context("could not save the session report");
     if written.is_err() {
         let _ = fs::remove_file(&part);
     }
     written?;
-    if let Err(error) = prune(dir, now) {
-        tracing::debug!("Old session reports were not removed: {error}");
+    if let Err(error) = prune(dir, prefix, now) {
+        tracing::debug!("Old {prefix} files were not removed: {error}");
     }
     Ok(name)
 }
 
-fn prune(dir: &Path, now: SystemTime) -> io::Result<()> {
+fn prune(dir: &Path, prefix: &str, now: SystemTime) -> io::Result<()> {
     let mut reports = Vec::new();
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
@@ -95,11 +112,11 @@ fn prune(dir: &Path, now: SystemTime) -> io::Result<()> {
             .ok()
             .and_then(|modified| now.duration_since(modified).ok())
             .unwrap_or_default();
-        if is_report(&name) {
+        if is_named(prefix, &name) {
             reports.push((age, meta.len(), entry.path()));
         } else if name
             .strip_suffix(PART)
-            .is_some_and(|whole| is_report(whole) && age > STALE_PART)
+            .is_some_and(|whole| is_named(prefix, whole) && age > STALE_PART)
         {
             let _ = fs::remove_file(entry.path());
         }
@@ -191,6 +208,7 @@ mod tests {
         fs::write(dir.path().join("network-1.log"), b"log")?;
         prune(
             dir.path(),
+            PREFIX,
             SystemTime::now() + RETAIN + Duration::from_secs(60),
         )?;
         assert_eq!(count(), 0, "reports older than the logs go");
@@ -211,7 +229,10 @@ mod tests {
             let file = fs::File::options().write(true).open(&path)?;
             file.set_modified(UNIX_EPOCH + Duration::from_secs(1_000 + index as u64))?;
         }
-        prune(dir.path(), UNIX_EPOCH + Duration::from_secs(2_000))?;
+        // A timeline in the same folder counts against its own prefix only.
+        fs::write(dir.path().join("stream-a-1.jsonl"), &big)?;
+        prune(dir.path(), PREFIX, UNIX_EPOCH + Duration::from_secs(2_000))?;
+        assert!(dir.path().join("stream-a-1.jsonl").exists());
         assert!(!dir.path().join("client-a-1.jsonl").exists());
         assert!(dir.path().join("client-a-2.jsonl").exists());
         assert!(dir.path().join("client-a-3.jsonl").exists());

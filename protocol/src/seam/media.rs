@@ -45,8 +45,131 @@ pub struct StreamMetrics {
     /// `None` when the capture does not say when the desktop was composed.
     pub present_lag_p50_ms: Option<f64>,
     pub present_lag_p95_ms: Option<f64>,
+    /// What the client reported over the same second. `None` without reports: only
+    /// Rustyshine clients with adaptive bitrate send them.
+    pub client: Option<ClientSample>,
     #[serde(flatten)]
     pub counters: DeliveryCounters,
+}
+
+/// What a client said about the stream in its network reports within one sample, usually
+/// two reports of half a second.
+#[derive(Default, Clone, Copy, Debug, PartialEq, serde::Serialize)]
+pub struct ClientSample {
+    pub reports: u32,
+    /// The time the reports cover.
+    pub interval_ms: u32,
+    /// Video packets the client expected, and those it never got.
+    pub expected: u64,
+    pub lost: u64,
+    pub fec_recovered: u32,
+    /// Frames the client gave up because packets were missing.
+    pub network_drops: u32,
+    /// The worst round trip and jitter among the reports.
+    pub rtt_ms: f64,
+    pub jitter_ms: f64,
+    /// Frames the client stream dropped before its decoder. `None` from clients that do not
+    /// report their pipeline (Rustylight before 1.7).
+    pub queue_drops: Option<u32>,
+    /// Frames the client's decoder produced and discarded, when its application reports them.
+    pub decoded: Option<u32>,
+    pub decoder_drops: Option<u32>,
+    /// The worst 95th percentile of decode times among the reports, when measured.
+    pub decode_p95_ms: Option<f64>,
+}
+
+impl ClientSample {
+    pub(crate) fn add(&mut self, report: &crate::extensions::NetworkReport) {
+        fn sum(total: &mut Option<u32>, value: u16) {
+            *total = Some(total.unwrap_or(0).saturating_add(u32::from(value)));
+        }
+        self.reports += 1;
+        self.interval_ms = self
+            .interval_ms
+            .saturating_add(u32::from(report.interval_ms));
+        self.expected += u64::from(report.expected);
+        self.lost += u64::from(report.lost);
+        self.fec_recovered = self
+            .fec_recovered
+            .saturating_add(u32::from(report.fec_recovered));
+        self.network_drops = self.network_drops.saturating_add(u32::from(report.dropped));
+        self.rtt_ms = self.rtt_ms.max(f64::from(report.rtt_us) / 1000.);
+        self.jitter_ms = self.jitter_ms.max(f64::from(report.jitter_us) / 1000.);
+        let Some(pipeline) = report.pipeline else {
+            return;
+        };
+        sum(&mut self.queue_drops, pipeline.queue_drops);
+        let Some(decoder) = pipeline.decoder else {
+            return;
+        };
+        sum(&mut self.decoded, decoder.decoded);
+        sum(&mut self.decoder_drops, decoder.dropped);
+        if let Some(us) = decoder.decode_p95_us {
+            let ms = f64::from(us) / 1000.;
+            self.decode_p95_ms = Some(self.decode_p95_ms.map_or(ms, |worst| worst.max(ms)));
+        }
+    }
+}
+
+/// The client's reports since the last sample. The control loop adds, the video sender takes.
+pub(crate) type ClientReports = std::sync::Arc<Mutex<Option<ClientSample>>>;
+
+/// One second of a stream: what the host sent and what the client said about it.
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+pub struct TimelinePoint {
+    /// Seconds since the stream started.
+    pub t: f64,
+    pub send_fps: f64,
+    pub update_fps: f64,
+    pub video_mbps: f64,
+    /// Frame timestamp to the last datagram sent, 95th percentile.
+    pub p95_ms: Option<f64>,
+    pub present_lag_p95_ms: Option<f64>,
+    pub client: Option<ClientSample>,
+}
+
+/// The newest points a timeline keeps: four hours at one per second.
+pub const TIMELINE_POINTS: usize = 4 * 60 * 60;
+
+/// A stream second by second, for the panel's chart and the file the host keeps of it.
+#[derive(Default)]
+pub struct Timeline {
+    points: std::collections::VecDeque<TimelinePoint>,
+    /// Points that fell off the front: an index into the timeline stays valid.
+    dropped: usize,
+}
+
+impl Timeline {
+    /// The video sender adds a point every second.
+    pub fn push(&mut self, point: TimelinePoint) {
+        if self.points.len() == TIMELINE_POINTS {
+            self.points.pop_front();
+            self.dropped += 1;
+        }
+        self.points.push_back(point);
+    }
+
+    /// The index after the newest point.
+    pub fn end(&self) -> usize {
+        self.dropped + self.points.len()
+    }
+
+    /// The points from index `from` on, and the index after the last of them. An index that
+    /// fell off the front gives the oldest point kept.
+    pub fn since(&self, from: usize) -> (Vec<TimelinePoint>, usize) {
+        let skip = from.saturating_sub(self.dropped).min(self.points.len());
+        (self.points.iter().skip(skip).copied().collect(), self.end())
+    }
+}
+
+pub type SharedTimeline = std::sync::Arc<Mutex<Timeline>>;
+
+/// What the media threads publish about one stream.
+#[derive(Clone, Default)]
+pub(crate) struct StreamStats {
+    pub metrics: Metrics,
+    pub client: ClientReports,
+    pub timeline: SharedTimeline,
 }
 #[derive(Default, Clone, Copy, Debug, serde::Serialize)]
 pub struct DeliveryCounters {
@@ -98,6 +221,8 @@ pub struct MediaInput {
     pub input_epoch: std::sync::Arc<std::sync::atomic::AtomicU64>,
     pub video_fec_percent: std::sync::Arc<std::sync::atomic::AtomicU8>,
     pub metrics: Metrics,
+    /// Every second of the stream so far.
+    pub timeline: SharedTimeline,
     pub audio_metrics: std::sync::Arc<AudioMetrics>,
     pub ready: std::sync::Arc<MediaReady>,
     pub cancel: std::sync::Arc<std::sync::atomic::AtomicBool>,
