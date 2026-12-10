@@ -1,9 +1,74 @@
 use std::{
     env, fs,
+    hash::{DefaultHasher, Hash, Hasher},
     path::{Path, PathBuf},
     process::Command,
     time::SystemTime,
 };
+
+/// A digest of the files under `paths`, directories walked in order, and of `extra`.
+/// A missing file counts as empty. The hasher may differ between toolchains, which
+/// only costs one more run.
+fn digest(paths: &[&Path], extra: &[String]) -> String {
+    fn walk(path: &Path, hasher: &mut DefaultHasher) {
+        path.hash(hasher);
+        if path.is_dir() {
+            let mut entries: Vec<_> = fs::read_dir(path)
+                .unwrap()
+                .flatten()
+                .map(|entry| entry.path())
+                .collect();
+            entries.sort();
+            for entry in entries {
+                walk(&entry, hasher);
+            }
+        } else {
+            fs::read(path).unwrap_or_default().hash(hasher);
+        }
+    }
+    let mut hasher = DefaultHasher::new();
+    for path in paths {
+        walk(path, &mut hasher);
+    }
+    extra.hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
+}
+
+/// Run `generate` unless the inputs summed up in `digest` are the ones that made
+/// `outputs` last time. The script reruns on every commit for the version label, and
+/// bindgen and fxc alone take seconds.
+fn unless_unchanged(name: &str, digest: String, outputs: &[PathBuf], generate: impl FnOnce()) {
+    let stamp = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join(format!("{name}.stamp"));
+    if fs::read_to_string(&stamp).is_ok_and(|saved| saved == digest)
+        && outputs.iter().all(|output| output.is_file())
+    {
+        return;
+    }
+    let _ = fs::remove_file(&stamp);
+    generate();
+    fs::write(stamp, digest).unwrap();
+}
+
+const BINDINGS: [(&str, &str, &str, &str); 3] = [
+    (
+        "nvenc",
+        "nv_bindings.h",
+        "NV_.*",
+        "RS_NV_.*|NVENCAPI_VERSION|NVENC_INFINITE_GOPLENGTH",
+    ),
+    (
+        "amf",
+        "amf_bindings.h",
+        "AMF(Factory|Context|Component|Caps|Buffer|Surface|Data|VariantStruct|Init_Fn|QueryVersion_Fn)|AMF_VIDEO_ENCODER_.*",
+        "RS_AMF_VERSION",
+    ),
+    (
+        "qsv",
+        "qsv_bindings.h",
+        "RsMFX.*|mfxExtVideoSignalInfo|mfxImplType|mfxAccelerationMode|mfxMemoryFlags|mfxLoader|mfxSession|mfxSyncPoint",
+        "MFX_.*|RS_MFX_.*",
+    ),
+];
 
 fn sdk_bindings() {
     let native = Path::new("src/platform/windows/native");
@@ -17,38 +82,42 @@ fn sdk_bindings() {
             }
         }
     }
-    for (name, header, types, vars) in [
-        (
-            "nvenc",
-            "nv_bindings.h",
-            "NV_.*",
-            "RS_NV_.*|NVENCAPI_VERSION|NVENC_INFINITE_GOPLENGTH",
-        ),
-        (
-            "amf",
-            "amf_bindings.h",
-            "AMF(Factory|Context|Component|Caps|Buffer|Surface|Data|VariantStruct|Init_Fn|QueryVersion_Fn)|AMF_VIDEO_ENCODER_.*",
-            "RS_AMF_VERSION",
-        ),
-        (
-            "qsv",
-            "qsv_bindings.h",
-            "RsMFX.*|mfxExtVideoSignalInfo|mfxImplType|mfxAccelerationMode|mfxMemoryFlags|mfxLoader|mfxSession|mfxSyncPoint",
-            "MFX_.*|RS_MFX_.*",
-        ),
-    ] {
-        let header = native.join(header);
+    let headers: Vec<_> = BINDINGS
+        .iter()
+        .map(|(_, header, _, _)| native.join(header))
+        .collect();
+    for header in &headers {
         println!("cargo:rerun-if-changed={}", header.display());
+    }
+    // The SDK headers the pinned headers include, the system headers by their
+    // directories, and this script for the bindgen options.
+    let mut inputs: Vec<&Path> = headers.iter().map(PathBuf::as_path).collect();
+    let (sdk, nvenc) = (native.join("sdk"), native.join("nvEncodeAPI.h"));
+    inputs.extend([sdk.as_path(), nvenc.as_path(), Path::new("build.rs")]);
+    let mut extra = vec![target.clone()];
+    extra.extend(include_dirs.iter().map(|dir| dir.display().to_string()));
+    let outputs: Vec<_> = BINDINGS
+        .iter()
+        .map(|(name, _, _, _)| output.join(format!("{name}.rs")))
+        .collect();
+    unless_unchanged("bindings", digest(&inputs, &extra), &outputs, || {
+        generate_bindings(native, &output, &target, &include_dirs)
+    });
+}
+
+fn generate_bindings(native: &Path, output: &Path, target: &str, include_dirs: &[PathBuf]) {
+    for (name, header, types, vars) in BINDINGS {
+        let header = native.join(header);
         let mut builder = bindgen::Builder::default()
             .header(header.to_str().unwrap())
-            .clang_args(["-x", "c", "-target", &target, "-DUNICODE", "-D_UNICODE"])
+            .clang_args(["-x", "c", "-target", target, "-DUNICODE", "-D_UNICODE"])
             .allowlist_type(types)
             .allowlist_var(vars)
             .prepend_enum_name(false)
             .derive_default(true)
             .generate_comments(false)
             .layout_tests(true);
-        for path in &include_dirs {
+        for path in include_dirs {
             builder = builder
                 .clang_arg("-isystem")
                 .clang_arg(path.to_string_lossy());
@@ -61,9 +130,42 @@ fn sdk_bindings() {
     }
 }
 
+/// An HLSL source and the shaders it holds: entry point, profile, output name.
+type Shaders = (
+    &'static str,
+    &'static [(&'static str, &'static str, &'static str)],
+);
+
+const SHADERS: [Shaders; 3] = [
+    (
+        "capture/ports/cursor.hlsl",
+        &[
+            ("vertex", "vs_4_0", "cursor_vertex"),
+            ("pixel", "ps_4_0", "cursor_pixel"),
+        ],
+    ),
+    (
+        "capture/ports/shader_nv12.hlsl",
+        &[
+            ("vertex", "vs_5_0", "nv12_vertex"),
+            ("luma", "ps_5_0", "nv12_luma"),
+            ("chroma", "ps_5_0", "nv12_chroma"),
+            ("luma_cursor", "ps_5_0", "nv12_luma_cursor"),
+            ("chroma_cursor", "ps_5_0", "nv12_chroma_cursor"),
+            ("hdr_luma", "ps_5_0", "nv12_hdr_luma"),
+            ("hdr_chroma", "ps_5_0", "nv12_hdr_chroma"),
+        ],
+    ),
+    (
+        "capture/video/compare.hlsl",
+        &[("main", "cs_5_0", "frame_compare")],
+    ),
+];
+
 fn build_windows_shaders() {
+    // The compiler found on PATH is watched as a file: following PATH itself would
+    // rerun the script whenever a shell or an IDE changes PATH.
     println!("cargo:rerun-if-env-changed=RUSTYSHINE_FXC");
-    println!("cargo:rerun-if-env-changed=PATH");
     let compiler = env::var_os("RUSTYSHINE_FXC")
         .map(PathBuf::from)
         .or_else(|| {
@@ -78,40 +180,34 @@ fn build_windows_shaders() {
     println!("cargo:rerun-if-changed={}", compiler.display());
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     let windows = Path::new("src/platform/windows");
-    for (source, shaders) in [
-        (
-            "capture/ports/cursor.hlsl",
-            &[
-                ("vertex", "vs_4_0", "cursor_vertex"),
-                ("pixel", "ps_4_0", "cursor_pixel"),
-            ][..],
-        ),
-        (
-            "capture/ports/shader_nv12.hlsl",
-            &[
-                ("vertex", "vs_5_0", "nv12_vertex"),
-                ("luma", "ps_5_0", "nv12_luma"),
-                ("chroma", "ps_5_0", "nv12_chroma"),
-                ("luma_cursor", "ps_5_0", "nv12_luma_cursor"),
-                ("chroma_cursor", "ps_5_0", "nv12_chroma_cursor"),
-                ("hdr_luma", "ps_5_0", "nv12_hdr_luma"),
-                ("hdr_chroma", "ps_5_0", "nv12_hdr_chroma"),
-            ][..],
-        ),
-        (
-            "capture/video/compare.hlsl",
-            &[("main", "cs_5_0", "frame_compare")][..],
-        ),
-    ] {
-        let source = windows.join(source);
+    let sources: Vec<_> = SHADERS
+        .iter()
+        .map(|(source, _)| windows.join(source))
+        .collect();
+    for source in &sources {
         println!("cargo:rerun-if-changed={}", source.display());
-        for &(entry, profile, name) in shaders {
+    }
+    let mut inputs: Vec<&Path> = sources.iter().map(PathBuf::as_path).collect();
+    inputs.extend([compiler.as_path(), Path::new("build.rs")]);
+    let outputs: Vec<_> = SHADERS
+        .iter()
+        .flat_map(|(_, shaders)| shaders.iter())
+        .map(|(_, _, name)| out.join(format!("{name}.dxbc")))
+        .collect();
+    unless_unchanged("shaders", digest(&inputs, &[]), &outputs, || {
+        compile_shaders(&compiler, &out, &sources)
+    });
+}
+
+fn compile_shaders(compiler: &Path, out: &Path, sources: &[PathBuf]) {
+    for ((_, shaders), source) in SHADERS.iter().zip(sources) {
+        for &(entry, profile, name) in *shaders {
             let object = out.join(format!("{name}.dxbc"));
             // D3DCompile used flags 0, which selects optimization level 1.
-            let result = Command::new(&compiler)
+            let result = Command::new(compiler)
                 .args(["/nologo", "/O1", "/E", entry, "/T", profile, "/Fo"])
                 .arg(&object)
-                .arg(&source)
+                .arg(source)
                 .output()
                 .unwrap_or_else(|err| panic!("Run {}: {err}", compiler.display()));
             assert!(
