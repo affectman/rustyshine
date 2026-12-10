@@ -1,12 +1,10 @@
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::*;
 pub(in crate::platform::windows) fn admin_input_approved() -> bool {
     registry_sid(w!("SessionOwner")).is_some_and(|sid| approved(&sid))
 }
 pub(in crate::platform::windows) fn write_session_access(admin: bool) -> u32 {
+    // SAFETY: `t` owns the token handle for the whole block, `session` is a live
+    // out-parameter, and the value written points into `sid` with its byte length.
     unsafe {
         let Ok(t) = token(GetCurrentProcess(), TOKEN_QUERY) else {
             return ERROR_ACCESS_DENIED;
@@ -55,6 +53,8 @@ pub(in crate::platform::windows) fn request_session_access(admin: bool) -> u32 {
     };
     use std::os::windows::ffi::OsStrExt;
     let exe: Vec<_> = path.as_os_str().encode_wide().chain([0]).collect();
+    // SAFETY: the verb, `exe` and the parameters outlive ShellExecuteExW. `handle` owns
+    // the child handle before the wait, and COM is released only if this call took it.
     unsafe {
         let initialized = CoInitializeEx(null(), COINIT_APARTMENTTHREADED as u32);
         let mut launch = SHELLEXECUTEINFOW {
@@ -89,6 +89,9 @@ pub(in crate::platform::windows) fn request_session_access(admin: bool) -> u32 {
 pub(crate) fn private_profile(path: &std::path::Path, migrate: bool) -> WinResult<()> {
     use std::os::windows::ffi::OsStrExt;
     let path: Vec<_> = path.as_os_str().encode_wide().chain([0]).collect();
+    // SAFETY: `path` is NUL-terminated. The directory handle, `desired` and the
+    // descriptor that `_allocation` frees stay alive while their pointers are read,
+    // and every ACE comes from GetAce on that DACL, below its AceCount.
     unsafe {
         let t = token(GetCurrentProcess(), TOKEN_QUERY)?;
         let user = user_sid(t.as_raw_handle())?;

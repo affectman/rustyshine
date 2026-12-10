@@ -1,7 +1,3 @@
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::*;
 use std::{
     fs::File,
@@ -41,6 +37,7 @@ fn name(pid: u32, kind: PipeKind) -> Vec<u16> {
     wide(&format!(r"\\.\pipe\Rustyshine.{name}.{pid}"))
 }
 pub(in crate::platform::windows) fn panel_client(pipe: BorrowedHandle<'_>) -> bool {
+    // SAFETY: the pipe is borrowed for the call and the PID buffer is initialized.
     unsafe {
         let mut peer = 0;
         GetNamedPipeClientProcessId(pipe.as_raw_handle(), &mut peer) != 0
@@ -136,6 +133,8 @@ pub(super) fn disconnect_listener(pipe: BorrowedHandle<'_>) -> anyhow::Result<()
     }
 }
 fn accept(kind: PipeKind) -> WinResult<OwnedHandle> {
+    // SAFETY: the pipe name and the descriptor behind the attributes outlive
+    // CreateNamedPipeW, and `pipe` owns the handle for every later call on it.
     unsafe {
         let panel = kind == PipeKind::Panel;
         let capture = matches!(
@@ -206,6 +205,8 @@ fn accept(kind: PipeKind) -> WinResult<OwnedHandle> {
     }
 }
 fn connect(pid: u32, kind: PipeKind) -> WinResult<OwnedHandle> {
+    // SAFETY: the pipe name outlives CreateFileW, and `pipe` owns the handle while
+    // the server PID is read into an initialized buffer.
     unsafe {
         let pid = if kind == PipeKind::Panel {
             service_pid(NETWORK)

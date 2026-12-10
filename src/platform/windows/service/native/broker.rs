@@ -1,7 +1,3 @@
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::*;
 use crate::platform::spawn_named;
 use std::{
@@ -25,6 +21,7 @@ fn runtime() -> Option<Arc<Runtime>> {
 }
 pub(super) fn wait_for_stop(ms: u32) -> Option<u32> {
     let rt = runtime()?;
+    // SAFETY: `rt` keeps the stop event open for the wait.
     Some(unsafe { WaitForSingleObject(rt.stop.as_raw_handle(), ms) })
 }
 pub(in crate::platform::windows) fn stopping() -> bool {
@@ -90,6 +87,7 @@ unsafe extern "system" fn control(cmd: u32, _: u32, _: *mut c_void, _: *mut c_vo
             status(&rt, SERVICE_STOP_PENDING, 0, 1);
             // SAFETY: the active Runtime owns an event handle until this call returns.
             if unsafe { SetEvent(rt.stop.as_raw_handle()) } == 0 {
+                // SAFETY: reads the calling thread's last error, right after the failure.
                 return unsafe { GetLastError() };
             }
             0
@@ -99,6 +97,8 @@ unsafe extern "system" fn control(cmd: u32, _: u32, _: *mut c_void, _: *mut c_vo
     }
 }
 unsafe extern "system" fn service_main(_: u32, _: *mut *mut u16) {
+    // SAFETY: the service name is a static wide string and `control` matches
+    // LPHANDLER_FUNCTION_EX. The handle is published before any status is reported.
     unsafe {
         let Some(rt) = runtime() else {
             return;
@@ -119,6 +119,9 @@ unsafe extern "system" fn service_main(_: u32, _: *mut *mut u16) {
     }
 }
 pub(in crate::platform::windows) fn dispatch(network: bool, sid: &str, run: fn() -> i32) -> u32 {
+    // SAFETY: the dispatch table ends with the null entry Windows requires, and it and
+    // the static service name outlive StartServiceCtrlDispatcherW, which blocks until
+    // the service stops.
     unsafe {
         let stop = match handle(CreateEventW(null(), 1, 0, null())) {
             Ok(h) => h,
@@ -152,6 +155,8 @@ pub(in crate::platform::windows) fn dispatch(network: bool, sid: &str, run: fn()
     }
 }
 pub(super) fn privilege(name: PCWSTR) -> WinResult<()> {
+    // SAFETY: `t` owns the token for both calls, the caller's `name` is a valid wide
+    // string, and TOKEN_PRIVILEGES holds the one privilege it declares.
     unsafe {
         let t = token(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES)?;
         let mut p = TOKEN_PRIVILEGES {
@@ -191,6 +196,7 @@ fn token_role(sid: Option<&str>, owner: &str, flags: i32) -> Role {
 }
 
 fn role(session: u32, owner: &str) -> (Role, Option<OwnedHandle>) {
+    // SAFETY: the token WTSQueryUserToken writes is owned by `user` before it is read.
     unsafe {
         let Some(info) = session_info(session).filter(|_| session != 0 && session != u32::MAX)
         else {
@@ -219,6 +225,8 @@ fn role(session: u32, owner: &str) -> (Role, Option<OwnedHandle>) {
     }
 }
 fn remote_owner(console: u32, owner: &str) -> Option<(u32, OwnedHandle)> {
+    // SAFETY: WTSEnumerateSessionsW returns `count` entries, which are read only while
+    // `_memory` keeps the allocation.
     unsafe {
         let mut sessions = null_mut();
         let mut count = 0;
@@ -252,6 +260,8 @@ fn worker_token(
     kind: Child,
     owner: &str,
 ) -> WinResult<Option<OwnedHandle>> {
+    // SAFETY: the caller keeps `user` open. Every token opened or duplicated here is
+    // owned (`t`, `primary`, `linked`) before use, and SetTokenInformation reads a u32.
     unsafe {
         if kind == Child::Input && (r != Role::Owner || !approved(owner)) {
             return Err(ERROR_ACCESS_DENIED);
@@ -306,6 +316,9 @@ fn spawn(
     kind: Child,
     owner: &str,
 ) -> WinResult<(OwnedHandle, u32)> {
+    // SAFETY: `exe`, `command`, `cwd` and `desktop` are NUL-terminated and outlive
+    // CreateProcessAsUserW, which may write into `command`. The environment block is
+    // destroyed once, after that call, and the new handles are owned before use.
     unsafe {
         let token = worker_token(session, r, user, kind, owner)?;
         let user = token.as_ref().map_or(user, AsRawHandle::as_raw_handle);
@@ -376,6 +389,7 @@ fn spawn(
     }
 }
 fn job() -> WinResult<OwnedHandle> {
+    // SAFETY: `job` owns the handle, and the limits are read with their own size.
     unsafe {
         let job = handle(CreateJobObjectW(null(), null()))?;
         let mut limits = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
@@ -405,6 +419,7 @@ pub(in crate::platform::windows) fn contain_capture_child(
 struct Key(HKEY);
 impl Drop for Key {
     fn drop(&mut self) {
+        // SAFETY: `Key` owns the open registry key and closes it once.
         unsafe {
             RegCloseKey(self.0);
         }
@@ -435,6 +450,8 @@ impl Worker {
         }
     }
     fn publish(&self, key: &Key) -> WinResult<()> {
+        // SAFETY: `key` is open, the value name is a static wide string, and the data
+        // is `self.current` with its size.
         match unsafe {
             RegSetValueExW(
                 key.0,
@@ -453,6 +470,7 @@ impl Worker {
         self.current.pid = 0;
         let result = self.publish(key);
         if let Some(p) = self.process.take() {
+            // SAFETY: `p` owns the process handle for both waits and the termination.
             unsafe {
                 if WaitForSingleObject(p.as_raw_handle(), 1200) == WAIT_TIMEOUT {
                     TerminateProcess(p.as_raw_handle(), 0);
@@ -475,10 +493,12 @@ impl Worker {
         let exited = self
             .process
             .as_ref()
+            // SAFETY: `self.process` owns the process handle for the wait.
             .is_some_and(|p| unsafe { WaitForSingleObject(p.as_raw_handle(), 0) } == WAIT_OBJECT_0);
         if changed || exited {
             let mut code = 1;
             let exit_code = self.process.as_ref().filter(|_| exited).and_then(|p| {
+                // SAFETY: as above, and the exit code goes to an initialized local.
                 (unsafe { GetExitCodeProcess(p.as_raw_handle(), &mut code) } != 0).then_some(code)
             });
             if self.kind == Child::Capture && exit_code == Some(CAPTURE_STALLED_EXIT_CODE) {
@@ -529,6 +549,9 @@ impl Worker {
     }
 }
 fn supervise(rt: &Runtime) -> WinResult<()> {
+    // SAFETY: `key` owns the registry key from creation on, the owner SID value is
+    // written from `sid` with its byte length, and `rt` keeps the stop event open
+    // for every wait. Session tokens stay owned by `local` and `remote` while used.
     unsafe {
         for name in [
             SE_TCB_NAME,
