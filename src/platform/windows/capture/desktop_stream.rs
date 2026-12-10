@@ -146,7 +146,7 @@ impl StreamScreen for Screen {
             },
             stop.clone(),
         );
-        let video_worker = thread::spawn(move || {
+        let video_worker = crate::platform::spawn_named("stream-video", move || {
             if let Err(e) = video_loop(
                 capture,
                 video,
@@ -168,7 +168,7 @@ impl StreamScreen for Screen {
             }
         });
         let audio_stop = stop.clone();
-        let audio_worker = thread::spawn(move || {
+        let audio_worker = crate::platform::spawn_named("stream-audio", move || {
             sound::follow_output(
                 || io.audio_settings.current(),
                 io.play_audio_on_host,

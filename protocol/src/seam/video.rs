@@ -4,7 +4,7 @@
 use super::{DesktopUpdateTrace, VideoQueueTrace};
 #[cfg(all(windows, feature = "nvenc-rfi"))]
 use super::{ReferenceFrame, ReferenceStamp};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum VideoFormat {
@@ -188,6 +188,9 @@ pub struct EncodedFrame {
     pub ready_ts: Instant,
     pub queued_ts: Instant,
     pub desktop_updated: bool,
+    /// How long the desktop update in this frame waited between its composition and
+    /// `capture_ts`. `None` when the platform does not say when it composed the update.
+    pub present_lag: Option<Duration>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

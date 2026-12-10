@@ -90,6 +90,11 @@ export function Session({ state }: { state: HostState }) {
         number.format(s.metrics.update_fps) + tr(" кадров/с"),
       ],
     );
+    if (s.metrics.present_lag_p95_ms != null)
+      latency.push([
+        "Композиция → захват, p50 / p95",
+        ms(s.metrics.present_lag_p50_ms) + " / " + ms(s.metrics.present_lag_p95_ms),
+      ]);
     latency.push(
       ["Метка источника → UDP, p95", ms(s.metrics.p95_ms)],
       ["Метка источника → готовый кадр, p95", ms(s.metrics.source_to_ready_p95_ms)],

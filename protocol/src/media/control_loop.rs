@@ -42,8 +42,10 @@ pub(super) fn run_control(
         extensions,
         gate,
     };
-    if let Err(error) = feedback.wake_through(&socket) {
-        tracing::debug!("Gamepad feedback will wait for the next receive: {error}");
+    if let Err(error) = extensions.wake.bind(&socket) {
+        tracing::debug!(
+            "Gamepad feedback and host updates will wait for the next receive: {error}"
+        );
     }
     let mut control = ControlLoop::new(socket, wires);
     let outcome = loop {
@@ -797,7 +799,7 @@ mod queue_tests {
             extensions: ext::CLIPBOARD | ext::DISPLAY_SELECT | ext::LATENCY_PROBE,
             ..crate::media::tests::audio_options(false)
         };
-        let (host, to_client) = ext::HostUpdates::channel();
+        let (host, to_client) = ext::HostUpdates::channel(Default::default());
         let (probe_tx, probe_acks) = crossbeam_channel::bounded(1);
         let pipes = ExtensionPipes {
             to_client,
@@ -859,7 +861,7 @@ mod queue_tests {
             extensions: ext::CLIENT_CURSOR,
             ..crate::media::tests::audio_options(false)
         };
-        let (host, to_client) = ext::HostUpdates::channel();
+        let (host, to_client) = ext::HostUpdates::channel(Default::default());
         let pipes = ExtensionPipes {
             to_client,
             ..ExtensionPipes::idle()
@@ -932,7 +934,7 @@ mod queue_tests {
             extensions: ext::CLIENT_CURSOR,
             ..crate::media::tests::audio_options(false)
         };
-        let (host, to_client) = ext::HostUpdates::channel();
+        let (host, to_client) = ext::HostUpdates::channel(Default::default());
         let pipes = ExtensionPipes {
             to_client,
             ..ExtensionPipes::idle()

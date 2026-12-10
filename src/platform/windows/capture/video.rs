@@ -106,8 +106,6 @@ pub struct Capture {
     // every 100 ms; a lost display also fails the GDI read itself.
     target_checked: Option<Instant>,
     fresh_frame_window: FreshFrameWindow,
-    /// The composition the last synchronous sample took, for the network service's clock.
-    last_presented: Option<Instant>,
     /// The "capture by composition" experiment: follow DWM's phase.
     present_phase: bool,
     bitrate_kbps: Option<u32>,

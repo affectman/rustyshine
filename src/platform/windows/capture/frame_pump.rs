@@ -153,6 +153,7 @@ mod tests {
                     desktop_updated: true,
                     queue_trace: None,
                     desktop_trace: None,
+                    present_lag: None,
                 },
                 &tx,
                 1,
@@ -187,6 +188,7 @@ mod tests {
             desktop_updated: true,
             queue_trace: None,
             desktop_trace: None,
+            present_lag: None,
         }
     }
 

@@ -157,10 +157,15 @@ impl CursorUpdate {
     }
 }
 
-/// Pending desktop changes shared with the control loop. Both are snapshots:
+/// Pending desktop changes shared with the control loop. All are snapshots:
 /// a newer value supersedes any previous value still waiting to be sent.
 #[derive(Clone)]
-pub struct HostUpdates(Weak<Mutex<DesktopUpdates>>);
+pub struct HostUpdates {
+    updates: Weak<Mutex<DesktopUpdates>>,
+    /// A change leaves at once, not with the next client datagram: a new pointer shape
+    /// after the mouse stopped would otherwise wait up to 25 ms.
+    wake: crate::feedback::ControlWake,
+}
 
 #[derive(Default)]
 pub(crate) struct HostUpdateReceiver(Arc<Mutex<DesktopUpdates>>);
@@ -175,14 +180,19 @@ pub(crate) struct DesktopUpdates {
 /// A handle nobody listens to: what is sent through it is dropped.
 impl Default for HostUpdates {
     fn default() -> Self {
-        Self(Weak::new())
+        Self {
+            updates: Weak::new(),
+            wake: Default::default(),
+        }
     }
 }
 
 impl HostUpdates {
-    pub(crate) fn channel() -> (Self, HostUpdateReceiver) {
+    /// Updates for the control loop that `wake` is bound to.
+    pub(crate) fn channel(wake: crate::feedback::ControlWake) -> (Self, HostUpdateReceiver) {
         let receiver = HostUpdateReceiver::default();
-        (Self(Arc::downgrade(&receiver.0)), receiver)
+        let updates = Arc::downgrade(&receiver.0);
+        (Self { updates, wake }, receiver)
     }
 
     pub fn try_send(
@@ -197,14 +207,14 @@ impl HostUpdates {
         &self,
         message: HostMessage,
     ) -> Result<(), crossbeam_channel::SendError<HostMessage>> {
-        let Some(receiver) = self.0.upgrade() else {
+        let Some(receiver) = self.updates.upgrade() else {
             return Err(crossbeam_channel::SendError(message));
         };
         match message {
             HostMessage::Clipboard(text) if text.len() <= CLIPBOARD_LIMIT => {
                 receiver.lock().unwrap().clipboard = Some(text);
             }
-            HostMessage::Clipboard(_) => {}
+            HostMessage::Clipboard(_) => return Ok(()),
             HostMessage::Displays(list) => {
                 let displays = encode_displays(&list);
                 receiver.lock().unwrap().displays = Some(displays);
@@ -223,6 +233,7 @@ impl HostUpdates {
                 updates.cursor = Some(update);
             }
         }
+        self.wake.wake();
         Ok(())
     }
 }
@@ -716,7 +727,7 @@ mod tests {
 
     #[test]
     fn desktop_updates_coalesce_before_the_control_thread_drains_them() {
-        let (capture, updates) = HostUpdates::channel();
+        let (capture, updates) = HostUpdates::channel(Default::default());
         for id in 0..200 {
             capture
                 .try_send(HostMessage::Displays(vec![DisplayInfo {
@@ -752,7 +763,7 @@ mod tests {
 
     #[test]
     fn the_pending_pointer_update_keeps_the_image_of_its_shape() {
-        let (capture, updates) = HostUpdates::channel();
+        let (capture, updates) = HostUpdates::channel(Default::default());
         let arrow = CursorImage::new(1, 1, 0, 0, vec![1, 2, 3, 255]);
         let beam = CursorImage::new(1, 1, 0, 0, vec![4, 5, 6, 255]);
         let update = |image: &CursorImage, with_image: bool| {
@@ -772,6 +783,38 @@ mod tests {
         capture.send(update(&beam, true)).unwrap();
         capture.send(update(&beam, false)).unwrap();
         assert_eq!(updates.take().cursor.unwrap().image, Some(beam));
+    }
+
+    #[test]
+    fn a_desktop_change_wakes_the_control_socket() -> std::io::Result<()> {
+        use std::{
+            net::{Ipv4Addr, UdpSocket},
+            time::Duration,
+        };
+        let control = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))?;
+        control.set_read_timeout(Some(Duration::from_millis(200)))?;
+        let wake = crate::feedback::ControlWake::default();
+        wake.bind(&control)?;
+        let (capture, _updates) = HostUpdates::channel(wake);
+        let mut buffer = [0; 8];
+        // Text over the limit is dropped: there is nothing to send.
+        capture
+            .send(HostMessage::Clipboard("x".repeat(CLIPBOARD_LIMIT + 1)))
+            .unwrap();
+        assert!(control.recv_from(&mut buffer).is_err());
+        // The pointer turned into a hand over a link while the mouse stood still.
+        capture
+            .send(HostMessage::Cursor(CursorUpdate {
+                visible: true,
+                available: true,
+                shape: 7,
+                image: None,
+            }))
+            .unwrap();
+        let (length, from) = control.recv_from(&mut buffer)?;
+        assert_eq!(length, 1);
+        assert_ne!(from.port(), control.local_addr()?.port());
+        Ok(())
     }
 
     #[test]

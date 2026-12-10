@@ -75,6 +75,7 @@
   "Отправка": "Sending",
   " кадров/с": " fps",
   "Обновление экрана": "Screen updates",
+  "Композиция → захват, p50 / p95": "Composition to capture, p50 / p95",
   "Метка источника → UDP, p95": "Source timestamp to UDP, p95",
   "Метка источника → готовый кадр, p95": "Source timestamp to encoded frame, p95",
   "Готовый кадр → очередь, p95": "Encoded frame to queue, p95",

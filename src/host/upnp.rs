@@ -45,7 +45,7 @@ impl Forwarding {
             }
         };
         let (stop, rx) = mpsc::channel();
-        let worker = thread::spawn(move || {
+        let worker = crate::platform::spawn_named("upnp", move || {
             loop {
                 let result = manage(network, &owner, &rx, &status);
                 if let Err(e) = result {

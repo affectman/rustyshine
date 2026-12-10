@@ -18,7 +18,6 @@ use crossbeam_channel::{Receiver, RecvError};
 use rustyshine_protocol::{seam::*, server::ProtocolServer};
 use std::{
     sync::{Arc, Mutex, atomic::Ordering},
-    thread,
     time::{Duration, Instant},
 };
 
@@ -181,7 +180,7 @@ impl SessionController {
     fn reserve(&mut self, generation: u64, previous: Option<u64>) {
         // A stream needs the encoder: stop a running encoder test without
         // holding up the reservation.
-        thread::spawn(|| {
+        crate::platform::spawn_named("encoder-test-cancel", || {
             Os::encoder_test(TestCommand::Cancel);
         });
         self.backend.reserve(resumes(self.reserved, previous));

@@ -49,7 +49,7 @@ A frame's equal-size datagrams leave in writes of up to 63 KiB with the `UDP_SEN
 ### Capture on screen composition
 
 <Setting id="experiments.present_phase">
-The capture tick adjusts to arrive right after Windows has composed a desktop frame, instead of at the clock's own phase. Off: no gain was visible in a virtual machine; it needs checking in a game.
+The capture tick adjusts to arrive right after Windows has composed a desktop frame, instead of at the clock's own phase. Off: no gain was visible in a virtual machine; it needs checking in a game. How long a desktop update waits for the capture shows with the experiment on or off: the **Composition to capture, p50 / p95** row on the panel's session page and the `present_lag_p50_us` and `present_lag_p95_us` fields of the host log line every 600 frames. Desktop Duplication capture only.
 </Setting>
 
 ### Stream display on the sign-in screen

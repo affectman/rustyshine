@@ -206,8 +206,10 @@ fn start(
     let io = Arc::new(io);
     let audio_io = io.clone();
     let audio_done = done.clone();
-    let sound = thread::spawn(move || audio::stream(&audio_io, &audio_done));
-    let video = thread::spawn(move || {
+    let sound = crate::platform::spawn_named("stream-audio", move || {
+        audio::stream(&audio_io, &audio_done)
+    });
+    let video = crate::platform::spawn_named("stream-video", move || {
         let result = stream_loop(setup, game, &io, &inbox, &done, admin_input);
         let stopping = done.swap(true, Ordering::AcqRel);
         if let Err(e) = result
@@ -454,6 +456,9 @@ impl<'a> Connection<'a> {
                 queued_ts: Instant::now(),
                 queue_trace: None,
                 desktop_trace: header.desktop_trace,
+                present_lag: header
+                    .present_lag_us
+                    .map(|lag| Duration::from_micros(lag.into())),
             };
             let sent = self
                 .pump
@@ -468,7 +473,9 @@ impl<'a> Connection<'a> {
         for effect in header.feedback {
             io.feedback.send(effect);
         }
-        if let Some(lag) = header.present_lag_us {
+        if header.follow_present
+            && let Some(lag) = header.present_lag_us
+        {
             self.align_to_present(Duration::from_micros(lag.into()), bridge.period);
         }
         self.pace(bridge.period, header.internally_paced);

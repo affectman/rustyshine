@@ -4,7 +4,7 @@ use super::{
     check_capture_desktop, console, desktop_input, display, input, launch::WorkerGames, native,
     receive, report, require_login_desktop, send, send_with_blob, source, video, write_blob,
 };
-use crate::platform::windows::extensions;
+use crate::platform::{spawn_named, windows::extensions};
 use crate::settings::DeviceProfile;
 use anyhow::{Context, Result, bail, ensure};
 use rustyshine_protocol::seam::{FrameClock, GamepadFeedbackSink};
@@ -42,7 +42,7 @@ impl<T: Send + 'static> Parked<T> {
     pub(super) fn hold(stream: [u8; 16], value: T, grace: Duration) -> Self {
         let slot = Arc::new(Mutex::new(Some(value)));
         let expire = Arc::clone(&slot);
-        thread::spawn(move || {
+        spawn_named("parked-expiry", move || {
             thread::sleep(grace);
             drop(expire.lock().unwrap().take());
         });
@@ -648,8 +648,9 @@ impl<'a> Session<'a> {
                 .map(str::to_owned),
             nvenc_nv12: self.capture.nvenc_nv12_path().filter(|_| key),
             present_lag_us: frame
-                .and_then(|frame| self.capture.present_lag(frame))
+                .and_then(|frame| frame.present_lag)
                 .map(|lag| lag.as_micros().min(u128::from(u32::MAX)) as u32),
+            follow_present: self.capture.follows_present(),
             screen: key.then(|| self.label.clone()),
             input_bounds: key.then(|| {
                 let r = self.capture.bounds();
@@ -730,14 +731,16 @@ pub fn worker(args: &[String]) -> Result<()> {
     let recovery = Arc::new(WorkDeadline::default());
     let watchdog = deadline.clone();
     let recovery_watch = recovery.clone();
-    thread::spawn(move || WorkDeadline::supervise(&watchdog, &recovery_watch));
+    spawn_named("worker-watchdog", move || {
+        WorkDeadline::supervise(&watchdog, &recovery_watch)
+    });
     let inputs = Arc::new(desktop_input::CaptureInputs::default());
     let listener = inputs.clone();
-    thread::spawn(move || listener.serve(locked));
-    thread::spawn(move || console::serve_queries(locked));
+    spawn_named("worker-input", move || listener.serve(locked));
+    spawn_named("worker-queries", move || console::serve_queries(locked));
     if !locked {
-        thread::spawn(audio::serve);
-        thread::spawn(move || recover_displays(&recovery));
+        spawn_named("worker-audio", audio::serve);
+        spawn_named("display-recovery", move || recover_displays(&recovery));
         super::clipboard::serve_owner();
     }
     let mut games = WorkerGames::default();

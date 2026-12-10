@@ -56,6 +56,19 @@ pub type Screen = <Os as Platform>::Screen;
 /// Something that stays in effect until it is dropped.
 pub type Guard = Box<dyn std::any::Any>;
 
+/// `std::thread::spawn` with a name, which profilers, ETW traces, debuggers and crash
+/// dumps show. Like `spawn`, it panics when the system cannot start a thread.
+pub(crate) fn spawn_named<F, T>(name: &str, work: F) -> std::thread::JoinHandle<T>
+where
+    F: FnOnce() -> T + Send + 'static,
+    T: Send + 'static,
+{
+    std::thread::Builder::new()
+        .name(name.to_owned())
+        .spawn(work)
+        .expect("failed to spawn thread")
+}
+
 /// Serves the panel API when another process owns the HTTP panel.
 pub type ExternalPanel = fn(crate::panel::Panel, &AtomicBool);
 

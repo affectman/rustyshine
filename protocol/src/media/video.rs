@@ -97,6 +97,9 @@ struct VideoSender<'a> {
     delivery: VideoDeadline,
     // The diagnostic log: one line per 600 delivered frames.
     samples: Vec<u64>,
+    /// Composition to capture, for the desktop updates among them whose composition
+    /// the platform knows.
+    present_lags: Vec<u64>,
     desktop_updates: u32,
     window_start: Instant,
 }
@@ -145,6 +148,7 @@ impl<'a> VideoSender<'a> {
             require_key: true,
             delivery: VideoDeadline::new(startup),
             samples: Vec::with_capacity(600),
+            present_lags: Vec::with_capacity(600),
             desktop_updates: 0,
             window_start,
         }
@@ -306,6 +310,8 @@ impl<'a> VideoSender<'a> {
         }
         let latency = (sent_at - frame.capture_ts).as_micros() as u64;
         self.samples.push(latency);
+        let present_lag = frame.present_lag.map(|lag| lag.as_micros() as u64);
+        self.present_lags.extend(present_lag);
         let us =
             |end: Instant, start: Instant| end.saturating_duration_since(start).as_micros() as u64;
         self.meter.record(
@@ -318,6 +324,7 @@ impl<'a> VideoSender<'a> {
                 us(sent_at, first_send.unwrap_or(dequeued)),
             ],
             frame.desktop_updated,
+            present_lag,
         );
         #[cfg(windows)]
         if let Some(trace) = frame.queue_trace {
@@ -329,6 +336,7 @@ impl<'a> VideoSender<'a> {
     fn log_window(&mut self) {
         if self.samples.len() == 600 {
             self.samples.sort_unstable();
+            self.present_lags.sort_unstable();
             tracing::info!(
                 frames = self.samples.len(),
                 desktop_updates = self.desktop_updates,
@@ -337,13 +345,23 @@ impl<'a> VideoSender<'a> {
                 p50_us = self.samples[299],
                 p95_us = self.samples[569],
                 p99_us = self.samples[593],
+                present_lag_frames = self.present_lags.len(),
+                present_lag_p50_us = nearest_rank(&self.present_lags, 50),
+                present_lag_p95_us = nearest_rank(&self.present_lags, 95),
                 "Backend frame timestamp to last local UDP send (delivered frames)"
             );
             self.samples.clear();
+            self.present_lags.clear();
             self.desktop_updates = 0;
             self.window_start = Instant::now();
         }
     }
+}
+
+/// The `percent`th percentile of sorted `samples` by the nearest rank. `None` when empty.
+fn nearest_rank(sorted: &[u64], percent: usize) -> Option<u64> {
+    let rank = (percent * sorted.len()).div_ceil(100).checked_sub(1)?;
+    sorted.get(rank).copied()
 }
 
 // Publish once per second, independently of the 600-frame diagnostic log.
@@ -351,6 +369,7 @@ struct DeliveryMeter {
     output: Metrics,
     started: Instant,
     latencies: Vec<[u64; 6]>,
+    present_lags: Vec<u64>,
     updates: usize,
     totals: DeliveryCounters,
     last_totals: DeliveryCounters,
@@ -362,14 +381,16 @@ impl DeliveryMeter {
             output,
             started: Instant::now(),
             latencies: Vec::with_capacity(128),
+            present_lags: Vec::with_capacity(128),
             updates: 0,
             totals: DeliveryCounters::default(),
             last_totals: DeliveryCounters::default(),
         }
     }
 
-    fn record(&mut self, latency: [u64; 6], updated: bool) {
+    fn record(&mut self, latency: [u64; 6], updated: bool, present_lag: Option<u64>) {
         self.latencies.push(latency);
+        self.present_lags.extend(present_lag);
         self.totals.sent += 1;
         self.updates += usize::from(updated);
     }
@@ -386,6 +407,9 @@ impl DeliveryMeter {
                 .select_nth_unstable_by_key(rank, |s| s[stage]);
             Some(sample[stage] as f64 / 1000.)
         };
+        self.present_lags.sort_unstable();
+        let present_lag =
+            |percent| nearest_rank(&self.present_lags, percent).map(|us| us as f64 / 1000.);
         *self.output.lock().unwrap() = Some(StreamMetrics {
             send_fps: count as f64 / seconds,
             video_udp_bps: (self.totals.wire_bytes - self.last_totals.wire_bytes) as f64 * 8.0
@@ -398,9 +422,12 @@ impl DeliveryMeter {
             queue_p95_ms: p95(3),
             dequeue_to_first_send_p95_ms: p95(4),
             send_p95_ms: p95(5),
+            present_lag_p50_ms: present_lag(50),
+            present_lag_p95_ms: present_lag(95),
             counters: self.totals,
         });
         self.latencies.clear();
+        self.present_lags.clear();
         self.last_totals = self.totals;
         self.updates = 0;
         self.started = Instant::now();
@@ -464,7 +491,11 @@ mod tests {
         let output = Metrics::default();
         let mut meter = DeliveryMeter::new(output.clone());
         for index in 1..=20 {
-            meter.record([index * 1000, 2000, 3000, 5000, 4000, 1000], index % 4 == 0);
+            meter.record(
+                [index * 1000, 2000, 3000, 5000, 4000, 1000],
+                index % 4 == 0,
+                None,
+            );
         }
         meter.publish();
         let snapshot = output.lock().unwrap().unwrap();
@@ -477,5 +508,34 @@ mod tests {
         assert_eq!(idle.send_fps, 0.0);
         assert_eq!(idle.p95_ms, None);
         assert_eq!(idle.counters.sent, 20);
+    }
+
+    #[test]
+    fn composition_lag_counts_only_frames_that_report_it() {
+        let output = Metrics::default();
+        let mut meter = DeliveryMeter::new(output.clone());
+        for lag in [None, Some(4_000), Some(1_000), None, Some(9_000)] {
+            meter.record([0; 6], true, lag);
+        }
+        meter.publish();
+        let snapshot = output.lock().unwrap().unwrap();
+        assert_eq!(snapshot.present_lag_p50_ms, Some(4.0));
+        assert_eq!(snapshot.present_lag_p95_ms, Some(9.0));
+        // GDI and Windows Graphics Capture do not say when the desktop was composed.
+        meter.record([0; 6], true, None);
+        meter.publish();
+        let unknown = output.lock().unwrap().unwrap();
+        assert_eq!(unknown.present_lag_p50_ms, None);
+        assert_eq!(unknown.present_lag_p95_ms, None);
+    }
+
+    #[test]
+    fn nearest_rank_matches_the_fixed_window_indexes() {
+        let window: Vec<u64> = (0..600).collect();
+        assert_eq!(nearest_rank(&window, 50), Some(299));
+        assert_eq!(nearest_rank(&window, 95), Some(569));
+        assert_eq!(nearest_rank(&window, 99), Some(593));
+        assert_eq!(nearest_rank(&[], 50), None);
+        assert_eq!(nearest_rank(&[7], 95), Some(7));
     }
 }

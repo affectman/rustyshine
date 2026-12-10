@@ -203,6 +203,8 @@ export type HostState = {
       effective_fec_percent?: number | null;
       source_to_ready_p95_ms: number | null; ready_to_queue_p95_ms: number | null;
       queue_p95_ms: number | null; dequeue_to_first_send_p95_ms: number | null; send_p95_ms: number | null;
+      /** Composition to capture of desktop updates; null when the capture does not report it. */
+      present_lag_p50_ms: number | null; present_lag_p95_ms: number | null;
       attempted: number; sent: number; send_errors: number; waiting_for_idr: number;
       data_packets: number; parity_packets: number; wire_bytes: number;
     } | null;

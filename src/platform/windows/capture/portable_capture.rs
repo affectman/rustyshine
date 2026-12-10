@@ -104,6 +104,9 @@ struct FrameHeader {
     timing: FrameClock,
     reference: Option<ReferenceFrame>,
     trace: Option<DesktopUpdateTrace>,
+    /// Microseconds the desktop update waited between its composition and the capture.
+    #[serde(default)]
+    present_lag_us: Option<u32>,
 }
 
 pub(in crate::platform::windows) struct Connection {
@@ -257,6 +260,9 @@ impl Connection {
                 queued_ts: Instant::now(),
                 queue_trace: None,
                 desktop_trace: header.trace,
+                present_lag: header
+                    .present_lag_us
+                    .map(|lag| Duration::from_micros(lag.into())),
             })
         } else {
             None
@@ -369,6 +375,9 @@ pub fn worker() -> Result<()> {
             timing: FrameClock::sample(f),
             reference: f.reference,
             trace: f.desktop_trace,
+            present_lag_us: f
+                .present_lag
+                .map(|lag| lag.as_micros().min(u128::from(u32::MAX)) as u32),
         });
         service::send(&mut output, &reply)?;
         if let Some(frame) = frame {

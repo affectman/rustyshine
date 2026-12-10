@@ -83,7 +83,7 @@ impl Host {
         decide_onboarding(&shared, &engine, &settings_file, settings_existed);
         // Read the hardware passport once in the background, so the first /state
         // already recommends a preset from the real displays and network.
-        thread::spawn(|| {
+        platform::spawn_named("hardware-passport", || {
             platform::hardware::snapshot(false);
         });
         let forwarding =
@@ -120,7 +120,7 @@ impl Host {
             None => None,
         };
         let sessions = SessionController::new(engine.clone(), shared, backend);
-        let panel = thread::spawn({
+        let panel = platform::spawn_named("panel", {
             let stop = stop.clone();
             move || serve_panel(panel, local_panel, external_panel, dir, port, vpn, stop)
         });

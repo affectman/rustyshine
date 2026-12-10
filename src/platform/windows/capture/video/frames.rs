@@ -350,9 +350,6 @@ impl Capture {
         mut stages: Option<&mut FrameStages>,
     ) -> Result<Option<EncodedFrame>> {
         let sample = self.sample(stages.as_deref_mut())?;
-        self.last_presented = sample
-            .and_then(|sample| sample.presented)
-            .filter(|_| self.present_phase);
         let Some((mut frame, changed)) = self.prepare_frame(sample, idr, stages.as_deref_mut())
         else {
             return Ok(None);
@@ -374,7 +371,7 @@ impl Capture {
             changed,
             desktop_updated,
             capture_ts,
-            ..
+            presented,
         } = sample.or_else(|| {
             self.initialized.then(|| CaptureSample {
                 changed: false,
@@ -406,6 +403,9 @@ impl Capture {
             ready_ts: capture_ts,
             queued_ts: capture_ts,
             desktop_updated,
+            present_lag: presented
+                .filter(|_| desktop_updated)
+                .map(|presented| capture_ts.saturating_duration_since(presented)),
         };
         Some((frame, changed))
     }

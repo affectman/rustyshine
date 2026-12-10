@@ -46,6 +46,7 @@ fn gpu_fixture() -> Result<()> {
         queued_ts: Instant::now(),
         queue_trace: None,
         desktop_trace: None,
+        present_lag: None,
     };
     service::send(
         &mut output,
@@ -56,6 +57,7 @@ fn gpu_fixture() -> Result<()> {
                 timing: FrameClock::sample(&frame),
                 reference: None,
                 trace: None,
+                present_lag_us: Some(1_500),
             }),
             ..Default::default()
         },
@@ -145,6 +147,7 @@ fn verify_next_capture(manager: &Manager, marker: &Path) -> Result<()> {
     let frame = frame.context("Missing keyframe from replacement process")?;
     assert!(frame.is_key_frame);
     assert_eq!(frame.data, [0, 0, 1, 0x65]);
+    assert_eq!(frame.present_lag, Some(Duration::from_micros(1_500)));
     drop(process);
     assert_exited(&handle);
     Ok(())

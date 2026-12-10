@@ -3,6 +3,7 @@
     reason = "written before SAFETY comments were required"
 )]
 use super::*;
+use crate::platform::spawn_named;
 use std::{
     os::windows::ffi::OsStrExt,
     sync::{
@@ -566,10 +567,12 @@ fn supervise(rt: &Runtime) -> WinResult<()> {
         }
         // Signed updates from the owner, applied without UAC. See setup/update.rs.
         let owner = rt.owner.clone();
-        std::thread::spawn(move || super::super::setup::serve_updates(&owner));
-        std::thread::spawn(super::display_lease::serve);
-        std::thread::spawn(super::power::serve);
-        std::thread::spawn(apply_deferred_driver_updates);
+        spawn_named("broker-updates", move || {
+            super::super::setup::serve_updates(&owner)
+        });
+        spawn_named("broker-display-lease", super::display_lease::serve);
+        spawn_named("broker-power", super::power::serve);
+        spawn_named("driver-updates", apply_deferred_driver_updates);
         let mut capture = Worker::new(Child::Capture, w!("Source"));
         let mut input = Worker::new(Child::Input, w!("Input"));
         let mut panel = Worker::new(Child::Panel, w!("Panel"));

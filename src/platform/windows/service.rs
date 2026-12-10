@@ -303,6 +303,10 @@ struct Frame {
     /// Microseconds the desktop update waited between its composition and the capture.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     present_lag_us: Option<u32>,
+    /// The "capture by composition" experiment on a synchronous capture: the network
+    /// service moves its tick clock toward just after each composition.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    follow_present: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     hdr: Option<HdrMetadata>,
     screen: Option<String>,
@@ -338,6 +342,7 @@ impl Frame {
             nvenc_input: None,
             nvenc_nv12: None,
             present_lag_us: None,
+            follow_present: false,
             hdr: None,
             screen: None,
             input_bounds: None,

@@ -263,13 +263,11 @@ impl Capture {
         }
     }
 
-    /// How long the desktop update in `frame` waited between its composition and the
-    /// synchronous capture. The network service paces those ticks and moves its clock
-    /// toward the composition with it.
-    pub fn present_lag(&self, frame: &EncodedFrame) -> Option<Duration> {
-        (!self.internally_paced() && frame.desktop_updated)
-            .then_some(self.last_presented?)
-            .map(|presented| frame.capture_ts.saturating_duration_since(presented))
+    /// The "capture by composition" experiment on a synchronous capture. The network
+    /// service paces those ticks and moves its clock toward the composition with each
+    /// frame's `present_lag`.
+    pub fn follows_present(&self) -> bool {
+        self.present_phase && !self.internally_paced()
     }
 
     pub fn internally_paced(&self) -> bool {

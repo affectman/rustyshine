@@ -184,7 +184,6 @@ impl Capture {
             backpressure_recovery: false,
             target_checked: None,
             fresh_frame_window: FreshFrameWindow::default(),
-            last_presented: None,
             present_phase: s.experiments.present_phase
                 || std::env::var("RUSTYSHINE_PRESENT_PHASE").as_deref() == Ok("1"),
             bitrate_kbps: None,

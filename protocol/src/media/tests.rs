@@ -99,6 +99,7 @@ fn transport_readiness_requires_a_keyframe_sent_to_the_connected_video_peer() ->
         ready_ts: capture_ts,
         queued_ts: capture_ts,
         desktop_updated: true,
+        present_lag: None,
     };
 
     thread::scope(|scope| -> Result<()> {
@@ -322,6 +323,7 @@ fn encrypted_reference_request_maps_delivered_video_and_confirms_recovery() -> R
                     ready_ts: now,
                     queued_ts: now,
                     desktop_updated: true,
+                    present_lag: None,
                 })
                 .map_err(|_| anyhow::anyhow!("video sender stopped"))?;
             let mut bytes = [0; 1600];

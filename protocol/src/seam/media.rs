@@ -41,6 +41,10 @@ pub struct StreamMetrics {
     pub queue_p95_ms: Option<f64>,
     pub dequeue_to_first_send_p95_ms: Option<f64>,
     pub send_p95_ms: Option<f64>,
+    /// How long desktop updates waited between their composition and the capture.
+    /// `None` when the capture does not say when the desktop was composed.
+    pub present_lag_p50_ms: Option<f64>,
+    pub present_lag_p95_ms: Option<f64>,
     #[serde(flatten)]
     pub counters: DeliveryCounters,
 }
