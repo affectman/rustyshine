@@ -9,6 +9,9 @@ pwsh -File scripts/lab/Test-LabCycle.ps1 -Setup target/preview-x/Rustyshine-Setu
 pwsh -File scripts/lab/Test-Lab.ps1                                              # the build already installed
 pwsh -File scripts/lab/Test-Lab.ps1 -Setup target/preview-x/Rustyshine-Setup.exe # install on top and check
 pwsh -File scripts/lab/Test-Lab.ps1 -Checkpoint lab-clean -Setup …               # after a rollback to a snapshot
+
+# The portable host without the services (rustyshine --console-host from the archive), from lab-clean.
+pwsh -File scripts/lab/Test-LabPortable.ps1 -Zip target/package/Rustyshine-windows-x64.zip
 ```
 
 VM snapshots:

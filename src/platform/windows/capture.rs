@@ -8,6 +8,8 @@ pub(super) mod phase;
 pub(super) mod portable_capture;
 pub(super) mod ports;
 pub(super) mod probe;
+pub(super) mod tick;
+pub(super) mod tick_server;
 pub(super) mod video;
 
 // What capture needs from the rest of the Windows host.

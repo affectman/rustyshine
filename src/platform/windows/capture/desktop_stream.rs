@@ -1,6 +1,9 @@
 //! The portable host's stream: capture in a child process that owns the GPU, audio
 //! and input in this one.
-use super::{frame_pump::FramePump, portable_capture};
+use super::{
+    frame_pump::{FramePump, TickPorts},
+    portable_capture, tick,
+};
 use crate::platform::{
     ActiveStream, StreamControl, StreamIo, StreamScreen,
     windows::{display::Screen, extensions, input, sound},
@@ -16,6 +19,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+use windows::Win32::Foundation::RECT;
 
 struct DesktopStream {
     encoder: String,
@@ -128,7 +132,6 @@ impl StreamScreen for Screen {
         let input = input::Input::new_console(bounds.clone(), io.feedback, io.force_xbox);
         let stop = Arc::new(AtomicBool::new(false));
         let video_stop = stop.clone();
-        let video = video.clone();
         let control = io.control.clone();
         let video_control = control.clone();
         let progress = Arc::new(Mutex::new(Instant::now()));
@@ -149,7 +152,6 @@ impl StreamScreen for Screen {
         let video_worker = crate::platform::spawn_named("stream-video", move || {
             if let Err(e) = video_loop(
                 capture,
-                video,
                 io.video,
                 io.recovery,
                 &video_stop,
@@ -220,12 +222,13 @@ struct CaptureRequests {
     cursor_mode: Receiver<bool>,
 }
 
+/// Ask the child for frames until the stream ends. The child answers each tick when
+/// its frame is due, so the next one goes as soon as the answer is in.
 #[allow(clippy::too_many_arguments)]
 fn video_loop(
     mut capture: portable_capture::Connection,
-    s: VideoStreamContext,
     tx: Sender<EncodedFrame>,
-    control: Receiver<EncoderControl>,
+    recovery: Receiver<EncoderControl>,
     stop: &AtomicBool,
     stream: &StreamControl,
     input_bounds: &input::Bounds,
@@ -233,67 +236,40 @@ fn video_loop(
     to_client: HostUpdates,
     progress: &Mutex<Instant>,
 ) -> Result<()> {
-    let _raised = super::super::scheduling::raise_capture(s.experiments.realtime_threads);
-    let step = Duration::from_secs_f64(1. / s.fps as f64);
-    let mut next = Instant::now();
+    let ports = TickPorts {
+        stream,
+        video: &tx,
+        recovery: &recovery,
+        to_client: &to_client,
+        feedback: None,
+    };
     let mut pump = FramePump::new();
     let mut last_progress = Instant::now();
-    // Repeated every tick, as the service does: the capture acts on a change only.
     let mut cursor_mode = None;
     while !stop.load(Ordering::Acquire) && !stream.cancel.load(Ordering::Acquire) {
-        let production = &stream.telemetry.production;
-        let controls = pump.controls(&stream.ready, &control, &tx, production);
-        let tick = portable_capture::Tick {
-            idr: controls.idr,
-            bitrate: controls.bitrate,
-            references: controls.references,
-            select: requests.select.try_iter().last(),
-            active: !controls.skip && stream.input_active.swap(false, Ordering::Relaxed),
-            skip: controls.skip,
-            cursor_mode: {
-                if let Some(mode) = requests.cursor_mode.try_iter().last() {
-                    cursor_mode = Some(mode);
-                }
-                cursor_mode
-            },
-        };
-        let (reply, frame) = capture.tick(&tick)?;
+        let pending = extensions::Pending {
+            display: requests.select.try_iter().last(),
+            cursor_mode: requests.cursor_mode.try_iter().last(),
+            ..Default::default()
+        }
+        .repeat_cursor_mode(&mut cursor_mode);
+        let request = pump.request(&ports, pending, false);
+        let (mut reply, data) = tick::exchange(&mut capture, &request)?;
         if stop.load(Ordering::Acquire) || stream.cancel.load(Ordering::Acquire) {
             break;
         }
-        if let Some(format) = reply.format {
-            publish_format(format, stream, input_bounds, &to_client);
+        if let Some([left, top, right, bottom]) = reply.input_bounds {
+            input_bounds.set(RECT {
+                left,
+                top,
+                right,
+                bottom,
+            });
         }
-        if let Some(update) = reply.cursor {
-            let _ = to_client.try_send(HostMessage::Cursor(update));
-        }
-        pump.confirm(
-            &stream.ready,
-            production,
-            reply.applied_bitrate,
-            reply.paused,
-            reply.backpressure_idr,
-        );
-        if reply.need_idr {
-            pump.require_keyframe();
-        }
-        if let Some(frame) = frame {
-            pump.offer(frame, &tx, stream.generation, production);
-        }
+        pump.absorb(&ports, &mut reply, data);
         if !reply.paused && last_progress.elapsed() >= Duration::from_millis(250) {
             last_progress = Instant::now();
             *progress.lock().unwrap() = last_progress;
-        }
-        if reply.paced {
-            next = Instant::now();
-            continue;
-        }
-        next += step;
-        let now = Instant::now();
-        if next < now {
-            next = now;
-        } else {
-            thread::sleep(next - now);
         }
     }
     Ok(())

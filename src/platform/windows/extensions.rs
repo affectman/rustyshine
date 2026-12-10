@@ -11,7 +11,7 @@ use super::{check_session, service, sound::microphone::Microphone};
 use clipboard::Clipboard;
 use rustyshine_protocol::{
     extensions::{CLIPBOARD, MICROPHONE},
-    seam::{ClientMessage, CursorUpdate, DisplayInfo, Extensions, HostMessage},
+    seam::{ClientMessage, CursorUpdate, DisplayInfo, Extensions, HostMessage, HostUpdates},
 };
 use std::{
     sync::{
@@ -119,23 +119,34 @@ impl Pending {
         }
         pending
     }
+
+    /// Who draws the pointer goes with every tick: a capture process that takes over
+    /// the console (the sign-in screen, the owner's desktop after a lock) starts with the
+    /// host drawing it, and the client says it only once. `last` is what it said last.
+    pub(super) fn repeat_cursor_mode(mut self, last: &mut Option<bool>) -> Self {
+        if self.cursor_mode.is_some() {
+            *last = self.cursor_mode;
+        }
+        self.cursor_mode = *last;
+        self
+    }
 }
 
-/// Forward host-desktop changes reported by the console worker.
+/// Forward host-desktop changes reported by the capture process.
 pub(super) fn forward(
-    extensions: &Extensions,
+    to_client: &HostUpdates,
     clipboard: Option<String>,
     displays: Option<Vec<DisplayInfo>>,
     cursor: Option<CursorUpdate>,
 ) {
     if let Some(text) = clipboard {
-        let _ = extensions.to_client.try_send(HostMessage::Clipboard(text));
+        let _ = to_client.try_send(HostMessage::Clipboard(text));
     }
     if let Some(list) = displays {
-        let _ = extensions.to_client.try_send(HostMessage::Displays(list));
+        let _ = to_client.try_send(HostMessage::Displays(list));
     }
     if let Some(update) = cursor {
-        let _ = extensions.to_client.try_send(HostMessage::Cursor(update));
+        let _ = to_client.try_send(HostMessage::Cursor(update));
     }
 }
 
@@ -180,7 +191,7 @@ pub(super) fn serve_local(
                     Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
                 }
                 desktop.apply(pending);
-                forward(&extensions, desktop.copied(), None, None);
+                forward(&extensions.to_client, desktop.copied(), None, None);
             }
         })
         .inspect_err(|e| tracing::warn!("Rustylight extensions: {e}"))
@@ -214,5 +225,33 @@ mod tests {
     fn microphone_needs_an_output_device() {
         assert!(!Allowed::new(MICROPHONE, "", false).microphone);
         assert!(!Allowed::new(0, "CABLE Input", false).microphone);
+    }
+
+    #[test]
+    fn every_tick_repeats_who_draws_the_pointer() {
+        let mut last = None;
+        assert_eq!(
+            Pending::default().repeat_cursor_mode(&mut last).cursor_mode,
+            None
+        );
+        let said = Pending {
+            cursor_mode: Some(true),
+            ..Default::default()
+        };
+        assert_eq!(said.repeat_cursor_mode(&mut last).cursor_mode, Some(true));
+        // A new capture process hears it again although the client said it once.
+        assert_eq!(
+            Pending::default().repeat_cursor_mode(&mut last).cursor_mode,
+            Some(true)
+        );
+        let changed = Pending {
+            cursor_mode: Some(false),
+            ..Default::default()
+        };
+        assert_eq!(
+            changed.repeat_cursor_mode(&mut last).cursor_mode,
+            Some(false)
+        );
+        assert_eq!(last, Some(false));
     }
 }

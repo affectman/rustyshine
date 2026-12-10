@@ -9,13 +9,20 @@ use std::{
 /// client leaves at once instead of after the next client datagram or the receive
 /// timeout (5 ms with a gamepad, 25 ms without).
 #[derive(Clone, Default)]
-pub(crate) struct ControlWake(Arc<OnceLock<UdpSocket>>);
+pub(crate) struct ControlWake(Arc<OnceLock<Box<dyn Fn() + Send + Sync>>>);
 
 impl ControlWake {
+    /// A wake that calls `notify`, for a sender that waits on something other than the
+    /// control socket.
+    fn calling(notify: impl Fn() + Send + Sync + 'static) -> Self {
+        let wake = Self::default();
+        let _ = wake.0.set(Box::new(notify));
+        wake
+    }
+
     pub(crate) fn wake(&self) {
-        if let Some(nudge) = self.0.get() {
-            // Only a wake-up: a lost datagram leaves the message for the next pass.
-            let _ = nudge.send(&[0]);
+        if let Some(notify) = self.0.get() {
+            notify();
         }
     }
 
@@ -35,7 +42,10 @@ impl ControlWake {
         let nudge = UdpSocket::bind((any, 0))?;
         nudge.connect(SocketAddr::new(ip, local.port()))?;
         nudge.set_nonblocking(true)?;
-        let _ = self.0.set(nudge);
+        let _ = self.0.set(Box::new(move || {
+            // Only a wake-up: a lost datagram leaves the message for the next pass.
+            let _ = nudge.send(&[0]);
+        }));
         Ok(())
     }
 }
@@ -56,6 +66,17 @@ impl GamepadFeedbackSink {
             queue: Arc::default(),
             wake,
         }
+    }
+
+    /// A sink that calls `notify` after each effect, for a process that hands the effects
+    /// on to the network service: the capture worker of the console.
+    pub fn notifying(notify: impl Fn() + Send + Sync + 'static) -> Self {
+        Self::waking(ControlWake::calling(notify))
+    }
+
+    /// No effect is waiting.
+    pub fn is_empty(&self) -> bool {
+        self.queue.lock().unwrap().is_empty()
     }
 
     fn key(event: &GamepadFeedback) -> (u16, u8) {
@@ -154,5 +175,26 @@ mod tests {
         assert!(started.elapsed() < std::time::Duration::from_secs(1));
         assert!(sink.pop().is_some());
         Ok(())
+    }
+
+    #[test]
+    fn a_notifying_sink_reports_each_effect() {
+        let calls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = calls.clone();
+        let sink = GamepadFeedbackSink::notifying(move || {
+            counted.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        });
+        assert!(sink.is_empty());
+        for low in [1, 2] {
+            sink.send(GamepadFeedback::Rumble {
+                index: 0,
+                low,
+                high: 0,
+            });
+        }
+        assert_eq!(calls.load(std::sync::atomic::Ordering::Relaxed), 2);
+        assert!(!sink.is_empty());
+        while sink.pop().is_some() {}
+        assert!(sink.is_empty());
     }
 }

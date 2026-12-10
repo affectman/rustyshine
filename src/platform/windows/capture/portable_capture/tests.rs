@@ -32,7 +32,7 @@ fn gpu_fixture() -> Result<()> {
         }),
     )?;
     output.flush()?;
-    let _: Tick = service::receive(&mut input)?;
+    let _: CaptureTick = service::receive(&mut input)?;
     if mode == "hang-frame" {
         hang()?;
     }
@@ -48,22 +48,20 @@ fn gpu_fixture() -> Result<()> {
         desktop_trace: None,
         present_lag: None,
     };
-    service::send(
+    tick::respond(
         &mut output,
-        &Reply {
-            frame: Some(FrameHeader {
-                key: true,
-                updated: true,
-                timing: FrameClock::sample(&frame),
-                reference: None,
-                trace: None,
-                present_lag_us: Some(1_500),
-            }),
+        &tick::CaptureReply {
+            key: true,
+            updated: true,
+            timing: Some(FrameClock::sample(&frame)),
+            present_lag_us: Some(1_500),
             ..Default::default()
         },
+        &frame.data,
     )?;
-    service::write_blob(&mut output, &frame.data)?;
-    output.flush()?;
+    // A child that fails says why in place of its next answer.
+    let _: CaptureTick = service::receive(&mut input)?;
+    tick::fail(&mut output, &anyhow::anyhow!("fixture capture failed"))?;
     Ok(())
 }
 
@@ -143,11 +141,19 @@ fn verify_next_capture(manager: &Manager, marker: &Path) -> Result<()> {
         Duration::from_secs(3),
     )?;
     assert_eq!(format.encoder, "fixture");
-    let (_, frame) = connection.tick(&Tick::default())?;
-    let frame = frame.context("Missing keyframe from replacement process")?;
+    let (reply, data) = tick::exchange(&mut connection, &CaptureTick::default())?;
+    ensure!(
+        !data.is_empty(),
+        "Missing keyframe from replacement process"
+    );
+    let frame = reply.frame(data);
     assert!(frame.is_key_frame);
     assert_eq!(frame.data, [0, 0, 1, 0x65]);
     assert_eq!(frame.present_lag, Some(Duration::from_micros(1_500)));
+    let failed = tick::exchange(&mut connection, &CaptureTick::default())
+        .err()
+        .context("The failed child answered")?;
+    assert_eq!(failed.to_string(), "fixture capture failed");
     drop(process);
     assert_exited(&handle);
     Ok(())
@@ -219,7 +225,8 @@ fn retiring_a_hung_frame_unblocks_video_and_next_stream_delivers_video() -> Resu
         &AtomicBool::new(false),
         Duration::from_secs(3),
     )?;
-    let video = thread::spawn(move || connection.tick(&Tick::default()).is_err());
+    let video =
+        thread::spawn(move || tick::exchange(&mut connection, &CaptureTick::default()).is_err());
     wait_until_blocked(&marker);
     drop(process);
     assert_exited(&handle);

@@ -263,8 +263,8 @@ impl Capture {
         }
     }
 
-    /// The "capture by composition" experiment on a synchronous capture. The network
-    /// service paces those ticks and moves its clock toward the composition with each
+    /// The "capture by composition" experiment on a synchronous capture. The tick clock
+    /// of the capture process (`tick_server`) moves toward the composition with each
     /// frame's `present_lag`.
     pub fn follows_present(&self) -> bool {
         self.present_phase && !self.internally_paced()

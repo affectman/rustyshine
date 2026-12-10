@@ -1,6 +1,13 @@
 //! Portable GPU calls run in a child process. The parent retains the display
 //! journal and input state, so it can retire a stalled driver and restore both.
-use super::{display::CaptureTarget, service, service::native as service_native, video};
+use super::{
+    display::CaptureTarget,
+    service,
+    service::native as service_native,
+    tick::{self, CaptureTick},
+    tick_server::{ServeOptions, TickServer},
+    video,
+};
 use anyhow::{Context, Result, ensure};
 use rustyshine_protocol::seam::*;
 use serde::{Deserialize, Serialize};
@@ -71,44 +78,7 @@ impl Format {
     }
 }
 
-#[derive(Default, Serialize, Deserialize)]
-pub(in crate::platform::windows) struct Tick {
-    pub idr: bool,
-    pub bitrate: Option<u32>,
-    pub references: Option<ReferenceStamp>,
-    pub select: Option<u32>,
-    pub active: bool,
-    pub skip: bool,
-    /// The client draws the pointer itself (true) or watches it in the picture.
-    #[serde(default)]
-    pub cursor_mode: Option<bool>,
-}
-
-#[derive(Default, Serialize, Deserialize)]
-pub(in crate::platform::windows) struct Reply {
-    pub format: Option<Format>,
-    pub applied_bitrate: Option<u32>,
-    pub backpressure_idr: bool,
-    pub paced: bool,
-    pub need_idr: bool,
-    pub paused: bool,
-    #[serde(default)]
-    pub cursor: Option<CursorUpdate>,
-    frame: Option<FrameHeader>,
-}
-
-#[derive(Serialize, Deserialize)]
-struct FrameHeader {
-    key: bool,
-    updated: bool,
-    timing: FrameClock,
-    reference: Option<ReferenceFrame>,
-    trace: Option<DesktopUpdateTrace>,
-    /// Microseconds the desktop update waited between its composition and the capture.
-    #[serde(default)]
-    present_lag_us: Option<u32>,
-}
-
+/// The pipes to the child: capture ticks go down its stdin, answers come up its stdout.
 pub(in crate::platform::windows) struct Connection {
     output: ChildStdin,
     input: BufReader<ChildStdout>,
@@ -243,39 +213,28 @@ impl Drop for Process {
     }
 }
 
-impl Connection {
-    pub fn tick(&mut self, tick: &Tick) -> Result<(Reply, Option<EncodedFrame>)> {
-        service::send(&mut self.output, tick)?;
-        let mut reply: Reply = service::receive(&mut self.input)?;
-        let frame = if let Some(header) = reply.frame.take() {
-            let data = service::read_blob(&mut self.input, 16 * 1024 * 1024)?;
-            let (capture_ts, ready_ts) = header.timing.instants();
-            Some(EncodedFrame {
-                reference: header.reference,
-                data,
-                is_key_frame: header.key,
-                desktop_updated: header.updated,
-                capture_ts,
-                ready_ts,
-                queued_ts: Instant::now(),
-                queue_trace: None,
-                desktop_trace: header.trace,
-                present_lag: header
-                    .present_lag_us
-                    .map(|lag| Duration::from_micros(lag.into())),
-            })
-        } else {
-            None
-        };
-        Ok((reply, frame))
+impl io::Read for Connection {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.input.read(buf)
     }
 }
 
+impl Write for Connection {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.output.write(buf)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.output.flush()
+    }
+}
+
+/// The child: open the capture the parent asks for, then serve its ticks until it
+/// closes the pipes.
 pub fn worker() -> Result<()> {
     let mut input = io::stdin().lock();
     let mut output = BufWriter::new(io::stdout().lock());
     let setup: Setup = service::receive(&mut input)?;
-    let mut capture = match setup.target.open_capture(&setup.stream) {
+    let capture = match setup.target.open_capture(&setup.stream) {
         Ok(capture) => capture,
         Err(error) => {
             service::send(&mut output, &Err::<Format, _>(format!("{error:#}")))?;
@@ -290,100 +249,52 @@ pub fn worker() -> Result<()> {
         &Ok::<_, String>(Format::read(&capture, &setup)),
     )?;
     output.flush()?;
-    let mut recovering = false;
+    let mut server = TickServer::new(
+        capture,
+        &setup.stream,
+        ServeOptions {
+            select_displays: setup.select_displays,
+            share_cursor: setup.share_cursor,
+            exclusive: setup.exclusive,
+            fatal_errors: false,
+            label: None,
+        },
+    )?;
+    let _raised =
+        super::super::scheduling::raise_capture(setup.stream.experiments.realtime_threads);
+    let served = serve_ticks(&mut input, &mut output, &mut server);
+    if let Err(error) = &served {
+        // The parent hears why, unless it closed the pipes first.
+        let _ = tick::fail(&mut output, error);
+    }
+    served
+}
+
+fn serve_ticks(
+    input: &mut impl io::Read,
+    output: &mut impl Write,
+    server: &mut TickServer,
+) -> Result<()> {
     loop {
-        let tick: Tick = service::receive(&mut input)?;
-        let mut reply = Reply::default();
-        while service::check_capture_desktop().is_err() {
-            recovering = true;
-            // Keep this tick's controls for the owner's desktop. If it never
-            // becomes available the parent's capture deadline retires us.
-            thread::sleep(Duration::from_millis(100));
+        let mut request: CaptureTick = service::receive(input)?;
+        server.apply(&mut request);
+        // If the owner's desktop never comes back, the parent's capture deadline retires
+        // this process.
+        if let Err(error) = service::check_capture_desktop() {
+            let reply = server.pause(&request, error, None)?;
+            tick::respond(output, &reply, &[])?;
+            continue;
         }
-        if setup.select_displays
-            && !setup.exclusive
-            && let Some(id) = tick.select
-        {
-            match video::display_by_id(id).map(|name| capture.switch_output(&name, &setup.stream)) {
-                Some(Ok(())) => reply.need_idr = true,
-                Some(Err(error)) => tracing::warn!("Switching the display: {error:#}"),
-                None => tracing::warn!("Display {id} is no longer connected"),
-            }
-            reply.format = Some(Format::read(&capture, &setup));
+        server.resume();
+        let (reply, frame) = server.serve(&request, None)?;
+        if let Some(mode) = server.mode_change() {
+            tracing::info!("Portable capture: {mode}");
         }
-        if let Some(kbps) = tick.bitrate {
-            capture.set_bitrate(kbps);
-        }
-        if let Some(client_draws) = tick.cursor_mode
-            && setup.share_cursor
-        {
-            capture.set_client_cursor(client_draws);
-        }
-        let idr = tick.idr
-            || reply.need_idr
-            || recovering
-            || tick
-                .references
-                .is_some_and(|reference| tick.skip || !capture.invalidate_references(reference));
-        reply.need_idr |= idr;
-        let frame = if tick.skip {
-            capture.backpressured();
-            None
-        } else {
-            if tick.active {
-                capture.input_activity()
-            }
-            match capture.next(idr) {
-                Ok(frame) => frame,
-                Err(error) => {
-                    tracing::warn!("DXGI: {error:#}");
-                    recovering = true;
-                    reply.backpressure_idr = capture.take_backpressure_idr();
-                    let mut previous = String::new();
-                    loop {
-                        thread::sleep(Duration::from_millis(200));
-                        match capture.reopen(&setup.stream) {
-                            Ok(()) => break,
-                            Err(error) => {
-                                let reason = format!("{error:#}");
-                                if reason != previous {
-                                    tracing::warn!("Capture retry failed: {reason}");
-                                    previous = reason;
-                                }
-                            }
-                        }
-                    }
-                    reply.format = Some(Format::read(&capture, &setup));
-                    reply.need_idr = true;
-                    None
-                }
-            }
-        };
-        if frame.as_ref().is_some_and(|f| f.is_key_frame) {
-            recovering = false;
-        }
-        reply.paused = recovering;
-        reply.paced = !tick.skip && capture.internally_paced();
-        reply.backpressure_idr |= capture.take_backpressure_idr();
-        reply.applied_bitrate = capture.applied_bitrate();
-        if setup.share_cursor {
-            reply.cursor = capture.take_cursor_update();
-        }
-        reply.frame = frame.as_ref().map(|f| FrameHeader {
-            key: f.is_key_frame,
-            updated: f.desktop_updated,
-            timing: FrameClock::sample(f),
-            reference: f.reference,
-            trace: f.desktop_trace,
-            present_lag_us: f
-                .present_lag
-                .map(|lag| lag.as_micros().min(u128::from(u32::MAX)) as u32),
-        });
-        service::send(&mut output, &reply)?;
-        if let Some(frame) = frame {
-            service::write_blob(&mut output, &frame.data)?;
-        }
-        output.flush()?;
+        tick::respond(
+            output,
+            &reply,
+            frame.as_ref().map_or(&[], |frame| frame.data.as_slice()),
+        )?;
     }
 }
 
