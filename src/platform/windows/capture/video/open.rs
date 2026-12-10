@@ -1,9 +1,5 @@
 //! Opening a capture: the device, the frame source and the encoder, and opening
 //! them again after the display changed.
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::*;
 impl Capture {
     pub fn new(name: &str, s: &VideoStreamContext, gdi: bool) -> Result<Self> {
@@ -103,6 +99,7 @@ impl Capture {
         let output = match output {
             Some(output)
                 if !matches!(
+                    // SAFETY: the output is a live DXGI object and the call only reads it.
                     unsafe { output.GetDesc()? }.Rotation,
                     DXGI_MODE_ROTATION_UNSPECIFIED | DXGI_MODE_ROTATION_IDENTITY
                 ) =>
@@ -168,6 +165,7 @@ impl Capture {
             None
         };
         Ok(Self {
+            // SAFETY: the adapter is a live DXGI object and the call only reads it.
             adapter_luid: unsafe { adapter.GetDesc1()? }.AdapterLuid,
             target,
             rect,
@@ -262,6 +260,7 @@ fn create_device(
     gpu_priority: Option<i8>,
 ) -> Result<(ID3D11Device, Option<ID3D11DeviceContext>)> {
     let (mut device, mut context) = (None, None);
+    // SAFETY: the device and context out-parameters are locals owned once the call returns.
     unsafe {
         D3D11CreateDevice(
             adapter,
@@ -308,6 +307,8 @@ fn create_frame_texture(
         BindFlags: (D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE).0 as u32,
         ..Default::default()
     };
+    // SAFETY: the descriptor is a local and the texture out-parameter is owned once the call
+    // returns.
     unsafe { device.CreateTexture2D(&desc, None, Some(&mut texture))? };
     Ok((texture.context("D3D11 texture")?, desc.Format))
 }
@@ -376,6 +377,7 @@ fn open_hdr_source(
                     && error.code() == windows::Win32::Foundation::E_INVALIDARG) =>
         {
             super::super::check_session()?;
+            // SAFETY: the output is a live DXGI object and the call only reads it.
             let monitor = unsafe { output.GetDesc()? }.Monitor;
             let capture = wgc::MonitorCapture::open(monitor, device, format)
                 .context("FP16 HDR10 capture unavailable in DXGI and Windows Graphics Capture")?;
@@ -397,6 +399,7 @@ fn open_sdr_source(
     width: u32,
     height: u32,
 ) -> Result<FrameSource> {
+    // SAFETY: the output and device are live; the duplication returned is owned.
     match unsafe { output.DuplicateOutput(device) } {
         Ok(dxgi) => Ok(FrameSource::Duplication {
             dxgi: Some(dxgi),
@@ -411,6 +414,7 @@ fn open_sdr_source(
             // Some console outputs reject duplication even after Windows has unlocked.
             super::super::check_session()?;
             if s.video_format != VideoFormat::Hevc444 && virtual_wgc_fallback {
+                // SAFETY: the output is a live DXGI object and the call only reads it.
                 let monitor = unsafe { output.GetDesc()? }.Monitor;
                 match wgc::MonitorCapture::open(monitor, device, format) {
                     Ok(capture) => {

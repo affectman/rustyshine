@@ -1,8 +1,4 @@
 //! The GPUs that can encode, and which codecs a display's adapter offers.
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::*;
 
 /// The encoder of the GPU behind an adapter, when the host has one for its vendor.
@@ -11,7 +7,9 @@ pub(super) fn backend(adapter: &IDXGIAdapter1) -> Option<EncoderKind> {
     EncoderKind::from_vendor(unsafe { adapter.GetDesc1() }.ok()?.VendorId)
 }
 pub(super) fn adapters() -> Result<Vec<IDXGIAdapter1>> {
+    // SAFETY: creates a factory; no pointers.
     let factory: IDXGIFactory1 = unsafe { CreateDXGIFactory1()? };
+    // SAFETY: enumerates adapters of the live factory by index.
     encoder_adapters(|i| unsafe { factory.EnumAdapters1(i) })
 }
 pub(super) fn encoder_adapters(
@@ -53,7 +51,9 @@ pub(in crate::platform::windows) fn preferred_encoder_adapter(
     format: Option<VideoFormat>,
 ) -> Result<IDXGIAdapter1> {
     // Winlogon GDI and a new virtual output can use an encoder independently of the current output.
+    // SAFETY: creates a factory; no pointers.
     let factory: IDXGIFactory6 = unsafe { CreateDXGIFactory1()? };
+    // SAFETY: enumerates adapters of the live factory by index.
     encoder_adapters(|i| unsafe {
         factory.EnumAdapterByGpuPreference(i, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE)
     })?

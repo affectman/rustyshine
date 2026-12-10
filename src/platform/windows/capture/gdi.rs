@@ -1,7 +1,3 @@
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use anyhow::{Context, Result, ensure};
 use windows::Win32::{
     Foundation::RECT,
@@ -13,7 +9,9 @@ use windows::Win32::{
 };
 
 pub(in crate::platform::windows) fn primary_bounds() -> Result<RECT> {
+    // SAFETY: reads a system metric; no pointers.
     let right = unsafe { GetSystemMetrics(SM_CXSCREEN) };
+    // SAFETY: reads a system metric; no pointers.
     let bottom = unsafe { GetSystemMetrics(SM_CYSCREEN) };
     ensure!(
         right > 0 && bottom > 0,
@@ -33,6 +31,7 @@ enum DisplayDc {
 }
 impl Drop for DisplayDc {
     fn drop(&mut self) {
+        // SAFETY: the DC was created or got by `capture` and is deleted or released once.
         unsafe {
             match *self {
                 Self::Monitor(dc) => {
@@ -52,6 +51,8 @@ fn draw_cursor(dc: HDC, rect: RECT) {
         ..Default::default()
     };
     let mut icon = ICONINFO::default();
+    // SAFETY: the cursor and icon structures are locals; the icon bitmaps GetIconInfo returns are
+    // ours to delete.
     unsafe {
         if GetCursorInfo(&mut cursor).is_err()
             || cursor.flags != CURSOR_SHOWING
@@ -86,11 +87,12 @@ pub(in crate::platform::windows) struct DesktopFrames {
     length: usize,
     previous: Vec<u8>,
 }
-// The DIB is owned exclusively, deselected and flushed before each call returns.
+// SAFETY: the DIB is owned exclusively, deselected and flushed before each call returns.
 // Only its owner reads the pixels or selects it into a temporary DC.
 unsafe impl Send for DesktopFrames {}
 impl Drop for DesktopFrames {
     fn drop(&mut self) {
+        // SAFETY: the bitmap belongs to `self` and is deleted once.
         unsafe {
             let _ = DeleteObject(self.bitmap.into());
         }
@@ -115,8 +117,10 @@ impl DesktopFrames {
             ..Default::default()
         };
         let mut bits = std::ptr::null_mut();
+        // SAFETY: the bitmap info is a local; the pixel pointer is owned with the bitmap.
         let bitmap = unsafe { CreateDIBSection(None, &info, DIB_RGB_COLORS, &mut bits, None, 0) }?;
         let Some(bits) = std::ptr::NonNull::new(bits.cast()) else {
+            // SAFETY: the bitmap was just created and has no other owner.
             unsafe {
                 let _ = DeleteObject(bitmap.into());
             }
@@ -138,6 +142,8 @@ impl DesktopFrames {
         context: &ID3D11DeviceContext,
     ) -> Result<bool> {
         super::service::check_capture_desktop()?;
+        // SAFETY: the DCs live through the copy and are freed by `DisplayDc` and `DeleteDC`; the
+        // DIB is deselected and flushed before its `length` bytes are read.
         unsafe {
             let dc = if let Some(name) = name {
                 let device = windows::core::HSTRING::from(name);

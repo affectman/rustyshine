@@ -1,9 +1,5 @@
 //! Which codecs an adapter can really encode: found by opening an encoder, and
 //! remembered per adapter.
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::*;
 
 /// The codecs an adapter offers clients by default.
@@ -16,6 +12,7 @@ pub(super) fn cached_codecs(
     experimental: bool,
 ) -> Result<Vec<VideoFormat>> {
     static CACHE: LazyLock<ProbeCache> = LazyLock::new(Default::default);
+    // SAFETY: the adapter is a live DXGI object and the call only reads it.
     let luid = unsafe { adapter.GetDesc1()? }.AdapterLuid;
     let id = (u64::from(luid.HighPart as u32) << 32) | u64::from(luid.LowPart);
     let entry = CACHE.entry(id);
@@ -68,6 +65,7 @@ impl ProbeResult {
 }
 pub(super) fn probe(adapter: &IDXGIAdapter1) -> Result<ProbeResult> {
     let mut device = None;
+    // SAFETY: the device and context out-parameters are locals owned once the call returns.
     unsafe {
         D3D11CreateDevice(
             adapter,

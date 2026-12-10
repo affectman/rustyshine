@@ -1,8 +1,4 @@
 //! One frame: acquire it from the desktop, prepare it and encode it.
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::*;
 
 /// The `Instant` of a desktop update from DXGI's `LastPresentTime`, a QPC value.
@@ -53,6 +49,8 @@ impl Capture {
         let mut bytes = vec![0u8; info.PointerShapeBufferSize as usize];
         let mut count = 0;
         if !bytes.is_empty() {
+            // SAFETY: the shape buffer is as long as the size passed, and the info out-parameters
+            // are locals.
             unsafe {
                 duplication
                     .GetFramePointerShape(
@@ -98,6 +96,8 @@ impl Capture {
         let pointer_in_picture = !cursor.client_draws;
         let mut info = DXGI_OUTDUPL_FRAME_INFO::default();
         let mut resource = None;
+        // SAFETY: the frame info and resource out-parameters are locals; the frame is released
+        // below.
         let acquired = FrameStages::measure(stages.as_deref_mut(), Stage::DxgiAcquire, || unsafe {
             duplication.AcquireNextFrame(
                 if initialized || using_gdi { 0 } else { 100 },
@@ -117,6 +117,7 @@ impl Capture {
                     // DXGI reports a pointer shape only when it changes. Remember it
                     // before dropping this startup frame; GDI already shows the cursor.
                     let recorded = Self::update_pointer(encoder, cursor, duplication, &info);
+                    // SAFETY: releases the frame acquired above.
                     FrameStages::measure(stages, Stage::DxgiRelease, || unsafe {
                         duplication.ReleaseFrame()
                     })?;
@@ -143,6 +144,7 @@ impl Capture {
                             target.Width,
                             target.Height,
                         );
+                        // SAFETY: both textures live on the device of this context.
                         FrameStages::measure(stages.as_deref_mut(), Stage::Copy, || unsafe {
                             context.CopyResource(texture, &src)
                         });
@@ -170,6 +172,7 @@ impl Capture {
                         Self::update_pointer(encoder, cursor, duplication, &info)
                     })
                 })();
+                // SAFETY: releases the frame acquired above.
                 FrameStages::measure(stages, Stage::DxgiRelease, || unsafe {
                     duplication.ReleaseFrame()
                 })
@@ -300,6 +303,7 @@ impl Capture {
     }
     pub fn next(&mut self, idr: bool) -> Result<Option<EncodedFrame>> {
         self.next_frame(idr).map_err(|error| {
+            // SAFETY: reads the removal reason of the device this context belongs to.
             let reason = unsafe {
                 self.context
                     .GetDevice()

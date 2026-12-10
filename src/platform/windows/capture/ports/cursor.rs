@@ -1,7 +1,3 @@
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use anyhow::{Context, Result, ensure};
 use windows::Win32::Graphics::{
     Direct3D::D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, Direct3D11::*, Dxgi::Common::*,
@@ -70,6 +66,9 @@ fn pixels(kind: i32, w: u32, h: u32, pitch: u32, bytes: &[u8]) -> Result<(Vec<u8
 }
 impl Resources {
     fn new(input: &ID3D11Texture2D) -> Result<Self> {
+        // SAFETY: D3D11 calls on COM interfaces this owns; the descriptors and out-parameters are
+        // locals that outlive each call, and the created objects are taken by safe
+        // wrappers.
         unsafe {
             let device = input.GetDevice()?;
             let gpu = device.GetImmediateContext()?;
@@ -214,6 +213,8 @@ impl Overlay {
         pitch: u32,
         bytes: &[u8],
     ) -> Result<()> {
+        // SAFETY: the initial data points at `pixels`, which outlives CreateTexture2D, with the row
+        // pitch it was built with.
         unsafe {
             let (pixels, height) = pixels(kind, w, h, pitch, bytes)?;
             let desc = D3D11_TEXTURE2D_DESC {
@@ -260,6 +261,9 @@ impl Overlay {
         if self.suppress {
             return Ok(input);
         }
+        // SAFETY: D3D11 calls on COM interfaces this owns; the descriptors and out-parameters are
+        // locals that outlive each call, and the created objects are taken by safe
+        // wrappers.
         unsafe {
             if background_changed && let Some(r) = &mut self.draw {
                 r.previous_pointer = None;
