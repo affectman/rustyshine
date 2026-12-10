@@ -179,10 +179,11 @@ def closing(masked, open_at):
     return len(masked)
 
 
-def problems(path, text, interface=frozenset()):
+def problems(path, text, interface=None):
     """Cyrillic literals that reach the log, or that sit outside the interface files.
 
-    Adds `path` to `interface` when the file is allowed and holds such a literal.
+    Adds `path` to the `interface` set, when given, if the file is allowed and holds
+    such a literal.
     """
     masked, strings = mask(text)
     skip = test_blocks(masked)
@@ -199,7 +200,7 @@ def problems(path, text, interface=frozenset()):
         end = closing(masked, open_at)
         found.update(start for start, _ in cyrillic if open_at < start < end)
     if path in INTERFACE:
-        if cyrillic:
+        if cyrillic and interface is not None:
             interface.add(path)
     else:
         found.update(start for start, _ in cyrillic)
