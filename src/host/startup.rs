@@ -104,6 +104,7 @@ impl Host {
             engine: engine.clone(),
             settings: shared.settings.clone(),
             path: settings_file,
+            saving: Mutex::default(),
             detail: shared.screen.clone(),
             screen_is_labelled: backend.labels_screen(),
             session: shared.session.clone(),

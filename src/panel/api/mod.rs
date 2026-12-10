@@ -160,6 +160,7 @@ pub(super) mod tests {
             path: dir.join("settings.json"),
             profiles: Default::default(),
             profiles_path: dir.join("devices.json"),
+            saving: Mutex::default(),
             detail: Default::default(),
             screen_is_labelled: false,
             session: Default::default(),

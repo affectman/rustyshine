@@ -35,14 +35,15 @@ const DESKTOP_ONLY: &str = "На этом хосте доступен рабоч
 impl Panel {
     /// Change the host settings. The edit works on a copy, which is validated and
     /// saved before it replaces the current settings: a refused or unsaved change
-    /// leaves no trace.
+    /// leaves no trace. Readers of the settings do not wait for the file (`saving`).
     pub(super) fn change_settings(
         &self,
         edit: SettingsEdit,
         body: Value,
         capabilities: &Capabilities,
     ) -> Result<()> {
-        let mut settings = self.settings.lock().unwrap();
+        let saving = self.saving.lock().unwrap();
+        let settings = self.settings.lock().unwrap().clone();
         let mut next = settings.clone();
         match edit {
             SettingsEdit::Preset => {
@@ -95,8 +96,8 @@ impl Panel {
             .set_session_takeover(next.extensions.session_takeover);
         self.engine
             .set_stream_experiments(next.experiments.stream());
-        *settings = next;
-        drop(settings);
+        *self.settings.lock().unwrap() = next;
+        drop(saving);
         if restrict_clipboard {
             // Profile changes apply at the next negotiation. Keep the old global
             // PNG restriction for the running generation if it inherited clipboard.
@@ -291,6 +292,44 @@ mod tests {
         )?;
         let file: Value = serde_json::from_slice(&std::fs::read(&panel.path)?)?;
         assert!(file.get("experiments").is_none());
+        Ok(())
+    }
+
+    #[test]
+    fn changes_made_at_the_same_time_keep_each_other() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let panel = loopback_panel(dir.path())?;
+        let option = |id: String| DeviceOption {
+            name: id.clone(),
+            id,
+        };
+        let capabilities = Capabilities {
+            displays: (0..2).map(|i| option(format!("screen{i}"))).collect(),
+            audio_outputs: (0..2).map(|i| option(format!("speakers{i}"))).collect(),
+            ..Default::default()
+        };
+        // Each change copies the settings, saves the copy and swaps it in. Two tabs
+        // saving at once must not swap in a copy that misses the other's change.
+        std::thread::scope(|scope| {
+            for (edit, field, prefix) in [
+                (SettingsEdit::Display, "display", "screen"),
+                (SettingsEdit::Audio, "audio_output", "speakers"),
+            ] {
+                let (panel, capabilities) = (&panel, &capabilities);
+                scope.spawn(move || {
+                    for round in 0..20 {
+                        let body = json!({ field: format!("{prefix}{}", round % 2) });
+                        panel.change_settings(edit, body, capabilities).unwrap();
+                    }
+                });
+            }
+        });
+        let current = panel.settings.lock().unwrap().clone();
+        let saved = Settings::load(&panel.path)?;
+        for settings in [current, saved] {
+            assert_eq!(settings.display, "screen1");
+            assert_eq!(settings.audio_output, "speakers1");
+        }
         Ok(())
     }
 
