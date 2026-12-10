@@ -694,7 +694,7 @@ mod certificates {
     }
 
     pub(super) fn thumbprint(der: &[u8]) -> Vec<u8> {
-        ring::digest::digest(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY, der)
+        aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA1_FOR_LEGACY_USE_ONLY, der)
             .as_ref()
             .to_vec()
     }

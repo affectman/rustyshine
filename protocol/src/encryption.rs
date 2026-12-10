@@ -1,6 +1,6 @@
 //! Moonlight RTSP and video envelopes. Each channel and direction has a distinct nonce domain.
 use anyhow::{Result, anyhow, ensure};
-use ring::aead::{self, Aad, LessSafeKey, Nonce, Tag, UnboundKey};
+use aws_lc_rs::aead::{self, Aad, LessSafeKey, Nonce, UnboundKey};
 use std::io::{Read, Write};
 
 fn cipher(key: &[u8; 16]) -> LessSafeKey {
@@ -25,14 +25,12 @@ pub fn read_request(stream: &mut impl Read, key: &[u8; 16]) -> Result<(u32, Vec<
     let sequence = u32::from_be_bytes(header[4..8].try_into()?);
     let mut bytes = vec![0; length];
     stream.read_exact(&mut bytes)?;
-    let tag: [u8; 16] = header[8..].try_into()?;
     cipher(key)
         .open_in_place_separate_tag(
             rtsp_nonce(sequence, b"CR"),
             Aad::empty(),
-            Tag::from(tag),
+            &header[8..],
             &mut bytes,
-            0..,
         )
         .map_err(|_| anyhow!("RTSP authentication failed"))?;
     Ok((sequence, bytes))

@@ -487,10 +487,10 @@ pub(super) fn keygen(path: &Path) -> Result<String> {
         "The key file already exists: {}",
         path.display()
     );
-    let rng = ring::rand::SystemRandom::new();
-    let pkcs8 = ring::signature::Ed25519KeyPair::generate_pkcs8(&rng)
+    let rng = aws_lc_rs::rand::SystemRandom::new();
+    let pkcs8 = aws_lc_rs::signature::Ed25519KeyPair::generate_pkcs8(&rng)
         .map_err(|_| anyhow::anyhow!("Could not create the key"))?;
-    let key = ring::signature::Ed25519KeyPair::from_pkcs8(pkcs8.as_ref())
+    let key = aws_lc_rs::signature::Ed25519KeyPair::from_pkcs8(pkcs8.as_ref())
         .map_err(|_| anyhow::anyhow!("Invalid key"))?;
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
@@ -505,14 +505,14 @@ pub(super) fn keygen(path: &Path) -> Result<String> {
     Ok(public_key(&key))
 }
 
-pub(super) fn load_key(path: &Path) -> Result<ring::signature::Ed25519KeyPair> {
+pub(super) fn load_key(path: &Path) -> Result<aws_lc_rs::signature::Ed25519KeyPair> {
     let pkcs8 = dpapi(&fs::read(path)?, false).context("Release key")?;
-    ring::signature::Ed25519KeyPair::from_pkcs8(&pkcs8)
+    aws_lc_rs::signature::Ed25519KeyPair::from_pkcs8(&pkcs8)
         .map_err(|_| anyhow::anyhow!("Invalid release key"))
 }
 
-pub(super) fn public_key(key: &ring::signature::Ed25519KeyPair) -> String {
-    hex::encode(ring::signature::KeyPair::public_key(key).as_ref())
+pub(super) fn public_key(key: &aws_lc_rs::signature::Ed25519KeyPair) -> String {
+    hex::encode(aws_lc_rs::signature::KeyPair::public_key(key).as_ref())
 }
 
 #[cfg(test)]
@@ -579,10 +579,14 @@ mod tests {
 
     #[test]
     fn the_broker_admits_only_signed_current_packages_with_the_host() -> Result<()> {
-        let rng = ring::rand::SystemRandom::new();
-        let pkcs8 = ring::signature::Ed25519KeyPair::generate_pkcs8(&rng).unwrap();
-        let key = ring::signature::Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
-        let trusted = vec![ring::signature::KeyPair::public_key(&key).as_ref().to_vec()];
+        let rng = aws_lc_rs::rand::SystemRandom::new();
+        let pkcs8 = aws_lc_rs::signature::Ed25519KeyPair::generate_pkcs8(&rng).unwrap();
+        let key = aws_lc_rs::signature::Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
+        let trusted = vec![
+            aws_lc_rs::signature::KeyPair::public_key(&key)
+                .as_ref()
+                .to_vec(),
+        ];
         let build = |files: &[(&str, &[u8])], serial, signer| -> Result<Vec<u8>> {
             let data = payload::build_payload(files);
             let manifest = payload::Manifest {
@@ -640,7 +644,7 @@ mod tests {
         assert_eq!(public.len(), 64);
         let raw = fs::read(&path)?;
         assert!(
-            ring::signature::Ed25519KeyPair::from_pkcs8(&raw).is_err(),
+            aws_lc_rs::signature::Ed25519KeyPair::from_pkcs8(&raw).is_err(),
             "the file holds the sealed key, not PKCS#8"
         );
         assert_eq!(public_key(&load_key(&path)?), public);

@@ -1,7 +1,7 @@
 use anyhow::{Result, ensure};
 use arboard::{Clipboard, ImageData};
+use aws_lc_rs::digest::{Context, Digest, SHA256};
 use image::{DynamicImage, ExtendedColorType, ImageEncoder, ImageFormat, ImageReader, Limits};
-use ring::digest::{Context, Digest, SHA256};
 use rustyshine_protocol::clipboard::{ClipboardUpload, PNG_LIMIT};
 use std::{
     borrow::Cow,

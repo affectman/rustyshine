@@ -18,7 +18,7 @@ use std::path::Path;
 
 /// SHA-256 of `data`.
 pub(super) fn sha256(data: &[u8]) -> [u8; 32] {
-    ring::digest::digest(&ring::digest::SHA256, data)
+    aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, data)
         .as_ref()
         .try_into()
         .unwrap()
@@ -147,7 +147,7 @@ pub(super) fn parse_file_with(file: &[u8], keys: &[Vec<u8>]) -> Result<Package> 
 fn verify_signature(keys: &[Vec<u8>], manifest: &[u8], signature: &[u8]) -> bool {
     let message = [SIGNED_CONTEXT, manifest].concat();
     keys.iter().any(|key| {
-        ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, key)
+        aws_lc_rs::signature::UnparsedPublicKey::new(&aws_lc_rs::signature::ED25519, key)
             .verify(&message, signature)
             .is_ok()
     })
@@ -167,7 +167,7 @@ pub(super) fn pack(
     image: &[u8],
     payload: &[u8],
     manifest: &Manifest,
-    key: Option<&ring::signature::Ed25519KeyPair>,
+    key: Option<&aws_lc_rs::signature::Ed25519KeyPair>,
 ) -> Result<Vec<u8>> {
     parse(payload).context("Package for the installer")?;
     ensure!(payload.len() <= LIMIT, "The package is too large");
@@ -341,9 +341,9 @@ mod tests {
 
     #[test]
     fn only_a_trusted_key_makes_a_package_signed() -> Result<()> {
-        let rng = ring::rand::SystemRandom::new();
-        let pkcs8 = ring::signature::Ed25519KeyPair::generate_pkcs8(&rng).unwrap();
-        let stranger = ring::signature::Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
+        let rng = aws_lc_rs::rand::SystemRandom::new();
+        let pkcs8 = aws_lc_rs::signature::Ed25519KeyPair::generate_pkcs8(&rng).unwrap();
+        let stranger = aws_lc_rs::signature::Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
         let payload = build_payload(&[("rustyshine.exe", b"host")]);
         let file = pack(b"host", &payload, &manifest(&payload), Some(&stranger))?;
         let no_serial = Manifest {
@@ -356,7 +356,7 @@ mod tests {
             "a key outside release-keys.txt is not trusted"
         );
         let trusted = vec![
-            ring::signature::KeyPair::public_key(&stranger)
+            aws_lc_rs::signature::KeyPair::public_key(&stranger)
                 .as_ref()
                 .to_vec(),
         ];

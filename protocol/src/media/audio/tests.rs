@@ -1,7 +1,7 @@
 use super::*;
 use crate::media::tests::{audio_options, ping, started_media_gate};
-use aes::cipher::BlockDecryptMut;
 use anyhow::Context;
+use aws_lc_rs::cipher::{DecryptionContext, PaddedBlockDecryptingKey};
 use crossbeam_channel::bounded;
 use std::{net::Ipv4Addr, sync::Arc, thread};
 
@@ -10,6 +10,26 @@ fn audio_ping(options: &Options) -> Ping {
         ip: options.peer,
         payload: Some(options.audio_ping),
     }
+}
+
+#[test]
+fn audio_encryption_matches_an_independent_vector() -> Result<()> {
+    // The key, IV and first block of NIST SP 800-38A F.2.1; OpenSSL `enc -aes-128-cbc`
+    // gave the padded second block.
+    let key = hex::decode("2b7e151628aed2a6abf7158809cf4f3c")?;
+    let key = EncryptingKey::cbc(UnboundCipherKey::new(&AES_128, &key)?)?;
+    let iv = std::array::from_fn(|i| i as u8);
+    let clear = hex::decode("6bc1bee22e409f96e93d7e117393172aae2d8a57")?;
+    let mut payload = [0; 64];
+    payload[..clear.len()].copy_from_slice(&clear);
+    let len = seal_audio(&key, iv, &mut payload, clear.len())?;
+    assert_eq!(
+        hex::encode(&payload[..len]),
+        "7649abac8119b246cee98e9b12e9197d2e013f890472d82217b17f45f6e7f539"
+    );
+    // A payload that fills the buffer has no room for its padding.
+    assert!(seal_audio(&key, iv, &mut payload, 64).is_err());
+    Ok(())
 }
 
 #[test]
@@ -246,8 +266,10 @@ fn stereo_fec_protects_ciphertext_and_headers_use_audio_milliseconds() {
         let mut data = p[12..].to_vec();
         let mut iv = [0; 16];
         iv[..4].copy_from_slice(&settings.key_id.wrapping_add(i as u32).to_be_bytes());
-        let clear = cbc::Decryptor::<aes::Aes128>::new(&settings.key.into(), &iv.into())
-            .decrypt_padded_mut::<Pkcs7>(&mut data)
+        let key = UnboundCipherKey::new(&AES_128, &settings.key).unwrap();
+        let clear = PaddedBlockDecryptingKey::cbc_pkcs7(key)
+            .unwrap()
+            .decrypt(&mut data, DecryptionContext::Iv128(iv.into()))
             .unwrap();
         let mut decoded = vec![0.; 480];
         assert_eq!(dec.decode_float(clear, &mut decoded, false).unwrap(), 240);

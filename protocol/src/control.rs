@@ -3,7 +3,7 @@ use crate::seam::{
     BatteryState, Gamepad, GamepadFeedback, HdrMetadata, InputEvent, MotionSensor, PointerAction,
     PointerSample, TouchAction,
 };
-use ring::aead::{AES_128_GCM, Aad, LessSafeKey, Nonce, Tag, UnboundKey};
+use aws_lc_rs::aead::{AES_128_GCM, Aad, LessSafeKey, Nonce, UnboundKey};
 use std::io;
 // A delayed reliable key release can arrive after thousands of best-effort
 // mouse updates on another channel. Track replay across that whole interval.
@@ -63,7 +63,6 @@ impl Decoder {
         let mut nonce = [0u8; 12];
         nonce[..4].copy_from_slice(&seq.to_le_bytes());
         nonce[10..].copy_from_slice(b"CC");
-        let tag: [u8; 16] = wire[8..24].try_into().ok()?;
         self.scratch.clear();
         self.scratch.extend_from_slice(&wire[24..]);
         let msg = self
@@ -71,9 +70,8 @@ impl Decoder {
             .open_in_place_separate_tag(
                 Nonce::assume_unique_for_key(nonce),
                 Aad::empty(),
-                Tag::from(tag),
+                &wire[8..24],
                 &mut self.scratch,
-                0..,
             )
             .ok()?;
         self.highest = self.highest.max(seq);

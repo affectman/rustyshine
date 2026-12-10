@@ -157,7 +157,7 @@ impl HardwareSnapshot {
 /// does not refetch a report that merely got re-read.
 pub fn revision(report: &HardwareReport) -> String {
     let bytes = serde_json::to_vec(report).unwrap_or_default();
-    let digest = ring::digest::digest(&ring::digest::SHA256, &bytes);
+    let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, &bytes);
     hex::encode(&digest.as_ref()[..8])
 }
 

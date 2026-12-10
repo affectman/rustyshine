@@ -26,8 +26,8 @@ fn id(game: &Game) -> i32 {
 
 pub(crate) fn fingerprint(game: &Game) -> Result<String> {
     let bytes = serde_json::to_vec(game)?;
-    Ok(hex::encode(ring::digest::digest(
-        &ring::digest::SHA256,
+    Ok(hex::encode(aws_lc_rs::digest::digest(
+        &aws_lc_rs::digest::SHA256,
         &bytes,
     )))
 }

@@ -81,7 +81,7 @@ impl AdapterIdentity {
             "{}|{:04x}:{:04x}|{}|{BENCH_VERSION}",
             self.name, self.vendor_id, self.device_id, self.driver
         );
-        let digest = ring::digest::digest(&ring::digest::SHA256, text.as_bytes());
+        let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, text.as_bytes());
         hex::encode(&digest.as_ref()[..12])
     }
 }
