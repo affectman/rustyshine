@@ -27,6 +27,8 @@ pub(crate) fn directory(profile: &Path) -> PathBuf {
 }
 
 /// Whether a file name is a report this module writes: `client-<device>-<time>.jsonl`.
+/// The diagnostics archive of Windows looks for them.
+#[cfg(any(windows, test))]
 pub(crate) fn is_report(name: &str) -> bool {
     is_named(PREFIX, name)
 }

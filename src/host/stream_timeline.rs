@@ -16,6 +16,8 @@ const PREFIX: &str = "stream-";
 pub(crate) const PANEL_POINTS: usize = 600;
 
 /// Whether a file name is a timeline this module writes: `stream-<device>-<time>.jsonl`.
+/// The diagnostics archive of Windows looks for them.
+#[cfg(any(windows, test))]
 pub(crate) fn is_timeline(name: &str) -> bool {
     client_reports::is_named(PREFIX, name)
 }
