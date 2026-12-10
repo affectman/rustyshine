@@ -48,6 +48,10 @@ Die gleich großen Datagramme eines Bildes gehen in Schreibvorgängen bis 63 KiB
 
 ### Aufnahme bei der Bildschirmkomposition
 
+<Setting id="experiments.encode_on_arrival">
+Der Takt wartet auf ein Desktop-Update und kodiert es, sobald Windows es zusammengesetzt hat, aber nicht schneller als die Bildrate des Streams: Nach einem Bild beginnt der Takt nach 7/8 einer Periode zu warten und wartet bis zu anderthalb Perioden, dann wiederholt er das Bild. Ein Spiel mit der Bildrate des Streams erreicht den Client ohne Wartezeit auf den Takt, und **Composition to capture** geht gegen null. Ein ruhender Desktop geht mit zwei Bildern in drei Perioden hinaus. Aus: Es wird in einem Spiel mit der Aufnahme nach Bildschirmkomposition verglichen. Ist es an, wirkt jenes Experiment nicht. Nur bei Aufnahme über Desktop Duplication ohne asynchrones NVENC; das Aufnahmeprotokoll kennzeichnet den Modus mit `on arrival`.
+</Setting>
+
 <Setting id="experiments.present_phase">
 Der Aufnahmetakt passt sich so an, dass er direkt nach der Komposition eines Desktop-Bildes durch Windows kommt, statt in der eigenen Phase der Uhr. Aus: In einer virtuellen Maschine war kein Gewinn zu sehen; das muss in einem Spiel geprüft werden. Wie lange ein Desktop-Update auf die Aufnahme wartet, zeigt sich mit und ohne Experiment: die Zeile **Composition to capture, p50 / p95** auf der Sitzungsseite des Panels und die Felder `present_lag_p50_us` und `present_lag_p95_us` der Protokollzeile des Hosts alle 600 Bilder. Nur bei Aufnahme über Desktop Duplication.
 </Setting>

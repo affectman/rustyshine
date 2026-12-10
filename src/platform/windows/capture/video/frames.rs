@@ -85,6 +85,7 @@ impl Capture {
         duplication: &IDXGIOutputDuplication,
         initialized: bool,
         using_gdi: bool,
+        wait: Option<Duration>,
         context: &ID3D11DeviceContext,
         texture: &ID3D11Texture2D,
         encoder: &mut StreamEncoder,
@@ -100,7 +101,7 @@ impl Capture {
         // below.
         let acquired = FrameStages::measure(stages.as_deref_mut(), Stage::DxgiAcquire, || unsafe {
             duplication.AcquireNextFrame(
-                if initialized || using_gdi { 0 } else { 100 },
+                acquire_timeout_ms(initialized, using_gdi, wait),
                 &mut info,
                 &mut resource,
             )
@@ -195,6 +196,7 @@ impl Capture {
         &mut self,
         mut stages: Option<&mut FrameStages>,
     ) -> Result<Option<CaptureSample>> {
+        let wait = self.frame_wait.take();
         let surface = match &mut self.source {
             FrameSource::Duplication {
                 dxgi,
@@ -205,6 +207,7 @@ impl Capture {
                         .context("Desktop duplication needs to be reopened")?,
                     self.initialized,
                     startup_surface.is_some(),
+                    wait,
                     &self.context,
                     &self.texture,
                     &mut self.encoder,
@@ -412,5 +415,36 @@ impl Capture {
                 .map(|presented| capture_ts.saturating_duration_since(presented)),
         };
         Some((frame, changed))
+    }
+}
+
+/// How long a Desktop Duplication read waits for an update. The first read waits for the
+/// desktop; later ones only look, unless the tick asked to wait for the update (encode on
+/// arrival). The sign-in screen that GDI shows until DXGI has a frame never waits.
+fn acquire_timeout_ms(initialized: bool, using_gdi: bool, wait: Option<Duration>) -> u32 {
+    if using_gdi {
+        0
+    } else if !initialized {
+        100
+    } else {
+        wait.map_or(0, |wait| {
+            wait.as_millis().clamp(1, u128::from(u32::MAX - 1)) as u32
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_tick_that_waits_for_the_update_blocks_on_it() {
+        let wait = Some(Duration::from_micros(5_200));
+        assert_eq!(acquire_timeout_ms(true, false, None), 0);
+        assert_eq!(acquire_timeout_ms(true, false, wait), 5);
+        assert_eq!(acquire_timeout_ms(true, false, Some(Duration::ZERO)), 1);
+        assert_eq!(acquire_timeout_ms(false, false, wait), 100);
+        assert_eq!(acquire_timeout_ms(true, true, wait), 0);
+        assert_eq!(acquire_timeout_ms(false, true, None), 0);
     }
 }

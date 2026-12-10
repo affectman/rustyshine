@@ -216,6 +216,12 @@ export const settings = [
 		env: 'RUSTYSHINE_PRESENT_PHASE', code: 'src/host/settings.rs',
 	},
 	{
+		id: 'experiments.encode_on_arrival', struct: 'ExperimentSettings', field: 'encode_on_arrival', file: 'settings.json',
+		path: 'experiments.encode_on_arrival', default: 'false', values: 'true | false', os: windows, mode: 'manual',
+		applies: 'next-connection', section: 'Эксперименты', label: 'Кодирование по приходу кадра',
+		env: 'RUSTYSHINE_ENCODE_ON_ARRIVAL', code: 'src/host/settings.rs',
+	},
+	{
 		id: 'experiments.sign_in_monitor', struct: 'ExperimentSettings', field: 'sign_in_monitor', file: 'settings.json',
 		path: 'experiments.sign_in_monitor', default: 'true', values: 'true | false', os: windows, mode: 'manual',
 		applies: 'next-connection', section: 'Эксперименты', label: 'Монитор стрима на экране входа',

@@ -48,6 +48,10 @@ Los datagramas del mismo tamaño de un fotograma salen en escrituras de hasta 63
 
 ### Captura al componer la pantalla
 
+<Setting id="experiments.encode_on_arrival">
+El ciclo espera una actualización del escritorio y la codifica en cuanto Windows la ha compuesto, sin superar la frecuencia de la transmisión: tras un fotograma, el ciclo empieza a esperar a los 7/8 de un periodo y espera hasta periodo y medio; después repite el fotograma. Un juego a la frecuencia de la transmisión llega al cliente sin esperar al ciclo, y **Composition to capture** tiende a cero. Un escritorio quieto sale con dos fotogramas cada tres periodos. Desactivado: se está comparando en un juego con la captura por composición de pantalla. Con él activado, ese experimento no tiene efecto. Solo con captura Desktop Duplication sin NVENC asíncrono; el registro de captura marca el modo con `on arrival`.
+</Setting>
+
 <Setting id="experiments.present_phase">
 El ciclo de captura se ajusta para llegar justo después de que Windows haya compuesto un fotograma del escritorio, en lugar de en la fase propia del reloj. Desactivado: en una máquina virtual no se vio ninguna mejora; hay que comprobarlo en un juego. Cuánto espera una actualización del escritorio a la captura se ve con el experimento activado o no: la fila **Composition to capture, p50 / p95** en la página de la sesión del panel y los campos `present_lag_p50_us` y `present_lag_p95_us` de la línea del registro del host cada 600 fotogramas. Solo con captura Desktop Duplication.
 </Setting>

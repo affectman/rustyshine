@@ -108,6 +108,10 @@ pub struct Capture {
     fresh_frame_window: FreshFrameWindow,
     /// The "capture by composition" experiment: follow DWM's phase.
     present_phase: bool,
+    /// The "encode on arrival" experiment: the tick waits for the desktop update.
+    encode_on_arrival: bool,
+    /// How long the next Desktop Duplication read waits for an update; once.
+    frame_wait: Option<Duration>,
     bitrate_kbps: Option<u32>,
     bitrate_unsupported: bool,
     /// The pointer for a client that draws it itself.

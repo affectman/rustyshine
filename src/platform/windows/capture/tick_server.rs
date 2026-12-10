@@ -148,6 +148,19 @@ impl TickClock {
     /// now instead of catching up with a burst. `presented` is when DWM composed the
     /// update the tick took, for "capture by composition": the clock moves toward just
     /// after each composition.
+    /// Encode on arrival: the next tick starts waiting for the desktop update 7/8 of a period
+    /// after this frame. The frame rate stays the stream's, the phase follows the game.
+    fn after_arrival(&mut self, now: Instant) {
+        self.due = now + self.period - self.period / 8;
+    }
+
+    /// How long a tick that encodes on arrival waits for the update: until one and a half
+    /// periods after the last frame, then the frame repeats. A still desktop sends two
+    /// frames in three periods, a game that renders at the stream's rate every one.
+    fn arrival_window(&self) -> Duration {
+        self.period * 5 / 8
+    }
+
     fn advance(&mut self, now: Instant, paced_by_encoder: bool, presented: Option<Instant>) {
         if paced_by_encoder {
             self.due = now;
@@ -225,7 +238,7 @@ pub(in crate::platform::windows) struct ServeOptions {
 }
 
 /// The capture source, backend, pacing and encoder input, logged when any changes.
-type CaptureMode = (&'static str, &'static str, bool, &'static str);
+type CaptureMode = (&'static str, &'static str, bool, bool, &'static str);
 
 pub(in crate::platform::windows) struct TickServer {
     pub capture: video::Capture,
@@ -366,6 +379,10 @@ impl TickServer {
             return Ok((reply, None));
         }
         self.answered_early = false;
+        let on_arrival = capturing && self.capture.encodes_on_arrival();
+        if on_arrival {
+            self.capture.wait_for_frame(self.clock.arrival_window());
+        }
         let captured = self.capture_frame(tick)?;
         let reply = self.reply(&captured, wake);
         if reply.key {
@@ -377,11 +394,15 @@ impl TickServer {
             .as_ref()
             .filter(|_| self.capture.follows_present())
             .and_then(|frame| frame.capture_ts.checked_sub(frame.present_lag?));
-        self.clock.advance(
-            Instant::now(),
-            paced_by_encoder && captured.attempted && !self.reopen.pending(),
-            presented,
-        );
+        if on_arrival && captured.attempted {
+            self.clock.after_arrival(Instant::now());
+        } else {
+            self.clock.advance(
+                Instant::now(),
+                paced_by_encoder && captured.attempted && !self.reopen.pending(),
+                presented,
+            );
+        }
         Ok((reply, captured.frame))
     }
 
@@ -390,13 +411,21 @@ impl TickServer {
         let source = self.capture.source_name();
         let input = self.capture.encoder_input_name();
         let asynchronous = self.capture.internally_paced();
-        let mode = (source, self.capture.backend.name(), asynchronous, input);
+        let arrival = self.capture.encodes_on_arrival();
+        let mode = (
+            source,
+            self.capture.backend.name(),
+            asynchronous,
+            arrival,
+            input,
+        );
         if self.last_mode == Some(mode) {
             return None;
         }
         self.last_mode = Some(mode);
+        let arrival = if arrival { ", on arrival" } else { "" };
         Some(format!(
-            "{source}, {}, async={asynchronous}, input={input}",
+            "{source}, {}, async={asynchronous}{arrival}, input={input}",
             self.capture.backend
         ))
     }
@@ -522,6 +551,20 @@ mod tests {
         // Composed 4 ms before the tick: the next one comes a quarter of 3.5 ms earlier.
         clock.advance(start, false, Some(start - Duration::from_millis(4)));
         assert_eq!(start + clock.period - clock.due, Duration::from_micros(875));
+        Ok(())
+    }
+
+    #[test]
+    fn a_clock_that_encodes_on_arrival_follows_the_frames() -> Result<()> {
+        let start = Instant::now();
+        let mut clock = clock(start)?;
+        clock.after_arrival(start);
+        let wait_from = clock.due - start;
+        assert_eq!(wait_from, clock.period - clock.period / 8);
+        // The update is waited for until one and a half periods after the last frame.
+        let wait_until = wait_from + clock.arrival_window();
+        let half_more = clock.period * 3 / 2;
+        assert!(wait_until.abs_diff(half_more) < Duration::from_micros(1));
         Ok(())
     }
 

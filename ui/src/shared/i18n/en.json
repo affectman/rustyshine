@@ -1090,5 +1090,7 @@
   "сейчас": "now",
   "конец сеанса": "end of stream",
   "Последняя минута таблицей": "The last minute as a table",
-  "Секунда": "Second"
+  "Секунда": "Second",
+  "Кодирование по приходу кадра": "Encode on frame arrival",
+  "Такт ждёт обновления рабочего стола и кодирует его сразу, как только Windows его собрала, но не чаще частоты стрима. Игра на частоте стрима попадает к клиенту без ожидания такта. Если обновления нет полтора периода, уходит повтор кадра. Только при захвате Desktop Duplication без асинхронного NVENC; вместе с ним «Захват по композиции экрана» не действует.": "The tick waits for a desktop update and encodes it as soon as Windows has composed it, no faster than the stream's frame rate. A game at the stream's rate reaches the client without waiting for a tick. With no update for a period and a half, the frame repeats. Desktop Duplication capture without asynchronous NVENC only; with it on, Capture by screen composition has no effect."
 }

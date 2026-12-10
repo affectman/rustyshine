@@ -270,6 +270,19 @@ impl Capture {
         self.present_phase && !self.internally_paced()
     }
 
+    /// The "encode on arrival" experiment on a synchronous Desktop Duplication capture:
+    /// the tick waits for the desktop update instead of taking what is there at its time.
+    pub fn encodes_on_arrival(&self) -> bool {
+        self.encode_on_arrival
+            && !self.internally_paced()
+            && matches!(self.source, FrameSource::Duplication { .. })
+    }
+
+    /// The next Desktop Duplication read waits up to `up_to` for a desktop update.
+    pub fn wait_for_frame(&mut self, up_to: Duration) {
+        self.frame_wait = Some(up_to);
+    }
+
     pub fn internally_paced(&self) -> bool {
         match self.encoder {
             StreamEncoder::Sync(_) => false,

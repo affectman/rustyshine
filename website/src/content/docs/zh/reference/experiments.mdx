@@ -48,6 +48,10 @@ SDR 着色器在 BGRA/RGBA 转 NV12 的同一遍中绘制光标，无需单独�
 
 ### 在屏幕合成时捕获
 
+<Setting id="experiments.encode_on_arrival">
+节拍会等待桌面更新，并在 Windows 合成完后立即编码，但不超过串流的帧率：发出一帧后，节拍在 7/8 个周期后开始等待，最多等到一个半周期，然后重复上一帧。以串流帧率渲染的游戏无需等待节拍即可到达客户端，**Composition to capture** 趋近于零。静止的桌面每三个周期发出两帧。默认关闭：正在游戏中与按屏幕合成捕获进行比较。开启后，那个实验不再生效。仅限不使用异步 NVENC 的 Desktop Duplication 捕获；捕获日志会把该模式标为 `on arrival`。
+</Setting>
+
 <Setting id="experiments.present_phase">
 捕获节拍会调整为在 Windows 合成完一帧桌面后立即到达，而不是按时钟自身的相位。默认关闭：在虚拟机中没有看到收益；需要在游戏中验证。无论实验是否开启，都能看到桌面更新等待捕获的时间：面板会话页面中的 **Composition to capture, p50 / p95** 一行，以及主机日志中每 600 帧一行的 `present_lag_p50_us` 和 `present_lag_p95_us` 字段。仅限 Desktop Duplication 捕获。
 </Setting>

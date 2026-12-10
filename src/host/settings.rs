@@ -75,6 +75,9 @@ pub struct ExperimentSettings {
     pub segmented_send: bool,
     /// Capture just after each desktop composition instead of at the clock's own phase.
     pub present_phase: bool,
+    /// Encode each desktop update as it arrives, no faster than the stream's frame rate,
+    /// instead of waiting for the next tick.
+    pub encode_on_arrival: bool,
     /// The stream's monitor appears on a Windows sign-in screen that the console
     /// leaves at sign-in, as after closing RDP or a reboot, and stays while Windows
     /// moves the console to the owner's session. Off, such a screen is streamed as
@@ -99,6 +102,7 @@ impl Default for ExperimentSettings {
             realtime_threads: false,
             segmented_send: true,
             present_phase: false,
+            encode_on_arrival: false,
             sign_in_monitor: true,
         }
     }
@@ -122,6 +126,7 @@ impl ExperimentSettings {
             gpu_priority: self.gpu_priority,
             realtime_threads: self.realtime_threads,
             present_phase: self.present_phase,
+            encode_on_arrival: self.encode_on_arrival,
         }
     }
     /// What the network service's protocol needs.

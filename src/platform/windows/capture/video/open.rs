@@ -184,6 +184,9 @@ impl Capture {
             fresh_frame_window: FreshFrameWindow::default(),
             present_phase: s.experiments.present_phase
                 || std::env::var("RUSTYSHINE_PRESENT_PHASE").as_deref() == Ok("1"),
+            encode_on_arrival: s.experiments.encode_on_arrival
+                || std::env::var("RUSTYSHINE_ENCODE_ON_ARRIVAL").as_deref() == Ok("1"),
+            frame_wait: None,
             bitrate_kbps: None,
             bitrate_unsupported: false,
             cursor: Default::default(),

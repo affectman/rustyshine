@@ -138,6 +138,8 @@ pub struct EncoderExperiments {
     pub realtime_threads: bool,
     /// Move the capture clock to just after each desktop composition.
     pub present_phase: bool,
+    /// Encode a desktop update when it arrives instead of at the next tick.
+    pub encode_on_arrival: bool,
 }
 impl EncoderExperiments {
     pub fn is_default(&self) -> bool {
