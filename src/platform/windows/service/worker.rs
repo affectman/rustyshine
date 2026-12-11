@@ -1,8 +1,10 @@
 //! Capture worker registration, per-desktop capture and resource lifetime.
 use super::{
     Frame, LOCK_WORKER, LeaseReady, PipeKind, Role, Setup, Tick, accept_pipe, approved, audio,
-    check_capture_desktop, console, desktop_input, display, input, launch::WorkerGames, native,
-    receive, report, require_login_desktop, send, send_with_blob, source, video, write_blob,
+    check_capture_desktop, console, desktop_input, display, input,
+    launch::{LaunchFailed, WorkerGames},
+    native, receive, report, require_login_desktop, send, send_with_blob, source, video,
+    write_blob,
 };
 use crate::platform::windows::extensions;
 use crate::settings::DeviceProfile;
@@ -413,11 +415,13 @@ impl<'a> Session<'a> {
             setup.profile.force_xbox,
         );
         if let Some((_owner, app)) = &setup.game {
-            games.launch_once(setup.game_launch_id, |games| {
-                approved::launch(*app, setup.game_command.as_deref(), |game| {
-                    games.launch_game(*app, Some(game))
+            games
+                .launch_once(setup.game_launch_id, |games| {
+                    approved::launch(*app, setup.game_command.as_deref(), |game| {
+                        games.launch_game(*app, Some(game))
+                    })
                 })
-            })?;
+                .map_err(LaunchFailed::wrap)?;
         }
         let desktop =
             extensions::Desktop::start(setup.extensions, &setup.microphone_output, locked);
@@ -780,7 +784,12 @@ pub fn worker(args: &[String]) -> Result<()> {
                 last = msg;
             }
             // Send diagnostics, never request bodies (which can contain keyboard input).
-            if let Err(error) = send(&mut file, &serde_json::json!({"error":format!("{e:#}")})) {
+            // A game that did not start ends the stream: the service does not retry it.
+            let reply = serde_json::json!({
+                "error": format!("{e:#}"),
+                "launch_failed": e.downcast_ref::<LaunchFailed>().is_some(),
+            });
+            if let Err(error) = send(&mut file, &reply) {
                 tracing::debug!("Could not send the console capture diagnostic: {error:#}");
             }
         }

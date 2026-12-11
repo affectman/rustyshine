@@ -189,7 +189,7 @@ fn token_role(sid: Option<&str>, owner: &str, flags: i32) -> Role {
     }
 }
 
-fn role(session: u32, owner: &str) -> (Role, Option<OwnedHandle>) {
+pub(super) fn role(session: u32, owner: &str) -> (Role, Option<OwnedHandle>) {
     unsafe {
         let Some(info) = session_info(session).filter(|_| session != 0 && session != u32::MAX)
         else {
@@ -569,6 +569,8 @@ fn supervise(rt: &Runtime) -> WinResult<()> {
         std::thread::spawn(move || super::super::setup::serve_updates(&owner));
         std::thread::spawn(super::display_lease::serve);
         std::thread::spawn(super::power::serve);
+        let owner = rt.owner.clone();
+        std::thread::spawn(move || super::elevated_game::serve(owner));
         std::thread::spawn(apply_deferred_driver_updates);
         let mut capture = Worker::new(Child::Capture, w!("Source"));
         let mut input = Worker::new(Child::Input, w!("Input"));

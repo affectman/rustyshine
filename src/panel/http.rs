@@ -91,6 +91,15 @@ pub trait OwnerSession: Send {
     fn set_autostart(&self, _enabled: bool) -> Result<()> {
         anyhow::bail!("This host has no startup switch")
     }
+    /// The owner approved this command digest to run as administrator, where the host
+    /// keeps such approvals apart from the owner's profile.
+    fn elevated_game_approved(&self, _app: i32, _command: &str) -> bool {
+        false
+    }
+    /// Ask the owner to approve running the command as administrator.
+    fn approve_elevated_game(&self, _app: i32, _command: &str) -> Result<()> {
+        anyhow::bail!("Games that run as administrator need the Rustyshine service")
+    }
 }
 
 pub struct PanelHttp {
@@ -425,7 +434,12 @@ impl PanelHttp {
                 state["token"] = json!(self.csrf_token(admin, remote));
                 state["microphone_setup"] = self.microphone_setup.lock().unwrap().view();
                 if let Some(store) = &self.approvals {
-                    let result = approved::annotate(store, &mut state);
+                    let result = approved::annotate(store, &mut state, |app, command| {
+                        // A host without a service starts the game with its own rights.
+                        self.owner_session
+                            .as_ref()
+                            .is_none_or(|owner| owner.elevated_game_approved(app, command))
+                    });
                     state["game_approval_error"] = match result {
                         Ok(()) => Value::Null,
                         Err(error) => {
@@ -459,7 +473,13 @@ impl PanelHttp {
                 ));
             }
             ("/games/approve" | "/games/save" | "/games/remove" | "/settings", Some(store)) => {
-                approved::change(store, path, body, api)?
+                approved::change(store, path, body, api, |app, command| {
+                    match &self.owner_session {
+                        Some(owner) => owner.approve_elevated_game(app, command),
+                        // A host without a service starts the game with its own rights.
+                        None => Ok(()),
+                    }
+                })?
             }
             ("/settings/session-access", _) => match &self.owner_session {
                 Some(owner) if !remote => {
@@ -659,6 +679,7 @@ mod tests {
             executable: exe,
             args: vec!["example".into()],
             working_directory: None,
+            elevated: false,
         };
         let http = PanelHttp::for_test(dir.path(), 47990);
         let mut admin = admin::Admin::open(dir.path(), http.port, None);

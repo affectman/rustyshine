@@ -42,6 +42,14 @@ Nach einem Update von einer Version ohne Freigabeschritt gib jedes benötigte Sp
 
 Das Spiel startet mit den normalen Rechten des Besitzers des Computers, auch wenn entfernte Eingaben [Administratorfenster](/de/guides/admin-windows/) steuern dürfen. Danach verwaltet Windows den Spielprozess wie jedes andere Programm.
 
+Manche Spiele verlangen selbst Administratorrechte: im Manifest der EXE oder mit **Programm als Administrator ausführen** in den Dateieigenschaften. Ohne diese Rechte startet Windows ein solches Spiel nicht, und Moonlight erhält den Fehler „The game needs administrator rights“. Schalten Sie beim Spiel **Als Administrator ausführen** ein und geben Sie den Start auf diesem PC frei: Windows zeigt eine UAC-Abfrage.
+
+Die Freigabe liegt in der Registrierung des Computers, nicht im Profil des Besitzers. So können Programme des Besitzers einem Spiel nicht selbst Administratorrechte geben. Der Rustyshine-Dienst startet das Spiel mit den vollen Rechten des Besitzers, daher muss dessen Konto ein Administrator sein. Ohne Dienst startet ein solches Spiel nur ein als Administrator geöffnetes Rustyshine.
+
+<Aside type="caution">
+Ein Spiel mit Administratorrechten kann alles, was ein Administrator kann. Markieren Sie nur Spiele, denen Sie vertrauen, und lassen Sie gewöhnliche Programme die Dateien im Ordner eines solchen Spiels nicht ändern.
+</Aside>
+
 ## Ein kurzer Verbindungsabbruch
 
 Bricht die Verbindung kurz ab, lässt der Host gedrückte Tasten los und hält Spiel und Bildschirm 60 Sekunden lang für denselben Client bereit. Um zurückzukehren, wähle in Moonlight das Fortsetzen des aktuellen Spiels. Endet die Sitzung, wird der Zugriff widerrufen oder sind die 60 Sekunden um, stellt der Host die Bildschirme wieder her.

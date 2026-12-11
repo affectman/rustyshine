@@ -49,7 +49,7 @@ import { Aside } from '@astrojs/starlight/components';
 - `stream`、`extensions`、`experiments` 和 `nvenc` 拒绝未知字段：名称写错就是加载错误。缺少的字段取默认值。
 - 当 `nvenc_input`、`nvenc_nv12`、`extensions` 和 `experiments` 等于默认值时，主机不会写入它们。
 - 如果某个实验功能超出范围，主机在加载时会把**所有**实验功能重置为默认值并记录到日志，但仍会启动。
-- 游戏：`executable` 是指向现有 EXE 的绝对路径，`args` 是字符串数组，`working_directory` 是绝对路径或 `null`。手动添加的游戏仍需要[在本地面板中批准](/zh/panel/games/#为什么需要批准)。
+- 游戏：`executable` 是指向现有 EXE 的绝对路径，`args` 是字符串数组，`working_directory` 是绝对路径或 `null`。手动添加的游戏仍需要[在本地面板中批准](/zh/panel/games/#为什么需要批准)。 `elevated: true` 表示游戏以管理员身份运行（仅限 Windows）；该字段为 `false` 时主机不写入它。
 
 ## devices.json
 

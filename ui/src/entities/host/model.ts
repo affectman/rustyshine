@@ -53,6 +53,8 @@ export type Game = {
   executable: string;
   args: string[];
   working_directory: string | null;
+  /** Runs with the owner's administrator rights. Windows only; absent means no. */
+  elevated?: boolean;
 };
 export type Network = {
   bind: string;

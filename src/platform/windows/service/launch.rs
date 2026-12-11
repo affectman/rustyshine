@@ -1,7 +1,47 @@
 //! One game launch per reservation, although its stream may reach several capture
 //! workers: the console changes hands when the owner signs in or locks the PC.
 use crate::host::games::Games;
-use anyhow::Result;
+use crate::settings::Game;
+use anyhow::{Result, bail, ensure};
+
+/// The game did not start: it is not approved, its file is gone, or Windows refused
+/// it. Trying the stream again would only repeat the same launch, so the stream ends
+/// with this, and the worker tells the service so.
+#[derive(Debug)]
+pub(super) struct LaunchFailed(pub String);
+
+impl LaunchFailed {
+    pub(super) fn wrap(error: anyhow::Error) -> anyhow::Error {
+        anyhow::Error::new(Self(format!("{error:#}")))
+    }
+}
+
+impl std::fmt::Display for LaunchFailed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for LaunchFailed {}
+
+/// What would stop a catalog game from starting, told when a device asks for it. A
+/// game that runs as administrator needs the owner's approval of its command, which
+/// the broker checks again. Any other game is checked by the owner's worker, which
+/// starts it: no answer leaves the telling to the launch.
+pub(super) fn check_game(app: i32, game: &Game) -> Result<()> {
+    let command = crate::panel::approved::fingerprint(game)?;
+    if game.elevated {
+        ensure!(
+            super::native::elevated_game_approved(app, &command),
+            super::native::APPROVE_ELEVATED
+        );
+        return Ok(());
+    }
+    match super::console::console_launch_check(app, command) {
+        Some(Err(reason)) => bail!("{reason}"),
+        _ => Ok(()),
+    }
+}
 
 enum LaunchState {
     Waiting,
@@ -45,6 +85,20 @@ impl GameDispatch {
         );
         self.state = LaunchState::Sent(pid);
         Ok(Some(self.attempt))
+    }
+
+    /// The same for a launch that is safe to ask for again: the broker starts a game
+    /// that runs as administrator only after the worker's first frame, and never twice
+    /// while it runs. A worker lost before its first frame left nothing started.
+    pub(super) fn request_again(
+        &mut self,
+        pid: u32,
+        owner_desktop: bool,
+    ) -> Result<Option<[u8; 16]>> {
+        if matches!(self.state, LaunchState::Sent(_)) {
+            self.state = LaunchState::Waiting;
+        }
+        self.request(pid, owner_desktop)
     }
 
     pub(super) fn confirmed(&mut self, pid: u32) {
@@ -120,6 +174,18 @@ mod tests {
         let mut dispatch = GameDispatch::default();
         assert!(dispatch.request(21, false).is_err());
         assert!(dispatch.request(42, true)?.is_some());
+        Ok(())
+    }
+
+    #[test]
+    fn a_launch_that_cannot_run_twice_is_asked_again_by_a_new_worker() -> Result<()> {
+        let mut dispatch = GameDispatch::default();
+        let attempt = dispatch.request_again(21, true)?;
+        assert!(attempt.is_some());
+        // The first worker went before its first frame: the broker was never asked.
+        assert_eq!(dispatch.request_again(42, true)?, attempt);
+        dispatch.confirmed(42);
+        assert!(dispatch.request_again(63, true)?.is_none());
         Ok(())
     }
 }

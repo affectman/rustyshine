@@ -6,25 +6,31 @@ use super::*;
 pub(in crate::platform::windows) fn admin_input_approved() -> bool {
     registry_sid(w!("SessionOwner")).is_some_and(|sid| approved(&sid))
 }
-pub(in crate::platform::windows) fn write_session_access(admin: bool) -> u32 {
+/// This process was elevated by the host's owner, from the session where the owner's
+/// panel runs: what an owner's choice made through the UAC prompt must be. The SID.
+pub(super) fn elevated_owner() -> Option<String> {
     unsafe {
-        let Ok(t) = token(GetCurrentProcess(), TOKEN_QUERY) else {
-            return ERROR_ACCESS_DENIED;
-        };
+        let t = token(GetCurrentProcess(), TOKEN_QUERY).ok()?;
         if !elevated(t.as_raw_handle()) {
-            return ERROR_ACCESS_DENIED;
+            return None;
         }
-        let Ok(sid) = user_sid(t.as_raw_handle()) else {
-            return ERROR_ACCESS_DENIED;
-        };
+        let sid = user_sid(t.as_raw_handle()).ok()?;
         let mut session = 0;
         if registry_sid(w!("SessionOwner")).as_ref() != Some(&sid)
             || ProcessIdToSessionId(std::process::id(), &mut session) == 0
             || !registered(w!("Panel"))
                 .is_some_and(|p| p.pid != 0 && p.role() == Role::Owner && p.session == session)
         {
-            return ERROR_ACCESS_DENIED;
+            return None;
         }
+        Some(sid)
+    }
+}
+pub(in crate::platform::windows) fn write_session_access(admin: bool) -> u32 {
+    unsafe {
+        let Some(sid) = elevated_owner() else {
+            return ERROR_ACCESS_DENIED;
+        };
         if admin {
             let sid = wide(&sid);
             RegSetKeyValueW(
@@ -50,11 +56,22 @@ pub(in crate::platform::windows) fn request_session_access(admin: bool) -> u32 {
     if admin_input_approved() == admin {
         return ERROR_SUCCESS;
     }
+    run_elevated(if admin {
+        "--set-session-access administrator"
+    } else {
+        "--set-session-access standard"
+    })
+}
+/// Run this program with `parameters` through the UAC prompt and wait for it. Its
+/// exit code, or the Windows error that kept it from running: 1223 when the owner
+/// closed the prompt.
+pub(super) fn run_elevated(parameters: &str) -> u32 {
     let Ok(path) = std::env::current_exe() else {
         return ERROR_FILE_NOT_FOUND;
     };
     use std::os::windows::ffi::OsStrExt;
     let exe: Vec<_> = path.as_os_str().encode_wide().chain([0]).collect();
+    let parameters = wide(parameters);
     unsafe {
         let initialized = CoInitializeEx(null(), COINIT_APARTMENTTHREADED as u32);
         let mut launch = SHELLEXECUTEINFOW {
@@ -62,11 +79,7 @@ pub(in crate::platform::windows) fn request_session_access(admin: bool) -> u32 {
             fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
             lpVerb: w!("runas"),
             lpFile: exe.as_ptr(),
-            lpParameters: if admin {
-                w!("--set-session-access administrator")
-            } else {
-                w!("--set-session-access standard")
-            },
+            lpParameters: parameters.as_ptr(),
             nShow: SW_HIDE,
             ..Default::default()
         };

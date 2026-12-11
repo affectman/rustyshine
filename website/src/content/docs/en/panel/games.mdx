@@ -42,6 +42,14 @@ When updating from a version that had no approval step, allow each game you need
 
 The game starts with the computer owner's normal rights, even if remote input may control [administrator windows](/en/guides/admin-windows/). From then on Windows manages the game process like any other program.
 
+Some games ask for administrator rights themselves: in the EXE manifest, or with **Run this program as an administrator** in the file's properties. Windows does not start such a game without these rights, and Moonlight gets the error "The game needs administrator rights". Turn on **Run as administrator** for the game and approve it on this PC: Windows shows a UAC prompt.
+
+The approval is kept in the computer's registry, not in the owner's profile, so the owner's programs cannot give a game administrator rights on their own. The Rustyshine service starts the game with the owner's full rights, so the owner's account must be an administrator. Without the service, only Rustyshine opened as administrator starts such a game.
+
+<Aside type="caution">
+A game with administrator rights can do anything an administrator can. Mark only games you trust, and do not let ordinary programs change the files in such a game's folder.
+</Aside>
+
 ## A short drop in the connection
 
 If the connection drops briefly, the host releases pressed buttons and keeps the game and the screen reserved for the same client for 60 seconds. To get back, choose to resume the current game in Moonlight. When the session ends, access is revoked or the 60 seconds run out, the host restores the displays.

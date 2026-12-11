@@ -527,6 +527,7 @@ mod tests {
                 executable: executable.clone(),
                 args: Vec::new(),
                 working_directory: None,
+                elevated: false,
             }],
             ..Default::default()
         };

@@ -71,7 +71,13 @@ pub(crate) fn launch<T>(
     run(game)
 }
 
-pub(super) fn annotate(path: &Path, state: &mut Value) -> Result<()> {
+/// Mark each game of the catalog in `state` approved or not. A game that runs as
+/// administrator also needs `elevated` to approve its command.
+pub(super) fn annotate(
+    path: &Path,
+    state: &mut Value,
+    elevated: impl Fn(i32, &str) -> bool,
+) -> Result<()> {
     let games: Vec<Game> = serde_json::from_value(state["settings"]["games"].clone())?;
     let approvals = load(path)?
         .iter()
@@ -79,17 +85,22 @@ pub(super) fn annotate(path: &Path, state: &mut Value) -> Result<()> {
         .collect::<Result<HashSet<_>>>()?;
     let mut approved = Vec::new();
     for game in &games {
-        approved.push(approvals.contains(&fingerprint(game)?));
+        let command = fingerprint(game)?;
+        approved
+            .push(approvals.contains(&command) && (!game.elevated || elevated(id(game), &command)));
     }
     state["game_approvals"] = json!(approved);
     Ok(())
 }
 
+/// Apply a change of the catalog to the approvals. `elevate` asks the owner to let a
+/// game that runs as administrator do so, after the host confirmed the command.
 pub(super) fn change(
     store: &Path,
     path: &str,
     body: Value,
     api: &impl Fn(&str, Option<Value>) -> Result<Value>,
+    elevate: impl FnOnce(i32, &str) -> Result<()>,
 ) -> Result<Value> {
     let lock = lock_file(store)?;
     lock.lock()?;
@@ -101,6 +112,9 @@ pub(super) fn change(
         // Never take the command to authorize from its reply.
         let result = api(path, Some(body))?;
         let app = id(&game);
+        if game.elevated {
+            elevate(app, &fingerprint(&game)?)?;
+        }
         games.retain(|saved| id(saved) != app);
         games.push(game);
         save_json(store, &games).context("Could not save game approval")?;
@@ -147,6 +161,63 @@ mod tests {
     use super::*;
     use std::cell::Cell;
 
+    /// The catalog changes of a host without games that run as administrator.
+    fn change(
+        store: &Path,
+        path: &str,
+        body: Value,
+        api: &impl Fn(&str, Option<Value>) -> Result<Value>,
+    ) -> Result<Value> {
+        super::change(store, path, body, api, |_, _| {
+            panic!("asked to elevate a game")
+        })
+    }
+
+    fn annotate(path: &Path, state: &mut Value) -> Result<()> {
+        super::annotate(path, state, |_, _| panic!("asked about an elevated game"))
+    }
+
+    #[test]
+    fn a_game_that_runs_as_administrator_needs_the_owner_to_elevate_its_command() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let store = path(dir.path(), true);
+        let game = Game {
+            elevated: true,
+            ..game(dir.path())?
+        };
+        let body = json!({"game": game});
+        let response = |_: &str, _: Option<Value>| Ok(Value::Null);
+        // The owner closed the UAC prompt: nothing is approved.
+        let refused = super::change(&store, "/games/approve", body.clone(), &response, |_, _| {
+            anyhow::bail!("The Windows prompt was canceled")
+        });
+        assert!(refused.is_err());
+        assert!(load(&store)?.is_empty());
+        let asked = Cell::new(None);
+        super::change(&store, "/games/approve", body, &response, |app, command| {
+            asked.set(Some((app, command.to_owned())));
+            Ok(())
+        })?;
+        let command = fingerprint(&game)?;
+        assert_eq!(asked.take(), Some((id(&game), command.clone())));
+        let mut state = json!({"settings":{"games":[game]}});
+        super::annotate(&store, &mut state, |_, _| false)?;
+        assert_eq!(state["game_approvals"], json!([false]));
+        super::annotate(&store, &mut state, |app, digest| {
+            app == id(&game) && digest == command
+        })?;
+        assert_eq!(state["game_approvals"], json!([true]));
+        // The flag is part of the command: the same game without it is another one. A
+        // game without it keeps the record, and the approval, it had before the flag.
+        let ordinary = Game {
+            elevated: false,
+            ..game.clone()
+        };
+        assert_ne!(fingerprint(&ordinary)?, command);
+        assert!(!serde_json::to_string(&ordinary)?.contains("elevated"));
+        Ok(())
+    }
+
     fn game(dir: &Path) -> Result<Game> {
         let executable = dir.join("Example.exe");
         std::fs::write(&executable, [])?;
@@ -155,6 +226,7 @@ mod tests {
             executable,
             args: vec!["--window".into()],
             working_directory: Some(dir.into()),
+            elevated: false,
         })
     }
 

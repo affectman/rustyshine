@@ -3,6 +3,7 @@
 //! labclient pair <host> <pin>                 pair and keep the identity for later runs
 //! labclient check <host>                      exit 0 when the host still knows this client
 //! labclient restart <host>                    ask the host to restart its computer, as the Rustylight button does
+//! labclient launch <host> <title>             open a catalog entry and wait for its picture
 //! labclient scenario <host> xbox|ds4|input|frame|frame-hevc|login [report] stream the desktop and play a scenario
 //!
 //! A scenario is a handshake with `pad.exe probe` in the guest: the client sends a marked
@@ -60,9 +61,10 @@ fn main() -> ExitCode {
         ["pair", host, pin] => pair(host, pin),
         ["check", host] => check(host),
         ["restart", host] => restart(host),
+        ["launch", host, title] => launch(host, title),
         ["scenario", host, kind, rest @ ..] => scenario(host, kind, rest.first().copied()),
         _ => Err(anyhow::anyhow!(
-            "usage: labclient pair <host> <pin> | check <host> | restart <host> | scenario <host> xbox|ds4|input|frame|frame-hevc|login [report.json]"
+            "usage: labclient pair <host> <pin> | check <host> | restart <host> | launch <host> <title> | scenario <host> xbox|ds4|input|frame|frame-hevc|login [report.json]"
         )),
     };
     match result {
@@ -108,6 +110,49 @@ fn check(address: &str) -> Result<()> {
 fn restart(address: &str) -> Result<()> {
     paired(address)?.restart()?;
     println!("the host accepted the restart");
+    Ok(())
+}
+
+/// Open a catalog entry, a game or Desktop, and wait for 30 frames of it: what a device
+/// does when its owner picks the entry. A refusal of the host, at the launch or by
+/// ending the stream, comes back as the error.
+fn launch(address: &str, title: &str) -> Result<()> {
+    let host = paired(address)?;
+    let app = host
+        .apps()?
+        .into_iter()
+        .find(|app| app.title == title)
+        .with_context(|| format!("the host lists no {title}"))?;
+    let launch = host.start(app.id, false, 1280, 720, 60)?;
+    let stream = Stream::connect_with_options(
+        Config {
+            url: launch.url,
+            key: launch.key,
+            key_id: launch.key_id,
+            width: 1280,
+            height: 720,
+            fps: 60,
+            bitrate_kbps: 8_000,
+            hevc: false,
+        },
+        StreamOptions::default(),
+        Some(launch.remote),
+    )?;
+    let mut run = Run {
+        stream,
+        started: Instant::now(),
+        steps: Vec::new(),
+        feedback: Vec::new(),
+        frames: 0,
+        video: None,
+        marks: Vec::new(),
+    };
+    let outcome = run.wait_frames(30);
+    let seconds = run.started.elapsed().as_secs_f64();
+    drop(run);
+    let _ = host.cancel();
+    outcome?;
+    println!("streamed {title}: 30 frames in {seconds:.1} s");
     Ok(())
 }
 

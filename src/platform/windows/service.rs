@@ -27,7 +27,10 @@ mod role;
 mod stream;
 mod worker;
 use crate::settings::DeviceProfile;
-pub use access::{request_session_access, session_access, session_input, set_session_access};
+pub use access::{
+    approve_elevated_game, request_session_access, session_access, session_input,
+    set_session_access,
+};
 use anyhow::{Context, Result, ensure};
 pub use console::console_formats;
 pub(super) use console::{console_encoder_test, console_hardware, console_native_pointers};
@@ -112,8 +115,14 @@ pub fn current_owner_panel() -> bool {
     native::current_owner_panel()
 }
 
-pub fn available(app: Option<i32>) -> Result<()> {
-    authorize_launch(source(), app)
+/// Whether a launch or a resume can start now, asked before any stream: the device
+/// shows the reason it gets.
+pub fn available(app: Option<i32>, game: Option<&crate::settings::Game>) -> Result<()> {
+    authorize_launch(source(), app)?;
+    match (app, game) {
+        (Some(app), Some(game)) => launch::check_game(app, game),
+        _ => Ok(()),
+    }
 }
 fn authorize_launch((pid, role): (u32, Role), app: Option<i32>) -> Result<()> {
     let desktop = rustyshine_protocol::config::ApplicationConfig {
@@ -201,9 +210,15 @@ pub(super) fn send_with_blob<T: Serialize>(f: &mut impl Write, m: &T, blob: &[u8
 pub(super) fn request_frame(f: &mut impl Write, tick: &impl Serialize) -> Result<()> {
     send(f, tick)
 }
-/// The worker's answer to a tick: its JSON header, then the encoded frame.
-pub(super) fn receive_frame(f: &mut impl Read) -> Result<(Vec<u8>, Vec<u8>)> {
-    let header = read_blob(f, 64 * 1024)?;
+/// The worker's answer to a tick: its JSON header, then the encoded frame. A worker
+/// that failed sends its error in place of the header, then closes the pipe without a
+/// frame. So the header is decoded first: reading on would lose the error to the
+/// broken pipe.
+pub(super) fn receive_frame<H>(
+    f: &mut impl Read,
+    decode: impl FnOnce(&[u8]) -> Result<H>,
+) -> Result<(H, Vec<u8>)> {
+    let header = decode(&read_blob(f, 64 * 1024)?)?;
     let data = read_blob(f, 16 * 1024 * 1024)?;
     Ok((header, data))
 }
@@ -509,7 +524,7 @@ mod tests {
             for round in 0..rounds + rounds / 10 {
                 let start = Instant::now();
                 request_frame(&mut service, &tick)?;
-                let (raw, data) = receive_frame(&mut service)?;
+                let (raw, data) = receive_frame(&mut service, |raw| Ok(raw.to_vec()))?;
                 std::hint::black_box((raw, data));
                 if round >= rounds / 10 {
                     times.push(start.elapsed().as_secs_f64() * 1e6);

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Game, PageProps } from "../../entities/host/model";
 import { diagnostic, tr } from "../../shared/i18n";
-import { Field, SaveForm, str } from "../../shared/ui/forms";
+import { Check, Field, SaveForm, str } from "../../shared/ui/forms";
 import { Icon } from "../../shared/ui/Icon";
 import { Sheet, confirmSheet } from "../../shared/ui/Sheet";
 import { coverIndex, initial } from "../../shared/ui/Tile";
@@ -20,6 +20,7 @@ export function GameCatalog({ state, post }: PageProps) {
   const [approving, setApproving] = useState(false);
   const edit = (game: Game | null) => setEditing(game);
   const coverId = (name: string) => state.app_ids?.[name];
+  const windows = state.capabilities.os === "Windows";
   return (
     <section className="games" aria-labelledby="games-title">
       <div className="games-head">
@@ -28,7 +29,7 @@ export function GameCatalog({ state, post }: PageProps) {
             {tr("Игры")}
           </h1>
           <p className="intro">
-            {tr("Rustylight и Moonlight показывают эти игры рядом с рабочим столом. Запуск идёт с обычными правами владельца компьютера.")}
+            {tr("Rustylight и Moonlight показывают эти игры рядом с рабочим столом. Игры запускаются с обычными правами владельца компьютера, а отмеченные — с правами администратора.")}
           </p>
         </div>
         <button className="primary large" onClick={() => edit(null)}>
@@ -59,6 +60,11 @@ export function GameCatalog({ state, post }: PageProps) {
               </div>
             ))}
           </dl>
+          {review.elevated && (
+            <p className="hint">
+              {tr("Игра запустится с правами администратора. Windows попросит подтвердить это решение.")}
+            </p>
+          )}
           <div className="actions">
             <button className="primary" disabled={approving} onClick={async () => {
               setApproving(true);
@@ -89,6 +95,7 @@ export function GameCatalog({ state, post }: PageProps) {
                 <Cover name={g.name} />
                 <span className="game-name">{g.name}</span>
                 {pending && <span className="game-note">{tr("Требуется подтверждение на этом ПК")}</span>}
+                {!pending && g.elevated && <span className="game-note">{tr("От имени администратора")}</span>}
               </div>
               <div className="game-actions">
                 <button className="action" onClick={() => edit(g)}>
@@ -140,6 +147,7 @@ export function GameCatalog({ state, post }: PageProps) {
                   executable: str(d, "exe").trim(),
                   args: args ? args.split("\n") : [],
                   working_directory: str(d, "dir").trim() || null,
+                  elevated: windows && d.get("elevated") === "on",
                 },
               }, reject);
               if (ok) setEditing(undefined);
@@ -166,6 +174,14 @@ export function GameCatalog({ state, post }: PageProps) {
             <Field title="Рабочая папка">
               <input name="dir" defaultValue={editing?.working_directory ?? ""} />
             </Field>
+            {windows && (
+              <Check
+                name="elevated"
+                label="Запускать от имени администратора"
+                hint="Для игры, которую Windows не запускает без прав администратора. После сохранения подтвердите запуск на этом ПК: Windows спросит разрешение."
+                defaultChecked={editing?.elevated ?? false}
+              />
+            )}
             {editing && coverId(editing.name) !== undefined && (
               <p className="hint">
                 {tr("Обложка для клиентов: сохраните PNG до 512 КиБ в профиле Rustyshine как")}{" "}

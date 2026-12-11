@@ -23,6 +23,7 @@ pub(in crate::platform::windows) enum PipeKind {
     ClipboardData,
     DisplayLease,
     Power,
+    GameLaunch,
 }
 
 fn name(pid: u32, kind: PipeKind) -> Vec<u16> {
@@ -37,6 +38,7 @@ fn name(pid: u32, kind: PipeKind) -> Vec<u16> {
         PipeKind::ClipboardData => "ClipboardData",
         PipeKind::DisplayLease => "DisplayLease",
         PipeKind::Power => "Power",
+        PipeKind::GameLaunch => "GameLaunch",
     };
     wide(&format!(r"\\.\pipe\Rustyshine.{name}.{pid}"))
 }
@@ -83,6 +85,10 @@ pub(super) fn display_lease_listener() -> anyhow::Result<super::super::CapturePi
 
 pub(super) fn power_listener() -> anyhow::Result<super::super::CapturePipe<'static>> {
     listener(PipeKind::Power)
+}
+
+pub(super) fn game_launch_listener() -> anyhow::Result<super::super::CapturePipe<'static>> {
+    listener(PipeKind::GameLaunch)
 }
 
 /// A pipe of the broker that only the network service may open.
@@ -233,6 +239,7 @@ fn connect(pid: u32, kind: PipeKind) -> WinResult<OwnedHandle> {
                         | PipeKind::ClipboardData
                         | PipeKind::DisplayLease
                         | PipeKind::Power
+                        | PipeKind::GameLaunch
                 ) {
                     FILE_FLAG_OVERLAPPED
                 } else {

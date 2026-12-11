@@ -4,6 +4,7 @@ pub(crate) const NATIVE_MODULES: &str =
 mod capture;
 mod diagnostics;
 pub mod display;
+mod elevation;
 mod extensions;
 mod hardware;
 mod input;
@@ -142,6 +143,7 @@ impl Platform for Windows {
             "--encoder-test" => encoder_test::worker(),
             "--owner-panel" => service::user_panel(),
             "--set-session-access" => service::set_session_access(&args[1..]),
+            "--approve-elevated-game" => service::approve_elevated_game(&args[1..]),
             // Started elevated from the panel; `setup::elevate` adds `--caller-pid`.
             sound::cable::COMMAND => sound::cable::install_command(),
             "--session-input" => service::session_input(),
@@ -260,12 +262,17 @@ impl Platform for Windows {
         service::restart_computer(device)
     }
 
-    fn check_launch(application: Option<i32>) -> Result<()> {
+    fn check_launch(application: Option<i32>, game: Option<&crate::settings::Game>) -> Result<()> {
         if service::network() {
-            service::available(application)
-        } else {
-            check_session()
+            return service::available(application, game);
         }
+        check_session()?;
+        // The same process starts the game, so it can tell now what would stop it.
+        game.map_or(Ok(()), check_game)
+    }
+
+    fn process_elevated() -> bool {
+        service::native::current_user().is_ok_and(|(_, elevated)| elevated)
     }
 
     fn controller_sensors_available() -> bool {
@@ -443,6 +450,28 @@ fn hardware_capabilities() -> Capabilities {
     }
     caps
 }
+/// What would stop a catalog game from starting in this process, told before the
+/// stream so that the device that asked for it can show why: its file is gone, or
+/// Windows would ask for administrator rights this process does not have.
+fn check_game(game: &crate::settings::Game) -> Result<()> {
+    ensure!(
+        game.executable.is_file(),
+        "The game file was not found: {}",
+        game.executable.display()
+    );
+    if game.elevated {
+        ensure!(
+            Windows::process_elevated(),
+            "Games that run as administrator need the Rustyshine service, or Rustyshine started as administrator"
+        );
+    } else {
+        ensure!(
+            !elevation::needs_administrator(&game.executable),
+            crate::host::games::NEEDS_ADMINISTRATOR
+        );
+    }
+    Ok(())
+}
 fn read_capabilities() -> Capabilities {
     let mut caps = hardware_capabilities();
     if !display::local_console() {
@@ -450,8 +479,11 @@ fn read_capabilities() -> Capabilities {
     }
     match video::names() {
         Ok(names) => {
+            // A Rustyshine monitor goes with its stream: chosen as the screen, it
+            // would leave every later stream without one.
             caps.displays = names
                 .into_iter()
+                .filter(|id| !display::rustyshine_display(id))
                 .map(|id| DeviceOption {
                     name: display::friendly_name(&id).unwrap_or_else(|_| id.clone()),
                     id,

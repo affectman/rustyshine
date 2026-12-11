@@ -28,6 +28,13 @@ enum ConsoleQuery {
     Hardware,
     /// The encoder test, run by the worker that owns the GPU session.
     EncoderTest(crate::platform::encoder_test::TestCommand),
+    /// Whether a catalog game would start: approved with this command digest, its
+    /// file there, and no administrator rights asked for. Answered by the owner's
+    /// worker, which launches games and sees the owner's approvals and settings.
+    LaunchCheck {
+        app: i32,
+        command: String,
+    },
 }
 
 /// A worker stuck in a GPU driver must not hang /serverinfo for every client.
@@ -114,6 +121,15 @@ pub(in crate::platform::windows) fn console_encoder_test(
     query_console(ConsoleQuery::EncoderTest(command))
 }
 
+/// Why the owner's worker would not start this game, asked before the stream. `None`
+/// when no owner's worker answers, an older one included: the launch itself tells then.
+pub(super) fn console_launch_check(app: i32, command: String) -> Option<Result<(), String>> {
+    if source().1 != Role::Owner {
+        return None;
+    }
+    query_console(ConsoleQuery::LaunchCheck { app, command })
+}
+
 pub(in crate::platform::windows) fn console_native_pointers() -> bool {
     source().1 == Role::Owner && query_console(ConsoleQuery::NativePointers) == Some(true)
 }
@@ -161,6 +177,15 @@ pub(super) fn serve_queries(locked: bool) {
                     &mut file,
                     &super::super::capture::encoder_test::local(command),
                 );
+            }
+            Ok(ConsoleQuery::LaunchCheck { app, command }) => {
+                let verdict = if locked {
+                    Err("Launching a game requires the owner to be signed in".to_owned())
+                } else {
+                    super::approved::launch(app, Some(command.as_str()), super::super::check_game)
+                        .map_err(|error| format!("{error:#}"))
+                };
+                let _ = send(&mut file, &verdict);
             }
             Ok(ConsoleQuery::NativePointers) => {
                 let _ = send(

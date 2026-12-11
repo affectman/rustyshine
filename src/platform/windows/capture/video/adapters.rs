@@ -35,12 +35,43 @@ pub(super) fn matches_choice(adapter: &IDXGIAdapter1, kind: &str) -> bool {
         || kind == "auto"
         || backend(adapter).is_some_and(|encoder| encoder.name() == kind)
 }
+/// The display a stream captures: the chosen one, or the first on the encoder's
+/// adapter when none is chosen.
 pub fn choose_display(name: &str, kind: &str) -> Result<String> {
-    displays()?
+    let outputs: Vec<_> = displays()?
         .into_iter()
-        .find(|d| (name.is_empty() || d.name == name) && matches_choice(&d.adapter, kind))
-        .map(|d| d.name)
-        .context("No active display on the selected encoder adapter")
+        .map(|d| {
+            let encodes = matches_choice(&d.adapter, kind);
+            (d.name, encodes)
+        })
+        .collect();
+    let (chosen, fallback) = pick_display(&outputs, name)?;
+    if fallback {
+        // A monitor that was switched off, or a Rustyshine monitor chosen while its
+        // stream ran. The setting stays: the screen may come back.
+        tracing::warn!("The selected display {name} is not active; capturing {chosen}");
+    }
+    Ok(chosen)
+}
+
+/// Pick among active displays, each with whether its adapter can encode. A chosen
+/// display that is not active falls back to the automatic choice, reported as `true`.
+/// One that is active on another adapter stays an error: the owner chose both.
+fn pick_display(outputs: &[(String, bool)], name: &str) -> Result<(String, bool)> {
+    let find = |name: &str| {
+        outputs
+            .iter()
+            .find(|(display, encodes)| *encodes && (name.is_empty() || display == name))
+            .map(|(display, _)| display.clone())
+    };
+    if let Some(display) = find(name) {
+        return Ok((display, false));
+    }
+    let gone = !name.is_empty() && !outputs.iter().any(|(display, _)| display == name);
+    if gone && let Some(display) = find("") {
+        return Ok((display, true));
+    }
+    anyhow::bail!("No active display on the selected encoder adapter")
 }
 pub(super) fn fallback_adapter(kind: &str) -> Result<IDXGIAdapter1> {
     adapters()?
@@ -117,4 +148,26 @@ pub fn inventory() -> Result<Vec<String>> {
         }
     }
     Ok(names)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pick_display;
+
+    #[test]
+    fn a_chosen_display_that_is_gone_falls_back_to_the_automatic_choice() {
+        let outputs = [
+            (r"\.\DISPLAY1".to_owned(), true),
+            (r"\.\DISPLAY2".to_owned(), true),
+            (r"\.\DISPLAY3".to_owned(), false),
+        ];
+        let pick = |name: &str| pick_display(&outputs, name).ok();
+        assert_eq!(pick(""), Some((r"\.\DISPLAY1".into(), false)));
+        assert_eq!(pick(r"\.\DISPLAY2"), Some((r"\.\DISPLAY2".into(), false)));
+        // A Rustyshine monitor chosen while its stream ran, gone with the stream.
+        assert_eq!(pick(r"\.\DISPLAY6"), Some((r"\.\DISPLAY1".into(), true)));
+        // Active, but on an adapter that cannot encode: the owner chose both.
+        assert_eq!(pick(r"\.\DISPLAY3"), None);
+        assert!(pick_display(&[], r"\.\DISPLAY6").is_err());
+    }
 }
