@@ -28,7 +28,7 @@ import Screenshot from '~/components/Screenshot.astro';
 ### 物理显示器
 
 <Setting id="display">
-没有自己选择的设备所看到的屏幕。值为空表示主显示器。`rustyshine displays` 命令会打印显示器的 ID。在 Linux 上，屏幕通过 **Choose display in GNOME** 在 GNOME 对话框中选择，文件中记录为 `portal`。
+没有自己选择的设备所看到的屏幕。值为空表示主显示器。`rustyshine displays` 命令会打印显示器的 ID。在 Linux 上，屏幕通过 **Choose display in GNOME** 在 GNOME 对话框中选择，文件中记录为 `portal`。 不能选择 Rustyshine 虚拟显示器：它只在串流期间存在。如果所选屏幕不存在（例如显示器已关闭），Windows 主机会捕获主屏幕，并在日志中写入警告。
 </Setting>
 
 ### 音频来源

@@ -33,6 +33,9 @@ In Manual mode the details are grouped under the devices:
 - **host latencies**: frame preparation and wait, the queue, sending the first and last packet;
 - **network and FEC**: the number of data and correction packets sent, skips and send errors;
 - **audio**: the **Discarded audio** and **Inserted silence** counters in milliseconds. The first grows when the queue overflows, the second when data runs short.
+- **client**: what Rustylight reported about the last second: packet loss, RTT, frames discarded before display, and since Rustylight 1.7 the decode rate and decode time.
+
+Below them, the **last 10 minutes** second by second: what the host sent and what the client reported, each measure on its own scale. Point at the chart to see the values of one second; the last minute is also there as a table. When the client discards frames while the network loses almost nothing, a note above the chart suggests a lower frame rate or resolution in the device profile: its decoder cannot keep up. When the stream ends, the host saves the whole timeline to a file, and the diagnostics archive carries it under `timelines/`.
 
 How to read these numbers when the picture stutters is in [troubleshooting](/en/troubleshooting/#the-picture-stutters).
 

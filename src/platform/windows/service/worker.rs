@@ -1,13 +1,16 @@
 //! Capture worker registration, per-desktop capture and resource lifetime.
 use super::{
-    Frame, LOCK_WORKER, LeaseReady, PipeKind, Role, Setup, Tick, accept_pipe, approved, audio,
-    check_capture_desktop, console, desktop_input, display, input, launch::WorkerGames, native,
-    receive, report, require_login_desktop, send, send_with_blob, source, video, write_blob,
+    LOCK_WORKER, LeaseReady, PipeKind, Role, Setup, accept_pipe, approved, audio,
+    check_capture_desktop, console, desktop_input, display, input,
+    launch::{LaunchFailed, WorkerGames},
+    native, receive, report, require_login_desktop, send, source,
+    tick::{self, CaptureTick},
+    tick_server::{FeedbackWake, ServeOptions, TickServer},
+    video,
 };
-use crate::platform::windows::extensions;
+use crate::platform::{spawn_named, windows::extensions};
 use crate::settings::DeviceProfile;
 use anyhow::{Context, Result, bail, ensure};
-use rustyshine_protocol::seam::{FrameClock, GamepadFeedbackSink};
 use std::{
     fs::File,
     sync::{Arc, Mutex, atomic::Ordering},
@@ -42,7 +45,7 @@ impl<T: Send + 'static> Parked<T> {
     pub(super) fn hold(stream: [u8; 16], value: T, grace: Duration) -> Self {
         let slot = Arc::new(Mutex::new(Some(value)));
         let expire = Arc::clone(&slot);
-        thread::spawn(move || {
+        spawn_named("parked-expiry", move || {
             thread::sleep(grace);
             drop(expire.lock().unwrap().take());
         });
@@ -123,7 +126,6 @@ fn recover_displays(deadline: &WorkDeadline) {
     }
 }
 
-const REOPEN_RETRY: Duration = Duration::from_millis(200);
 const BLOCKED_WORK_TIMEOUT: Duration = Duration::from_secs(15);
 
 #[derive(Default)]
@@ -147,44 +149,6 @@ impl WorkDeadline {
                     // The broker restarts the worker. Termination releases the display lock.
                     native::terminate_stalled_capture();
                 }
-            }
-        }
-    }
-}
-
-/// Retry state after a capture error. Each distinct failure is logged once.
-#[derive(Default)]
-struct Reopen {
-    retry_at: Option<Instant>,
-    failures: u32,
-    logged: String,
-}
-impl Reopen {
-    fn pending(&self) -> bool {
-        self.retry_at.is_some()
-    }
-    fn due(&self) -> bool {
-        self.retry_at.is_some_and(|at| Instant::now() >= at)
-    }
-    /// Record a reopen result. Return true once capture works again.
-    fn attempt(&mut self, result: Result<()>) -> bool {
-        match result {
-            Ok(()) => {
-                if self.failures > 0 {
-                    tracing::info!("Capture recovered after failed attempts: {}", self.failures);
-                }
-                *self = Self::default();
-                true
-            }
-            Err(e) => {
-                self.failures += 1;
-                let message = format!("{e:#}");
-                if message != self.logged {
-                    tracing::warn!("Capture retry failed: {message}");
-                    self.logged = message;
-                }
-                self.retry_at = Some(Instant::now() + REOPEN_RETRY);
-                false
             }
         }
     }
@@ -326,10 +290,6 @@ fn open_owner_desktop<'a>(
     })
 }
 
-/// The capture source, backend, pacing and encoder input of a session, logged when
-/// any of them changes.
-type CaptureMode = (&'static str, &'static str, bool, &'static str);
-
 /// One capture session of a console worker, from the setup the network service sends
 /// until its pipe closes.
 struct Session<'a> {
@@ -339,36 +299,13 @@ struct Session<'a> {
     desktop: extensions::Desktop,
     _input_context: desktop_input::Published<'a>,
     input_bounds: input::Bounds,
-    feedback: GamepadFeedbackSink,
+    feedback: FeedbackWake,
     label: String,
-    capture: video::Capture,
+    server: TickServer,
     owner_screen: Option<ScreenHold<'a>>,
     setup: &'a Setup,
-    locked: bool,
-    select_displays: bool,
-    /// The client may draw the pointer itself.
-    share_cursor: bool,
     exclusive: bool,
-    // What the session remembers between ticks.
-    /// The client has not been told the current list of displays.
-    displays_changed: bool,
-    /// The next frame must be a keyframe.
-    first: bool,
-    last_capture: Option<CaptureMode>,
-    /// Why capture is paused, as last logged. Empty while it runs.
-    pause_logged: String,
-    reopen: Reopen,
     desktop_ready: bool,
-    /// Capture was interrupted: frames are reported as paused until a keyframe.
-    awaiting_recovery_frame: bool,
-}
-
-/// What one tick captured.
-struct Captured {
-    frame: Option<rustyshine_protocol::seam::EncodedFrame>,
-    /// Capture was tried this tick. Without an attempt the host paces the ticks.
-    attempted: bool,
-    backpressure_idr: bool,
 }
 
 impl<'a> Session<'a> {
@@ -385,7 +322,7 @@ impl<'a> Session<'a> {
         let owner_screen = opened.owner_screen;
         let capture = opened.capture;
         let label = opened.label;
-        let feedback = GamepadFeedbackSink::default();
+        let feedback = FeedbackWake::new()?;
         report(
             tracing::Level::INFO,
             &format!(
@@ -409,15 +346,17 @@ impl<'a> Session<'a> {
         let input_context = inputs.publish(
             setup.desktop_id,
             input_bounds.clone(),
-            feedback.clone(),
+            feedback.sink(),
             setup.profile.force_xbox,
         );
         if let Some((_owner, app)) = &setup.game {
-            games.launch_once(setup.game_launch_id, |games| {
-                approved::launch(*app, setup.game_command.as_deref(), |game| {
-                    games.launch_game(*app, Some(game))
+            games
+                .launch_once(setup.game_launch_id, |games| {
+                    approved::launch(*app, setup.game_command.as_deref(), |game| {
+                        games.launch_game(*app, Some(game))
+                    })
                 })
-            })?;
+                .map_err(LaunchFailed::wrap)?;
         }
         let desktop =
             extensions::Desktop::start(setup.extensions, &setup.microphone_output, locked);
@@ -433,8 +372,20 @@ impl<'a> Session<'a> {
         } else {
             None
         };
-        let select_displays =
-            setup.extensions & rustyshine_protocol::extensions::DISPLAY_SELECT != 0;
+        let exclusive = setup.profile.exclusive && setup.profile.virtual_monitor;
+        let server = TickServer::new(
+            capture,
+            &setup.video,
+            ServeOptions {
+                select_displays: setup.extensions & rustyshine_protocol::extensions::DISPLAY_SELECT
+                    != 0,
+                share_cursor: setup.extensions & rustyshine_protocol::extensions::CLIENT_CURSOR
+                    != 0,
+                exclusive,
+                fatal_errors: locked,
+                label: Some(label.clone()),
+            },
+        )?;
         Ok(Self {
             _binary_clipboard: binary_clipboard,
             desktop,
@@ -442,105 +393,49 @@ impl<'a> Session<'a> {
             input_bounds,
             feedback,
             label,
-            capture,
+            server,
             owner_screen,
             setup,
-            locked,
-            select_displays,
-            share_cursor: setup.extensions & rustyshine_protocol::extensions::CLIENT_CURSOR != 0,
-            exclusive: setup.profile.exclusive && setup.profile.virtual_monitor,
-            displays_changed: select_displays,
-            first: true,
-            last_capture: None,
-            pause_logged: String::new(),
-            reopen: Reopen::default(),
+            exclusive,
             desktop_ready: false,
-            awaiting_recovery_frame: false,
         })
     }
 
-    /// Serve one request of the network service: apply what it asks, capture a
-    /// frame, and answer with a header and the frame's bytes.
-    fn tick(&mut self, f: &mut File, mut request: Tick) -> Result<()> {
-        self.select_display(&mut request);
-        if let Some(client_draws) = request.pending.cursor_mode.take()
-            && self.share_cursor
-        {
-            self.capture.set_client_cursor(client_draws);
-        }
+    /// Serve one request of the network service: apply what it asks, capture a frame
+    /// when it is due, and answer with a header and the frame's bytes.
+    fn tick(&mut self, f: &mut File, mut request: CaptureTick) -> Result<()> {
+        self.server.apply(&mut request);
+        self.follow_bounds();
         self.desktop.apply(std::mem::take(&mut request.pending));
         if let Err(error) = check_capture_desktop().and(display::require_local_console()) {
-            return self.pause(f, &request, error);
+            let reply = self.server.pause(&request, error, Some(&self.feedback))?;
+            return tick::respond(f, &reply, &[]);
         }
-        if !self.pause_logged.is_empty() {
-            tracing::info!("Capture resumed");
-            self.pause_logged.clear();
-            self.first = true;
-        }
+        self.server.resume();
         self.engage_when_ready(&request)?;
-        if request.input_active {
-            self.capture.input_activity();
+        let (mut reply, frame) = self.server.serve(&request, Some(&self.feedback))?;
+        self.follow_bounds();
+        if let Some(mode) = self.server.mode_change() {
+            report(
+                tracing::Level::INFO,
+                &format!("Console capture: {}, {mode}", self.label),
+            );
         }
-        if let Some(kbps) = request.bitrate {
-            self.capture.set_bitrate(kbps);
-        }
-        let captured = self.capture_frame(&request)?;
-        self.log_capture_mode();
-        let header = self.header(&captured, &request);
-        if header.key {
-            self.first = false;
-            self.awaiting_recovery_frame = false;
-        }
-        send_with_blob(
-            f,
-            &header,
-            captured.frame.as_ref().map_or(&[], |v| v.data.as_slice()),
-        )?;
-        Ok(())
+        reply.clipboard = self.desktop.copied();
+        tick::respond(f, &reply, frame.as_ref().map_or(&[], |v| v.data.as_slice()))
     }
 
-    /// The client chose another display to watch.
-    fn select_display(&mut self, request: &mut Tick) {
-        if let Some(id) = request.pending.display.take()
-            && self.select_displays
-            && !self.exclusive
-        {
-            match video::display_by_id(id)
-                .map(|name| self.capture.switch_output(&name, &self.setup.video))
-            {
-                Some(Ok(())) => {
-                    self.input_bounds.set(self.capture.bounds());
-                    self.first = true;
-                }
-                Some(Err(error)) => tracing::warn!("Switching the display: {error:#}"),
-                None => tracing::warn!("Display {id} is no longer connected"),
-            }
-            self.displays_changed = true;
+    /// Input on this desktop follows the captured display after a switch or a reopen.
+    fn follow_bounds(&self) {
+        let rect = self.server.capture.bounds();
+        if self.input_bounds.get() != rect {
+            self.input_bounds.set(rect);
         }
-    }
-
-    /// The desktop cannot be captured now, for example behind a UAC prompt. The
-    /// owner's session waits and says so; the login desktop ends the session.
-    fn pause(&mut self, f: &mut File, request: &Tick, error: anyhow::Error) -> Result<()> {
-        if self.locked {
-            return Err(error);
-        }
-        let message = format!("{error:#}");
-        if message != self.pause_logged {
-            tracing::warn!("Capture paused: {message}");
-            self.pause_logged = message;
-        }
-        self.first |= request.idr || request.references.is_some();
-        self.awaiting_recovery_frame = true;
-        send(f, &Frame::paused())?;
-        write_blob(f, &[])?;
-        thread::sleep(Duration::from_millis(200));
-        Ok(())
     }
 
     /// The client shows the stream and its input arrives: the other displays may go
     /// dark now.
-    fn engage_when_ready(&mut self, request: &Tick) -> Result<()> {
+    fn engage_when_ready(&mut self, request: &CaptureTick) -> Result<()> {
         if request.desktop_ready
             && !self.desktop_ready
             && let Some(hold) = &mut self.owner_screen
@@ -557,118 +452,10 @@ impl<'a> Session<'a> {
                 !self.setup.profile.virtual_monitor && !self.setup.profile.match_mode;
             self.desktop_ready = true;
             if self.exclusive {
-                self.first = true;
-                self.awaiting_recovery_frame = true;
-                self.displays_changed = self.select_displays;
+                self.server.displays_rearranged();
             }
         }
         Ok(())
-    }
-
-    fn capture_frame(&mut self, request: &Tick) -> Result<Captured> {
-        let mut attempted = true;
-        let mut backpressure_idr = false;
-        let frame = if request.skip_video {
-            self.capture.backpressured();
-            None
-        } else if self.reopen.pending() {
-            // Keep the selected monitor, running game and input route alive across a
-            // mode switch or a lost duplication. Retry at most every 200 ms.
-            attempted = self.reopen.due();
-            if attempted && self.reopen.attempt(self.capture.reopen(&self.setup.video)) {
-                self.input_bounds.set(self.capture.bounds());
-                self.first = true;
-            }
-            None
-        } else {
-            self.first = self.first
-                || request.idr
-                || request
-                    .references
-                    .is_some_and(|stamp| !self.capture.invalidate_references(stamp));
-            match self.capture.next(self.first) {
-                Ok(frame) => frame,
-                Err(error) if self.locked => return Err(error),
-                Err(error) => {
-                    tracing::warn!("Capture: {error:#}");
-                    self.awaiting_recovery_frame = true;
-                    backpressure_idr = self.capture.take_backpressure_idr();
-                    if self.reopen.attempt(self.capture.reopen(&self.setup.video)) {
-                        self.input_bounds.set(self.capture.bounds());
-                        self.first = true;
-                    }
-                    None
-                }
-            }
-        };
-        backpressure_idr |= self.capture.take_backpressure_idr();
-        Ok(Captured {
-            frame,
-            attempted,
-            backpressure_idr,
-        })
-    }
-
-    fn log_capture_mode(&mut self) {
-        let source = self.capture.source_name();
-        let input = self.capture.encoder_input_name();
-        let asynchronous = self.capture.internally_paced();
-        let mode = (source, self.capture.backend.name(), asynchronous, input);
-        if self.last_capture != Some(mode) {
-            report(
-                tracing::Level::INFO,
-                &format!(
-                    "Console capture: {}, {source}, {}, async={asynchronous}, input={input}",
-                    self.label, self.capture.backend
-                ),
-            );
-            self.last_capture = Some(mode);
-        }
-    }
-
-    /// The answer to a tick. What changes rarely travels only with a keyframe.
-    fn header(&mut self, captured: &Captured, request: &Tick) -> Frame {
-        let frame = captured.frame.as_ref();
-        let key = frame.is_some_and(|v| v.is_key_frame);
-        Frame {
-            applied_bitrate: self.capture.applied_bitrate(),
-            reference: frame.and_then(|f| f.reference),
-            desktop_trace: frame.and_then(|f| f.desktop_trace),
-            // Without a capture attempt the host must pace the ticks itself.
-            internally_paced: self.capture.internally_paced()
-                && !request.skip_video
-                && captured.attempted
-                && !self.reopen.pending(),
-            timing: frame.map(FrameClock::sample),
-            encoder: key.then(|| self.capture.backend.name().to_owned()),
-            nvenc_input: self
-                .capture
-                .nvenc_input_name()
-                .filter(|_| key)
-                .map(str::to_owned),
-            nvenc_nv12: self.capture.nvenc_nv12_path().filter(|_| key),
-            present_lag_us: frame
-                .and_then(|frame| self.capture.present_lag(frame))
-                .map(|lag| lag.as_micros().min(u128::from(u32::MAX)) as u32),
-            screen: key.then(|| self.label.clone()),
-            input_bounds: key.then(|| {
-                let r = self.capture.bounds();
-                [r.left, r.top, r.right, r.bottom]
-            }),
-            key,
-            hdr: self.capture.hdr_metadata().filter(|_| key),
-            updated: frame.is_some_and(|v| v.desktop_updated),
-            backpressure_idr: captured.backpressure_idr,
-            paused: self.reopen.pending() || (self.awaiting_recovery_frame && !key),
-            feedback: std::iter::from_fn(|| self.feedback.pop()).collect(),
-            clipboard: self.desktop.copied(),
-            displays: std::mem::take(&mut self.displays_changed)
-                .then(|| video::stream_displays(self.capture.output_name(), self.exclusive)),
-            cursor: self
-                .share_cursor
-                .then(|| self.capture.take_cursor_update())
-                .flatten(),
-        }
     }
 }
 
@@ -730,14 +517,16 @@ pub fn worker(args: &[String]) -> Result<()> {
     let recovery = Arc::new(WorkDeadline::default());
     let watchdog = deadline.clone();
     let recovery_watch = recovery.clone();
-    thread::spawn(move || WorkDeadline::supervise(&watchdog, &recovery_watch));
+    spawn_named("worker-watchdog", move || {
+        WorkDeadline::supervise(&watchdog, &recovery_watch)
+    });
     let inputs = Arc::new(desktop_input::CaptureInputs::default());
     let listener = inputs.clone();
-    thread::spawn(move || listener.serve(locked));
-    thread::spawn(move || console::serve_queries(locked));
+    spawn_named("worker-input", move || listener.serve(locked));
+    spawn_named("worker-queries", move || console::serve_queries(locked));
     if !locked {
-        thread::spawn(audio::serve);
-        thread::spawn(move || recover_displays(&recovery));
+        spawn_named("worker-audio", audio::serve);
+        spawn_named("display-recovery", move || recover_displays(&recovery));
         super::clipboard::serve_owner();
     }
     let mut games = WorkerGames::default();
@@ -779,8 +568,9 @@ pub fn worker(args: &[String]) -> Result<()> {
                 report(tracing::Level::ERROR, &msg);
                 last = msg;
             }
-            // Send diagnostics, never request bodies (which can contain keyboard input).
-            if let Err(error) = send(&mut file, &serde_json::json!({"error":format!("{e:#}")})) {
+            // A game that did not start ends the stream: the service does not retry it.
+            let launch_failed = e.downcast_ref::<LaunchFailed>().is_some();
+            if let Err(error) = tick::fail(&mut file, &e, launch_failed) {
                 tracing::debug!("Could not send the console capture diagnostic: {error:#}");
             }
         }

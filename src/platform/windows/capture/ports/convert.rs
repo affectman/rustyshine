@@ -1,7 +1,3 @@
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::Config;
 use crate::platform::windows::placement::Placement;
 use anyhow::{Context, Result, ensure};
@@ -21,6 +17,9 @@ pub(super) struct Converter {
 }
 impl Converter {
     pub(super) fn new(device: &ID3D11Device, c: &Config) -> Result<Self> {
+        // SAFETY: D3D11 calls on COM interfaces this owns; the descriptors and out-parameters are
+        // locals that outlive each call, and the created objects are taken by safe
+        // wrappers.
         unsafe {
             let video: ID3D11VideoDevice = device.cast()?;
             let context: ID3D11VideoContext = device.GetImmediateContext()?.cast()?;
@@ -146,6 +145,9 @@ impl Converter {
         }
     }
     pub(super) fn draw(&mut self, input: &ID3D11Texture2D, overlay: bool) -> Result<()> {
+        // SAFETY: D3D11 calls on COM interfaces this owns; the descriptors and out-parameters are
+        // locals that outlive each call, and the created objects are taken by safe
+        // wrappers.
         unsafe {
             let view = &mut self.inputs[usize::from(overlay)];
             if view.as_ref().is_none_or(|(texture, _)| texture != input) {

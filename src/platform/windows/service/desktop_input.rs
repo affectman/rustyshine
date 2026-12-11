@@ -1,7 +1,3 @@
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::{
     LoginDesktop, PipeKind, Role, accept_pipe, access,
     capture_pipe::CapturePipe,
@@ -176,6 +172,8 @@ pub(super) fn owner_logon() -> Option<i64> {
     };
     let mut data = windows::core::PWSTR::null();
     let mut size = 0;
+    // SAFETY: the buffer Windows returns is read as WTSINFOEXW only after the size
+    // check, and freed once, after the last read.
     unsafe {
         WTSQuerySessionInformationW(
             None,
@@ -197,6 +195,7 @@ pub(super) fn owner_logon() -> Option<i64> {
 
 pub(super) fn verify_owner_session(expected: u32) -> Result<()> {
     let mut local = 0;
+    // SAFETY: the session id is written to an initialized local.
     unsafe {
         windows::Win32::System::RemoteDesktop::ProcessIdToSessionId(
             std::process::id(),
@@ -481,6 +480,7 @@ impl Channel {
             #[cfg(test)]
             InputTransport::Synchronous(file) => file.as_raw_handle(),
         });
+        // SAFETY: `self` owns the pipe for the call, and no buffer is passed.
         unsafe { PeekNamedPipe(handle, None, 0, None, None, None) }?;
         Ok(())
     }
@@ -627,6 +627,7 @@ impl Inbox {
                 let worker = if role == Role::Owner {
                     // This service cannot query the owner's process token on a normal installation.
                     // The authenticated capture worker verifies the console session against its own PID.
+                    // SAFETY: the call takes no arguments and only reads the console session id.
                     let session = unsafe {
                         windows::Win32::System::RemoteDesktop::WTSGetActiveConsoleSessionId()
                     };
@@ -658,6 +659,7 @@ impl Inbox {
             approved,
             move || {
                 if role == Role::Owner {
+                    // SAFETY: the call takes no arguments and only reads the console session id.
                     let session = unsafe {
                         windows::Win32::System::RemoteDesktop::WTSGetActiveConsoleSessionId()
                     };
@@ -884,7 +886,9 @@ impl Drop for Route<'_> {
 /// Repeat cancellation to cover the race between a stop check and entering synchronous I/O.
 pub(super) fn join_io<T>(worker: JoinHandle<T>) {
     let handle = HANDLE(worker.as_raw_handle());
+    // SAFETY: `worker` owns the thread handle until `join` below.
     while unsafe { WaitForSingleObject(handle, 50) } == WAIT_TIMEOUT {
+        // SAFETY: as above; cancelling I/O of a thread that left it is a no-op.
         let _ = unsafe { CancelSynchronousIo(handle) };
     }
     let _ = worker.join();

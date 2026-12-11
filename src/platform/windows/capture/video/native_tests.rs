@@ -172,6 +172,7 @@ fn test_frame() -> EncodedFrame {
         ready_ts: now,
         queued_ts: now,
         desktop_updated: true,
+        present_lag: None,
     }
 }
 
@@ -436,7 +437,8 @@ fn profile(
             let (composed, nv12) = enc.surfaces(&tex, true)?;
             let hash = |t: &ID3D11Texture2D| -> Result<String> {
                 Ok(hex::encode(
-                    ring::digest::digest(&ring::digest::SHA256, &readback(dev, t)?).as_ref(),
+                    aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, &readback(dev, t)?)
+                        .as_ref(),
                 ))
             };
             surface_hashes.push((i, hash(&composed)?, hash(&nv12)?));

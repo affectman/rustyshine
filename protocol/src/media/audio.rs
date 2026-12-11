@@ -3,8 +3,8 @@ use crate::{
     fec,
     seam::{AudioLayout, AudioMetrics, PcmFrame},
 };
-use aes::cipher::{BlockEncryptMut, KeyIvInit, block_padding::Pkcs7};
 use anyhow::{Result, ensure};
+use aws_lc_rs::cipher::{AES_128, EncryptingKey, EncryptionContext, UnboundCipherKey};
 use crossbeam_channel::{Receiver, RecvTimeoutError};
 use std::{
     collections::VecDeque,
@@ -22,7 +22,8 @@ pub(super) struct AudioEncoder {
     codec: OpusEncoder,
     channels: usize,
     duration_ms: u32,
-    encryption: Option<([u8; 16], u32)>,
+    /// AES-128-CBC and the key id that starts each packet's IV.
+    encryption: Option<(EncryptingKey, u32)>,
     sequence: u16,
     timestamp: u32,
     parity: [Vec<u8>; 2],
@@ -61,7 +62,12 @@ impl AudioEncoder {
             codec,
             channels: opts.audio_layout.channels(),
             duration_ms: opts.audio_ms,
-            encryption: opts.audio_encrypted.then_some((opts.key, opts.key_id)),
+            encryption: if opts.audio_encrypted {
+                let key = EncryptingKey::cbc(UnboundCipherKey::new(&AES_128, &opts.key)?)?;
+                Some((key, opts.key_id))
+            } else {
+                None
+            },
             sequence: 0,
             timestamp: 0,
             parity: Default::default(),
@@ -75,14 +81,10 @@ impl AudioEncoder {
             OpusEncoder::Stereo(encoder) => encoder.encode_float(pcm, payload)?,
             OpusEncoder::Surround(encoder) => encoder.encode_float(pcm, payload)?,
         };
-        if let Some((key, id)) = self.encryption {
+        if let Some((key, id)) = &self.encryption {
             let mut iv = [0; 16];
             iv[..4].copy_from_slice(&id.wrapping_add(self.sequence.into()).to_be_bytes());
-            let cipher = cbc::Encryptor::<aes::Aes128>::new(&key.into(), &iv.into());
-            len = cipher
-                .encrypt_padded_mut::<Pkcs7>(&mut self.payload, len)
-                .map_err(|_| anyhow::anyhow!("audio padding capacity"))?
-                .len();
+            len = seal_audio(key, iv, &mut self.payload, len)?;
         }
         let data = &self.payload[..len];
         self.packet.clear();
@@ -124,6 +126,19 @@ impl AudioEncoder {
         self.timestamp = self.timestamp.wrapping_add(self.duration_ms);
         Ok(())
     }
+}
+
+/// Encrypt the first `len` bytes of `payload` in place with AES-128-CBC and PKCS#7
+/// padding, as Moonlight expects audio. Returns the padded length.
+fn seal_audio(key: &EncryptingKey, iv: [u8; 16], payload: &mut [u8], len: usize) -> Result<usize> {
+    // One to sixteen bytes up to the next block, each holding the count.
+    let padded = (len / 16 + 1) * 16;
+    payload
+        .get_mut(len..padded)
+        .ok_or_else(|| anyhow::anyhow!("audio padding capacity"))?
+        .fill((padded - len) as u8);
+    key.less_safe_encrypt(&mut payload[..padded], EncryptionContext::Iv128(iv.into()))?;
+    Ok(padded)
 }
 
 fn rtp(out: &mut Vec<u8>, pt: u8, sequence: u16, timestamp: u32) {

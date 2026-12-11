@@ -156,7 +156,10 @@ pub(super) fn download(dir: &Path) -> Result<Vec<u8>> {
 }
 
 pub(super) fn verify(archive: &[u8]) -> Result<()> {
-    let digest = hex::encode(ring::digest::digest(&ring::digest::SHA256, archive));
+    let digest = hex::encode(aws_lc_rs::digest::digest(
+        &aws_lc_rs::digest::SHA256,
+        archive,
+    ));
     ensure!(
         digest == SHA256,
         "The package SHA-256 is {digest}, the checked one is {SHA256}"

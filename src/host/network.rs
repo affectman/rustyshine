@@ -286,7 +286,7 @@ impl NetworkState {
             return;
         };
         tracing::warn!("VPN interface {vpn} is not up yet. The host waits for it");
-        thread::spawn(move || {
+        crate::platform::spawn_named("vpn-wait", move || {
             while !present(vpn.into()) {
                 thread::sleep(Duration::from_secs(2));
             }

@@ -14,7 +14,7 @@ use crate::{
     wire::{Negotiation, Request},
 };
 
-use ring::aead::{AES_128_GCM, Aad, LessSafeKey, Nonce, UnboundKey};
+use aws_lc_rs::aead::{AES_128_GCM, Aad, LessSafeKey, Nonce, UnboundKey};
 use std::{
     collections::{HashMap, HashSet},
     io::Read,

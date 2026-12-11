@@ -1,19 +1,23 @@
 //! Streams bridged from the network service to the active console worker.
 use super::{
-    Frame, LeaseReady, PipeKind, Role, Setup, Tick, access, audio, capture_pipe, connect_pipe,
-    desktop_input, display, launch::GameDispatch, native, owner_desktop, read_blob, receive_frame,
-    report, request_frame, send, source,
+    LeaseReady, PipeKind, Role, Setup, access, audio, capture_pipe, connect_pipe, desktop_input,
+    display,
+    launch::{GameDispatch, LaunchFailed},
+    native, owner_desktop, read_blob, report, send, source,
 };
 use crate::host::backend::{Launch, SessionBackend, Started};
 use crate::platform::windows::{
-    capture::{frame_pump::FramePump, phase},
+    capture::{
+        frame_pump::{FramePump, TickPorts},
+        tick::{self, CaptureReply},
+    },
     extensions,
     input::activity,
 };
 use crate::platform::{ActiveStream, StreamIo};
 use crate::settings::{DeviceProfile, Settings};
 use anyhow::{Context, Result, ensure};
-use rustyshine_protocol::seam::{EncodedFrame, FrameClock, ReceivedInput, VideoStreamContext};
+use rustyshine_protocol::seam::{ReceivedInput, VideoStreamContext};
 use std::{
     fs::File,
     sync::{
@@ -95,6 +99,9 @@ impl Drop for RemoteStream {
 struct GameRequest {
     app: (String, i32),
     dispatch: Arc<Mutex<GameDispatch>>,
+    /// The catalog entry of a game that runs as administrator. The broker starts it,
+    /// not the worker, and only with the owner's approval of this exact command.
+    elevated: Option<crate::settings::Game>,
 }
 
 /// Streams through the capture worker of the console. The worker prepares the
@@ -192,6 +199,9 @@ fn start(
     let game = (index > 0).then(|| GameRequest {
         app: (owner.to_owned(), app),
         dispatch,
+        elevated: settings.games[index - 1]
+            .elevated
+            .then(|| settings.games[index - 1].clone()),
     });
     let stop = Arc::new(AtomicBool::new(false));
     let input = Arc::new(desktop_input::Inbox::new(io.control.input_epoch.clone()));
@@ -206,15 +216,20 @@ fn start(
     let io = Arc::new(io);
     let audio_io = io.clone();
     let audio_done = done.clone();
-    let sound = thread::spawn(move || audio::stream(&audio_io, &audio_done));
-    let video = thread::spawn(move || {
+    let sound = crate::platform::spawn_named("stream-audio", move || {
+        audio::stream(&audio_io, &audio_done)
+    });
+    let video = crate::platform::spawn_named("stream-video", move || {
         let result = stream_loop(setup, game, &io, &inbox, &done, admin_input);
         let stopping = done.swap(true, Ordering::AcqRel);
         if let Err(e) = result
             && !stopping
         {
             report(tracing::Level::ERROR, &format!("Console stream: {e:#}"));
-            io.control.fail(format!("{e:#}"));
+            match e.downcast_ref::<LaunchFailed>() {
+                Some(failed) => io.control.fail_launch(failed.0.clone()),
+                None => io.control.fail(format!("{e:#}")),
+            }
         }
     });
     Ok((
@@ -240,7 +255,6 @@ struct Bridge<'a> {
     stop: &'a Arc<AtomicBool>,
     /// The owner allowed input into elevated windows.
     elevated: Arc<AtomicBool>,
-    period: Duration,
     progress: CaptureProgress,
     /// The stream's monitor. It outlives the workers, so the sign-in screen, the
     /// owner's desktop and the lock screen show one monitor that is neither removed
@@ -250,6 +264,10 @@ struct Bridge<'a> {
     /// that takes over the console (the sign-in screen, the owner's desktop after a lock)
     /// starts with the host drawing it, and the client says it only once.
     cursor_mode: std::cell::Cell<Option<bool>>,
+    /// What the last worker said when it gave up, until a frame comes again. A pipe
+    /// that broke or timed out afterwards tells less, so this is the reason the stream
+    /// gives when the console source stays unavailable.
+    reported: Option<String>,
 }
 
 impl<'a> Bridge<'a> {
@@ -334,7 +352,6 @@ struct Connection<'a> {
     launch: Option<[u8; 16]>,
     capture_started: Instant,
     sent_keyframe: bool,
-    next_frame: Instant,
 }
 
 impl<'a> Connection<'a> {
@@ -356,15 +373,22 @@ impl<'a> Connection<'a> {
         }
         bridge.setup.desktop_id = *uuid::Uuid::new_v4().as_bytes();
         let launch = if let Some(game) = &bridge.game {
-            game.dispatch
-                .lock()
-                .unwrap()
-                .request(pid, role == Role::Owner)?
+            let mut dispatch = game.dispatch.lock().unwrap();
+            if game.elevated.is_some() {
+                dispatch.request_again(pid, role == Role::Owner)?
+            } else {
+                dispatch.request(pid, role == Role::Owner)?
+            }
         } else {
             None
         };
-        bridge.setup.game = launch.and_then(|_| bridge.game.as_ref().map(|game| game.app.clone()));
-        bridge.setup.game_launch_id = launch;
+        // A game that runs as administrator is not the worker's to start: the service
+        // asks the broker once the worker's first frame shows that capture runs.
+        let worker_launch =
+            launch.filter(|_| bridge.game.as_ref().is_some_and(|g| g.elevated.is_none()));
+        bridge.setup.game =
+            worker_launch.and_then(|_| bridge.game.as_ref().map(|game| game.app.clone()));
+        bridge.setup.game_launch_id = worker_launch;
         let capture_started = Instant::now();
         send(&mut file, &bridge.setup).context("Could not send capture settings")?;
         if let Some(client) = bridge.setup.lease_client
@@ -386,7 +410,6 @@ impl<'a> Connection<'a> {
             launch,
             capture_started,
             sent_keyframe: false,
-            next_frame: Instant::now(),
         }))
     }
 
@@ -398,9 +421,8 @@ impl<'a> Connection<'a> {
         }
         // After a lost lease the usual source loop gets the worker a new monitor.
         bridge.renew_lease()?;
-        let start = Instant::now();
         ensure!(
-            start < bridge.progress.deadline(),
+            Instant::now() < bridge.progress.deadline(),
             "The console does not send video or does not take input"
         );
         let input_started = self
@@ -412,118 +434,50 @@ impl<'a> Connection<'a> {
             self.sent_keyframe || io.control.ready.video_sent_since(self.capture_started);
         let desktop_ready = input_started && self.sent_keyframe;
         self.file.deadline = bridge.progress.deadline();
-        let Some((header, data)) = self.exchange(bridge, desktop_ready)? else {
+        let Some((mut reply, data)) = self.exchange(bridge, desktop_ready)? else {
             return Ok(false);
         };
-        let production = &io.control.telemetry.production;
-        self.pump.confirm(
-            &io.control.ready,
-            production,
-            header.applied_bitrate,
-            header.paused,
-            header.backpressure_idr,
-        );
+        bridge.reported = None;
         bridge
             .progress
-            .observe(Instant::now(), desktop_ready, !header.paused);
-        extensions::forward(
-            &io.extensions,
-            header.clipboard,
-            header.displays,
-            header.cursor,
-        );
-        if header.key {
-            *io.control.telemetry.nvenc_input.lock().unwrap() = header.nvenc_input;
-            *io.control.telemetry.nvenc_nv12.lock().unwrap() = header.nvenc_nv12;
-            if let Some(metadata) = header.hdr {
-                io.control.publish_hdr(metadata);
-            }
-        }
-        if !data.is_empty() {
-            let (capture_ts, ready_ts) = header
-                .timing
-                .map(FrameClock::instants)
-                .unwrap_or_else(|| (start, Instant::now()));
-            let frame = EncodedFrame {
-                reference: header.reference,
-                data,
-                is_key_frame: header.key,
-                desktop_updated: header.updated,
-                capture_ts,
-                ready_ts,
-                queued_ts: Instant::now(),
-                queue_trace: None,
-                desktop_trace: header.desktop_trace,
-            };
-            let sent = self
-                .pump
-                .offer(frame, &io.video, io.control.generation, production);
+            .observe(Instant::now(), desktop_ready, !reply.paused);
+        if let Some(sent) = self.pump.absorb(&ports(io), &mut reply, data) {
             let screen = RouteScreen {
-                bounds: header.input_bounds,
-                encoder: header.encoder,
-                label: header.screen,
+                bounds: reply.input_bounds,
+                label: reply.screen.take(),
             };
             self.route_input(bridge, sent, screen)?;
         }
-        for effect in header.feedback {
-            io.feedback.send(effect);
-        }
-        if let Some(lag) = header.present_lag_us {
-            self.align_to_present(Duration::from_micros(lag.into()), bridge.period);
-        }
-        self.pace(bridge.period, header.internally_paced);
         Ok(true)
     }
 
-    /// The worker captured right when this tick was due, and the desktop update it took
-    /// was composed `lag` before. Move the tick clock toward just after each composition.
-    fn align_to_present(&mut self, lag: Duration, period: Duration) {
-        let tick = self.next_frame;
-        if let Some(presented) = tick.checked_sub(lag) {
-            let next = phase::phase_corrected(tick + period, tick, presented, period);
-            self.next_frame = next.checked_sub(period).unwrap_or(tick);
-        }
-    }
-
-    /// Ask the worker for the next frame. `None` when the stream ended or the console
-    /// changed hands while it answered.
+    /// Ask the worker for the next frame; it answers when the frame is due. `None` when
+    /// the stream ended or the console changed hands while it answered.
     fn exchange(
         &mut self,
         bridge: &Bridge<'a>,
         desktop_ready: bool,
-    ) -> Result<Option<(Frame, Vec<u8>)>> {
+    ) -> Result<Option<(CaptureReply, Vec<u8>)>> {
         let io = bridge.io;
-        let production = &io.control.telemetry.production;
-        let controls = self
-            .pump
-            .controls(&io.control.ready, &io.recovery, &io.video, production);
-        let mut pending = extensions::Pending::drain(&io.extensions);
-        if pending.cursor_mode.is_some() {
-            bridge.cursor_mode.set(pending.cursor_mode);
-        }
-        pending.cursor_mode = bridge.cursor_mode.get();
-        let tick = Tick {
-            idr: controls.idr,
-            desktop_ready,
-            references: controls.references,
-            skip_video: controls.skip,
-            input_active: io.control.input_active.swap(false, Ordering::Relaxed),
-            bitrate: controls.bitrate,
-            pending,
-        };
-        request_frame(&mut self.file, &tick)?;
-        let (raw, data) = receive_frame(&mut self.file)?;
-        let header: Frame = decode_worker_response(&raw)?;
+        let mut cursor_mode = bridge.cursor_mode.get();
+        let pending =
+            extensions::Pending::drain(&io.extensions).repeat_cursor_mode(&mut cursor_mode);
+        bridge.cursor_mode.set(cursor_mode);
+        let request = self.pump.request(&ports(io), pending, desktop_ready);
+        let answer = tick::exchange(&mut self.file, &request)?;
         // The first frame header acknowledges setup, including game launch.
         if self.launch.take().is_some()
             && let Some(game) = &bridge.game
         {
+            if let Some(record) = &game.elevated {
+                native::request_elevated_launch(game.app.1, record).map_err(LaunchFailed::wrap)?;
+            }
             game.dispatch.lock().unwrap().confirmed(self.pid);
         }
         if bridge.left(self.pid, self.role) {
             return Ok(None);
         }
-        Ok(Some((header, data)))
+        Ok(Some(answer))
     }
 
     /// Keep the input route to the worker's desktop. It opens with the first frame
@@ -553,9 +507,6 @@ impl<'a> Connection<'a> {
                     .bounds
                     .context("No display coordinates for remote input")?,
             };
-            if let Some(encoder) = screen.encoder {
-                *io.control.telemetry.encoder.lock().unwrap() = encoder;
-            }
             if let Some(label) = screen.label {
                 io.control.publish_screen(label);
             }
@@ -573,36 +524,22 @@ impl<'a> Connection<'a> {
         }
         Ok(())
     }
-
-    /// A worker that paces itself answers when a frame is due. Otherwise the tick
-    /// rate is kept here.
-    fn pace(&mut self, period: Duration, internally_paced: bool) {
-        let now = Instant::now();
-        if internally_paced {
-            self.next_frame = now;
-        } else {
-            self.next_frame = next_deadline(self.next_frame, period, now);
-            // A late tick goes at once: sleeping zero is Sleep(0), which hands the core
-            // to any ready thread of the game.
-            let wait = self.next_frame - now;
-            if !wait.is_zero() {
-                thread::sleep(wait);
-            }
-        }
-    }
 }
 
-/// The next tick on a fixed clock. A sleep that overshoots does not push later ticks
-/// back, so the rate stays at the stream's FPS. After a long stall the clock restarts
-/// from now instead of sending a burst of catch-up frames.
-fn next_deadline(previous: Instant, period: Duration, now: Instant) -> Instant {
-    (previous + period).max(now)
+/// What a tick reads from the stream and where the worker's answer goes.
+fn ports(io: &StreamIo) -> TickPorts<'_> {
+    TickPorts {
+        stream: &io.control,
+        video: &io.video,
+        recovery: &io.recovery,
+        to_client: &io.extensions.to_client,
+        feedback: Some(&io.feedback),
+    }
 }
 
 /// What a keyframe header says about the screen the worker captures.
 struct RouteScreen {
     bounds: Option<[i32; 4]>,
-    encoder: Option<String>,
     label: Option<String>,
 }
 
@@ -615,7 +552,6 @@ fn stream_loop(
     admin_input: bool,
 ) -> Result<()> {
     let mut bridge = Bridge {
-        period: Duration::from_secs_f64(1.0 / setup.video.fps as f64),
         setup,
         game,
         io,
@@ -625,6 +561,7 @@ fn stream_loop(
         progress: CaptureProgress::new(Instant::now()),
         lease: None,
         cursor_mode: std::cell::Cell::new(None),
+        reported: None,
     };
     let mut reason = String::new();
     let mut logged = String::new();
@@ -636,7 +573,8 @@ fn stream_loop(
         );
         ensure!(
             Instant::now() < bridge.progress.deadline(),
-            "The console source is unavailable: {reason}"
+            "The console source is unavailable: {}",
+            bridge.reported.as_deref().unwrap_or(&reason)
         );
         if pid == 0 {
             // The console is between two workers. The monitor stays.
@@ -659,6 +597,15 @@ fn stream_loop(
             }
         };
         if let Err(e) = bridge.serve(file, pid, role) {
+            if e.downcast_ref::<LaunchFailed>().is_some() {
+                return Err(e);
+            }
+            if let Some(failure) = e.downcast_ref::<tick::CaptureFailure>() {
+                if failure.launch_failed {
+                    return Err(anyhow::Error::new(LaunchFailed(failure.message.clone())));
+                }
+                bridge.reported = Some(failure.message.clone());
+            }
             let msg = format!("{e:#}");
             if msg != logged {
                 if bridge.setup.lease_client.is_some() {
@@ -682,45 +629,15 @@ fn stream_loop(
 
 /// Whether the worker wants the stream's monitor on its desktop.
 fn monitor_request(file: &mut impl std::io::Read) -> Result<LeaseReady> {
-    decode_worker_response(
+    tick::decode(
         &read_blob(file, 256 * 1024)
             .context("Display journal confirmation from the capture process")?,
     )
 }
 
-fn decode_worker_response<T: serde::de::DeserializeOwned>(raw: &[u8]) -> Result<T> {
-    #[derive(serde::Deserialize)]
-    struct WorkerError {
-        error: String,
-    }
-
-    match serde_json::from_slice(raw) {
-        Ok(frame) => Ok(frame),
-        Err(error) => match serde_json::from_slice::<WorkerError>(raw) {
-            Ok(reply) => Err(anyhow::anyhow!(reply.error)),
-            Err(_) => Err(error).context("Invalid capture worker response"),
-        },
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn unpaced_ticks_keep_absolute_cadence() {
-        let period = Duration::from_micros(8_333);
-        let start = Instant::now();
-        // The previous sleep overshot by 1 ms and the tick took 3 ms more.
-        let late = start + period + Duration::from_millis(4);
-        assert_eq!(
-            next_deadline(start + period, period, late),
-            start + period * 2
-        );
-        // A stall longer than a frame restarts the clock instead of bursting.
-        let stalled = start + period * 5;
-        assert_eq!(next_deadline(start + period, period, stalled), stalled);
-    }
 
     #[test]
     fn capture_setup_keeps_the_legacy_game_request_shape() -> Result<()> {
@@ -790,16 +707,6 @@ mod tests {
         assert!(new_stream.lock().unwrap().request(42, true)?.is_none());
         assert!(new_stream.lock().unwrap().request(21, true)?.is_none());
         Ok(())
-    }
-
-    #[test]
-    fn capture_reply_preserves_worker_errors_and_parse_errors() {
-        let worker_error = decode_worker_response::<Frame>(br#"{"error":"Display unavailable"}"#)
-            .err()
-            .unwrap();
-        assert_eq!(worker_error.to_string(), "Display unavailable");
-        let parse_error = decode_worker_response::<Frame>(b"not json").err().unwrap();
-        assert!(parse_error.downcast_ref::<serde_json::Error>().is_some());
     }
 
     #[test]

@@ -4,8 +4,12 @@ Log messages and error texts are written in English (.github/CONTRIBUTING.md): o
 the log keeps issue reports readable for everyone. The check covers what reaches the log:
 `tracing` macros, `bail!`, `anyhow!`, `ensure!`, panics, `.context(…)`,
 `.with_context(…)`, `.expect(…)`, `io::Error::other(…)` and the log helpers
-(`report`, `event`, the setup's `log`, `last_error`, `.fail`). Test code is not checked,
-and neither are interface strings built elsewhere (the panel, the tray, dialogs).
+(`report`, `event`, the setup's `log`, `last_error`, `.fail`). Test code is not checked.
+
+A message kept in a variable escapes that check, so a Cyrillic string literal outside tests
+is allowed only in the files of `INTERFACE`, which build text for people: the panel, the
+tray, dialogs, the installer, the diagnostics archive. Like `#[expect]`, the list is a
+ratchet: a file whose last Cyrillic literal is gone has to leave it.
 
     python scripts/check-log-language.py [path ...]
 """
@@ -26,6 +30,53 @@ CALL = re.compile(
     r"|\bError::other\s*\("
 )
 CLOSE = {"(": ")", "[": "]", "{": "}"}
+# The only files whose string literals may hold Cyrillic outside tests.
+INTERFACE = {
+    # Answers and errors the panel shows as they are, and the console banner.
+    "src/host/benchmark.rs",
+    "src/host/network.rs",
+    "src/host/session.rs",
+    "src/host/settings.rs",
+    "src/host/startup.rs",
+    "src/host/status.rs",
+    "src/host/tuning.rs",
+    "src/panel/admin.rs",
+    "src/panel/api/host.rs",
+    "src/panel/api/profiles.rs",
+    "src/panel/api/settings.rs",
+    "src/panel/api/validation.rs",
+    "src/panel/http.rs",
+    # What the host can do, and the names of its screens and devices.
+    "src/platform/linux/grant.rs",
+    "src/platform/linux/mod.rs",
+    "src/platform/macos/mod.rs",
+    "src/platform/windows/capture/video/inventory.rs",
+    "src/platform/windows/capture/video/outputs.rs",
+    "src/platform/windows/hardware.rs",
+    "src/platform/windows/mod.rs",
+    "src/platform/windows/service/console.rs",
+    "src/platform/windows/service/stream.rs",
+    "src/platform/windows/service/worker.rs",
+    "src/platform/windows/sound/cable.rs",
+    # Windows itself shows these: the tray, dialogs, the installer, power and restart reasons.
+    "src/platform/windows/extensions/binary_clipboard/consent.rs",
+    "src/platform/windows/extensions/binary_clipboard/dialog.rs",
+    "src/platform/windows/power.rs",
+    "src/platform/windows/service/native/power.rs",
+    "src/platform/windows/service/panel.rs",
+    "src/platform/windows/setup/install.rs",
+    "src/platform/windows/setup/mod.rs",
+    "src/platform/windows/setup/receipt.rs",
+    "src/platform/windows/setup/startup.rs",
+    "src/platform/windows/setup/ui.rs",
+    "src/platform/windows/setup/uninstall.rs",
+    "src/platform/windows/tray.rs",
+    "src/platform/windows/tray/notices.rs",
+    # The notes of the diagnostics archive, for the owner who reads it.
+    "src/platform/windows/diagnostics/manifest.rs",
+    "src/platform/windows/diagnostics/mod.rs",
+    "src/platform/windows/diagnostics/sources.rs",
+}
 
 
 def mask(text):
@@ -128,19 +179,36 @@ def closing(masked, open_at):
     return len(masked)
 
 
-def problems(path, text):
+def problems(path, text, interface=None):
+    """Cyrillic literals that reach the log, or that sit outside the interface files.
+
+    Adds `path` to the `interface` set, when given, if the file is allowed and holds
+    such a literal.
+    """
     masked, strings = mask(text)
     skip = test_blocks(masked)
+    cyrillic = [
+        (start, stop)
+        for start, stop in strings
+        if CYRILLIC.search(text[start:stop]) and not any(a <= start < b for a, b in skip)
+    ]
+    found = set()
     for call in CALL.finditer(masked):
         if any(start <= call.start() < end for start, end in skip):
             continue
         open_at = call.end() - 1
         end = closing(masked, open_at)
-        for start, stop in strings:
-            if open_at < start < end and CYRILLIC.search(text[start:stop]):
-                line = text.count("\n", 0, start) + 1
-                literal = text[start:stop].replace("\n", " ")
-                yield f"{path}:{line}: {literal[:100]}"
+        found.update(start for start, _ in cyrillic if open_at < start < end)
+    if path in INTERFACE:
+        if cyrillic and interface is not None:
+            interface.add(path)
+    else:
+        found.update(start for start, _ in cyrillic)
+    for start, stop in cyrillic:
+        if start in found:
+            line = text.count("\n", 0, start) + 1
+            literal = text[start:stop].replace("\n", " ")
+            yield f"{path}:{line}: {literal[:100]}"
 
 
 def tracked(paths):
@@ -149,18 +217,26 @@ def tracked(paths):
 
 
 def main():
-    found = []
+    found, interface = [], set()
     for path in tracked(sys.argv[1:] or ROOTS):
         with open(path, encoding="utf-8") as file:
-            found += problems(path, file.read())
+            found += problems(path, file.read(), interface)
+    # The ratchet needs the whole tree: a narrower run cannot tell a stale entry.
+    stale = [] if sys.argv[1:] else sorted(INTERFACE - interface)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if found:
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-        print("Log messages and error texts are written in English. These contain Cyrillic:")
+        print(
+            "Log messages and error texts are written in English, and Cyrillic text for people"
+            " lives only in the INTERFACE files of this script. These contain Cyrillic:"
+        )
         for problem in found:
             print(f"  {problem}")
         print(f"{len(found)} found.")
-        return 1
-    return 0
+    if stale:
+        print("INTERFACE lists files without a Cyrillic literal outside tests. Remove them:")
+        for path in stale:
+            print(f"  {path}")
+    return 1 if found or stale else 0
 
 
 if __name__ == "__main__":

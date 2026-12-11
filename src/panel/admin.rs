@@ -1,6 +1,6 @@
 use super::PanelListener;
 use anyhow::{Context, Result, ensure};
-use ring::{
+use aws_lc_rs::{
     digest, pbkdf2,
     rand::{SecureRandom, SystemRandom},
 };

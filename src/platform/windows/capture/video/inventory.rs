@@ -1,8 +1,4 @@
 //! GPUs and monitors for the hardware passport.
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::{
     Encoder, EncoderKind, backend, cached_codecs, displays, output_hdr, preferred_encoder_adapter,
 };
@@ -113,6 +109,7 @@ fn nvenc_caps(adapter: &IDXGIAdapter1, id: u64, driver: Option<[u16; 4]>) -> Opt
 }
 
 pub(crate) fn gpus(diagnostics: &mut Vec<String>) -> Vec<GpuInfo> {
+    // SAFETY: creates a factory; no pointers.
     let factory: IDXGIFactory1 = match unsafe { CreateDXGIFactory1() } {
         Ok(f) => f,
         Err(e) => {
@@ -122,10 +119,12 @@ pub(crate) fn gpus(diagnostics: &mut Vec<String>) -> Vec<GpuInfo> {
     };
     let preferred = preferred_encoder_adapter("auto", None)
         .ok()
+        // SAFETY: the adapter is a live DXGI object and the call only reads it.
         .and_then(|a| unsafe { a.GetDesc1() }.ok())
         .map(|d| luid(&d));
     let mut list = Vec::new();
     for i in 0..16 {
+        // SAFETY: enumerates adapters of the live factory by index.
         let adapter = match unsafe { factory.EnumAdapters1(i) } {
             Ok(a) => a,
             Err(e) if e.code() == DXGI_ERROR_NOT_FOUND => break,
@@ -134,6 +133,7 @@ pub(crate) fn gpus(diagnostics: &mut Vec<String>) -> Vec<GpuInfo> {
                 break;
             }
         };
+        // SAFETY: the adapter is a live DXGI object and the call only reads it.
         let Ok(desc) = (unsafe { adapter.GetDesc1() }) else {
             continue;
         };
@@ -199,6 +199,7 @@ pub(crate) fn monitors(diagnostics: &mut Vec<String>) -> Vec<MonitorInfo> {
                 .iter()
                 .any(|marker| name.contains(marker));
             MonitorInfo {
+                // SAFETY: the adapter is a live DXGI object and the call only reads it.
                 gpu: unsafe { display.adapter.GetDesc1() }
                     .ok()
                     .map(|d| text(&d.Description)),

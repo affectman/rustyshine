@@ -35,22 +35,33 @@ impl Panel {
         body: &Value,
         edit: impl FnOnce(&DeviceProfile) -> Result<DeviceProfile>,
     ) -> Result<()> {
-        let mut profiles = self.profiles.lock().unwrap();
-        check_previous(
-            body.get("previous").cloned(),
-            profiles.devices.get(fingerprint).cloned(),
-        )?;
-        let old = profiles
-            .devices
-            .get(fingerprint)
-            .cloned()
-            .unwrap_or_default();
-        let profile = edit(&old)?;
-        let mut next = profiles.clone();
-        next.insert(fingerprint.to_string(), profile)?;
-        save_json(&self.profiles_path, &next)?;
-        *profiles = next;
-        Ok(())
+        self.edit_profiles(|profiles| {
+            check_previous(
+                body.get("previous").cloned(),
+                profiles.devices.get(fingerprint).cloned(),
+            )?;
+            let old = profiles
+                .devices
+                .get(fingerprint)
+                .cloned()
+                .unwrap_or_default();
+            let profile = edit(&old)?;
+            let mut next = profiles.clone();
+            next.insert(fingerprint.to_string(), profile)?;
+            save_json(&self.profiles_path, &next)?;
+            *profiles = next;
+            Ok(())
+        })
+    }
+
+    /// Run `edit` on a copy of the profiles, which it saves before it changes it, and
+    /// make the copy current. The profiles stay unlocked while the file is written.
+    fn edit_profiles<T>(&self, edit: impl FnOnce(&mut Profiles) -> Result<T>) -> Result<T> {
+        let _saving = self.saving.lock().unwrap();
+        let mut profiles = self.profiles.lock().unwrap().clone();
+        let result = edit(&mut profiles);
+        *self.profiles.lock().unwrap() = profiles;
+        result
     }
 
     /// `/profile`: the owner edited the profile of a device.
@@ -120,14 +131,15 @@ impl Panel {
             .clients()
             .iter()
             .any(|client| client == fingerprint);
-        let mut profiles = self.profiles.lock().unwrap();
-        finish_unpair(
-            &mut profiles,
-            &self.profiles_path,
-            fingerprint,
-            revoked,
-            still_paired,
-        )
+        self.edit_profiles(|profiles| {
+            finish_unpair(
+                profiles,
+                &self.profiles_path,
+                fingerprint,
+                revoked,
+                still_paired,
+            )
+        })
     }
 
     /// `/profile/remove-unpaired`: drop the profile a device left behind.
@@ -141,9 +153,10 @@ impl Panel {
                 .any(|client| client == fingerprint),
             "The device was paired again. Refresh the device list."
         );
-        let mut profiles = self.profiles.lock().unwrap();
-        remove_saved_profile(&mut profiles, &self.profiles_path, fingerprint)?;
-        Ok(())
+        self.edit_profiles(|profiles| {
+            remove_saved_profile(profiles, &self.profiles_path, fingerprint)?;
+            Ok(())
+        })
     }
 }
 

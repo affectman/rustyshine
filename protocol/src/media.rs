@@ -1,9 +1,10 @@
 //! The sockets and channels in this module belong to exactly one authenticated launch.
 use crate::{
     extensions::{self as ext, HostUpdateReceiver, ProbeAck, Probes},
+    feedback::ControlWake,
     seam::{
-        AudioLayout, AudioMetrics, ClientMessage, Extensions, GamepadFeedbackSink, HostUpdates,
-        MediaInput, MediaReady, Metrics, ReceivedInput,
+        AudioLayout, AudioMetrics, ClientMessage, ClientReports, Extensions, GamepadFeedbackSink,
+        HostUpdates, MediaInput, MediaReady, ReceivedInput, StreamStats,
     },
 };
 use anyhow::{Context, Result, ensure};
@@ -123,6 +124,10 @@ struct ExtensionPipes {
     probes: Arc<Mutex<Probes>>,
     probe_acks: Receiver<ProbeAck>,
     bitrate_ceiling: Arc<AtomicU32>,
+    /// What gamepad effects and `to_client` use to wake the control loop.
+    wake: ControlWake,
+    /// The client's network reports, for the video sender's next sample.
+    client: ClientReports,
 }
 
 #[cfg(test)]
@@ -134,6 +139,8 @@ impl ExtensionPipes {
             probes: Default::default(),
             probe_acks: bounded(1).1,
             bitrate_ceiling: Default::default(),
+            wake: Default::default(),
+            client: Default::default(),
         }
     }
 }
@@ -189,16 +196,21 @@ pub(crate) fn start(
     // keyframe requests when a full queue cannot accept another notification.
     let (idr, recovery) = bounded(4);
     let (from_client_tx, from_client) = bounded(64);
-    let (to_client, to_client_rx) = HostUpdates::channel();
+    // Gamepad effects and desktop changes wake the control loop to leave at once.
+    let wake = ControlWake::default();
+    let (to_client, to_client_rx) = HostUpdates::channel(wake.clone());
     let (probe_tx, probe_acks) = bounded(32);
     let probes = Arc::new(Mutex::new(Probes::default()));
     let bitrate_ceiling = Arc::new(AtomicU32::new(0));
+    let stats = StreamStats::default();
     let pipes_ext = ExtensionPipes {
         from_client: from_client_tx,
         to_client: to_client_rx,
         probes: probes.clone(),
         probe_acks,
         bitrate_ceiling: bitrate_ceiling.clone(),
+        wake: wake.clone(),
+        client: stats.client.clone(),
     };
     let extensions = Extensions {
         mask: options.extensions,
@@ -206,15 +218,15 @@ pub(crate) fn start(
         to_client,
         bitrate_ceiling_kbps: bitrate_ceiling,
     };
-    let feedback = GamepadFeedbackSink::default();
+    let feedback = GamepadFeedbackSink::waking(wake);
     let control_feedback = feedback.clone();
     let audio_encoder = AudioEncoder::new(&options)?;
     let cancel = stop.clone();
     let input_epoch = options.input_epoch.clone();
     let ready = Arc::new(MediaReady::default());
     let video_fec_percent = options.fec_percent.clone();
-    let metrics = Metrics::default();
-    let live_metrics = metrics.clone();
+    let (metrics, timeline) = (stats.metrics.clone(), stats.timeline.clone());
+    let live_stats = stats.clone();
     let audio_metrics = Arc::<AudioMetrics>::default();
     let audio_stats = audio_metrics.clone();
     let gate = MediaGate {
@@ -237,42 +249,49 @@ pub(crate) fn start(
                     let video_idr = idr.clone();
                     let video_probes =
                         (opts.extensions & ext::LATENCY_PROBE != 0).then_some((probes, probe_tx));
-                    scope.spawn(move || {
-                        crate::scheduling::raise_current_thread(opts.realtime_threads);
-                        let result = send_video(
-                            sockets.video,
-                            opts,
-                            frames,
-                            video_idr,
-                            gate,
-                            running,
-                            live_metrics,
-                            video_probes,
-                        );
-                        if let Err(e) = result {
-                            tracing::warn!("Video sender: {e:#}");
-                        }
-                        running.store(true, Ordering::Release);
-                    });
-                    scope.spawn(move || {
-                        crate::scheduling::raise_current_thread(opts.realtime_threads);
-                        let result = send_audio(
-                            sockets.audio,
-                            &Ping {
-                                ip: opts.peer,
-                                payload: opts.session_id.then_some(opts.audio_ping),
-                            },
-                            audio_encoder,
-                            samples,
-                            gate,
-                            running,
-                            &audio_stats,
-                        );
-                        if let Err(e) = result {
-                            tracing::warn!("Audio sender: {e:#}");
-                        }
-                        running.store(true, Ordering::Release);
-                    });
+                    // Named threads: a profiler or a crash dump shows which stream is which.
+                    let named = |name: &str| thread::Builder::new().name(name.into());
+                    let spawned = "failed to spawn thread";
+                    named("video-send")
+                        .spawn_scoped(scope, move || {
+                            crate::scheduling::raise_current_thread(opts.realtime_threads);
+                            let result = send_video(
+                                sockets.video,
+                                opts,
+                                frames,
+                                video_idr,
+                                gate,
+                                running,
+                                live_stats,
+                                video_probes,
+                            );
+                            if let Err(e) = result {
+                                tracing::warn!("Video sender: {e:#}");
+                            }
+                            running.store(true, Ordering::Release);
+                        })
+                        .expect(spawned);
+                    named("audio-send")
+                        .spawn_scoped(scope, move || {
+                            crate::scheduling::raise_current_thread(opts.realtime_threads);
+                            let result = send_audio(
+                                sockets.audio,
+                                &Ping {
+                                    ip: opts.peer,
+                                    payload: opts.session_id.then_some(opts.audio_ping),
+                                },
+                                audio_encoder,
+                                samples,
+                                gate,
+                                running,
+                                &audio_stats,
+                            );
+                            if let Err(e) = result {
+                                tracing::warn!("Audio sender: {e:#}");
+                            }
+                            running.store(true, Ordering::Release);
+                        })
+                        .expect(spawned);
                     let result = run_control(
                         sockets.control,
                         &options,
@@ -300,6 +319,7 @@ pub(crate) fn start(
         input_epoch,
         video_fec_percent,
         metrics,
+        timeline,
         audio_metrics,
         ready,
         cancel,

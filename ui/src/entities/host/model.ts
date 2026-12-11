@@ -1,4 +1,31 @@
 export type Option = { id: string; name: string };
+/** A client's network reports within one second (seam::ClientSample). */
+export type ClientSample = {
+  reports: number;
+  interval_ms: number;
+  expected: number;
+  lost: number;
+  fec_recovered: number;
+  network_drops: number;
+  rtt_ms: number;
+  jitter_ms: number;
+  /** Null from clients that do not report their pipeline (Rustylight before 1.7). */
+  queue_drops: number | null;
+  /** Null when the client's application does not report its decoder. */
+  decoded: number | null;
+  decoder_drops: number | null;
+  decode_p95_ms: number | null;
+};
+/** One second of a stream, from `/timeline` (seam::TimelinePoint). */
+export type TimelinePoint = {
+  t: number;
+  send_fps: number;
+  update_fps: number;
+  video_mbps: number;
+  p95_ms: number | null;
+  present_lag_p95_ms: number | null;
+  client: ClientSample | null;
+};
 export type InputPolicy = {
   keyboard: boolean;
   mouse: boolean;
@@ -53,6 +80,8 @@ export type Game = {
   executable: string;
   args: string[];
   working_directory: string | null;
+  /** Runs with the owner's administrator rights. Windows only; absent means no. */
+  elevated?: boolean;
 };
 export type Network = {
   bind: string;
@@ -87,6 +116,7 @@ export type Experiments = {
   realtime_threads: boolean;
   segmented_send: boolean;
   present_phase: boolean;
+  encode_on_arrival: boolean;
   sign_in_monitor: boolean;
 };
 // Matches ExperimentSettings::default in src/host/settings.rs.
@@ -97,7 +127,8 @@ export const defaultExperiments: Experiments = {
   gpu_priority: null,
   realtime_threads: false,
   segmented_send: true,
-  present_phase: false,
+  present_phase: true,
+  encode_on_arrival: false,
   sign_in_monitor: true,
 };
 export type SessionAccess = "standard" | "administrator";
@@ -203,6 +234,10 @@ export type HostState = {
       effective_fec_percent?: number | null;
       source_to_ready_p95_ms: number | null; ready_to_queue_p95_ms: number | null;
       queue_p95_ms: number | null; dequeue_to_first_send_p95_ms: number | null; send_p95_ms: number | null;
+      /** Composition to capture of desktop updates; null when the capture does not report it. */
+      present_lag_p50_ms: number | null; present_lag_p95_ms: number | null;
+      /** What the client reported over the same second; only Rustylight sends reports. */
+      client?: ClientSample | null;
       attempted: number; sent: number; send_errors: number; waiting_for_idr: number;
       data_packets: number; parity_packets: number; wire_bytes: number;
     } | null;

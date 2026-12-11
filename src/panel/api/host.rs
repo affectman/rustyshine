@@ -60,11 +60,11 @@ impl Panel {
     /// `/onboarding`: the first-run wizard was finished, skipped or reopened.
     pub(super) fn set_onboarding(&self, body: &Value) -> Result<()> {
         let done = body["done"].as_bool().context("Expected the done flag")?;
-        let mut settings = self.settings.lock().unwrap();
-        let mut next = settings.clone();
+        let _saving = self.saving.lock().unwrap();
+        let mut next = self.settings.lock().unwrap().clone();
         next.onboarding_done = Some(done);
         save_json(&self.path, &next)?;
-        *settings = next;
+        *self.settings.lock().unwrap() = next;
         Ok(())
     }
 

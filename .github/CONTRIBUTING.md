@@ -15,7 +15,7 @@ Everything that goes into the repository history is written in **English**:
 - commit messages, pull request titles and descriptions;
 - branch names, tags, release titles and release notes;
 - code identifiers, comments and developer documentation;
-- log messages and error texts: `tracing` messages and the texts of errors (`bail!`, `anyhow!`, `ensure!`, `.context(…)` and the like). One language in the log keeps issue reports readable; `scripts/check-log-language.py` checks it, and CI runs it on every push.
+- log messages and error texts: `tracing` messages and the texts of errors (`bail!`, `anyhow!`, `ensure!`, `.context(…)` and the like). One language in the log keeps issue reports readable; `scripts/check-log-language.py` checks it, and CI runs it on every push. A message kept in a variable would slip past that check, so outside tests a Cyrillic string literal is allowed only in the files the script lists in `INTERFACE`: the ones that build text for people, such as panel answers, the tray, dialogs and the installer. A new file with such text goes on the list in the same change.
 
 The panel's source strings stay in Russian for now: the English translation is in `ui/src/shared/i18n/en.json`, and every new string needs an entry there. The panel turns an English error text of the host back into Russian through the same file, so an error the panel shows needs an entry too: its Russian text as the key, the host's English text as the value.
 

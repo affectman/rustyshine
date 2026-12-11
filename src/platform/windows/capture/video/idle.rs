@@ -1,7 +1,3 @@
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::*;
 use rustyshine_protocol::seam::IdlePolicy;
 use std::{ffi::OsString, os::windows::ffi::OsStringExt, path::PathBuf};
@@ -89,6 +85,8 @@ struct Foreground {
 
 impl Foreground {
     fn is_game(&mut self, screen: RECT) -> bool {
+        // SAFETY: window queries with locals as out-parameters; the window handle is only compared
+        // and read.
         unsafe {
             let window = GetForegroundWindow();
             if window.is_invalid() {
@@ -132,6 +130,8 @@ impl Foreground {
 }
 
 fn process_path(pid: u32) -> Option<PathBuf> {
+    // SAFETY: the process handle is closed once, and the name buffer is as long as the length
+    // passed.
     unsafe {
         let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
         let mut buf = vec![0u16; 32768];

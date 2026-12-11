@@ -407,6 +407,7 @@ unsafe extern "C" fn rs_mac_video(
             capture_ts: now
                 .checked_sub(Duration::from_micros(age_us))
                 .unwrap_or(now),
+            present_lag: None,
         })
         .is_ok();
     if !sent {

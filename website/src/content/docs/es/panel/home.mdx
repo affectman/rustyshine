@@ -33,6 +33,9 @@ En modo Manual, los detalles se agrupan debajo de los dispositivos:
 - **latencias del host**: preparación y espera del fotograma, la cola, el envío del primer y el último paquete;
 - **red y FEC**: el número de paquetes de datos y de corrección enviados, omisiones y errores de envío;
 - **audio**: los contadores **Discarded audio** e **Inserted silence** en milisegundos. El primero crece cuando la cola se desborda; el segundo, cuando faltan datos.
+- **cliente**: lo que Rustylight informó sobre el último segundo: pérdida de paquetes, RTT, fotogramas descartados antes de mostrarse y, desde Rustylight 1.7, la tasa y el tiempo de decodificación.
+
+Debajo están los **últimos 10 minutos** segundo a segundo: lo que envió el host y lo que informó el cliente, cada medida en su propia escala. Señala el gráfico para ver los valores de un segundo; el último minuto también aparece como tabla. Si el cliente descarta fotogramas aunque la red casi no pierde nada, un aviso sobre el gráfico sugiere bajar la frecuencia de fotogramas o la resolución en el perfil del dispositivo: su decodificador no da abasto. Cuando termina la transmisión, el host guarda toda la línea de tiempo en un archivo, y el archivo de diagnóstico la incluye en `timelines/`.
 
 Cómo leer estas cifras cuando la imagen da tirones está en la [solución de problemas](/es/troubleshooting/#la-imagen-da-tirones).
 

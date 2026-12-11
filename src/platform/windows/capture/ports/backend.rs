@@ -1,7 +1,3 @@
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::super::video::stages::FrameStages;
 use super::{Config, NvencPreset};
 use crate::platform::hardware::EncoderKind;
@@ -32,17 +28,21 @@ impl Library {
             flags |= LOAD_LIBRARY_SEARCH_APPLICATION_DIR;
         }
         Ok(Self(
+            // SAFETY: the name is NUL-terminated and outlives the call; the module is freed by
+            // `Library::drop`.
             unsafe { LoadLibraryExW(PCWSTR(wide.as_ptr()), None, flags) }
                 .with_context(|| name.to_owned())?,
         ))
     }
     fn symbol(&self, name: &CStr) -> Result<unsafe extern "system" fn() -> isize> {
+        // SAFETY: the symbol name is a C string and the module stays loaded while `self` lives.
         unsafe { GetProcAddress(self.0, PCSTR(name.as_ptr().cast())) }
             .with_context(|| name.to_string_lossy().into_owned())
     }
 }
 impl Drop for Library {
     fn drop(&mut self) {
+        // SAFETY: `Library` owns the module handle and frees it once.
         unsafe {
             let _ = FreeLibrary(self.0);
         }

@@ -49,7 +49,7 @@ import { Aside } from '@astrojs/starlight/components';
 - `stream`、`extensions`、`experiments`、`nvenc` は未知のフィールドを受け付けません。名前の打ち間違いは読み込みエラーになります。ないフィールドは既定値になります。
 - `nvenc_input`、`nvenc_nv12`、`extensions`、`experiments` は、既定値と同じ間はホストが書き込みません。
 - 実験的機能が範囲外の場合、ホストは読み込み時に**すべての**実験的機能を既定値に戻してログに記録しますが、起動はします。
-- ゲーム：`executable` は存在する EXE への絶対パス、`args` は文字列の配列、`working_directory` は絶対パスか `null` です。手で追加したゲームにも[ローカルパネルでの承認](/ja/panel/games/#なぜ承認が必要か)が必要です。
+- ゲーム：`executable` は存在する EXE への絶対パス、`args` は文字列の配列、`working_directory` は絶対パスか `null` です。手で追加したゲームにも[ローカルパネルでの承認](/ja/panel/games/#なぜ承認が必要か)が必要です。 `elevated: true` にするとゲームは管理者として起動します（Windows のみ）。`false` の間、ホストはこのフィールドを書き込みません。
 
 ## devices.json
 

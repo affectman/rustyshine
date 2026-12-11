@@ -28,7 +28,7 @@ Each setting has a card:
 ### Physical display
 
 <Setting id="display">
-The screen that devices without their own choice see. An empty value means the primary display. The `rustyshine displays` command prints the display ids. On Linux the screen is chosen in the GNOME dialog with **Choose display in GNOME**, and the file records `portal`.
+The screen that devices without their own choice see. An empty value means the primary display. The `rustyshine displays` command prints the display ids. On Linux the screen is chosen in the GNOME dialog with **Choose display in GNOME**, and the file records `portal`. A Rustyshine virtual monitor cannot be chosen: it exists only while a stream runs. If the chosen screen is gone, for example the monitor is off, a Windows host captures the primary screen and writes a warning to the log.
 </Setting>
 
 ### Audio source

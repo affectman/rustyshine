@@ -26,6 +26,8 @@ pub(crate) enum Route {
     Hardware,
     /// What the tray announces: the connected device and a pairing request.
     Notices,
+    /// The last minutes of the running or last stream, second by second.
+    Timeline,
     Settings(SettingsEdit),
     Network,
     ApproveGame,
@@ -44,9 +46,10 @@ pub(crate) enum Route {
     System(&'static str),
 }
 
-const ROUTES: [(&str, Route); 29] = [
+const ROUTES: [(&str, Route); 30] = [
     ("/state", Route::State),
     ("/notices", Route::Notices),
+    ("/timeline", Route::Timeline),
     ("/hardware", Route::Hardware),
     ("/settings", Route::Settings(SettingsEdit::Catalog)),
     ("/settings/preset", Route::Settings(SettingsEdit::Preset)),
@@ -112,11 +115,14 @@ impl Panel {
                 Some(Route::Hardware) => Ok(self.hardware()),
                 Some(Route::State) => Ok(self.state(capabilities())),
                 Some(Route::Notices) => Ok(self.notices()),
+                Some(Route::Timeline) => Ok(self.timeline()),
                 _ => Err(anyhow!("POST required")),
             };
         };
         match route.context("Unknown panel request")? {
-            Route::State | Route::Hardware | Route::Notices => bail!("Unknown panel request"),
+            Route::State | Route::Hardware | Route::Notices | Route::Timeline => {
+                bail!("Unknown panel request")
+            }
             Route::Settings(edit) => self.change_settings(edit, body, &capabilities())?,
             Route::Network => self.stage_network(body)?,
             Route::ApproveGame => {
@@ -160,6 +166,7 @@ pub(super) mod tests {
             path: dir.join("settings.json"),
             profiles: Default::default(),
             profiles_path: dir.join("devices.json"),
+            saving: Mutex::default(),
             detail: Default::default(),
             screen_is_labelled: false,
             session: Default::default(),
@@ -240,6 +247,7 @@ pub(super) mod tests {
         assert_eq!(error("/nothing", None), "POST required");
         assert_eq!(error("/nothing", Some(json!({}))), "Unknown panel request");
         assert_eq!(error("/state", Some(json!({}))), "Unknown panel request");
+        assert_eq!(error("/timeline", Some(json!({}))), "Unknown panel request");
         assert_eq!(
             panel.api("/onboarding", Some(json!({"done": true})), no_inventory)?,
             json!({})

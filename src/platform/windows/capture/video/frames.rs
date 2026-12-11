@@ -1,8 +1,4 @@
 //! One frame: acquire it from the desktop, prepare it and encode it.
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::*;
 
 /// The `Instant` of a desktop update from DXGI's `LastPresentTime`, a QPC value.
@@ -53,6 +49,8 @@ impl Capture {
         let mut bytes = vec![0u8; info.PointerShapeBufferSize as usize];
         let mut count = 0;
         if !bytes.is_empty() {
+            // SAFETY: the shape buffer is as long as the size passed, and the info out-parameters
+            // are locals.
             unsafe {
                 duplication
                     .GetFramePointerShape(
@@ -87,6 +85,7 @@ impl Capture {
         duplication: &IDXGIOutputDuplication,
         initialized: bool,
         using_gdi: bool,
+        wait: Option<Duration>,
         context: &ID3D11DeviceContext,
         texture: &ID3D11Texture2D,
         encoder: &mut StreamEncoder,
@@ -98,9 +97,11 @@ impl Capture {
         let pointer_in_picture = !cursor.client_draws;
         let mut info = DXGI_OUTDUPL_FRAME_INFO::default();
         let mut resource = None;
+        // SAFETY: the frame info and resource out-parameters are locals; the frame is released
+        // below.
         let acquired = FrameStages::measure(stages.as_deref_mut(), Stage::DxgiAcquire, || unsafe {
             duplication.AcquireNextFrame(
-                if initialized || using_gdi { 0 } else { 100 },
+                acquire_timeout_ms(initialized, using_gdi, wait),
                 &mut info,
                 &mut resource,
             )
@@ -117,6 +118,7 @@ impl Capture {
                     // DXGI reports a pointer shape only when it changes. Remember it
                     // before dropping this startup frame; GDI already shows the cursor.
                     let recorded = Self::update_pointer(encoder, cursor, duplication, &info);
+                    // SAFETY: releases the frame acquired above.
                     FrameStages::measure(stages, Stage::DxgiRelease, || unsafe {
                         duplication.ReleaseFrame()
                     })?;
@@ -143,6 +145,7 @@ impl Capture {
                             target.Width,
                             target.Height,
                         );
+                        // SAFETY: both textures live on the device of this context.
                         FrameStages::measure(stages.as_deref_mut(), Stage::Copy, || unsafe {
                             context.CopyResource(texture, &src)
                         });
@@ -170,6 +173,7 @@ impl Capture {
                         Self::update_pointer(encoder, cursor, duplication, &info)
                     })
                 })();
+                // SAFETY: releases the frame acquired above.
                 FrameStages::measure(stages, Stage::DxgiRelease, || unsafe {
                     duplication.ReleaseFrame()
                 })
@@ -192,6 +196,7 @@ impl Capture {
         &mut self,
         mut stages: Option<&mut FrameStages>,
     ) -> Result<Option<CaptureSample>> {
+        let wait = self.frame_wait.take();
         let surface = match &mut self.source {
             FrameSource::Duplication {
                 dxgi,
@@ -202,6 +207,7 @@ impl Capture {
                         .context("Desktop duplication needs to be reopened")?,
                     self.initialized,
                     startup_surface.is_some(),
+                    wait,
                     &self.context,
                     &self.texture,
                     &mut self.encoder,
@@ -300,6 +306,7 @@ impl Capture {
     }
     pub fn next(&mut self, idr: bool) -> Result<Option<EncodedFrame>> {
         self.next_frame(idr).map_err(|error| {
+            // SAFETY: reads the removal reason of the device this context belongs to.
             let reason = unsafe {
                 self.context
                     .GetDevice()
@@ -350,9 +357,6 @@ impl Capture {
         mut stages: Option<&mut FrameStages>,
     ) -> Result<Option<EncodedFrame>> {
         let sample = self.sample(stages.as_deref_mut())?;
-        self.last_presented = sample
-            .and_then(|sample| sample.presented)
-            .filter(|_| self.present_phase);
         let Some((mut frame, changed)) = self.prepare_frame(sample, idr, stages.as_deref_mut())
         else {
             return Ok(None);
@@ -374,7 +378,7 @@ impl Capture {
             changed,
             desktop_updated,
             capture_ts,
-            ..
+            presented,
         } = sample.or_else(|| {
             self.initialized.then(|| CaptureSample {
                 changed: false,
@@ -406,7 +410,41 @@ impl Capture {
             ready_ts: capture_ts,
             queued_ts: capture_ts,
             desktop_updated,
+            present_lag: presented
+                .filter(|_| desktop_updated)
+                .map(|presented| capture_ts.saturating_duration_since(presented)),
         };
         Some((frame, changed))
+    }
+}
+
+/// How long a Desktop Duplication read waits for an update. The first read waits for the
+/// desktop; later ones only look, unless the tick asked to wait for the update (encode on
+/// arrival). The sign-in screen that GDI shows until DXGI has a frame never waits.
+fn acquire_timeout_ms(initialized: bool, using_gdi: bool, wait: Option<Duration>) -> u32 {
+    if using_gdi {
+        0
+    } else if !initialized {
+        100
+    } else {
+        wait.map_or(0, |wait| {
+            wait.as_millis().clamp(1, u128::from(u32::MAX - 1)) as u32
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_tick_that_waits_for_the_update_blocks_on_it() {
+        let wait = Some(Duration::from_micros(5_200));
+        assert_eq!(acquire_timeout_ms(true, false, None), 0);
+        assert_eq!(acquire_timeout_ms(true, false, wait), 5);
+        assert_eq!(acquire_timeout_ms(true, false, Some(Duration::ZERO)), 1);
+        assert_eq!(acquire_timeout_ms(false, false, wait), 100);
+        assert_eq!(acquire_timeout_ms(true, true, wait), 0);
+        assert_eq!(acquire_timeout_ms(false, true, None), 0);
     }
 }

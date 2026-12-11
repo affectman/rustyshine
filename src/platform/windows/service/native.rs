@@ -1,8 +1,4 @@
 //! Windows service control, session identity and local IPC.
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::role::Role;
 use std::{
     ffi::c_void,
@@ -31,6 +27,7 @@ mod access;
 mod broker;
 mod desktop;
 mod display_lease;
+mod elevated_game;
 mod ipc;
 mod power;
 pub(crate) use access::private_profile;
@@ -41,6 +38,10 @@ pub(in crate::platform::windows) use broker::contain_capture_child;
 pub(in crate::platform::windows) use broker::{dispatch, stopping};
 pub(in crate::platform::windows) use desktop::{attach_login, detach_login, locked_desktop};
 pub(in crate::platform::windows) use display_lease::RemoteLease;
+pub(in crate::platform::windows) use elevated_game::{
+    APPROVE as APPROVE_ELEVATED, elevated_game_approved, request_elevated_game,
+    request_elevated_launch, write_elevated_game,
+};
 pub(in crate::platform::windows) use ipc::{PipeKind, accept_pipe, connect_pipe, panel_client};
 pub(in crate::platform::windows) use power::{request_restart, restart_now};
 type WinResult<T> = Result<T, u32>;
@@ -49,23 +50,30 @@ const NETWORK: PCWSTR = w!("RustyshineNetwork");
 const BROKER: PCWSTR = w!("RustyshineConsole");
 fn ok(value: i32) -> WinResult<()> {
     if value == 0 {
+        // SAFETY: reads the calling thread's last error, right after the failed call.
         Err(unsafe { GetLastError() })
     } else {
         Ok(())
     }
 }
+/// Take ownership of a handle a Win32 call just returned to this caller.
 fn handle(value: HANDLE) -> WinResult<OwnedHandle> {
     if value.is_null() || value == INVALID_HANDLE_VALUE {
+        // SAFETY: reads the calling thread's last error, right after the failed call.
         Err(unsafe { GetLastError() })
     } else {
+        // SAFETY: the handle is valid and nothing else owns or closes it.
         Ok(unsafe { OwnedHandle::from_raw_handle(value) })
     }
 }
 fn wide(value: &str) -> Vec<u16> {
     value.encode_utf16().chain([0]).collect()
 }
+/// # Safety
+/// `p` points to a NUL-terminated UTF-16 string.
 unsafe fn string(p: PCWSTR) -> String {
     let mut n = 0;
+    // SAFETY: the caller's string is read up to and excluding its terminator.
     unsafe {
         while *p.add(n) != 0 {
             n += 1;
@@ -76,6 +84,7 @@ unsafe fn string(p: PCWSTR) -> String {
 struct Local(*mut c_void);
 impl Drop for Local {
     fn drop(&mut self) {
+        // SAFETY: `Local` owns a LocalAlloc allocation and frees it once.
         unsafe {
             LocalFree(self.0);
         }
@@ -84,12 +93,14 @@ impl Drop for Local {
 struct Wts(*mut c_void);
 impl Drop for Wts {
     fn drop(&mut self) {
+        // SAFETY: `Wts` owns a WTS API allocation and frees it once.
         unsafe {
             WTSFreeMemory(self.0);
         }
     }
 }
 fn descriptor(s: &str) -> WinResult<Local> {
+    // SAFETY: the SDDL string lives through the call, and `Local` takes the descriptor.
     unsafe {
         let mut p = null_mut();
         ok(ConvertStringSecurityDescriptorToSecurityDescriptorW(
@@ -109,14 +120,17 @@ fn attrs(desc: &Local) -> SECURITY_ATTRIBUTES {
     }
 }
 pub(in crate::platform::windows) fn token(proc: HANDLE, access: u32) -> WinResult<OwnedHandle> {
+    // SAFETY: the caller keeps `proc` open, and `handle` takes the new token.
     unsafe {
         let mut p = null_mut();
         ok(OpenProcessToken(proc, access, &mut p))?;
         handle(p)
     }
 }
-// Each caller chooses the TOKEN_INFORMATION_CLASS corresponding to T.
+/// # Safety
+/// `token` is open, and `class` is the TOKEN_INFORMATION_CLASS whose layout is `T`.
 unsafe fn token_info<T: Default>(token: HANDLE, class: TOKEN_INFORMATION_CLASS) -> WinResult<T> {
+    // SAFETY: GetTokenInformation writes at most `size_of::<T>()` bytes into `output`.
     unsafe {
         let mut output = T::default();
         let mut bytes = 0;
@@ -131,6 +145,8 @@ unsafe fn token_info<T: Default>(token: HANDLE, class: TOKEN_INFORMATION_CLASS) 
     }
 }
 fn sid_string(sid: PSID) -> WinResult<String> {
+    // SAFETY: the caller's SID is valid for the call. The string Windows allocates is
+    // NUL-terminated and read before `_memory` frees it.
     unsafe {
         let mut buf = null_mut();
         ok(ConvertSidToStringSidW(sid, &mut buf))?;
@@ -139,6 +155,9 @@ fn sid_string(sid: PSID) -> WinResult<String> {
     }
 }
 pub(in crate::platform::windows) fn user_sid(token: HANDLE) -> WinResult<String> {
+    // SAFETY: the caller keeps `token` open. The second call writes `size` bytes into
+    // aligned storage of at least that size, which then holds a TOKEN_USER whose SID
+    // points into the same storage.
     unsafe {
         let mut size = 0;
         GetTokenInformation(token, TokenUser, null_mut(), 0, &mut size);
@@ -163,6 +182,7 @@ pub(in crate::platform::windows) fn broker_pid() -> u32 {
 }
 /// The user SID of another process.
 pub(in crate::platform::windows) fn process_user(pid: u32) -> WinResult<String> {
+    // SAFETY: `process` and `t` own their handles while they are used.
     unsafe {
         let process = handle(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid))?;
         let t = token(process.as_raw_handle(), TOKEN_QUERY)?;
@@ -171,16 +191,30 @@ pub(in crate::platform::windows) fn process_user(pid: u32) -> WinResult<String> 
 }
 /// The SID of this process's user and whether its token is elevated.
 pub(in crate::platform::windows) fn current_user() -> WinResult<(String, bool)> {
+    // SAFETY: returns the pseudo-handle of this process, which needs no closing.
     let t = token(unsafe { GetCurrentProcess() }, TOKEN_QUERY)?;
     Ok((user_sid(t.as_raw_handle())?, elevated(t.as_raw_handle())))
+}
+/// This process runs with the limited half of an administrator's token: Windows
+/// elevates what asks for the highest rights the account has.
+pub(in crate::platform::windows) fn limited_administrator() -> bool {
+    // SAFETY: returns the pseudo-handle of this process, which needs no closing.
+    token(unsafe { GetCurrentProcess() }, TOKEN_QUERY).is_ok_and(|t| {
+        // SAFETY: the class matches TOKEN_ELEVATION_TYPE.
+        unsafe { token_info::<TOKEN_ELEVATION_TYPE>(t.as_raw_handle(), TokenElevationType) }
+            .is_ok_and(|kind| kind == TokenElevationTypeLimited)
+    })
 }
 fn elevated(token: HANDLE) -> bool {
     token_elevated(token).unwrap_or(false)
 }
 pub(in crate::platform::windows) fn token_elevated(token: HANDLE) -> WinResult<bool> {
+    // SAFETY: TokenElevation is laid out as TOKEN_ELEVATION; the caller keeps `token` open.
     unsafe { token_info::<TOKEN_ELEVATION>(token, TokenElevation).map(|v| v.TokenIsElevated != 0) }
 }
 fn registry_sid(name: PCWSTR) -> Option<String> {
+    // SAFETY: RegGetValueW writes at most `size` bytes into `sid`, and RRF_RT_REG_SZ
+    // makes it NUL-terminate the string.
     unsafe {
         let mut sid = [0u16; SECURITY_MAX_SID_SIZE as usize * 3];
         let mut size = size_of_val(&sid) as u32;
@@ -205,6 +239,8 @@ fn approved(sid: &str) -> bool {
     !sid.is_empty() && registry_sid(w!("ApprovedInputOwner")).as_deref() == Some(sid)
 }
 fn session_info(session: u32) -> Option<WTSINFOEX_LEVEL1_W> {
+    // SAFETY: the buffer is read as WTSINFOEXW only after the null and size checks,
+    // and copied out before `_allocation` frees it.
     unsafe {
         let mut raw = null_mut();
         let mut len = 0;
@@ -229,11 +265,14 @@ struct ScHandle(SC_HANDLE);
 impl Drop for ScHandle {
     fn drop(&mut self) {
         if !self.0.is_null() {
+            // SAFETY: `ScHandle` owns the open service handle and closes it once.
             unsafe { CloseServiceHandle(self.0) };
         }
     }
 }
 fn service_pid(name: PCWSTR) -> u32 {
+    // SAFETY: `manager` and `svc` own their handles, and the status is written into a
+    // buffer of the size passed.
     unsafe {
         let manager = ScHandle(OpenSCManagerW(null(), null(), SC_MANAGER_CONNECT));
         if manager.0.is_null() {
@@ -274,6 +313,8 @@ impl Source {
     }
 }
 fn registered(name: PCWSTR) -> Option<Source> {
+    // SAFETY: RegGetValueW writes at most `size` bytes into `src`, a plain `repr(C)`
+    // struct of integers, and a value of another size is refused.
     unsafe {
         let mut src = Source::default();
         let mut size = size_of::<Source>() as u32;
@@ -331,6 +372,7 @@ pub(in crate::platform::windows) fn current_owner_panel() -> bool {
 pub(in crate::platform::windows) fn input_pid() -> u32 {
     registered(w!("Input"))
         .filter(|s| {
+            // SAFETY: this function has no pointer arguments.
             s.role() == Role::Owner && s.session == unsafe { WTSGetActiveConsoleSessionId() }
         })
         .map_or(0, |s| s.pid)
@@ -340,6 +382,7 @@ const CAPTURE_STALLED_EXIT_CODE: u32 = 0xe000_0001;
 
 pub(in crate::platform::windows) fn terminate_stalled_capture() -> ! {
     // No DLL shutdown on a process that may be blocked inside a capture driver.
+    // SAFETY: ends this very process through its pseudo-handle; nothing runs after it.
     unsafe { TerminateProcess(GetCurrentProcess(), CAPTURE_STALLED_EXIT_CODE) };
     std::process::abort();
 }
@@ -380,6 +423,7 @@ pub(in crate::platform::windows) fn source() -> (u32, Role) {
 }
 fn read_source() -> (u32, Role) {
     let src = registered(w!("Source"))
+        // SAFETY: this function has no pointer arguments.
         .filter(|s| s.session == unsafe { WTSGetActiveConsoleSessionId() })
         .unwrap_or_default();
     (src.pid, src.role())
@@ -400,6 +444,8 @@ pub(in crate::platform::windows) fn retired() -> bool {
     read_source().0 != std::process::id()
 }
 pub(in crate::platform::windows) fn foreground_elevated() -> bool {
+    // SAFETY: the PID goes to an initialized local, and the process and its token are
+    // owned while they are queried.
     unsafe {
         let mut pid = 0;
         if GetWindowThreadProcessId(GetForegroundWindow(), &mut pid) == 0 || pid == 0 {
@@ -424,6 +470,8 @@ pub(in crate::platform::windows) fn event(level: tracing::Level, message: &str) 
         _ => EVENTLOG_INFORMATION_TYPE,
     };
     let message = wide(message);
+    // SAFETY: the source name is a static wide string, the one message string outlives
+    // ReportEventW, and the source handle is released once.
     unsafe {
         let log = RegisterEventSourceW(null(), w!("Rustyshine"));
         if !log.is_null() {

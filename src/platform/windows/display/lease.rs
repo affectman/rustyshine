@@ -64,7 +64,7 @@ impl Drop for DeviceIoSlot {
 }
 
 pub(in crate::platform::windows) fn client_id(owner: &str) -> Uuid {
-    let mut hash = ring::digest::Context::new(&ring::digest::SHA256);
+    let mut hash = aws_lc_rs::digest::Context::new(&aws_lc_rs::digest::SHA256);
     hash.update(b"Rustyshine session monitor\0");
     hash.update(owner.as_bytes());
     let digest = hash.finish();

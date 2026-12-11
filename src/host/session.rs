@@ -1,7 +1,7 @@
 //! What the panel shows about the stream that runs or ran last.
 use crate::platform::{self, Os, Platform};
 use anyhow::Result;
-use rustyshine_protocol::seam::{AudioMetrics, Metrics, VideoFormat};
+use rustyshine_protocol::seam::{AudioMetrics, Metrics, SharedTimeline, VideoFormat};
 use serde::Serialize;
 use std::sync::Arc;
 
@@ -31,6 +31,10 @@ pub struct SessionSummary {
     pub metrics: Metrics,
     #[serde(serialize_with = "snapshot")]
     pub audio_metrics: Arc<AudioMetrics>,
+    /// Every second of the stream, for the panel's chart (`/timeline`) and the file kept
+    /// when it ends.
+    #[serde(skip)]
+    pub timeline: SharedTimeline,
     /// What capture reports: the encoder in use and the frame counters.
     #[serde(flatten, serialize_with = "snapshot")]
     pub telemetry: Arc<platform::StreamTelemetry>,

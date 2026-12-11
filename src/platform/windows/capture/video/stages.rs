@@ -1,7 +1,3 @@
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::*;
 use rustyshine_protocol::seam::{DesktopUpdateTrace, VideoStageTrace};
 
@@ -66,9 +62,12 @@ struct GpuQueries {
 }
 impl GpuQueries {
     fn new(ctx: &ID3D11DeviceContext) -> Result<Self> {
+        // SAFETY: the context is live and the call returns its device.
         let dev = unsafe { ctx.GetDevice()? };
         let query = |kind| -> Result<_> {
             let mut q = None;
+            // SAFETY: the query descriptor is a local and the query out-parameter is owned once the
+            // call returns.
             unsafe {
                 dev.CreateQuery(
                     &D3D11_QUERY_DESC {
@@ -99,6 +98,7 @@ impl GpuQueries {
             _ => return,
         };
         let (start, end) = &self.spans[idx];
+        // SAFETY: the queries belong to this context.
         unsafe { self.ctx.End(if begin { start } else { end }) };
         self.used[idx] = !begin;
     }
@@ -106,6 +106,8 @@ impl GpuQueries {
     // windows-rs maps S_FALSE to success; GetData must distinguish data still pending.
     fn read<T: Default>(&self, query: &ID3D11Query) -> Result<Option<T>> {
         let mut data = T::default();
+        // SAFETY: GetData writes at most `size_of::<T>()` bytes into `data`; the callers read u64
+        // timestamps and the disjoint structure, which any bytes make valid.
         let hr = unsafe {
             (self.ctx.vtable().GetData)(
                 self.ctx.as_raw(),
@@ -184,6 +186,7 @@ impl StageProfiler {
                     gpu = self.gpu.take();
                     let q = gpu.as_mut().unwrap();
                     q.used = [false; 3];
+                    // SAFETY: the disjoint query belongs to this context.
                     unsafe { q.ctx.Begin(&q.disjoint) };
                 }
                 Ok(false) => (),
@@ -228,6 +231,7 @@ impl StageProfiler {
         outcome: &'static str,
     ) {
         if let Some(mut q) = sample.gpu.take() {
+            // SAFETY: the disjoint query belongs to this context.
             unsafe { q.ctx.End(&q.disjoint) };
             q.pending = Some(Labels {
                 trace: sample.trace,

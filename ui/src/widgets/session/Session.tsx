@@ -8,6 +8,9 @@ import {
   nvencNv12Label,
 } from "../../entities/host/encoding";
 import type { HostState } from "../../entities/host/model";
+import { Icon } from "../../shared/ui/Icon";
+import { decoderBehind, discarded, lossPercent, perSecond } from "./clientHealth";
+import { StreamTimeline, useTimeline } from "./StreamTimeline";
 const number = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
 // Negotiated Rustylight extension bits from protocol/src/extensions.rs.
 const extensions = [
@@ -22,6 +25,7 @@ const extensions = [
 ] as const;
 export function Session({ state }: { state: HostState }) {
   const s = state.session;
+  const points = useTimeline(s.active);
   if (!s.application) return null;
   const mbps = (v: number) => number.format(v / 1e6) + tr(" Мбит/с");
   const ms = (v: number | null) => v === null ? "—" : number.format(v) + tr(" мс");
@@ -81,6 +85,7 @@ export function Session({ state }: { state: HostState }) {
   }
   const latency: string[][] = [];
   const network: string[][] = [];
+  const client: string[][] = [];
   const audio: string[][] = [];
   if (s.metrics) {
     rows.push(
@@ -90,6 +95,11 @@ export function Session({ state }: { state: HostState }) {
         number.format(s.metrics.update_fps) + tr(" кадров/с"),
       ],
     );
+    if (s.metrics.present_lag_p95_ms != null)
+      latency.push([
+        "Композиция → захват, p50 / p95",
+        ms(s.metrics.present_lag_p50_ms) + " / " + ms(s.metrics.present_lag_p95_ms),
+      ]);
     latency.push(
       ["Метка источника → UDP, p95", ms(s.metrics.p95_ms)],
       ["Метка источника → готовый кадр, p95", ms(s.metrics.source_to_ready_p95_ms)],
@@ -109,6 +119,21 @@ export function Session({ state }: { state: HostState }) {
       ["Пропуски в ожидании IDR", number.format(s.production.waiting_for_idr + s.metrics.waiting_for_idr)],
     );
   }
+  const reported = s.metrics?.client;
+  if (reported) {
+    client.push(
+      ["Потери пакетов", number.format(lossPercent(reported)) + "%"],
+      ["RTT / джиттер", ms(reported.rtt_ms) + " / " + ms(reported.jitter_ms)],
+      ["Восстановлено FEC за секунду", number.format(reported.fec_recovered)],
+      ["Потеряно в сети за секунду", number.format(reported.network_drops)],
+    );
+    const dropped = discarded(reported);
+    if (dropped !== null) client.push(["Выброшено до показа за секунду", number.format(dropped)]);
+    const decoded = perSecond(reported.decoded, reported);
+    if (decoded !== null) client.push(["Декодировано", number.format(decoded) + tr(" кадров/с")]);
+    if (reported.decode_p95_ms !== null)
+      client.push(["Декодирование, p95", ms(reported.decode_p95_ms)]);
+  }
   if (s.audio_device) audio.push(["Захват звука", s.audio_device]);
   if (s.audio_metrics)
     audio.push(
@@ -126,6 +151,7 @@ export function Session({ state }: { state: HostState }) {
     ["Видео и кодировщик", rows],
     ["Задержки на хосте", latency],
     ["Сеть и коррекция ошибок", network],
+    ["Клиент", client],
     ["Звук", audio],
   ];
   return (
@@ -150,6 +176,20 @@ export function Session({ state }: { state: HostState }) {
             </div>
           ))}
       </div>
+      {points.length > 1 && (
+        <div className="session-timeline">
+          <h3>{tr("Последние 10 минут")}</h3>
+          {s.active && decoderBehind(points, s.fps) && (
+            <p className="notice">
+              <Icon name="gauge" size={18} />
+              {tr(
+                "Клиент не успевает декодировать видео: он выбрасывает кадры, хотя сеть почти ничего не теряет. Снизьте частоту кадров или разрешение в профиле этого устройства.",
+              )}
+            </p>
+          )}
+          <StreamTimeline points={points} fps={s.fps} active={s.active} />
+        </div>
+      )}
     </section>
   );
 }

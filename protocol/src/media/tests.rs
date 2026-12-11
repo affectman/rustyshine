@@ -99,6 +99,7 @@ fn transport_readiness_requires_a_keyframe_sent_to_the_connected_video_peer() ->
         ready_ts: capture_ts,
         queued_ts: capture_ts,
         desktop_updated: true,
+        present_lag: None,
     };
 
     thread::scope(|scope| -> Result<()> {
@@ -110,7 +111,7 @@ fn transport_readiness_requires_a_keyframe_sent_to_the_connected_video_peer() ->
                 idr,
                 &gate,
                 &stop,
-                Metrics::default(),
+                Default::default(),
                 None,
             )
         });
@@ -273,7 +274,7 @@ fn encrypted_reference_request_maps_delivered_video_and_confirms_recovery() -> R
                 sender_recovery,
                 &gate,
                 &stop,
-                Metrics::default(),
+                Default::default(),
                 None,
             )
         });
@@ -322,6 +323,7 @@ fn encrypted_reference_request_maps_delivered_video_and_confirms_recovery() -> R
                     ready_ts: now,
                     queued_ts: now,
                     desktop_updated: true,
+                    present_lag: None,
                 })
                 .map_err(|_| anyhow::anyhow!("video sender stopped"))?;
             let mut bytes = [0; 1600];
@@ -481,6 +483,17 @@ fn network_reports_retarget_the_encoder_and_notify_the_client() -> Result<()> {
             options.fec_percent.load(Ordering::Acquire),
             40,
             "FEC doubles under loss"
+        );
+        // The video sender's next second carries what the client said.
+        let heard = pipes
+            .client
+            .lock()
+            .unwrap()
+            .expect("report kept for the timeline");
+        assert_eq!((heard.reports, heard.expected, heard.lost), (1, 100, 30));
+        assert_eq!(
+            heard.queue_drops, None,
+            "a report without the pipeline fields"
         );
         client.set_read_timeout(Some(Duration::from_millis(100)))?;
         let err = client.recv(&mut [0; 1400]).unwrap_err();

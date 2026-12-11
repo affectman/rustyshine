@@ -2,7 +2,10 @@ use super::{MediaGate, Options, Ping, connect_media, request_keyframe, video_pac
 use crate::{
     extensions::{ProbeAck, Probes},
     packets::{Packetizer, Shard},
-    seam::{DeliveryCounters, EncodedFrame, EncoderControl, Metrics, StreamMetrics},
+    seam::{
+        ClientReports, DeliveryCounters, EncodedFrame, EncoderControl, Metrics, SharedTimeline,
+        StreamMetrics, StreamStats, TimelinePoint,
+    },
 };
 use anyhow::{Result, ensure};
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender};
@@ -46,7 +49,7 @@ pub(super) fn send_video(
     idr: Sender<EncoderControl>,
     gate: &MediaGate,
     stop: &AtomicBool,
-    metrics: Metrics,
+    stats: StreamStats,
     probes: Option<(Arc<Mutex<Probes>>, Sender<ProbeAck>)>,
 ) -> Result<()> {
     let ping = Ping {
@@ -57,7 +60,7 @@ pub(super) fn send_video(
     if !connect_media(&socket, &ping, gate, stop, Some(startup))? {
         return Ok(());
     }
-    let mut sender = VideoSender::new(socket, opts, idr, gate, metrics, probes, startup);
+    let mut sender = VideoSender::new(socket, opts, idr, gate, stats, probes, startup);
     while !stop.load(Ordering::Acquire) {
         ensure!(
             !sender.delivery.expired(Instant::now()),
@@ -97,6 +100,9 @@ struct VideoSender<'a> {
     delivery: VideoDeadline,
     // The diagnostic log: one line per 600 delivered frames.
     samples: Vec<u64>,
+    /// Composition to capture, for the desktop updates among them whose composition
+    /// the platform knows.
+    present_lags: Vec<u64>,
     desktop_updates: u32,
     window_start: Instant,
 }
@@ -107,7 +113,7 @@ impl<'a> VideoSender<'a> {
         opts: &'a Options,
         idr: Sender<EncoderControl>,
         gate: &'a MediaGate,
-        metrics: Metrics,
+        stats: StreamStats,
         probes: Option<(Arc<Mutex<Probes>>, Sender<ProbeAck>)>,
         startup: Instant,
     ) -> Self {
@@ -141,10 +147,11 @@ impl<'a> VideoSender<'a> {
             packets,
             encryption,
             epoch: window_start,
-            meter: DeliveryMeter::new(metrics),
+            meter: DeliveryMeter::new(stats),
             require_key: true,
             delivery: VideoDeadline::new(startup),
             samples: Vec::with_capacity(600),
+            present_lags: Vec::with_capacity(600),
             desktop_updates: 0,
             window_start,
         }
@@ -306,6 +313,8 @@ impl<'a> VideoSender<'a> {
         }
         let latency = (sent_at - frame.capture_ts).as_micros() as u64;
         self.samples.push(latency);
+        let present_lag = frame.present_lag.map(|lag| lag.as_micros() as u64);
+        self.present_lags.extend(present_lag);
         let us =
             |end: Instant, start: Instant| end.saturating_duration_since(start).as_micros() as u64;
         self.meter.record(
@@ -318,6 +327,7 @@ impl<'a> VideoSender<'a> {
                 us(sent_at, first_send.unwrap_or(dequeued)),
             ],
             frame.desktop_updated,
+            present_lag,
         );
         #[cfg(windows)]
         if let Some(trace) = frame.queue_trace {
@@ -329,6 +339,7 @@ impl<'a> VideoSender<'a> {
     fn log_window(&mut self) {
         if self.samples.len() == 600 {
             self.samples.sort_unstable();
+            self.present_lags.sort_unstable();
             tracing::info!(
                 frames = self.samples.len(),
                 desktop_updates = self.desktop_updates,
@@ -337,39 +348,60 @@ impl<'a> VideoSender<'a> {
                 p50_us = self.samples[299],
                 p95_us = self.samples[569],
                 p99_us = self.samples[593],
+                present_lag_frames = self.present_lags.len(),
+                present_lag_p50_us = nearest_rank(&self.present_lags, 50),
+                present_lag_p95_us = nearest_rank(&self.present_lags, 95),
                 "Backend frame timestamp to last local UDP send (delivered frames)"
             );
             self.samples.clear();
+            self.present_lags.clear();
             self.desktop_updates = 0;
             self.window_start = Instant::now();
         }
     }
 }
 
+/// The `percent`th percentile of sorted `samples` by the nearest rank. `None` when empty.
+fn nearest_rank(sorted: &[u64], percent: usize) -> Option<u64> {
+    let rank = (percent * sorted.len()).div_ceil(100).checked_sub(1)?;
+    sorted.get(rank).copied()
+}
+
 // Publish once per second, independently of the 600-frame diagnostic log.
 struct DeliveryMeter {
     output: Metrics,
+    /// The client's reports since the last publication, and every publication so far.
+    client: ClientReports,
+    timeline: SharedTimeline,
+    /// When the stream started, for the timeline.
+    origin: Instant,
     started: Instant,
     latencies: Vec<[u64; 6]>,
+    present_lags: Vec<u64>,
     updates: usize,
     totals: DeliveryCounters,
     last_totals: DeliveryCounters,
 }
 
 impl DeliveryMeter {
-    fn new(output: Metrics) -> Self {
+    fn new(stats: StreamStats) -> Self {
         Self {
-            output,
+            output: stats.metrics,
+            client: stats.client,
+            timeline: stats.timeline,
+            origin: Instant::now(),
             started: Instant::now(),
             latencies: Vec::with_capacity(128),
+            present_lags: Vec::with_capacity(128),
             updates: 0,
             totals: DeliveryCounters::default(),
             last_totals: DeliveryCounters::default(),
         }
     }
 
-    fn record(&mut self, latency: [u64; 6], updated: bool) {
+    fn record(&mut self, latency: [u64; 6], updated: bool, present_lag: Option<u64>) {
         self.latencies.push(latency);
+        self.present_lags.extend(present_lag);
         self.totals.sent += 1;
         self.updates += usize::from(updated);
     }
@@ -386,7 +418,10 @@ impl DeliveryMeter {
                 .select_nth_unstable_by_key(rank, |s| s[stage]);
             Some(sample[stage] as f64 / 1000.)
         };
-        *self.output.lock().unwrap() = Some(StreamMetrics {
+        self.present_lags.sort_unstable();
+        let present_lag =
+            |percent| nearest_rank(&self.present_lags, percent).map(|us| us as f64 / 1000.);
+        let metrics = StreamMetrics {
             send_fps: count as f64 / seconds,
             video_udp_bps: (self.totals.wire_bytes - self.last_totals.wire_bytes) as f64 * 8.0
                 / seconds,
@@ -398,9 +433,23 @@ impl DeliveryMeter {
             queue_p95_ms: p95(3),
             dequeue_to_first_send_p95_ms: p95(4),
             send_p95_ms: p95(5),
+            present_lag_p50_ms: present_lag(50),
+            present_lag_p95_ms: present_lag(95),
+            client: self.client.lock().unwrap().take(),
             counters: self.totals,
+        };
+        *self.output.lock().unwrap() = Some(metrics);
+        self.timeline.lock().unwrap().push(TimelinePoint {
+            t: self.origin.elapsed().as_secs_f64(),
+            send_fps: metrics.send_fps,
+            update_fps: metrics.update_fps,
+            video_mbps: metrics.video_udp_bps / 1e6,
+            p95_ms: metrics.p95_ms,
+            present_lag_p95_ms: metrics.present_lag_p95_ms,
+            client: metrics.client,
         });
         self.latencies.clear();
+        self.present_lags.clear();
         self.last_totals = self.totals;
         self.updates = 0;
         self.started = Instant::now();
@@ -439,8 +488,9 @@ mod tests {
 
     #[test]
     fn effective_fec_is_based_on_packets_sent_in_the_current_window() {
-        let output = Metrics::default();
-        let mut meter = DeliveryMeter::new(output.clone());
+        let stats = StreamStats::default();
+        let output = stats.metrics.clone();
+        let mut meter = DeliveryMeter::new(stats);
         meter.totals.data_packets = 10;
         meter.totals.parity_packets = 2;
         meter.publish();
@@ -461,10 +511,15 @@ mod tests {
 
     #[test]
     fn delivery_stats_distinguish_updates_from_duplicate_frames() {
-        let output = Metrics::default();
-        let mut meter = DeliveryMeter::new(output.clone());
+        let stats = StreamStats::default();
+        let output = stats.metrics.clone();
+        let mut meter = DeliveryMeter::new(stats);
         for index in 1..=20 {
-            meter.record([index * 1000, 2000, 3000, 5000, 4000, 1000], index % 4 == 0);
+            meter.record(
+                [index * 1000, 2000, 3000, 5000, 4000, 1000],
+                index % 4 == 0,
+                None,
+            );
         }
         meter.publish();
         let snapshot = output.lock().unwrap().unwrap();
@@ -477,5 +532,126 @@ mod tests {
         assert_eq!(idle.send_fps, 0.0);
         assert_eq!(idle.p95_ms, None);
         assert_eq!(idle.counters.sent, 20);
+    }
+
+    #[test]
+    fn composition_lag_counts_only_frames_that_report_it() {
+        let stats = StreamStats::default();
+        let output = stats.metrics.clone();
+        let mut meter = DeliveryMeter::new(stats);
+        for lag in [None, Some(4_000), Some(1_000), None, Some(9_000)] {
+            meter.record([0; 6], true, lag);
+        }
+        meter.publish();
+        let snapshot = output.lock().unwrap().unwrap();
+        assert_eq!(snapshot.present_lag_p50_ms, Some(4.0));
+        assert_eq!(snapshot.present_lag_p95_ms, Some(9.0));
+        // GDI and Windows Graphics Capture do not say when the desktop was composed.
+        meter.record([0; 6], true, None);
+        meter.publish();
+        let unknown = output.lock().unwrap().unwrap();
+        assert_eq!(unknown.present_lag_p50_ms, None);
+        assert_eq!(unknown.present_lag_p95_ms, None);
+    }
+
+    #[test]
+    fn nearest_rank_matches_the_fixed_window_indexes() {
+        let window: Vec<u64> = (0..600).collect();
+        assert_eq!(nearest_rank(&window, 50), Some(299));
+        assert_eq!(nearest_rank(&window, 95), Some(569));
+        assert_eq!(nearest_rank(&window, 99), Some(593));
+        assert_eq!(nearest_rank(&[], 50), None);
+        assert_eq!(nearest_rank(&[7], 95), Some(7));
+    }
+
+    #[test]
+    fn a_second_carries_what_the_client_reported_and_joins_the_timeline() {
+        use crate::extensions::{ClientDecoder, ClientPipeline, NetworkReport};
+        let stats = StreamStats::default();
+        let (output, client, timeline) = (
+            stats.metrics.clone(),
+            stats.client.clone(),
+            stats.timeline.clone(),
+        );
+        let mut meter = DeliveryMeter::new(stats);
+        meter.record([8000, 1000, 1000, 1000, 1000, 1000], true, None);
+        // Two reports of half a second: an old client, then a new one that decodes slowly.
+        let old = NetworkReport {
+            interval_ms: 500,
+            expected: 600,
+            lost: 6,
+            rtt_us: 4_000,
+            jitter_us: 500,
+            ..Default::default()
+        };
+        let new = NetworkReport {
+            rtt_us: 9_000,
+            pipeline: Some(ClientPipeline {
+                queue_drops: 1,
+                decoder: Some(ClientDecoder {
+                    decoded: 50,
+                    dropped: 4,
+                    decode_p95_us: Some(12_500),
+                }),
+            }),
+            ..old
+        };
+        for report in [old, new] {
+            client.lock().unwrap().get_or_insert_default().add(&report);
+        }
+        meter.publish();
+        let sample = output.lock().unwrap().unwrap().client.unwrap();
+        assert_eq!(
+            (
+                sample.reports,
+                sample.interval_ms,
+                sample.expected,
+                sample.lost
+            ),
+            (2, 1000, 1200, 12)
+        );
+        assert_eq!((sample.rtt_ms, sample.jitter_ms), (9.0, 0.5));
+        assert_eq!(
+            (sample.queue_drops, sample.decoded, sample.decoder_drops),
+            (Some(1), Some(50), Some(4))
+        );
+        assert_eq!(sample.decode_p95_ms, Some(12.5));
+        // The reports were taken: a second without any says so.
+        meter.publish();
+        assert_eq!(output.lock().unwrap().unwrap().client, None);
+        let (points, next) = timeline.lock().unwrap().since(0);
+        assert_eq!((points.len(), next), (2, 2));
+        assert_eq!(points[0].client, Some(sample));
+        assert_eq!(points[0].p95_ms, Some(8.0));
+        assert_eq!(points[1].client, None);
+        assert!(points[0].t <= points[1].t);
+    }
+
+    #[test]
+    fn a_full_timeline_drops_its_oldest_second_and_keeps_its_indexes() {
+        use crate::seam::{TIMELINE_POINTS, Timeline};
+        let point = |t: f64| TimelinePoint {
+            t,
+            send_fps: 0.,
+            update_fps: 0.,
+            video_mbps: 0.,
+            p95_ms: None,
+            present_lag_p95_ms: None,
+            client: None,
+        };
+        let mut timeline = Timeline::default();
+        for second in 0..TIMELINE_POINTS + 2 {
+            timeline.push(point(second as f64));
+        }
+        // The panel asked up to index 5 long ago: it gets the oldest second kept.
+        let (points, next) = timeline.since(1);
+        assert_eq!((points.len(), next), (TIMELINE_POINTS, TIMELINE_POINTS + 2));
+        assert_eq!(points[0].t, 2.0);
+        let (points, next) = timeline.since(TIMELINE_POINTS + 1);
+        assert_eq!(
+            (points.len(), points[0].t),
+            (1, (TIMELINE_POINTS + 1) as f64)
+        );
+        assert_eq!(timeline.since(next).0.len(), 0);
     }
 }

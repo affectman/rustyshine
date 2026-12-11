@@ -152,6 +152,7 @@ fn blank() -> EncodedFrame {
         ready_ts: now,
         queued_ts: now,
         desktop_updated: true,
+        present_lag: None,
     }
 }
 

@@ -178,6 +178,12 @@ impl crate::panel::http::OwnerSession for ConsoleOwner {
     fn set_autostart(&self, enabled: bool) -> Result<()> {
         crate::platform::windows::setup::set_autostart(enabled)
     }
+    fn elevated_game_approved(&self, app: i32, command: &str) -> bool {
+        super::native::elevated_game_approved(app, command)
+    }
+    fn approve_elevated_game(&self, app: i32, command: &str) -> Result<()> {
+        super::access::request_elevated_game(app, command)
+    }
 }
 
 pub fn panel_port() -> Result<u16> {

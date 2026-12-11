@@ -1,6 +1,9 @@
-use aes::cipher::{BlockDecrypt, BlockEncrypt, KeyInit};
 use anyhow::{Context, Result, anyhow, bail, ensure};
-use ring::rand::{SecureRandom, SystemRandom};
+use aws_lc_rs::{
+    cipher::{AES_128, DecryptingKey, DecryptionContext, EncryptingKey, UnboundCipherKey},
+    digest::{self, Digest},
+    rand::{SecureRandom, SystemRandom},
+};
 use rustls::{
     DigitallySignedStruct, ServerConfig, SignatureScheme,
     client::danger::HandshakeSignatureValid,
@@ -8,7 +11,6 @@ use rustls::{
     server::danger::{ClientCertVerified, ClientCertVerifier},
 };
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeSet, HashMap},
     io::Write,
@@ -39,7 +41,15 @@ fn der(pem: &[u8]) -> Result<Vec<u8>> {
     Ok(CertificateDer::from_pem_slice(pem)?.to_vec())
 }
 pub fn fingerprint(bytes: &[u8]) -> String {
-    hex::encode(Sha256::digest(bytes))
+    hex::encode(digest::digest(&digest::SHA256, bytes))
+}
+/// SHA-256 over `parts` in order.
+fn sha256(parts: &[&[u8]]) -> Digest {
+    let mut context = digest::Context::new(&digest::SHA256);
+    for part in parts {
+        context.update(part);
+    }
+    context.finish()
 }
 #[derive(Debug)]
 struct ClientProof;
@@ -74,7 +84,7 @@ impl ClientCertVerifier for ClientProof {
         cert: &CertificateDer<'_>,
         sig: &DigitallySignedStruct,
     ) -> Result<HandshakeSignatureValid, rustls::Error> {
-        use ring::signature::*;
+        use aws_lc_rs::signature::*;
         let alg = match sig.scheme {
             SignatureScheme::RSA_PSS_SHA256 => &RSA_PSS_2048_8192_SHA256,
             SignatureScheme::RSA_PKCS1_SHA256 => &RSA_PKCS1_2048_8192_SHA256,
@@ -117,7 +127,7 @@ pub struct Identity {
     _profile_lock: std::fs::File,
     pem: String,
     signature: Vec<u8>,
-    signer: ring::signature::RsaKeyPair,
+    signer: aws_lc_rs::signature::RsaKeyPair,
     pub tls: Arc<ServerConfig>,
     state: Mutex<Trust>,
     path: PathBuf,
@@ -191,16 +201,14 @@ pub(crate) fn pairing_salt(raw: &str) -> Result<[u8; 16]> {
         .try_into()
         .map_err(|_| anyhow!("salt size"))
 }
+/// AES-128 over whole blocks, each on its own (ECB), as GameStream pairing does.
 fn block(key: &[u8; 16], buf: &mut [u8], decrypt: bool) -> Result<()> {
     ensure!(buf.len().is_multiple_of(16), "invalid AES block");
-    let cipher = aes::Aes128::new(key.into());
-    for bytes in buf.as_chunks_mut::<16>().0 {
-        let chunk = bytes.into();
-        if decrypt {
-            cipher.decrypt_block(chunk)
-        } else {
-            cipher.encrypt_block(chunk)
-        }
+    let key = UnboundCipherKey::new(&AES_128, key)?;
+    if decrypt {
+        DecryptingKey::ecb(key)?.decrypt(buf, DecryptionContext::None)?;
+    } else {
+        EncryptingKey::ecb(key)?.encrypt(buf)?;
     }
     Ok(())
 }
@@ -242,7 +250,7 @@ impl Identity {
         let pem_der = der(pem.as_bytes())?;
         let signature = certificate(&pem_der)?.0;
         let private = PrivateKeyDer::from_pem_slice(key.as_bytes()).context("host key")?;
-        let signer = ring::signature::RsaKeyPair::from_pkcs8(private.secret_der())
+        let signer = aws_lc_rs::signature::RsaKeyPair::from_pkcs8(private.secret_der())
             .map_err(|_| anyhow!("Invalid RSA private key"))?;
         // The TLS of GameStream runs on aws-lc-rs, the provider rustls keeps developing. The
         // stream ciphers and the pairing signatures still use ring directly.
@@ -342,12 +350,9 @@ impl Identity {
             pair.id == id && pair.since.elapsed() < PAIR_TTL,
             "Expired pairing"
         );
-        let hash = Sha256::new()
-            .chain_update(pair.salt)
-            .chain_update(pin)
-            .finalize();
+        let hash = sha256(&[&pair.salt, pin.as_bytes()]);
         let waiter = pair.pin.take().context("PIN already submitted")?;
-        pair.key = Some(hash[..16].try_into()?);
+        pair.key = Some(hash.as_ref()[..16].try_into()?);
         waiter.send(())?;
         Ok(())
     }
@@ -411,11 +416,8 @@ impl Identity {
             rng.fill(&mut p.secret)
                 .and_then(|_| rng.fill(&mut p.challenge))
                 .map_err(|_| anyhow!("System random source unavailable"))?;
-            let mut reply = Sha256::new()
-                .chain_update(challenge)
-                .chain_update(&self.signature)
-                .chain_update(p.secret)
-                .finalize()
+            let mut reply = sha256(&[&challenge, &self.signature, &p.secret])
+                .as_ref()
                 .to_vec();
             reply.extend(p.challenge);
             block(&key, &mut reply, false)?;
@@ -432,12 +434,12 @@ impl Identity {
             block(&key, &mut digest, true)?;
             p.expected = Some(digest);
             p.phase = 2;
-            let mut proof = vec![0; 16 + self.signer.public().modulus_len()];
+            let mut proof = vec![0; 16 + self.signer.public_modulus_len()];
             proof[..16].copy_from_slice(&p.secret);
             self.signer
                 .sign(
-                    &ring::signature::RSA_PKCS1_SHA256,
-                    &ring::rand::SystemRandom::new(),
+                    &aws_lc_rs::signature::RSA_PKCS1_SHA256,
+                    &aws_lc_rs::rand::SystemRandom::new(),
                     &p.secret,
                     &mut proof[16..],
                 )
@@ -453,20 +455,16 @@ impl Identity {
             let proof = hex::decode(q)?;
             ensure!(proof.len() > 16, "invalid proof");
             let (signature, key) = certificate(&p.cert)?;
-            let hash = Sha256::new()
-                .chain_update(p.challenge)
-                .chain_update(signature)
-                .chain_update(&proof[..16])
-                .finalize();
+            let hash = sha256(&[&p.challenge, &signature, &proof[..16]]);
             ensure!(
                 p.expected
                     .as_deref()
-                    .is_some_and(|expected| bool::from(expected.ct_eq(&hash[..]))),
+                    .is_some_and(|expected| bool::from(expected.ct_eq(hash.as_ref()))),
                 "PIN mismatch"
             );
             self.attempts.lock().unwrap().remove(&p.ip);
-            ring::signature::UnparsedPublicKey::new(
-                &ring::signature::RSA_PKCS1_2048_8192_SHA256,
+            aws_lc_rs::signature::UnparsedPublicKey::new(
+                &aws_lc_rs::signature::RSA_PKCS1_2048_8192_SHA256,
                 key,
             )
             .verify(&proof[..16], &proof[16..])
@@ -492,6 +490,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn fingerprints_and_pairing_hashes_are_plain_sha256() {
+        // FIPS 180-2 B.1: device fingerprints saved by earlier versions stay valid.
+        let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        assert_eq!(fingerprint(b"abc"), abc);
+        assert_eq!(hex::encode(sha256(&[b"a", b"", b"bc"])), abc);
+    }
+
+    #[test]
+    fn pairing_blocks_match_fips_197() -> Result<()> {
+        // FIPS-197 C.1. Two equal blocks give equal ciphertext: each block on its own.
+        let key = std::array::from_fn(|i| i as u8);
+        let mut data = hex::decode("00112233445566778899aabbccddeeff".repeat(2))?;
+        block(&key, &mut data, false)?;
+        assert_eq!(
+            hex::encode(&data),
+            "69c4e0d86a7b0430d8cdb78070b4c55a".repeat(2)
+        );
+        block(&key, &mut data, true)?;
+        assert_eq!(
+            hex::encode(&data),
+            "00112233445566778899aabbccddeeff".repeat(2)
+        );
+        assert!(block(&key, &mut data[..15], false).is_err());
+        Ok(())
+    }
+
+    #[test]
     fn pairing_salt_requires_exactly_sixteen_decoded_bytes() {
         assert_eq!(pairing_salt(&"1a".repeat(16)).unwrap(), [0x1a; 16]);
         assert!(pairing_salt(&"1a".repeat(15)).is_err());
@@ -499,7 +524,6 @@ mod tests {
         assert!(pairing_salt(&"xz".repeat(16)).is_err());
     }
     use anyhow::{Context, Result, anyhow};
-    use sha2::{Digest, Sha256};
     use std::{collections::HashMap, net::IpAddr, sync::Arc, thread::JoinHandle, time::Duration};
 
     #[test]
@@ -769,11 +793,8 @@ mod tests {
         )?)?;
         super::block(key, &mut plain, true)?;
         ensure_len(&plain, 48)?;
-        let mut digest = Sha256::new()
-            .chain_update(&plain[32..48])
-            .chain_update(&client.signature)
-            .chain_update(secret)
-            .finalize()
+        let mut digest = super::sha256(&[&plain[32..48], &client.signature, &secret])
+            .as_ref()
             .to_vec();
         super::block(key, &mut digest, false)?;
         host.pair(
@@ -781,12 +802,12 @@ mod tests {
             &step("serverchallengeresp", &hex::encode(digest)),
             &|_| {},
         )?;
-        let mut signature = vec![0u8; client.key.public().modulus_len()];
+        let mut signature = vec![0u8; client.key.public_modulus_len()];
         client
             .key
             .sign(
-                &ring::signature::RSA_PKCS1_SHA256,
-                &ring::rand::SystemRandom::new(),
+                &aws_lc_rs::signature::RSA_PKCS1_SHA256,
+                &aws_lc_rs::rand::SystemRandom::new(),
                 &secret,
                 &mut signature,
             )
@@ -801,11 +822,9 @@ mod tests {
     }
 
     fn aes_key(salt: &[u8; 16], pin: &str) -> [u8; 16] {
-        let hash = Sha256::new()
-            .chain_update(salt)
-            .chain_update(pin)
-            .finalize();
-        hash[..16].try_into().unwrap()
+        super::sha256(&[salt, pin.as_bytes()]).as_ref()[..16]
+            .try_into()
+            .unwrap()
     }
 
     fn xml_bytes(body: &str) -> Result<Vec<u8>> {
@@ -826,7 +845,7 @@ mod tests {
         pem_hex: String,
         der: Vec<u8>,
         signature: Vec<u8>,
-        key: ring::signature::RsaKeyPair,
+        key: aws_lc_rs::signature::RsaKeyPair,
     }
 
     fn issued_cert() -> Result<Issued> {
@@ -838,7 +857,7 @@ mod tests {
         let pem = params.self_signed(&key)?.pem();
         let der = super::der(pem.as_bytes())?;
         let signature = super::certificate(&der)?.0;
-        let pair = ring::signature::RsaKeyPair::from_pkcs8(&key.serialize_der())
+        let pair = aws_lc_rs::signature::RsaKeyPair::from_pkcs8(&key.serialize_der())
             .map_err(|_| anyhow!("client key"))?;
         Ok(Issued {
             pem_hex: hex::encode(pem),

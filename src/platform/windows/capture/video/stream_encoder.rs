@@ -263,13 +263,24 @@ impl Capture {
         }
     }
 
-    /// How long the desktop update in `frame` waited between its composition and the
-    /// synchronous capture. The network service paces those ticks and moves its clock
-    /// toward the composition with it.
-    pub fn present_lag(&self, frame: &EncodedFrame) -> Option<Duration> {
-        (!self.internally_paced() && frame.desktop_updated)
-            .then_some(self.last_presented?)
-            .map(|presented| frame.capture_ts.saturating_duration_since(presented))
+    /// The "capture by composition" experiment on a synchronous capture. The tick clock
+    /// of the capture process (`tick_server`) moves toward the composition with each
+    /// frame's `present_lag`.
+    pub fn follows_present(&self) -> bool {
+        self.present_phase && !self.internally_paced()
+    }
+
+    /// The "encode on arrival" experiment on a synchronous Desktop Duplication capture:
+    /// the tick waits for the desktop update instead of taking what is there at its time.
+    pub fn encodes_on_arrival(&self) -> bool {
+        self.encode_on_arrival
+            && !self.internally_paced()
+            && matches!(self.source, FrameSource::Duplication { .. })
+    }
+
+    /// The next Desktop Duplication read waits up to `up_to` for a desktop update.
+    pub fn wait_for_frame(&mut self, up_to: Duration) {
+        self.frame_wait = Some(up_to);
     }
 
     pub fn internally_paced(&self) -> bool {

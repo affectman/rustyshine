@@ -6,7 +6,7 @@ pub struct ApplicationConfig {
 }
 impl ApplicationConfig {
     pub fn id(&self) -> i32 {
-        let bytes = ring::digest::digest(&ring::digest::SHA256, self.title.as_bytes());
+        let bytes = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, self.title.as_bytes());
         (i32::from_le_bytes(bytes.as_ref()[..4].try_into().unwrap()) & i32::MAX).max(1)
     }
 }

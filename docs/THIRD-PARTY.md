@@ -6,7 +6,7 @@ Rustyshine is not affiliated with or endorsed by NVIDIA or the Moonlight project
 
 Rustyshine implements the server side of the GameStream protocol for Moonlight clients. Its session manager, control transport and erasure coding are Rustyshine code. The implementation supports the ENet wire operations used for the control channel. Moonlight Qt is used for interoperability tests.
 
-- TLS and cryptographic primitives are provided by rustls, ring, AWS-LC and RustCrypto libraries. The server uses a self-signed RSA identity and ties access to paired client certificate fingerprints.
+- TLS is provided by rustls, and every cryptographic primitive by AWS-LC through aws-lc-rs. The server uses a self-signed RSA identity and ties access to paired client certificate fingerprints.
 - Opus and its Rust bindings encode audio. Windows capture, device and input interfaces use the windows and wasapi crates.
 - NVIDIA's NVENC declarations carry a permission notice in `src/platform/windows/native/nvEncodeAPI.h`. The Rust adapter connects the Rust capture loop to D3D11 and the encoder supplied by the installed NVIDIA driver.
 - The release archives include Rust dependency notices under `licenses` (inside `Contents/Resources` on macOS). Cargo.lock records the resolved dependency versions.

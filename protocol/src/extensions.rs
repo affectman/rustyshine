@@ -157,10 +157,15 @@ impl CursorUpdate {
     }
 }
 
-/// Pending desktop changes shared with the control loop. Both are snapshots:
+/// Pending desktop changes shared with the control loop. All are snapshots:
 /// a newer value supersedes any previous value still waiting to be sent.
 #[derive(Clone)]
-pub struct HostUpdates(Weak<Mutex<DesktopUpdates>>);
+pub struct HostUpdates {
+    updates: Weak<Mutex<DesktopUpdates>>,
+    /// A change leaves at once, not with the next client datagram: a new pointer shape
+    /// after the mouse stopped would otherwise wait up to 25 ms.
+    wake: crate::feedback::ControlWake,
+}
 
 #[derive(Default)]
 pub(crate) struct HostUpdateReceiver(Arc<Mutex<DesktopUpdates>>);
@@ -175,14 +180,19 @@ pub(crate) struct DesktopUpdates {
 /// A handle nobody listens to: what is sent through it is dropped.
 impl Default for HostUpdates {
     fn default() -> Self {
-        Self(Weak::new())
+        Self {
+            updates: Weak::new(),
+            wake: Default::default(),
+        }
     }
 }
 
 impl HostUpdates {
-    pub(crate) fn channel() -> (Self, HostUpdateReceiver) {
+    /// Updates for the control loop that `wake` is bound to.
+    pub(crate) fn channel(wake: crate::feedback::ControlWake) -> (Self, HostUpdateReceiver) {
         let receiver = HostUpdateReceiver::default();
-        (Self(Arc::downgrade(&receiver.0)), receiver)
+        let updates = Arc::downgrade(&receiver.0);
+        (Self { updates, wake }, receiver)
     }
 
     pub fn try_send(
@@ -197,14 +207,14 @@ impl HostUpdates {
         &self,
         message: HostMessage,
     ) -> Result<(), crossbeam_channel::SendError<HostMessage>> {
-        let Some(receiver) = self.0.upgrade() else {
+        let Some(receiver) = self.updates.upgrade() else {
             return Err(crossbeam_channel::SendError(message));
         };
         match message {
             HostMessage::Clipboard(text) if text.len() <= CLIPBOARD_LIMIT => {
                 receiver.lock().unwrap().clipboard = Some(text);
             }
-            HostMessage::Clipboard(_) => {}
+            HostMessage::Clipboard(_) => return Ok(()),
             HostMessage::Displays(list) => {
                 let displays = encode_displays(&list);
                 receiver.lock().unwrap().displays = Some(displays);
@@ -223,6 +233,7 @@ impl HostUpdates {
                 updates.cursor = Some(update);
             }
         }
+        self.wake.wake();
         Ok(())
     }
 }
@@ -255,7 +266,35 @@ pub struct NetworkReport {
     pub dropped: u16,
     pub rtt_us: u32,
     pub jitter_us: u32,
+    /// What the client's own pipeline did over the interval. Rustylight 1.7 and later send it
+    /// after the 22 bytes above; older clients do not.
+    pub pipeline: Option<ClientPipeline>,
 }
+
+/// The client's video pipeline over one report interval.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ClientPipeline {
+    /// Complete frames the client stream dropped before its decoder: a full queue, or
+    /// waiting for a keyframe after one.
+    pub queue_drops: u16,
+    /// What the client's decoder reported, when its application reports.
+    pub decoder: Option<ClientDecoder>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ClientDecoder {
+    pub decoded: u16,
+    /// Frames the decoder or the display path discarded.
+    pub dropped: u16,
+    /// The 95th percentile of the decode times, when the client measures them.
+    pub decode_p95_us: Option<u32>,
+}
+
+/// Bits of the pipeline's decoder flags.
+const DECODER_COUNTS: u8 = 1;
+const DECODER_TIMES: u8 = 2;
+/// The report with the pipeline fields.
+const PIPELINE_REPORT: usize = 33;
 
 impl NetworkReport {
     pub(crate) fn parse(p: &[u8]) -> Option<Self> {
@@ -267,11 +306,34 @@ impl NetworkReport {
             dropped: le_u16(p, 12)?,
             rtt_us: le_u32(p, 14)?,
             jitter_us: le_u32(p, 18)?,
+            pipeline: Self::pipeline(p),
+        })
+    }
+    fn pipeline(p: &[u8]) -> Option<ClientPipeline> {
+        if p.len() < PIPELINE_REPORT {
+            return None;
+        }
+        let flags = p[24];
+        Some(ClientPipeline {
+            queue_drops: le_u16(p, 22)?,
+            decoder: if flags & DECODER_COUNTS == 0 {
+                None
+            } else {
+                Some(ClientDecoder {
+                    decoded: le_u16(p, 25)?,
+                    dropped: le_u16(p, 27)?,
+                    decode_p95_us: if flags & DECODER_TIMES == 0 {
+                        None
+                    } else {
+                        Some(le_u32(p, 29)?)
+                    },
+                })
+            },
         })
     }
     #[cfg(test)]
     pub(crate) fn encode(&self) -> Vec<u8> {
-        let mut out = Vec::with_capacity(22);
+        let mut out = Vec::with_capacity(PIPELINE_REPORT);
         out.extend(self.interval_ms.to_le_bytes());
         out.extend(self.expected.to_le_bytes());
         out.extend(self.lost.to_le_bytes());
@@ -279,6 +341,22 @@ impl NetworkReport {
         out.extend(self.dropped.to_le_bytes());
         out.extend(self.rtt_us.to_le_bytes());
         out.extend(self.jitter_us.to_le_bytes());
+        if let Some(pipeline) = self.pipeline {
+            out.extend(pipeline.queue_drops.to_le_bytes());
+            let decoder = pipeline.decoder.unwrap_or_default();
+            let flags = pipeline.decoder.map_or(0, |d| {
+                DECODER_COUNTS
+                    | if d.decode_p95_us.is_some() {
+                        DECODER_TIMES
+                    } else {
+                        0
+                    }
+            });
+            out.push(flags);
+            out.extend(decoder.decoded.to_le_bytes());
+            out.extend(decoder.dropped.to_le_bytes());
+            out.extend(decoder.decode_p95_us.unwrap_or(0).to_le_bytes());
+        }
         out
     }
 }
@@ -716,7 +794,7 @@ mod tests {
 
     #[test]
     fn desktop_updates_coalesce_before_the_control_thread_drains_them() {
-        let (capture, updates) = HostUpdates::channel();
+        let (capture, updates) = HostUpdates::channel(Default::default());
         for id in 0..200 {
             capture
                 .try_send(HostMessage::Displays(vec![DisplayInfo {
@@ -752,7 +830,7 @@ mod tests {
 
     #[test]
     fn the_pending_pointer_update_keeps_the_image_of_its_shape() {
-        let (capture, updates) = HostUpdates::channel();
+        let (capture, updates) = HostUpdates::channel(Default::default());
         let arrow = CursorImage::new(1, 1, 0, 0, vec![1, 2, 3, 255]);
         let beam = CursorImage::new(1, 1, 0, 0, vec![4, 5, 6, 255]);
         let update = |image: &CursorImage, with_image: bool| {
@@ -772,6 +850,38 @@ mod tests {
         capture.send(update(&beam, true)).unwrap();
         capture.send(update(&beam, false)).unwrap();
         assert_eq!(updates.take().cursor.unwrap().image, Some(beam));
+    }
+
+    #[test]
+    fn a_desktop_change_wakes_the_control_socket() -> std::io::Result<()> {
+        use std::{
+            net::{Ipv4Addr, UdpSocket},
+            time::Duration,
+        };
+        let control = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))?;
+        control.set_read_timeout(Some(Duration::from_millis(200)))?;
+        let wake = crate::feedback::ControlWake::default();
+        wake.bind(&control)?;
+        let (capture, _updates) = HostUpdates::channel(wake);
+        let mut buffer = [0; 8];
+        // Text over the limit is dropped: there is nothing to send.
+        capture
+            .send(HostMessage::Clipboard("x".repeat(CLIPBOARD_LIMIT + 1)))
+            .unwrap();
+        assert!(control.recv_from(&mut buffer).is_err());
+        // The pointer turned into a hand over a link while the mouse stood still.
+        capture
+            .send(HostMessage::Cursor(CursorUpdate {
+                visible: true,
+                available: true,
+                shape: 7,
+                image: None,
+            }))
+            .unwrap();
+        let (length, from) = control.recv_from(&mut buffer)?;
+        assert_eq!(length, 1);
+        assert_ne!(from.port(), control.local_addr()?.port());
+        Ok(())
     }
 
     #[test]
@@ -1030,9 +1140,47 @@ mod tests {
             dropped: 3,
             rtt_us: 4,
             jitter_us: 5,
+            pipeline: None,
         };
         assert_eq!(NetworkReport::parse(&report.encode()), Some(report));
         assert_eq!(NetworkReport::parse(&[0; 21]), None);
+        // Rustylight 1.7 appends its pipeline; a report from an older client stays without one.
+        let piped = NetworkReport {
+            pipeline: Some(ClientPipeline {
+                queue_drops: 6,
+                decoder: Some(ClientDecoder {
+                    decoded: 58,
+                    dropped: 2,
+                    decode_p95_us: Some(9_500),
+                }),
+            }),
+            ..report
+        };
+        let wire = piped.encode();
+        assert_eq!(wire.len(), 33);
+        assert_eq!(NetworkReport::parse(&wire), Some(piped));
+        assert_eq!(NetworkReport::parse(&wire[..32]), Some(report));
+        let untimed = NetworkReport {
+            pipeline: Some(ClientPipeline {
+                queue_drops: 0,
+                decoder: Some(ClientDecoder {
+                    decode_p95_us: None,
+                    ..piped.pipeline.unwrap().decoder.unwrap()
+                }),
+            }),
+            ..report
+        };
+        assert_eq!(NetworkReport::parse(&untimed.encode()), Some(untimed));
+        let silent = NetworkReport {
+            pipeline: Some(ClientPipeline::default()),
+            ..report
+        };
+        assert_eq!(NetworkReport::parse(&silent.encode()), Some(silent));
+        // The exact bytes Rustylight 1.7 sends for the same report.
+        let mut rustylight = report.encode();
+        rustylight.extend([6, 0, 3, 58, 0, 2, 0]);
+        rustylight.extend(9_500u32.to_le_bytes());
+        assert_eq!(NetworkReport::parse(&rustylight), Some(piped));
         assert_eq!(required(CLIPBOARD_TEXT), CLIPBOARD);
         assert_eq!(required(0x56ff), u32::MAX);
         assert_eq!(

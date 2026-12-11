@@ -84,6 +84,8 @@ impl std::error::Error for UnexpectedBufferedFrame {}
 macro_rules! nv {
     ($state:expr, $name:ident $(, $arg:expr)* $(,)?) => {{
         let call = $state.api.$name.context(stringify!($name))?;
+        // SAFETY: the entry point comes from the function list of this session, which is open, and
+        // each caller passes the arguments that entry point declares.
         check(unsafe { call($state.session $(, $arg)*) }, stringify!($name))
     }};
 }
@@ -147,6 +149,8 @@ impl ReferenceState {
 }
 impl Drop for Nvenc {
     fn drop(&mut self) {
+        // SAFETY: the bitstream buffer, the registered resource and the session were created by
+        // this session and are released once, in reverse order.
         unsafe {
             if !self.output.is_null()
                 && let Some(f) = self.api.nvEncDestroyBitstreamBuffer
@@ -174,18 +178,20 @@ impl Nvenc {
             std::mem::transmute(library.symbol(c"NvEncodeAPIGetMaxSupportedVersion")?)
         };
         let mut supported = 0;
-        // SAFETY: the driver writes one version number to this initialized u32.
         check(
+            // SAFETY: the driver writes one version number to this initialized u32.
             unsafe { maximum(&mut supported) },
             "NvEncodeAPIGetMaxSupportedVersion",
         )?;
         check_api_version(supported)?;
         let create: unsafe extern "system" fn(*mut NV_ENCODE_API_FUNCTION_LIST) -> NVENCSTATUS =
+            // SAFETY: the vendor export has this WINAPI signature in nvEncodeAPI.h.
             unsafe { std::mem::transmute(library.symbol(c"NvEncodeAPICreateInstance")?) };
         let mut api = NV_ENCODE_API_FUNCTION_LIST {
             version: RS_NV_ENCODE_API_FUNCTION_LIST as u32,
             ..Default::default()
         };
+        // SAFETY: the driver fills the function list whose version field is set.
         check(unsafe { create(&mut api) }, "NvEncodeAPICreateInstance")?;
         let mut state = Self {
             api,
@@ -214,6 +220,7 @@ impl Nvenc {
             .nvEncOpenEncodeSessionEx
             .context("nvEncOpenEncodeSessionEx")?;
         check(
+            // SAFETY: the open parameters and the session out-pointer live through the call.
             unsafe { call(&mut open, &mut state.session) },
             "open NVENC session",
         )?;
@@ -697,6 +704,8 @@ impl Nvenc {
         };
         FrameStages::measure(stages, Stage::NvSubmit, || {
             let encode = self.api.nvEncEncodePicture.context("nvEncEncodePicture")?;
+            // SAFETY: the picture parameters point at the mapped input and the output buffer of
+            // this session, alive until the frame is read.
             let status = unsafe { encode(self.session, &mut pic) };
             if !event.is_null() && status == NV_ENC_ERR_NEED_MORE_INPUT {
                 return Err(UnexpectedBufferedFrame.into());
@@ -731,6 +740,8 @@ impl Nvenc {
         let idr = lock.pictureType == NV_ENC_PIC_TYPE_IDR;
         FrameStages::measure(stages.as_deref_mut(), Stage::BitstreamCopy, || {
             out(
+                // SAFETY: the locked bitstream is valid for `bitstreamSizeInBytes` until it is
+                // unlocked below.
                 unsafe {
                     std::slice::from_raw_parts(
                         lock.bitstreamBufferPtr.cast(),

@@ -301,6 +301,7 @@ fn read_records(
                         desktop_updated: flags & 2 != 0,
                         is_key_frame: keyframe,
                         data: bytes,
+                        present_lag: None,
                     };
                     match d.video.try_send(frame) {
                         Ok(()) => d.wait_for_keyframe = false,

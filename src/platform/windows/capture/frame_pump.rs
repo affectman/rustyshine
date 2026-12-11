@@ -3,13 +3,25 @@
 //! Capture runs in another process: the GPU child of the portable host or the capture
 //! worker of the console. Either way the host asks for one frame at a time, and what
 //! it asks and what it does with the answer is the same.
-use crate::platform::VideoProduction;
+use super::tick::{CaptureReply, CaptureTick};
+use crate::platform::{StreamControl, VideoProduction, windows::extensions};
 use crossbeam_channel::{Receiver, Sender};
 use rustyshine_protocol::seam::*;
 use std::{sync::atomic::Ordering, time::Instant};
 
+/// What a tick reads from the stream and where its answer goes.
+pub(in crate::platform::windows) struct TickPorts<'a> {
+    pub stream: &'a StreamControl,
+    pub video: &'a Sender<EncodedFrame>,
+    pub recovery: &'a Receiver<EncoderControl>,
+    pub to_client: &'a HostUpdates,
+    /// Where the console worker's gamepad effects go. The portable host's input runs in
+    /// this process and reports them itself.
+    pub feedback: Option<&'a GamepadFeedbackSink>,
+}
+
 /// What the next tick asks of the capture process.
-pub(in crate::platform::windows) struct TickControls {
+struct TickControls {
     /// The next frame must be a keyframe.
     pub idr: bool,
     /// Adaptive bitrate requested by the client, in kbit/s.
@@ -31,10 +43,76 @@ impl FramePump {
         }
     }
 
+    /// The next tick: what the client and the sender asked since the last one, and what
+    /// the client asked of the desktop (`pending`).
+    pub(in crate::platform::windows) fn request(
+        &mut self,
+        ports: &TickPorts<'_>,
+        pending: extensions::Pending,
+        desktop_ready: bool,
+    ) -> CaptureTick {
+        let production = &ports.stream.telemetry.production;
+        let controls = self.controls(&ports.stream.ready, ports.recovery, ports.video, production);
+        CaptureTick {
+            idr: controls.idr,
+            desktop_ready,
+            references: controls.references,
+            skip_video: controls.skip,
+            input_active: ports.stream.input_active.swap(false, Ordering::Relaxed),
+            bitrate: controls.bitrate,
+            pending,
+        }
+    }
+
+    /// Take in the answer to a tick: the bitrate and recovery counters, what changed on
+    /// the host desktop for the client, the encoder with a keyframe, gamepad effects,
+    /// and the frame. Returns whether the sender accepted a frame, `None` without one.
+    pub(in crate::platform::windows) fn absorb(
+        &mut self,
+        ports: &TickPorts<'_>,
+        reply: &mut CaptureReply,
+        data: Vec<u8>,
+    ) -> Option<bool> {
+        let stream = ports.stream;
+        let production = &stream.telemetry.production;
+        self.confirm(
+            &stream.ready,
+            production,
+            reply.applied_bitrate,
+            reply.paused,
+            reply.backpressure_idr,
+        );
+        extensions::forward(
+            ports.to_client,
+            reply.clipboard.take(),
+            reply.displays.take(),
+            reply.cursor.take(),
+        );
+        if reply.key {
+            if let Some(encoder) = &reply.encoder {
+                encoder.clone_into(&mut stream.telemetry.encoder.lock().unwrap());
+            }
+            *stream.telemetry.nvenc_input.lock().unwrap() = reply.nvenc_input.take();
+            *stream.telemetry.nvenc_nv12.lock().unwrap() = reply.nvenc_nv12;
+            if let Some(metadata) = reply.hdr {
+                stream.publish_hdr(metadata);
+            }
+        }
+        if let Some(feedback) = ports.feedback {
+            for effect in reply.feedback.drain(..) {
+                feedback.send(effect);
+            }
+        }
+        (!data.is_empty()).then(|| {
+            let frame = reply.frame(data);
+            self.offer(frame, ports.video, stream.generation, production)
+        })
+    }
+
     /// Collect what the client and the sender asked since the last tick. A frame
     /// that cannot be queued is not captured, and a recovery request that arrives
     /// meanwhile becomes a keyframe: its reference frames will be stale.
-    pub(in crate::platform::windows) fn controls(
+    fn controls(
         &mut self,
         ready: &MediaReady,
         recovery: &Receiver<EncoderControl>,
@@ -58,7 +136,7 @@ impl FramePump {
     }
 
     /// Record what the capture process reported with its answer.
-    pub(in crate::platform::windows) fn confirm(
+    fn confirm(
         &mut self,
         ready: &MediaReady,
         production: &VideoProduction,
@@ -74,13 +152,8 @@ impl FramePump {
         }
     }
 
-    /// The capture process lost its encoder state: only a keyframe is of use now.
-    pub(in crate::platform::windows) fn require_keyframe(&mut self) {
-        self.queue.need_idr = true;
-    }
-
     /// Queue a frame for the sender. Returns whether it was accepted.
-    pub(in crate::platform::windows) fn offer(
+    fn offer(
         &mut self,
         frame: EncodedFrame,
         output: &Sender<EncodedFrame>,
@@ -153,6 +226,7 @@ mod tests {
                     desktop_updated: true,
                     queue_trace: None,
                     desktop_trace: None,
+                    present_lag: None,
                 },
                 &tx,
                 1,
@@ -187,6 +261,7 @@ mod tests {
             desktop_updated: true,
             queue_trace: None,
             desktop_trace: None,
+            present_lag: None,
         }
     }
 
@@ -252,8 +327,8 @@ mod tests {
         // A paused capture has no encoder to report for.
         pump.confirm(&ready, &production, None, true, true);
         assert_eq!(production.backpressure_idr.load(Ordering::Relaxed), 1);
+        // The first frame a capture process delivers is a keyframe.
         let (output, _sender) = crossbeam_channel::bounded(1);
-        pump.require_keyframe();
         assert!(!pump.offer(frame(false), &output, 1, &production));
         assert!(pump.offer(frame(true), &output, 1, &production));
     }

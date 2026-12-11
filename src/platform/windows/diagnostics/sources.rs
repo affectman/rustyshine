@@ -2,7 +2,10 @@
 //! these lists is never opened, so the host key, the trusted devices and the keys of
 //! the panel cannot reach an archive by accident.
 use super::archive::is_entry_name;
-use crate::{host::client_reports, trace_log};
+use crate::{
+    host::{client_reports, stream_timeline},
+    trace_log,
+};
 use serde_json::Value;
 use std::{
     fs,
@@ -70,6 +73,7 @@ pub(super) fn owner_files(local: &Path, notes: &mut Vec<String>) -> OwnerFiles {
     let owner_logs = local.join(trace_log::OWNER_LOGS);
     let mut items = logs(&owner_logs, "logs/owner", notes);
     items.extend(reports(&owner_logs, "client-reports/owner"));
+    items.extend(timelines(&owner_logs, "timelines/owner"));
     items.extend(profile(local, "profile-owner", notes));
     for (folder, prefix) in JOURNALS {
         items.extend(journals(&local.join(folder), prefix, notes));
@@ -104,6 +108,11 @@ pub(super) fn service_files(
         items.extend(reports(
             &logs_root.join(trace_log::NETWORK_LOGS),
             "client-reports/network",
+        ));
+        // And it keeps the timeline of every stream.
+        items.extend(timelines(
+            &logs_root.join(trace_log::NETWORK_LOGS),
+            "timelines/network",
         ));
         items.extend(profile(store, "profile-service", notes));
     }
@@ -212,6 +221,11 @@ fn logs(dir: &Path, prefix: &str, notes: &mut Vec<String>) -> Vec<Item> {
 /// was already noted for its logs.
 fn reports(dir: &Path, prefix: &str) -> Vec<Item> {
     logs_matching(dir, prefix, client_reports::is_report, &mut Vec::new())
+}
+
+/// The timelines of the streams that ended, kept beside the session reports.
+fn timelines(dir: &Path, prefix: &str) -> Vec<Item> {
+    logs_matching(dir, prefix, stream_timeline::is_timeline, &mut Vec::new())
 }
 
 fn logs_matching(

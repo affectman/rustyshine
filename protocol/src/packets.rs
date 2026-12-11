@@ -164,6 +164,7 @@ mod tests {
             queue_trace: None,
             #[cfg(windows)]
             desktop_trace: None,
+            present_lag: None,
         };
         let mut packets = Vec::new();
         Packetizer::default().send(&frame, 128, 0, 0, 90_000, |packet, _| {
@@ -218,6 +219,7 @@ mod tests {
                 queue_trace: None,
                 #[cfg(windows)]
                 desktop_trace: None,
+                present_lag: None,
             };
             let file = std::fs::File::create(dir.path().join(format!("{name}.bin")))?;
             let mut wire = BufWriter::new(file);
@@ -273,6 +275,7 @@ mod tests {
                     queue_trace: None,
                     #[cfg(windows)]
                     desktop_trace: None,
+                    present_lag: None,
                 };
                 let mut packetizer = Packetizer::default();
                 let mut cipher = encrypted.then(|| crate::encryption::VideoCipher::new(&[7; 16]));
@@ -326,6 +329,7 @@ mod tests {
             ready_ts: Instant::now(),
             queued_ts: Instant::now(),
             desktop_updated: true,
+            present_lag: None,
         };
         let mut encoder = Packetizer::default();
         let mut received = Vec::new();
@@ -367,6 +371,7 @@ mod tests {
             ready_ts: Instant::now(),
             queued_ts: Instant::now(),
             desktop_updated: true,
+            present_lag: None,
         };
         for (percent, expected) in [(0, 4), (100, 8)] {
             let mut count = 0;
@@ -396,6 +401,7 @@ mod tests {
             ready_ts: Instant::now(),
             queued_ts: Instant::now(),
             desktop_updated: true,
+            present_lag: None,
         };
         let mut packets = 0;
         Packetizer::default()
@@ -426,6 +432,7 @@ mod tests {
             capture_ts: now,
             ready_ts: now,
             queued_ts: now,
+            present_lag: None,
         };
         // Each of two blocks has 110 data and 22 parity packets.
         for fail_at in [0, 1, 109, 110, 131, 132, 141, 263] {
@@ -479,6 +486,7 @@ mod tests {
             capture_ts: now,
             ready_ts: now,
             queued_ts: now,
+            present_lag: None,
         };
         let (mut data, mut repair) = (0, 0);
         Packetizer::default()

@@ -439,6 +439,21 @@ pub(super) fn virtual_name(target: Target) -> Result<String> {
     let source = layout.find(target)?.sourceInfo;
     name_of(source.adapterId, source.id)
 }
+/// Whether an active display, such as `\\.\DISPLAY6`, shows one of Rustyshine's
+/// virtual monitors. Such a monitor lives only as long as its stream, so it is no
+/// screen to choose for the next one. An unreadable layout says no.
+pub fn rustyshine_display(name: &str) -> bool {
+    let Ok(layout) = Topology::read() else {
+        return false;
+    };
+    let Ok((paths, _)) = layout.arrays() else {
+        return false;
+    };
+    paths.iter().any(|path| {
+        name_of(path.sourceInfo.adapterId, path.sourceInfo.id).is_ok_and(|n| n == name)
+            && monitor_device_path(path).is_some_and(|device| rustyshine_monitor_path(&device))
+    })
+}
 /// Whether a monitor device path names one of Rustyshine's virtual monitors,
 /// for example `\\?\DISPLAY#RSV0002#5&1a2b3c&0&UID261#{e6f07b5f-…}`.
 pub(super) fn rustyshine_monitor_path(path: &str) -> bool {

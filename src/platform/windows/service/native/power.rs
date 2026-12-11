@@ -128,7 +128,7 @@ pub(in crate::platform::windows) fn restart_now(device: &str) -> Result<()> {
     }
     static HARD: Once = Once::new();
     HARD.call_once(|| {
-        thread::spawn(|| {
+        crate::platform::spawn_named("forced-restart", || {
             thread::sleep(HARD_AFTER);
             event(
                 tracing::Level::ERROR,

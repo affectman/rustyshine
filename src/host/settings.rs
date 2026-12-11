@@ -56,8 +56,8 @@ pub fn onboarding_default(settings_existed: bool, paired: bool, profiles: bool) 
 /// which the network service and the console worker did not share; the settings reach
 /// both. The variables still turn them on for lab runs.
 ///
-/// Segmented send, the fused cursor and the monitor on the sign-in screen are on
-/// unless switched off (see `Default`).
+/// Segmented send, the fused cursor, capture on composition and the monitor on the
+/// sign-in screen are on unless switched off (see `Default`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ExperimentSettings {
@@ -75,6 +75,9 @@ pub struct ExperimentSettings {
     pub segmented_send: bool,
     /// Capture just after each desktop composition instead of at the clock's own phase.
     pub present_phase: bool,
+    /// Encode each desktop update as it arrives, no faster than the stream's frame rate,
+    /// instead of waiting for the next tick.
+    pub encode_on_arrival: bool,
     /// The stream's monitor appears on a Windows sign-in screen that the console
     /// leaves at sign-in, as after closing RDP or a reboot, and stays while Windows
     /// moves the console to the owner's session. Off, such a screen is streamed as
@@ -87,6 +90,9 @@ impl Default for ExperimentSettings {
     ///   to one datagram per write.
     /// - `fused_cursor`: on the NV12 shader path the cursor is drawn in the conversion
     ///   pass instead of on a full copy of the frame; the output matches pixel for pixel.
+    /// - `present_phase`: on a TV at 4K60 (2026-12-10, off / on / off) a desktop update
+    ///   waited 4–11 ms for the capture with it off and under 1 ms with it on, and the TV
+    ///   showed nearly every frame instead of dropping 10–16 a second.
     /// - `sign_in_monitor`: a console without a monitor can show the sign-in screen with
     ///   no display at all, and the session then comes back without one. With the
     ///   stream's monitor already there the owner's desktop opens on it at once.
@@ -98,7 +104,8 @@ impl Default for ExperimentSettings {
             gpu_priority: None,
             realtime_threads: false,
             segmented_send: true,
-            present_phase: false,
+            present_phase: true,
+            encode_on_arrival: false,
             sign_in_monitor: true,
         }
     }
@@ -122,6 +129,7 @@ impl ExperimentSettings {
             gpu_priority: self.gpu_priority,
             realtime_threads: self.realtime_threads,
             present_phase: self.present_phase,
+            encode_on_arrival: self.encode_on_arrival,
         }
     }
     /// What the network service's protocol needs.
@@ -471,6 +479,11 @@ pub struct Game {
     pub args: Vec<String>,
     #[serde(default)]
     pub working_directory: Option<PathBuf>,
+    /// Run with the owner's administrator rights, for a game whose file asks for them.
+    /// Windows only. Left out when false: the approval of a command is a digest of
+    /// this record, and approvals made before the field existed stay valid.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub elevated: bool,
 }
 
 impl Game {
@@ -497,6 +510,10 @@ impl Game {
         ensure!(
             self.args.iter().all(|arg| !arg.contains('\0')),
             "The argument contains a null character"
+        );
+        ensure!(
+            !self.elevated || cfg!(windows),
+            "Running a game as administrator is available on Windows only"
         );
         Ok(())
     }
@@ -830,6 +847,7 @@ mod tests {
             executable: dir.path().join("New.exe"),
             args: vec!["one argument with spaces".into()],
             working_directory: Some(dir.path().into()),
+            elevated: false,
         };
         fs::write(&game.executable, [])?;
         settings.edit_game(None, game.clone())?;
@@ -1098,6 +1116,7 @@ mod tests {
             executable: dir.path().join("game.exe"),
             args: Vec::new(),
             working_directory: Some(dir.path().join("missing")),
+            elevated: false,
         };
         let mut settings = Settings::default();
         assert!(settings.edit_game(None, game.clone()).is_err());

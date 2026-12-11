@@ -1,4 +1,5 @@
-"""scripts/check-log-language.py finds Cyrillic in log messages and error texts only."""
+"""scripts/check-log-language.py finds Cyrillic in log messages and error texts, and in any
+string literal outside the interface files."""
 import importlib.util
 import pathlib
 import unittest
@@ -9,8 +10,11 @@ check = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check)
 
 
-def found(source):
-    return [line.split(": ", 1)[1] for line in check.problems("lib.rs", source)]
+INTERFACE_FILE = "src/host/status.rs"
+
+
+def found(source, path="lib.rs"):
+    return [line.split(": ", 1)[1] for line in check.problems(path, source)]
 
 
 class LogLanguageTest(unittest.TestCase):
@@ -46,7 +50,24 @@ mod tests {
     fn a() { bail!("Тестовая ошибка"); }
 }
 """
-        self.assertEqual(found(source), [])
+        self.assertIn(INTERFACE_FILE, check.INTERFACE)
+        self.assertEqual(found(source, INTERFACE_FILE), [])
+
+    def test_cyrillic_outside_the_interface_files_is_checked(self):
+        # A message kept in a variable escapes the call check.
+        source = """
+const MESSAGE: &str = "Windows отклонила ввод";
+fn blocked() { report(Level::WARN, MESSAGE); }
+#[cfg(test)]
+mod tests {
+    const SAMPLE: &str = "тест";
+}
+"""
+        self.assertEqual(found(source), ["Windows отклонила ввод"])
+        # The same text is allowed in an interface file, which then counts as using it.
+        used = set()
+        self.assertEqual(list(check.problems(INTERFACE_FILE, source, used)), [])
+        self.assertEqual(used, {INTERFACE_FILE})
 
     def test_raw_and_continued_strings(self):
         source = 'fn f() { bail!(r#"Путь "C:\\\\" недоступен"#); warn!("first \\\n    вторая"); }'

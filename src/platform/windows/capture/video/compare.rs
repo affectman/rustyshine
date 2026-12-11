@@ -1,7 +1,3 @@
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::*;
 
 const SHADER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/frame_compare.dxbc"));
@@ -27,6 +23,9 @@ impl FrameComparison {
         frame: &ID3D11Texture2D,
         now: Instant,
     ) -> Result<Self> {
+        // SAFETY: D3D11 calls on COM interfaces this owns; the descriptors and out-parameters are
+        // locals that outlive each call, and the created objects are taken by safe
+        // wrappers.
         unsafe {
             let mut shader = None;
             device.CreateComputeShader(SHADER, None, Some(&mut shader))?;
@@ -81,6 +80,8 @@ impl FrameComparison {
         if now < self.next_probe {
             return Ok(true);
         }
+        // SAFETY: the shader, views and textures belong to `self`; the readback is mapped for
+        // reading before its first u32 is read and unmapped right after.
         unsafe {
             if !self.has_reference {
                 ctx.CopyResource(&self.reference, frame);

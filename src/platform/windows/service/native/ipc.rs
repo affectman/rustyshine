@@ -1,7 +1,3 @@
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::*;
 use std::{
     fs::File,
@@ -23,6 +19,7 @@ pub(in crate::platform::windows) enum PipeKind {
     ClipboardData,
     DisplayLease,
     Power,
+    GameLaunch,
 }
 
 fn name(pid: u32, kind: PipeKind) -> Vec<u16> {
@@ -37,10 +34,12 @@ fn name(pid: u32, kind: PipeKind) -> Vec<u16> {
         PipeKind::ClipboardData => "ClipboardData",
         PipeKind::DisplayLease => "DisplayLease",
         PipeKind::Power => "Power",
+        PipeKind::GameLaunch => "GameLaunch",
     };
     wide(&format!(r"\\.\pipe\Rustyshine.{name}.{pid}"))
 }
 pub(in crate::platform::windows) fn panel_client(pipe: BorrowedHandle<'_>) -> bool {
+    // SAFETY: the pipe is borrowed for the call and the PID buffer is initialized.
     unsafe {
         let mut peer = 0;
         GetNamedPipeClientProcessId(pipe.as_raw_handle(), &mut peer) != 0
@@ -83,6 +82,10 @@ pub(super) fn display_lease_listener() -> anyhow::Result<super::super::CapturePi
 
 pub(super) fn power_listener() -> anyhow::Result<super::super::CapturePipe<'static>> {
     listener(PipeKind::Power)
+}
+
+pub(super) fn game_launch_listener() -> anyhow::Result<super::super::CapturePipe<'static>> {
+    listener(PipeKind::GameLaunch)
 }
 
 /// A pipe of the broker that only the network service may open.
@@ -136,6 +139,8 @@ pub(super) fn disconnect_listener(pipe: BorrowedHandle<'_>) -> anyhow::Result<()
     }
 }
 fn accept(kind: PipeKind) -> WinResult<OwnedHandle> {
+    // SAFETY: the pipe name and the descriptor behind the attributes outlive
+    // CreateNamedPipeW, and `pipe` owns the handle for every later call on it.
     unsafe {
         let panel = kind == PipeKind::Panel;
         let capture = matches!(
@@ -206,6 +211,8 @@ fn accept(kind: PipeKind) -> WinResult<OwnedHandle> {
     }
 }
 fn connect(pid: u32, kind: PipeKind) -> WinResult<OwnedHandle> {
+    // SAFETY: the pipe name outlives CreateFileW, and `pipe` owns the handle while
+    // the server PID is read into an initialized buffer.
     unsafe {
         let pid = if kind == PipeKind::Panel {
             service_pid(NETWORK)
@@ -233,6 +240,7 @@ fn connect(pid: u32, kind: PipeKind) -> WinResult<OwnedHandle> {
                         | PipeKind::ClipboardData
                         | PipeKind::DisplayLease
                         | PipeKind::Power
+                        | PipeKind::GameLaunch
                 ) {
                     FILE_FLAG_OVERLAPPED
                 } else {

@@ -327,7 +327,7 @@ fn static_desktop_cursor_pixels_and_gpu_time() -> Result<()> {
                 .into_iter()
                 .map(|t| {
                     Ok(
-                        ring::digest::digest(&ring::digest::SHA256, &readback(&dev, t)?)
+                        aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, &readback(&dev, t)?)
                             .as_ref()
                             .to_vec(),
                     )

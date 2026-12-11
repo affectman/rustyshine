@@ -1,8 +1,4 @@
 //! Conversion into the render-target planes of an NV12 or P010 texture.
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::{Config, cursor::FusedPointer};
 use crate::platform::windows::placement::Placement;
 use anyhow::{Context, Result, ensure};
@@ -86,6 +82,8 @@ impl ShaderNv12 {
             };
             [[y, 0.0, 0.0, 0.0], [uv, uv, 0.0, 0.0]]
         });
+        // SAFETY: the shader bytecode is static and the created shaders and buffers are owned by
+        // `Self`.
         unsafe {
             let mut vertex = None;
             device.CreateVertexShader(VERTEX, None, Some(&mut vertex))?;
@@ -154,6 +152,9 @@ impl ShaderNv12 {
     }
 
     pub(super) fn surface(&self) -> Result<ShaderNv12Surface> {
+        // SAFETY: D3D11 calls on COM interfaces this owns; the descriptors and out-parameters are
+        // locals that outlive each call, and the created objects are taken by safe
+        // wrappers.
         unsafe {
             let mut texture = None;
             self.device.CreateTexture2D(

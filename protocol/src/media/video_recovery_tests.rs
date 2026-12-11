@@ -198,6 +198,7 @@ fn drive_encoder(
                     queue_trace: None,
                     #[cfg(windows)]
                     desktop_trace: fixture_desktop_update()?,
+                    present_lag: None,
                 };
                 media
                     .video

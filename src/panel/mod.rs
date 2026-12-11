@@ -49,6 +49,11 @@ pub struct Panel {
     pub path: PathBuf,
     pub profiles: Arc<Mutex<Profiles>>,
     pub profiles_path: PathBuf,
+    /// One change of the settings or the profiles at a time. A change works on a copy,
+    /// saves it and swaps it in, so `settings` and `profiles` are locked only to copy
+    /// and to swap: a stream thread that reads them, such as the audio of a session
+    /// following its source, never waits for the disk.
+    pub saving: Mutex<()>,
     /// The screen being streamed, as the capture side names it.
     pub detail: Arc<Mutex<String>>,
     /// The capture side publishes finished screen labels. Otherwise `detail` is a

@@ -1,8 +1,4 @@
 //! The displays of the desktop: which exist, where they are and what they can show.
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::*;
 
 pub(super) struct Display {
@@ -12,9 +8,11 @@ pub(super) struct Display {
     pub(super) rect: windows::Win32::Foundation::RECT,
 }
 pub(super) fn displays() -> Result<Vec<Display>> {
+    // SAFETY: creates a factory; no pointers.
     let factory: IDXGIFactory1 = unsafe { CreateDXGIFactory1()? };
     let mut displays = Vec::new();
     for i in 0.. {
+        // SAFETY: enumerates adapters of the live factory by index.
         let adapter = match unsafe { factory.EnumAdapters1(i) } {
             Ok(a) => a,
             Err(e) if e.code() == DXGI_ERROR_NOT_FOUND => break,
@@ -24,11 +22,13 @@ pub(super) fn displays() -> Result<Vec<Display>> {
             continue;
         }
         for j in 0.. {
+            // SAFETY: enumerates outputs of a live adapter by index.
             let output = match unsafe { adapter.EnumOutputs(j) } {
                 Ok(o) => o,
                 Err(e) if e.code() == DXGI_ERROR_NOT_FOUND => break,
                 Err(e) => return Err(e.into()),
             };
+            // SAFETY: the output is a live DXGI object and the call only reads it.
             let desc = unsafe { output.GetDesc()? };
             if !desc.AttachedToDesktop.as_bool() {
                 continue;

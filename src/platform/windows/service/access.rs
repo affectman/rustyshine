@@ -51,6 +51,29 @@ pub fn request_session_access(body: serde_json::Value) -> Result<()> {
         ),
     }
 }
+/// Ask the owner, through the UAC prompt, to let this command run as administrator.
+pub(super) fn request_elevated_game(app: i32, command: &str) -> Result<()> {
+    match native::request_elevated_game(app, command) {
+        0 => Ok(()),
+        1223 => bail!("The Windows prompt was canceled. The game is not approved"),
+        5 => {
+            bail!("Approve the request using the administrator account that owns this host.")
+        }
+        code => bail!(
+            "Could not approve the game: {}",
+            std::io::Error::from_raw_os_error(code as i32)
+        ),
+    }
+}
+/// The elevated half of `request_elevated_game`.
+pub fn approve_elevated_game(args: &[String]) -> Result<()> {
+    let [app, command] = args else {
+        bail!("Expected an application ID and a command digest")
+    };
+    let app: i32 = app.parse().context("Invalid application ID")?;
+    // Propagate Windows error codes to the panel after the UAC dialog closes.
+    std::process::exit(native::write_elevated_game(app, command) as i32);
+}
 pub fn set_session_access(args: &[String]) -> Result<()> {
     let [mode] = args else {
         bail!("Expected session access mode")

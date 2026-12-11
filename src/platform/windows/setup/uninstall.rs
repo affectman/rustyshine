@@ -42,11 +42,13 @@ pub(super) fn uninstall(initiator: &win::Initiator, remove_profile: bool) -> Res
     if let Err(error) = driver::uninstall(&layout.install, &mut |l| log(l)) {
         log(&format!("Rustyshine drivers remain: {error:#}"));
     }
-    win::delete_value(
-        win::HKEY_LOCAL_MACHINE,
-        r"SOFTWARE\Rustyshine\Console",
-        "ApprovedInputOwner",
-    )?;
+    for value in ["ApprovedInputOwner", "ElevatedGames"] {
+        win::delete_value(
+            win::HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\Rustyshine\Console",
+            value,
+        )?;
+    }
     win::delete_tree(win::HKEY_LOCAL_MACHINE, EVENT_SOURCE)?;
     // What Windows lists of a program: the shortcut and the startup entry.
     if let Err(error) = startup::remove_shortcut() {

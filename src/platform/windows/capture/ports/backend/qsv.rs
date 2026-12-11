@@ -36,6 +36,8 @@ macro_rules! dispatcher {
             fn load() -> Result<Self> {
                 let library = Library::load("libvpl.dll", true)?;
                 Ok(Self {
+                    // SAFETY: each symbol is a libvpl export with the signature of its field, and
+                    // the library stays loaded in `_library`.
                     $($field: unsafe {
                         std::mem::transmute::<unsafe extern "system" fn() -> isize, $ty>(
                             library.symbol($symbol)?,
@@ -70,6 +72,7 @@ struct Session {
 impl Session {
     fn close_encoder(&mut self) {
         if self.initialized {
+            // SAFETY: the encoder was initialized on this open session.
             unsafe {
                 (self.api.finish.unwrap())(self.session);
             }
@@ -80,6 +83,8 @@ impl Session {
 impl Drop for Session {
     fn drop(&mut self) {
         self.close_encoder();
+        // SAFETY: the session and the loader belong to this dispatcher and are closed once, the
+        // session first.
         unsafe {
             if !self.session.is_null() {
                 (self.api.close.unwrap())(self.session);
@@ -91,11 +96,14 @@ impl Drop for Session {
 struct Surface(*mut mfxFrameSurface1);
 impl Surface {
     fn interface(&self) -> &mfxFrameSurfaceInterface {
+        // SAFETY: the surface came from oneVPL with a non-null frame interface, checked before it
+        // was wrapped.
         unsafe { &*(*self.0).__bindgen_anon_1.FrameInterface }
     }
 }
 impl Drop for Surface {
     fn drop(&mut self) {
+        // SAFETY: a surface oneVPL handed out is released once through its own interface.
         unsafe {
             if let Some(release) = self.interface().Release {
                 release(self.0);
@@ -124,6 +132,8 @@ impl Drop for Qsv {
 }
 impl Qsv {
     pub(super) fn open(dev: &ID3D11Device, c: &Config) -> Result<Self> {
+        // SAFETY: oneVPL calls on the loader and session this creates, with configuration,
+        // parameter and extension buffers that are locals living through each call.
         unsafe {
             let api = Dispatcher::load()?;
             let loader = (api.load.unwrap())();
@@ -252,6 +262,9 @@ impl Qsv {
         }
     }
     fn transfer(&self, tex: &ID3D11Texture2D, s: &Surface) -> Result<()> {
+        // SAFETY: the surface is mapped for writing before its planes are touched, each copy stays
+        // within the pitch checked above, and the staging texture is unmapped before
+        // returning.
         unsafe {
             let api = s.interface();
             let unmap = api.Unmap.context("oneVPL Unmap")?;
@@ -309,6 +322,8 @@ impl Backend for Qsv {
         stages: Option<&mut FrameStages>,
         out: &mut dyn FnMut(&[u8], bool),
     ) -> Result<()> {
+        // SAFETY: the surface, bitstream and control live in `self` until the sync point completes,
+        // and the output slice stays within the bitstream buffer.
         FrameStages::measure(stages, Stage::Backend, || unsafe {
             ensure!(self.in_flight.is_none(), "QSV previous frame pending");
             let s = &self.session;

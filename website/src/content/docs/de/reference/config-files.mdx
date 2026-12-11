@@ -49,7 +49,7 @@ Die gemeinsamen Einstellungen des Hosts. Jedes Feld ist in der [Referenz der Ein
 - `stream`, `extensions`, `experiments` und `nvenc` lehnen unbekannte Felder ab: Ein Tippfehler in einem Namen ist ein Ladefehler. Fehlende Felder bekommen ihre Standardwerte.
 - Der Host schreibt `nvenc_input`, `nvenc_nv12`, `extensions` und `experiments` nicht, solange sie den Standardwerten entsprechen.
 - Liegt ein Experiment außerhalb des Bereichs, setzt der Host beim Laden **alle** Experimente auf ihre Standardwerte zurück und protokolliert das, startet aber trotzdem.
-- Ein Spiel: `executable` ist ein absoluter Pfad zu einer vorhandenen EXE, `args` ein Array von Zeichenketten, `working_directory` ein absoluter Pfad oder `null`. Auch ein von Hand hinzugefügtes Spiel braucht die [Freigabe im lokalen Panel](/de/panel/games/#warum-eine-freigabe).
+- Ein Spiel: `executable` ist ein absoluter Pfad zu einer vorhandenen EXE, `args` ein Array von Zeichenketten, `working_directory` ein absoluter Pfad oder `null`. Auch ein von Hand hinzugefügtes Spiel braucht die [Freigabe im lokalen Panel](/de/panel/games/#warum-eine-freigabe). `elevated: true` startet das Spiel als Administrator (nur Windows); solange das Feld `false` ist, schreibt der Host es nicht.
 
 ## devices.json
 

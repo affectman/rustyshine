@@ -1,7 +1,3 @@
-#![expect(
-    clippy::undocumented_unsafe_blocks,
-    reason = "written before SAFETY comments were required"
-)]
 use super::sdk::*;
 use super::{Config, NV_ENC_CODEC_HEVC_GUID, Nvenc, UnexpectedBufferedFrame, check, guid};
 use crate::platform::windows::capture::ports::shader_nv12::{ShaderNv12, ShaderNv12Surface};
@@ -103,7 +99,7 @@ pub(crate) struct AsyncEncoder {
     device: ID3D11Device,
     context: ID3D11DeviceContext,
 }
-// Capture can transfer ownership between threads. All SDK, DXGI and immediate-context
+// SAFETY: capture can transfer ownership between threads. All SDK, DXGI and immediate-context
 // operations, including bitstream retrieval, are serialized on the current owner.
 unsafe impl Send for AsyncEncoder {}
 
@@ -178,6 +174,7 @@ impl AsyncEncoder {
                 "NVENC HEVC does not support BGRA input"
             );
         }
+        // SAFETY: no security attributes or name; the timer is owned right below.
         let timer = unsafe {
             CreateWaitableTimerExW(
                 None,
@@ -196,6 +193,7 @@ impl AsyncEncoder {
             input_name
         };
         let mut enc = Self {
+            // SAFETY: the timer was just created and nothing else owns it.
             capture_timer: unsafe { OwnedHandle::from_raw_handle(timer.0) },
             session,
             slots: Vec::with_capacity(IO_BUFFERS),
@@ -231,6 +229,9 @@ impl AsyncEncoder {
             let surface = match input_format {
                 NV_ENC_BUFFER_FORMAT_ARGB => {
                     let mut texture = None;
+                    // SAFETY: D3D11 calls on COM interfaces this owns; the descriptors and
+                    // out-parameters are locals that outlive each call, and the created
+                    // objects are taken by safe wrappers.
                     unsafe {
                         dev.CreateTexture2D(
                             &D3D11_TEXTURE2D_DESC {
@@ -258,9 +259,11 @@ impl AsyncEncoder {
                     None => InputSurface::Nv12(Converter::new(dev, c)?),
                 },
             };
+            // SAFETY: a manual-reset event without name or security attributes; owned right below.
             let handle = unsafe { CreateEventW(None, true, false, None)? };
             enc.slots.push(Slot {
                 surface,
+                // SAFETY: the event was just created and nothing else owns it.
                 event: unsafe { OwnedHandle::from_raw_handle(handle.0) },
                 event_registered: false,
                 input: ptr::null_mut(),
@@ -392,6 +395,7 @@ impl AsyncEncoder {
             .as_nanos()
             .div_ceil(1_000_000)
             .min(u128::from(u32::MAX - 1)) as u32;
+        // SAFETY: the slot owns its event handle while `self` lives.
         match unsafe { WaitForSingleObject(self.slots[slot].handle(), ms) } {
             WAIT_OBJECT_0 => Ok(true),
             WAIT_TIMEOUT => Ok(false),
@@ -502,6 +506,8 @@ impl AsyncEncoder {
                 };
                 slot.generation = Some(self.generation);
             }
+            // SAFETY: the slot owns its event handle; resetting it before submission is the async
+            // contract.
             unsafe { ResetEvent(slot.handle())? };
             let map = self.session.map(slot.input, stages.as_mut())?;
             slot.mapped = map.mappedResource;
@@ -644,6 +650,7 @@ fn wait_for_capture(timer: HANDLE, completion: Option<HANDLE>, until: Duration) 
     }
     // Wait on the high-resolution timer, with the NVENC event first if both are ready.
     let ticks = -(until.as_nanos().div_ceil(100) as i64);
+    // SAFETY: both handles are owned by the caller for the wait, and the due time is a local.
     unsafe {
         SetWaitableTimer(timer, &ticks, 0, None, None, false)?;
         let result = match completion {
@@ -718,6 +725,8 @@ impl Drop for AsyncEncoder {
         }
         for slot in &mut self.slots {
             let s = &self.session;
+            // SAFETY: every resource unregistered here belongs to this session and is released
+            // once, while the session is still open.
             unsafe {
                 if !slot.mapped.is_null()
                     && let Some(f) = s.api.nvEncUnmapInputResource
@@ -751,6 +760,7 @@ mod tests {
 
     #[test]
     fn ready_nvenc_event_takes_precedence_over_capture_retry_timer() -> Result<()> {
+        // SAFETY: test: no security attributes or name; the timer is owned right below.
         let timer = unsafe {
             CreateWaitableTimerExW(
                 None,
@@ -759,13 +769,17 @@ mod tests {
                 TIMER_ALL_ACCESS.0,
             )?
         };
+        // SAFETY: test: the timer was just created and nothing else owns it.
         let timer = unsafe { OwnedHandle::from_raw_handle(timer.0) };
+        // SAFETY: test: an unnamed manual-reset event, owned right below.
         let event = unsafe { CreateEventW(None, true, false, None)? };
+        // SAFETY: test: the event was just created and nothing else owns it.
         let event = unsafe { OwnedHandle::from_raw_handle(event.0) };
         let interval = Duration::from_micros(500);
         let timer = HANDLE(timer.as_raw_handle());
         let event = HANDLE(event.as_raw_handle());
         assert!(!wait_for_capture(timer, Some(event), interval)?);
+        // SAFETY: test: the event is owned above for the whole test.
         unsafe { SetEvent(event)? };
         assert!(wait_for_capture(timer, Some(event), interval)?);
         assert!(!wait_for_capture(timer, None, interval)?);

@@ -7,7 +7,12 @@
         reason = "written before SAFETY comments were required"
     )
 )]
-use super::{capture::video, display, input, recent, setup, sound};
+use super::{
+    capture::{tick, tick_server, video},
+    display, input, recent, setup, sound,
+};
+#[cfg(test)]
+use crate::platform::windows::capture::tick::{CaptureReply, CaptureTick};
 use native::{PipeKind, accept_pipe, connect_pipe, source};
 use role::Role;
 mod access;
@@ -27,12 +32,15 @@ mod role;
 mod stream;
 mod worker;
 use crate::settings::DeviceProfile;
-pub use access::{request_session_access, session_access, session_input, set_session_access};
+pub use access::{
+    approve_elevated_game, request_session_access, session_access, session_input,
+    set_session_access,
+};
 use anyhow::{Context, Result, ensure};
 pub use console::console_formats;
 pub(super) use console::{console_encoder_test, console_hardware, console_native_pointers};
 pub use panel::{management, panel_port, user_panel};
-use rustyshine_protocol::seam::{FrameClock, GamepadFeedback, HdrMetadata, VideoStreamContext};
+use rustyshine_protocol::seam::VideoStreamContext;
 use serde::{Deserialize, Serialize};
 use std::{
     fs::File,
@@ -58,7 +66,7 @@ fn report(level: tracing::Level, message: &str) {
     native::event(level, message)
 }
 pub(super) fn input_blocked() {
-    let message = "Windows отклонила удалённый ввод. Если активно окно администратора, Win+D возвращает на рабочий стол.";
+    let message = "Windows refused remote input. If an administrator window is active, Win+D returns to the desktop.";
     if source().0 == std::process::id() {
         report(tracing::Level::WARN, message);
     } else {
@@ -112,8 +120,14 @@ pub fn current_owner_panel() -> bool {
     native::current_owner_panel()
 }
 
-pub fn available(app: Option<i32>) -> Result<()> {
-    authorize_launch(source(), app)
+/// Whether a launch or a resume can start now, asked before any stream: the device
+/// shows the reason it gets.
+pub fn available(app: Option<i32>, game: Option<&crate::settings::Game>) -> Result<()> {
+    authorize_launch(source(), app)?;
+    match (app, game) {
+        (Some(app), Some(game)) => launch::check_game(app, game),
+        _ => Ok(()),
+    }
 }
 fn authorize_launch((pid, role): (u32, Role), app: Option<i32>) -> Result<()> {
     let desktop = rustyshine_protocol::config::ApplicationConfig {
@@ -183,30 +197,6 @@ pub(super) fn read_blob(f: &mut impl Read, limit: usize) -> Result<Vec<u8>> {
     }
     Ok(data)
 }
-/// A message followed by a blob, as `send` then `write_blob` would write them, in two
-/// writes instead of four: the lengths and the small message together, then the blob.
-pub(super) fn send_with_blob<T: Serialize>(f: &mut impl Write, m: &T, blob: &[u8]) -> Result<()> {
-    let message = serde_json::to_vec(m)?;
-    let mut head = Vec::with_capacity(message.len() + 8);
-    head.extend_from_slice(&u32::try_from(message.len())?.to_le_bytes());
-    head.extend_from_slice(&message);
-    head.extend_from_slice(&u32::try_from(blob.len())?.to_le_bytes());
-    f.write_all(&head)?;
-    if !blob.is_empty() {
-        f.write_all(blob)?;
-    }
-    Ok(())
-}
-/// The network service asks the worker for the next frame.
-pub(super) fn request_frame(f: &mut impl Write, tick: &impl Serialize) -> Result<()> {
-    send(f, tick)
-}
-/// The worker's answer to a tick: its JSON header, then the encoded frame.
-pub(super) fn receive_frame(f: &mut impl Read) -> Result<(Vec<u8>, Vec<u8>)> {
-    let header = read_blob(f, 64 * 1024)?;
-    let data = read_blob(f, 16 * 1024 * 1024)?;
-    Ok((header, data))
-}
 pub(super) fn send<T: Serialize>(f: &mut impl Write, m: &T) -> Result<()> {
     write_blob(f, &serde_json::to_vec(m)?)
 }
@@ -265,94 +255,6 @@ enum LeaseReady {
     Declined,
 }
 
-#[derive(Serialize, Deserialize, Default)]
-struct Tick {
-    idr: bool,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    desktop_ready: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    references: Option<rustyshine_protocol::seam::ReferenceStamp>,
-    #[serde(default)]
-    skip_video: bool,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    input_active: bool,
-    /// Adaptive bitrate requested by the client, in kbit/s.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    bitrate: Option<u32>,
-    #[serde(default)]
-    pending: super::extensions::Pending,
-}
-#[derive(Serialize, Deserialize)]
-struct Frame {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    applied_bitrate: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    reference: Option<rustyshine_protocol::seam::ReferenceFrame>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    desktop_trace: Option<rustyshine_protocol::seam::DesktopUpdateTrace>,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    internally_paced: bool,
-    #[serde(default)]
-    timing: Option<FrameClock>,
-    #[serde(default)]
-    encoder: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    nvenc_input: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    nvenc_nv12: Option<rustyshine_protocol::seam::NvencNv12>,
-    /// Microseconds the desktop update waited between its composition and the capture.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    present_lag_us: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    hdr: Option<HdrMetadata>,
-    screen: Option<String>,
-    input_bounds: Option<[i32; 4]>,
-    key: bool,
-    updated: bool,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    backpressure_idr: bool,
-    /// The worker is alive but cannot capture now, for example behind a UAC prompt.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    paused: bool,
-    feedback: Vec<GamepadFeedback>,
-    /// Text copied on the host desktop, for the clipboard extension.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    clipboard: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    displays: Option<Vec<rustyshine_protocol::seam::DisplayInfo>>,
-    /// The pointer changed, for a client that draws it itself.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    cursor: Option<rustyshine_protocol::seam::CursorUpdate>,
-}
-
-impl Frame {
-    /// The answer of a worker that is alive but cannot capture now.
-    fn paused() -> Self {
-        Self {
-            applied_bitrate: None,
-            reference: None,
-            desktop_trace: None,
-            internally_paced: false,
-            timing: None,
-            encoder: None,
-            nvenc_input: None,
-            nvenc_nv12: None,
-            present_lag_us: None,
-            hdr: None,
-            screen: None,
-            input_bounds: None,
-            key: false,
-            updated: false,
-            backpressure_idr: false,
-            paused: true,
-            feedback: Vec::new(),
-            clipboard: None,
-            displays: None,
-            cursor: None,
-        }
-    }
-}
-
 pub fn import_retired_profile(dir: &Path) -> Result<()> {
     let Some(root) = std::env::var_os("ProgramFiles") else {
         return Ok(());
@@ -375,51 +277,6 @@ pub fn import_retired_profile(dir: &Path) -> Result<()> {
     super::setup::profile::Snapshot::read(&install.join("profile"))?.restore(dir)?;
     std::fs::write(marker, retired)?;
     Ok(())
-}
-
-#[cfg(test)]
-mod frame_ipc_tests {
-    use super::*;
-
-    /// Counts the writes a frame takes, like WriteFile calls on the pipe.
-    #[derive(Default)]
-    struct Writes(Vec<Vec<u8>>);
-    impl Write for Writes {
-        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-            self.0.push(buf.to_vec());
-            Ok(buf.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-
-    #[test]
-    fn a_frame_takes_two_writes_and_keeps_the_wire_format() -> Result<()> {
-        let header = serde_json::json!({"key": true, "updated": true});
-        let data = vec![7u8; 100_000];
-        let mut old = Vec::new();
-        send(&mut old, &header)?;
-        write_blob(&mut old, &data)?;
-        let mut new = Writes::default();
-        send_with_blob(&mut new, &header, &data)?;
-        assert_eq!(new.0.len(), 2);
-        assert_eq!(new.0.concat(), old);
-        // An empty frame needs one write and still carries its zero length.
-        let mut empty = Writes::default();
-        send_with_blob(&mut empty, &header, &[])?;
-        assert_eq!(empty.0.len(), 1);
-
-        let mut reader = old.as_slice();
-        let read: serde_json::Value = serde_json::from_slice(&read_blob(&mut reader, 1024)?)?;
-        assert_eq!(read, header);
-        assert_eq!(read_blob(&mut reader, 1 << 20)?, data);
-        // A truncated blob is an error, not a short frame.
-        let mut cut = &old[..old.len() - 1];
-        read_blob(&mut cut, 1024)?;
-        assert!(read_blob(&mut cut, 1 << 20).is_err());
-        Ok(())
-    }
 }
 
 #[cfg(test)]
@@ -486,31 +343,30 @@ mod tests {
         let header = serde_json::json!({
             "timing": {"capture": 123_456_789, "ready": 123_460_000},
             "encoder": "NVENC HEVC", "nvenc_input": "NV12-shader",
-            "screen": {"width": 2560, "height": 1600, "refresh": 120},
+            "screen": "2560×1600 · 120 Гц",
             "desktop_trace": {"worker": 32, "frame": 8, "present": 9001, "acquired": 9100,
                 "accumulated": 2},
-            "key": false, "updated": true, "feedback": [],
+            "key": false, "updated": true, "feedback": [], "input_bounds": null,
         });
-        let tick = Tick {
+        let request = CaptureTick {
             input_active: true,
             ..Default::default()
         };
         for (size, rounds) in [(60_000usize, 3000usize), (800_000, 400)] {
-            let header = header.clone();
+            let reply: CaptureReply = serde_json::from_value(header.clone())?;
             let echo = thread::spawn(move || -> Result<File> {
                 let frame = vec![7u8; size];
                 for _ in 0..rounds + rounds / 10 {
                     read_blob(&mut worker, 64 * 1024)?;
-                    send_with_blob(&mut worker, &header, &frame)?;
+                    tick::respond(&mut worker, &reply, &frame)?;
                 }
                 Ok(worker)
             });
             let mut times = Vec::with_capacity(rounds);
             for round in 0..rounds + rounds / 10 {
                 let start = Instant::now();
-                request_frame(&mut service, &tick)?;
-                let (raw, data) = receive_frame(&mut service)?;
-                std::hint::black_box((raw, data));
+                let answer = tick::exchange(&mut service, &request)?;
+                std::hint::black_box(answer);
                 if round >= rounds / 10 {
                     times.push(start.elapsed().as_secs_f64() * 1e6);
                 }
@@ -523,45 +379,6 @@ mod tests {
                 times[times.len() * 95 / 100]
             );
         }
-        Ok(())
-    }
-
-    #[test]
-    fn legacy_capture_tick_cannot_engage_exclusive_display() -> Result<()> {
-        let tick: Tick = serde_json::from_str(r#"{"idr":true}"#)?;
-        assert!(!tick.desktop_ready);
-        assert!(serde_json::to_value(tick)?.get("desktop_ready").is_none());
-        let ready = Tick {
-            desktop_ready: true,
-            ..Default::default()
-        };
-        assert_eq!(serde_json::to_value(ready)?["desktop_ready"], true);
-        Ok(())
-    }
-
-    #[test]
-    fn a_paused_worker_answers_with_an_empty_header() -> Result<()> {
-        assert_eq!(
-            serde_json::to_value(Frame::paused())?,
-            serde_json::json!({
-                "timing": null, "encoder": null, "screen": null, "input_bounds": null,
-                "key": false, "updated": false, "paused": true, "feedback": [],
-            })
-        );
-        Ok(())
-    }
-
-    #[test]
-    fn worker_header_round_trips_desktop_clock_and_reads_legacy_frames() -> Result<()> {
-        let mut raw = serde_json::json!({"key":true,"updated":true,"feedback":[]});
-        let legacy: Frame = serde_json::from_value(raw.clone())?;
-        assert!(legacy.desktop_trace.is_none());
-        assert!(serde_json::to_value(legacy)?.get("desktop_trace").is_none());
-        let update = serde_json::json!({"worker":32,"frame":8,"present":9001,
-            "acquired":9100,"accumulated":2});
-        raw["desktop_trace"] = update.clone();
-        let frame: Frame = serde_json::from_value(raw)?;
-        assert_eq!(serde_json::to_value(frame)?["desktop_trace"], update);
         Ok(())
     }
 

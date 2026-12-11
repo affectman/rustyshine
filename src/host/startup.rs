@@ -83,7 +83,7 @@ impl Host {
         decide_onboarding(&shared, &engine, &settings_file, settings_existed);
         // Read the hardware passport once in the background, so the first /state
         // already recommends a preset from the real displays and network.
-        thread::spawn(|| {
+        platform::spawn_named("hardware-passport", || {
             platform::hardware::snapshot(false);
         });
         let forwarding =
@@ -104,6 +104,7 @@ impl Host {
             engine: engine.clone(),
             settings: shared.settings.clone(),
             path: settings_file,
+            saving: Mutex::default(),
             detail: shared.screen.clone(),
             screen_is_labelled: backend.labels_screen(),
             session: shared.session.clone(),
@@ -119,8 +120,9 @@ impl Host {
             Some((_, access_key)) => publish_owner_link(&dir, port, access_key, &stop)?,
             None => None,
         };
-        let sessions = SessionController::new(engine.clone(), shared, backend);
-        let panel = thread::spawn({
+        let mut sessions = SessionController::new(engine.clone(), shared, backend);
+        sessions.keep_timelines(super::client_reports::directory(&dir));
+        let panel = platform::spawn_named("panel", {
             let stop = stop.clone();
             move || serve_panel(panel, local_panel, external_panel, dir, port, vpn, stop)
         });
