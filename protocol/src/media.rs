@@ -74,6 +74,11 @@ pub(crate) fn segmented_send_from_environment() -> bool {
     std::env::var_os("RUSTYSHINE_VIDEO_SEGMENTED").is_some_and(|value| value == "1")
 }
 
+/// `RUSTYSHINE_TRAFFIC_PRIORITY=1` marks the media datagrams for a client that asks.
+pub(crate) fn traffic_priority_from_environment() -> bool {
+    std::env::var_os("RUSTYSHINE_TRAFFIC_PRIORITY").is_some_and(|value| value == "1")
+}
+
 pub(crate) struct Options {
     pub generation: u64,
     pub input_epoch: Arc<std::sync::atomic::AtomicU64>,
@@ -115,6 +120,10 @@ pub(crate) struct Options {
     pub realtime_threads: bool,
     /// Send each frame's datagrams in large segmented writes.
     pub segmented_send: bool,
+    /// The client asked for a priority mark on this stream's datagrams and the owner
+    /// allows it.
+    pub video_priority: bool,
+    pub audio_priority: bool,
 }
 
 /// Control-thread ends of the extension channels.
@@ -280,6 +289,7 @@ pub(crate) fn start(
                                     ip: opts.peer,
                                     payload: opts.session_id.then_some(opts.audio_ping),
                                 },
+                                opts.audio_priority,
                                 audio_encoder,
                                 samples,
                                 gate,

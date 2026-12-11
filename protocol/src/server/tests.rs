@@ -1250,6 +1250,7 @@ fn host_setting_offers_reference_invalidation_from_the_next_describe() {
         video_pacing: false,
         realtime_threads: false,
         segmented_send: false,
+        traffic_priority: false,
     });
     assert!(offered(&host));
 }

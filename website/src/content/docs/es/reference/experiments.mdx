@@ -56,6 +56,12 @@ El ciclo espera una actualización del escritorio y la codifica en cuanto Window
 El ciclo de captura se ajusta para llegar justo después de que Windows haya compuesto un fotograma del escritorio, en lugar de en la fase propia del reloj. Activado por defecto: en un televisor a 4K y 60 fps, una actualización del escritorio esperaba la captura 4–11 ms sin él y menos de 1 ms con él, y el televisor mostraba casi todos los fotogramas en lugar de descartar 10–16 por segundo. Cuánto espera una actualización del escritorio a la captura se ve con el experimento activado o no: la fila **Composition to capture, p50 / p95** en la página de la sesión del panel y los campos `present_lag_p50_us` y `present_lag_p95_us` de la línea del registro del host cada 600 fotogramas. Solo con captura Desktop Duplication.
 </Setting>
 
+### Prioridad del tráfico de la transmisión
+
+<Setting id="experiments.traffic_priority">
+El host marca los datagramas de vídeo y de audio de la transmisión con una clase de prioridad (DSCP) cuando el cliente lo pide: Moonlight y Rustylight lo piden en la red local y nunca a través de internet. Un punto de acceso Wi-Fi con WMM envía el vídeo marcado desde su cola de vídeo y el audio marcado desde su cola de voz, por delante de las descargas y de otras transmisiones de la misma red, así que esperan menos para emitir. En Windows las marcas las pone el servicio qWAVE (vídeo CS5, audio CS7); en Linux y macOS el host escribe el campo él mismo (CS5 y CS6). Desactivado: una transmisión que está sola en la red no gana nada, algunos routers tratan peor el tráfico marcado y la cola de vídeo de algunos puntos de acceso transporta menos datos por ráfaga. Compare las pérdidas y el jitter en la página de la sesión con el ajuste activado y desactivado. Cuando la transmisión está marcada, el registro del host contiene `Stream datagrams carry a priority mark`.
+</Setting>
+
 ### Pantalla de la transmisión en la pantalla de inicio de sesión
 
 <Setting id="experiments.sign_in_monitor">

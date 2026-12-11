@@ -184,6 +184,8 @@ pub struct StreamExperiments {
     pub realtime_threads: bool,
     /// Send each frame's datagrams in large segmented writes.
     pub segmented_send: bool,
+    /// Mark the video and audio datagrams with a priority class for a client that asks.
+    pub traffic_priority: bool,
 }
 pub struct ProtocolServer {
     state: Arc<State>,

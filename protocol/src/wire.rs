@@ -180,6 +180,10 @@ pub struct Negotiation {
     pub session_id: bool,
     /// Rustyshine extensions the client enabled (`x-rs-general.extensions`).
     pub extensions: u32,
+    /// The client asks for a priority mark on the video and on the audio datagrams
+    /// (`qosTrafficType`). Moonlight and Rustylight ask on a local route only.
+    pub video_priority: bool,
+    pub audio_priority: bool,
 }
 impl Negotiation {
     pub fn parse(payload: &[u8]) -> Result<Self> {
@@ -262,6 +266,8 @@ impl Negotiation {
         };
         let full_range = !hdr && csc & 1 != 0;
         let extensions = number("x-rs-general.extensions", Some(0))? & crate::extensions::KNOWN;
+        let video_priority = number("x-nv-vqos[0].qosTrafficType", Some(0))? != 0;
+        let audio_priority = number("x-nv-aqos.qosTrafficType", Some(0))? != 0;
         Ok(Self {
             video: crate::seam::VideoStreamContext {
                 width,
@@ -281,6 +287,8 @@ impl Negotiation {
             audio_encrypted: features & 4 != 0 || legacy_audio,
             session_id,
             extensions,
+            video_priority,
+            audio_priority,
         })
     }
 }
@@ -406,6 +414,28 @@ mod tests {
         ] {
             assert!(Negotiation::parse(format!("{base}{extra}").as_bytes()).is_err());
         }
+    }
+    #[test]
+    fn a_priority_mark_is_what_the_client_asks_for_on_a_local_route() {
+        let base = concat!(
+            "a=x-nv-video[0].clientViewportWd:1920\r\n",
+            "a=x-nv-video[0].clientViewportHt:1080\r\n",
+            "a=x-nv-video[0].maxFPS:60\r\n",
+            "a=x-nv-video[0].packetSize:1200\r\n",
+            "a=x-ss-general.encryptionEnabled:1\r\n",
+        );
+        let asked = |sdp: &str| {
+            let parsed = Negotiation::parse(format!("{base}{sdp}").as_bytes()).unwrap();
+            (parsed.video_priority, parsed.audio_priority)
+        };
+        // Moonlight and Rustylight on a local network, and over the internet.
+        let local = "a=x-nv-vqos[0].qosTrafficType:5\r\na=x-nv-aqos.qosTrafficType:4\r\n";
+        let remote = "a=x-nv-vqos[0].qosTrafficType:0\r\na=x-nv-aqos.qosTrafficType:0\r\n";
+        assert_eq!(asked(local), (true, true));
+        assert_eq!(asked(remote), (false, false));
+        // A client that says nothing gets no mark.
+        assert_eq!(asked(""), (false, false));
+        assert_eq!(asked("a=x-nv-aqos.qosTrafficType:4\r\n"), (false, true));
     }
     #[test]
     fn accepts_hevc_444_only_for_sdr_hevc() {

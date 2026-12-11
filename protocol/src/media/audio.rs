@@ -148,9 +148,11 @@ fn rtp(out: &mut Vec<u8>, pt: u8, sequence: u16, timestamp: u32) {
     out.extend([0; 4]);
 }
 
+#[allow(clippy::too_many_arguments)] // Channels of one session, owned by `start`.
 pub(super) fn send_audio(
     socket: UdpSocket,
     ping: &Ping,
+    priority: bool,
     mut encoder: AudioEncoder,
     mut source: Receiver<PcmFrame>,
     gate: &MediaGate,
@@ -160,6 +162,7 @@ pub(super) fn send_audio(
     if !connect_media(&socket, ping, gate, stop, None)? {
         return Ok(());
     }
+    let _priority = crate::priority::mark_if(priority, &socket, crate::priority::Traffic::Audio);
     let packet_time = Duration::from_millis(encoder.duration_ms.into());
     let channels = encoder.channels;
     let mut pcm = vec![0.; encoder.duration_ms as usize * 48 * channels];
