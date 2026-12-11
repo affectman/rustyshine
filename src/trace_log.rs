@@ -94,6 +94,7 @@ fn role_of(args: &[&str]) -> Option<(&'static str, Account)> {
         Some("--owner-panel") => ("panel", Account::Owner),
         Some("--session-input") => ("input", Account::Owner),
         Some("--set-session-access") => ("session-access", Account::Owner),
+        Some("--approve-elevated-game") => ("elevated-game", Account::Owner),
         // Elevated, but run by the owner: the log goes where the owner reads it.
         Some("--install-virtual-microphone") => ("virtual-microphone", Account::Owner),
         Some("--console-worker") => match args.get(1).copied() {

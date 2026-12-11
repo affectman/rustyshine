@@ -36,7 +36,7 @@ The report goes to `target/lab/<time>/`: `summary.json`, the client's scenario r
 | `Initialize-LabGuest.ps1` | guest, administrator | The `rslab` user with automatic sign-in: a random password, stored only as an LSA secret. No first sign-in wizard and no idle lock. The firewall rule for the installed service. `-Remove` undoes all of it |
 | `Invoke-InSession.ps1` | guest | A command on the `rslab` desktop through a one-off Task Scheduler task, with the full token and no UAC. `-Limited` runs it with the filtered token |
 | `LabHost.psm1` | PC | SSH and copying, desktop tasks, screenshots, VM snapshots. Client pairing and scenarios |
-| `client/` (`labclient`) | PC | A headless Moonlight client on Rustylight's core: `pair`, `check` and `scenario xbox\|ds4\|input\|frame\|login` |
+| `client/` (`labclient`) | PC | A headless Moonlight client on Rustylight's core: `pair`, `check`, `launch <title>` (open a catalog entry and wait for its picture, or print the host's refusal) and `scenario xbox\|ds4\|input\|frame\|login` |
 | `rustylight.exe` from the Rustylight checkout next to this one (`../rustylight`) | PC | The real Rustylight player (`target/release`, or the path in `RUSTYLIGHT_VIEWER`). Profile, pairing and logs live in `%LOCALAPPDATA%\RustyshineLab\viewer` |
 | `SessionProbe.ps1` | guest, administrator | What a `Test-LabSignIn.ps1` pass left behind: who is on the console, Rustyshine events, how many times the service leased a monitor, whether the monitor and the layout journal remain |
 | `InputProbe.ps1`, `FrameProbe.ps1` | guest, standard token | Full-screen probe windows: a record of what arrived from keyboard and mouse, and a pattern that changes on Space |

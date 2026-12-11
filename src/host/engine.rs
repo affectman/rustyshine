@@ -20,11 +20,26 @@ pub(super) fn start(dir: &Path, active: Network, shared: &Shared) -> Result<Prot
             Os::session_formats(&shared.settings_for(&profile), &profile)
         }
     };
+    // A game is checked against its catalog entry: what would stop it is told to the
+    // device as the answer to its launch, before any stream.
+    let check_launch = {
+        let shared = shared.clone();
+        move |app: Option<i32>| {
+            let game = app.and_then(|id| {
+                let settings = shared.settings.lock().unwrap();
+                super::games::Games::from_catalog(id, &settings)
+                    .ok()
+                    .flatten()
+                    .cloned()
+            });
+            Os::check_launch(app, game.as_ref())
+        }
+    };
     let engine = ProtocolServer::start_with_network(
         cfg,
         codecs,
         Os::controller_sensors_available,
-        Os::check_launch,
+        check_launch,
         |_| {},
         active.vpn,
         active.direct,

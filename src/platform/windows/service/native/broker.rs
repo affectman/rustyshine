@@ -195,7 +195,7 @@ fn token_role(sid: Option<&str>, owner: &str, flags: i32) -> Role {
     }
 }
 
-fn role(session: u32, owner: &str) -> (Role, Option<OwnedHandle>) {
+pub(super) fn role(session: u32, owner: &str) -> (Role, Option<OwnedHandle>) {
     // SAFETY: the token WTSQueryUserToken writes is owned by `user` before it is read.
     unsafe {
         let Some(info) = session_info(session).filter(|_| session != 0 && session != u32::MAX)
@@ -595,6 +595,10 @@ fn supervise(rt: &Runtime) -> WinResult<()> {
         });
         spawn_named("broker-display-lease", super::display_lease::serve);
         spawn_named("broker-power", super::power::serve);
+        let owner = rt.owner.clone();
+        spawn_named("broker-elevated-games", move || {
+            super::elevated_game::serve(owner)
+        });
         spawn_named("driver-updates", apply_deferred_driver_updates);
         let mut capture = Worker::new(Child::Capture, w!("Source"));
         let mut input = Worker::new(Child::Input, w!("Input"));

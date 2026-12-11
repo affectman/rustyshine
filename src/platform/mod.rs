@@ -174,9 +174,17 @@ pub trait Platform {
     fn restart_computer(_device: &str) -> Result<()> {
         anyhow::bail!("This host cannot restart its computer")
     }
-    /// Whether a launch or a resume of this application can start now.
-    fn check_launch(_application: Option<i32>) -> Result<()> {
+    /// Whether a launch or a resume of this application can start now. `game` is the
+    /// catalog entry of a game; the desktop has none.
+    fn check_launch(
+        _application: Option<i32>,
+        _game: Option<&crate::settings::Game>,
+    ) -> Result<()> {
         Ok(())
+    }
+    /// This process runs with administrator rights, which the programs it starts get too.
+    fn process_elevated() -> bool {
+        false
     }
     fn controller_sensors_available() -> bool {
         false
@@ -481,12 +489,24 @@ impl StreamControl {
     }
 
     pub fn fail(&self, msg: String) {
+        self.end_with(HostStatus::CaptureInterrupted { detail: msg });
+    }
+
+    /// The application did not start. The stream ends at once: another attempt would
+    /// only repeat the launch.
+    // Only the Windows service launches a game after the stream has started.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub fn fail_launch(&self, msg: String) {
+        self.end_with(HostStatus::LaunchFailed { detail: msg });
+    }
+
+    fn end_with(&self, status: HostStatus) {
         if self.cancel.load(Ordering::Acquire) {
             return;
         }
         self.engine.end_session_if_current(self.generation);
-        let status = HostStatus::CaptureInterrupted { detail: msg };
-        tracing::warn!("{status}");
+        // The log is in English; the Russian text is what the panel's `status` carries.
+        tracing::warn!("{}", status.english());
         *self.status.lock().unwrap() = status;
     }
 

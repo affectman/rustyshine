@@ -27,6 +27,7 @@ mod access;
 mod broker;
 mod desktop;
 mod display_lease;
+mod elevated_game;
 mod ipc;
 mod power;
 pub(crate) use access::private_profile;
@@ -37,6 +38,10 @@ pub(in crate::platform::windows) use broker::contain_capture_child;
 pub(in crate::platform::windows) use broker::{dispatch, stopping};
 pub(in crate::platform::windows) use desktop::{attach_login, detach_login, locked_desktop};
 pub(in crate::platform::windows) use display_lease::RemoteLease;
+pub(in crate::platform::windows) use elevated_game::{
+    APPROVE as APPROVE_ELEVATED, elevated_game_approved, request_elevated_game,
+    request_elevated_launch, write_elevated_game,
+};
 pub(in crate::platform::windows) use ipc::{PipeKind, accept_pipe, connect_pipe, panel_client};
 pub(in crate::platform::windows) use power::{request_restart, restart_now};
 type WinResult<T> = Result<T, u32>;
@@ -189,6 +194,16 @@ pub(in crate::platform::windows) fn current_user() -> WinResult<(String, bool)> 
     // SAFETY: returns the pseudo-handle of this process, which needs no closing.
     let t = token(unsafe { GetCurrentProcess() }, TOKEN_QUERY)?;
     Ok((user_sid(t.as_raw_handle())?, elevated(t.as_raw_handle())))
+}
+/// This process runs with the limited half of an administrator's token: Windows
+/// elevates what asks for the highest rights the account has.
+pub(in crate::platform::windows) fn limited_administrator() -> bool {
+    // SAFETY: returns the pseudo-handle of this process, which needs no closing.
+    token(unsafe { GetCurrentProcess() }, TOKEN_QUERY).is_ok_and(|t| {
+        // SAFETY: the class matches TOKEN_ELEVATION_TYPE.
+        unsafe { token_info::<TOKEN_ELEVATION_TYPE>(t.as_raw_handle(), TokenElevationType) }
+            .is_ok_and(|kind| kind == TokenElevationTypeLimited)
+    })
 }
 fn elevated(token: HANDLE) -> bool {
     token_elevated(token).unwrap_or(false)

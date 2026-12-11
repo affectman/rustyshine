@@ -28,7 +28,7 @@ import Screenshot from '~/components/Screenshot.astro';
 ### 物理ディスプレイ
 
 <Setting id="display">
-独自に選んでいないデバイスに見える画面。空の値はプライマリディスプレイを意味します。`rustyshine displays` コマンドでディスプレイの ID を表示できます。Linux では **Choose display in GNOME** から GNOME のダイアログで画面を選び、ファイルには `portal` と記録されます。
+独自に選んでいないデバイスに見える画面。空の値はプライマリディスプレイを意味します。`rustyshine displays` コマンドでディスプレイの ID を表示できます。Linux では **Choose display in GNOME** から GNOME のダイアログで画面を選び、ファイルには `portal` と記録されます。 Rustyshine の仮想モニターは選べません。配信中にしか存在しないためです。選んだ画面がない場合（モニターの電源が切れているなど）、Windows のホストはプライマリ画面をキャプチャし、ログに警告を書きます。
 </Setting>
 
 ### 音声ソース

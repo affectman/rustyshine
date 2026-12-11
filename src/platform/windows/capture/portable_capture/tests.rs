@@ -61,7 +61,11 @@ fn gpu_fixture() -> Result<()> {
     )?;
     // A child that fails says why in place of its next answer.
     let _: CaptureTick = service::receive(&mut input)?;
-    tick::fail(&mut output, &anyhow::anyhow!("fixture capture failed"))?;
+    tick::fail(
+        &mut output,
+        &anyhow::anyhow!("fixture capture failed"),
+        false,
+    )?;
     Ok(())
 }
 

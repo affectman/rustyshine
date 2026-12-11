@@ -264,8 +264,9 @@ pub fn worker() -> Result<()> {
         super::super::scheduling::raise_capture(setup.stream.experiments.realtime_threads);
     let served = serve_ticks(&mut input, &mut output, &mut server);
     if let Err(error) = &served {
-        // The parent hears why, unless it closed the pipes first.
-        let _ = tick::fail(&mut output, error);
+        // The parent hears why, unless it closed the pipes first. The portable host
+        // starts games itself, so a failure here is never the game's launch.
+        let _ = tick::fail(&mut output, error, false);
     }
     served
 }

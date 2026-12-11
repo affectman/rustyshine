@@ -479,6 +479,11 @@ pub struct Game {
     pub args: Vec<String>,
     #[serde(default)]
     pub working_directory: Option<PathBuf>,
+    /// Run with the owner's administrator rights, for a game whose file asks for them.
+    /// Windows only. Left out when false: the approval of a command is a digest of
+    /// this record, and approvals made before the field existed stay valid.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub elevated: bool,
 }
 
 impl Game {
@@ -505,6 +510,10 @@ impl Game {
         ensure!(
             self.args.iter().all(|arg| !arg.contains('\0')),
             "The argument contains a null character"
+        );
+        ensure!(
+            !self.elevated || cfg!(windows),
+            "Running a game as administrator is available on Windows only"
         );
         Ok(())
     }
@@ -838,6 +847,7 @@ mod tests {
             executable: dir.path().join("New.exe"),
             args: vec!["one argument with spaces".into()],
             working_directory: Some(dir.path().into()),
+            elevated: false,
         };
         fs::write(&game.executable, [])?;
         settings.edit_game(None, game.clone())?;
@@ -1106,6 +1116,7 @@ mod tests {
             executable: dir.path().join("game.exe"),
             args: Vec::new(),
             working_directory: Some(dir.path().join("missing")),
+            elevated: false,
         };
         let mut settings = Settings::default();
         assert!(settings.edit_game(None, game.clone()).is_err());

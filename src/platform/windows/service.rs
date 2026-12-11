@@ -32,7 +32,10 @@ mod role;
 mod stream;
 mod worker;
 use crate::settings::DeviceProfile;
-pub use access::{request_session_access, session_access, session_input, set_session_access};
+pub use access::{
+    approve_elevated_game, request_session_access, session_access, session_input,
+    set_session_access,
+};
 use anyhow::{Context, Result, ensure};
 pub use console::console_formats;
 pub(super) use console::{console_encoder_test, console_hardware, console_native_pointers};
@@ -117,8 +120,14 @@ pub fn current_owner_panel() -> bool {
     native::current_owner_panel()
 }
 
-pub fn available(app: Option<i32>) -> Result<()> {
-    authorize_launch(source(), app)
+/// Whether a launch or a resume can start now, asked before any stream: the device
+/// shows the reason it gets.
+pub fn available(app: Option<i32>, game: Option<&crate::settings::Game>) -> Result<()> {
+    authorize_launch(source(), app)?;
+    match (app, game) {
+        (Some(app), Some(game)) => launch::check_game(app, game),
+        _ => Ok(()),
+    }
 }
 fn authorize_launch((pid, role): (u32, Role), app: Option<i32>) -> Result<()> {
     let desktop = rustyshine_protocol::config::ApplicationConfig {

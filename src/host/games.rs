@@ -1,6 +1,13 @@
 use super::settings::{Game, Settings};
+use crate::platform::{Os, Platform};
 use anyhow::{Context, Result};
 use std::process::{Child, Command};
+
+/// What the owner reads when Windows refuses a game that asks for administrator
+/// rights, in its manifest or in the compatibility settings of its file.
+pub(crate) const NEEDS_ADMINISTRATOR: &str = "The game needs administrator rights. Turn on \"Run as administrator\" for it in the local Rustyshine panel";
+/// ERROR_ELEVATION_REQUIRED.
+const ELEVATION_REQUIRED: i32 = 740;
 
 /// Running games by application id. A game outlives its stream: reconnecting, or
 /// another paired device taking the session over, streams the same process.
@@ -25,6 +32,12 @@ impl Games {
             return Ok(());
         }
         if let Some(game) = game {
+            // A process starts with the rights of the one that starts it. The Windows
+            // service starts such a game itself, with the owner's full rights.
+            anyhow::ensure!(
+                !game.elevated || Os::process_elevated(),
+                "Games that run as administrator need the Rustyshine service, or Rustyshine started as administrator"
+            );
             let mut command = Command::new(&game.executable);
             command.args(&game.args);
             if let Some(dir) = game
@@ -34,9 +47,31 @@ impl Games {
             {
                 command.current_dir(dir);
             }
-            self.running
-                .insert(app_id, command.spawn().context("Game launch failed")?);
+            let child = command.spawn().map_err(launch_error)?;
+            self.running.insert(app_id, child);
         }
         Ok(())
+    }
+}
+
+fn launch_error(error: std::io::Error) -> anyhow::Error {
+    if error.raw_os_error() == Some(ELEVATION_REQUIRED) && cfg!(windows) {
+        return anyhow::anyhow!(NEEDS_ADMINISTRATOR);
+    }
+    anyhow::Error::new(error).context("Game launch failed")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_game_that_asks_for_administrator_rights_says_how_to_run_it() {
+        let refused = launch_error(std::io::Error::from_raw_os_error(ELEVATION_REQUIRED));
+        if cfg!(windows) {
+            assert_eq!(refused.to_string(), NEEDS_ADMINISTRATOR);
+        }
+        let missing = launch_error(std::io::Error::from(std::io::ErrorKind::NotFound));
+        assert!(format!("{missing:#}").starts_with("Game launch failed: "));
     }
 }

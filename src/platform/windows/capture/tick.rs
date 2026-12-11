@@ -169,27 +169,57 @@ pub(in crate::platform::windows) fn respond(
 }
 
 /// Say why the capture process stops, in place of the next answer. Diagnostics only:
-/// never a request body, which can hold keyboard input.
+/// never a request body, which can hold keyboard input. `launch_failed`: the game did
+/// not start, and the stream ends instead of trying it again.
 pub(in crate::platform::windows) fn fail(
     link: &mut impl Write,
     error: &anyhow::Error,
+    launch_failed: bool,
 ) -> Result<()> {
-    service::send(link, &serde_json::json!({ "error": format!("{error:#}") }))?;
+    service::send(
+        link,
+        &serde_json::json!({ "error": format!("{error:#}"), "launch_failed": launch_failed }),
+    )?;
     link.flush()?;
     Ok(())
 }
 
-/// A message from the capture process, or the error it reported instead.
+/// What a capture process said in place of an answer: why it could not serve the
+/// stream.
+#[derive(Debug)]
+pub(in crate::platform::windows) struct CaptureFailure {
+    pub message: String,
+    /// The game did not start. Another try would repeat the same launch.
+    pub launch_failed: bool,
+}
+
+impl std::fmt::Display for CaptureFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for CaptureFailure {}
+
+/// A message from the capture process, or the error it reported instead
+/// (`CaptureFailure`).
 pub(in crate::platform::windows) fn decode<T: DeserializeOwned>(raw: &[u8]) -> Result<T> {
     #[derive(Deserialize)]
     struct Failure {
         error: String,
+        /// A capture process from before launch failures ended the stream sends none,
+        /// and its stream is tried again as before.
+        #[serde(default)]
+        launch_failed: bool,
     }
 
     match serde_json::from_slice(raw) {
         Ok(message) => Ok(message),
         Err(error) => match serde_json::from_slice::<Failure>(raw) {
-            Ok(failure) => Err(anyhow::anyhow!(failure.error)),
+            Ok(failure) => Err(anyhow::Error::new(CaptureFailure {
+                message: failure.error,
+                launch_failed: failure.launch_failed,
+            })),
             Err(_) => Err(error).context("Invalid capture process response"),
         },
     }
@@ -243,11 +273,39 @@ mod tests {
     #[test]
     fn a_failed_capture_process_is_heard_without_a_frame_after_it() -> Result<()> {
         let mut wire = Vec::new();
-        fail(&mut wire, &anyhow::anyhow!("Display unavailable"))?;
+        fail(&mut wire, &anyhow::anyhow!("Display unavailable"), false)?;
         let error = receive(&mut wire.as_slice()).err().unwrap();
         assert_eq!(error.to_string(), "Display unavailable");
+        assert!(
+            !error
+                .downcast_ref::<CaptureFailure>()
+                .unwrap()
+                .launch_failed
+        );
         let parse = decode::<CaptureReply>(b"not json").err().unwrap();
         assert!(parse.downcast_ref::<serde_json::Error>().is_some());
+        Ok(())
+    }
+
+    #[test]
+    fn a_game_that_did_not_start_is_heard_as_final() -> Result<()> {
+        let mut wire = Vec::new();
+        let error = anyhow::anyhow!("The game needs administrator rights");
+        fail(&mut wire, &error, true)?;
+        let heard = receive(&mut wire.as_slice()).err().unwrap();
+        let failure = heard.downcast_ref::<CaptureFailure>().unwrap();
+        assert_eq!(failure.message, "The game needs administrator rights");
+        assert!(failure.launch_failed);
+        // A capture process from before this field says nothing about the launch.
+        let older = decode::<CaptureReply>(br#"{"error":"Display unavailable"}"#)
+            .err()
+            .unwrap();
+        assert!(
+            !older
+                .downcast_ref::<CaptureFailure>()
+                .unwrap()
+                .launch_failed
+        );
         Ok(())
     }
 

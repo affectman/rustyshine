@@ -42,6 +42,14 @@ Al actualizar desde una versión que no tenía el paso de aprobación, vuelve a 
 
 El juego se inicia con los permisos normales del propietario del equipo, aunque la entrada remota pueda controlar [ventanas de administrador](/es/guides/admin-windows/). A partir de ahí, Windows gestiona el proceso del juego como cualquier otro programa.
 
+Algunos juegos piden permisos de administrador por sí mismos: en el manifiesto del EXE o con **Ejecutar este programa como administrador** en las propiedades del archivo. Sin esos permisos Windows no inicia el juego, y Moonlight recibe el error «The game needs administrator rights». Active **Ejecutar como administrador** en la ficha del juego y apruebe el inicio en este PC: Windows muestra un aviso de UAC.
+
+La aprobación se guarda en el registro del equipo, no en el perfil del propietario, así que los programas del propietario no pueden dar permisos de administrador a un juego por su cuenta. El servicio de Rustyshine inicia el juego con todos los permisos del propietario, por lo que su cuenta debe ser de administrador. Sin el servicio, solo Rustyshine abierto como administrador inicia un juego así.
+
+<Aside type="caution">
+Un juego con permisos de administrador puede hacer todo lo que puede un administrador. Marque solo juegos de confianza y no deje que programas comunes cambien los archivos de la carpeta de ese juego.
+</Aside>
+
 ## Un corte breve de la conexión
 
 Si la conexión se corta un momento, el host suelta los botones pulsados y reserva el juego y la pantalla para el mismo cliente durante 60 segundos. Para volver, elige reanudar el juego actual en Moonlight. Cuando la sesión termina, se retira el acceso o pasan los 60 segundos, el host restaura las pantallas.

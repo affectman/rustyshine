@@ -2,7 +2,7 @@
 use super::{
     LOCK_WORKER, LeaseReady, PipeKind, Role, Setup, accept_pipe, approved, audio,
     check_capture_desktop, console, desktop_input, display, input,
-    launch::WorkerGames,
+    launch::{LaunchFailed, WorkerGames},
     native, receive, report, require_login_desktop, send, source,
     tick::{self, CaptureTick},
     tick_server::{FeedbackWake, ServeOptions, TickServer},
@@ -350,11 +350,13 @@ impl<'a> Session<'a> {
             setup.profile.force_xbox,
         );
         if let Some((_owner, app)) = &setup.game {
-            games.launch_once(setup.game_launch_id, |games| {
-                approved::launch(*app, setup.game_command.as_deref(), |game| {
-                    games.launch_game(*app, Some(game))
+            games
+                .launch_once(setup.game_launch_id, |games| {
+                    approved::launch(*app, setup.game_command.as_deref(), |game| {
+                        games.launch_game(*app, Some(game))
+                    })
                 })
-            })?;
+                .map_err(LaunchFailed::wrap)?;
         }
         let desktop =
             extensions::Desktop::start(setup.extensions, &setup.microphone_output, locked);
@@ -566,7 +568,9 @@ pub fn worker(args: &[String]) -> Result<()> {
                 report(tracing::Level::ERROR, &msg);
                 last = msg;
             }
-            if let Err(error) = tick::fail(&mut file, &e) {
+            // A game that did not start ends the stream: the service does not retry it.
+            let launch_failed = e.downcast_ref::<LaunchFailed>().is_some();
+            if let Err(error) = tick::fail(&mut file, &e, launch_failed) {
                 tracing::debug!("Could not send the console capture diagnostic: {error:#}");
             }
         }

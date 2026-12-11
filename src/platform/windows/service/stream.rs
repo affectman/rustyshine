@@ -1,7 +1,9 @@
 //! Streams bridged from the network service to the active console worker.
 use super::{
     LeaseReady, PipeKind, Role, Setup, access, audio, capture_pipe, connect_pipe, desktop_input,
-    display, launch::GameDispatch, native, owner_desktop, read_blob, report, send, source,
+    display,
+    launch::{GameDispatch, LaunchFailed},
+    native, owner_desktop, read_blob, report, send, source,
 };
 use crate::host::backend::{Launch, SessionBackend, Started};
 use crate::platform::windows::{
@@ -97,6 +99,9 @@ impl Drop for RemoteStream {
 struct GameRequest {
     app: (String, i32),
     dispatch: Arc<Mutex<GameDispatch>>,
+    /// The catalog entry of a game that runs as administrator. The broker starts it,
+    /// not the worker, and only with the owner's approval of this exact command.
+    elevated: Option<crate::settings::Game>,
 }
 
 /// Streams through the capture worker of the console. The worker prepares the
@@ -194,6 +199,9 @@ fn start(
     let game = (index > 0).then(|| GameRequest {
         app: (owner.to_owned(), app),
         dispatch,
+        elevated: settings.games[index - 1]
+            .elevated
+            .then(|| settings.games[index - 1].clone()),
     });
     let stop = Arc::new(AtomicBool::new(false));
     let input = Arc::new(desktop_input::Inbox::new(io.control.input_epoch.clone()));
@@ -218,7 +226,10 @@ fn start(
             && !stopping
         {
             report(tracing::Level::ERROR, &format!("Console stream: {e:#}"));
-            io.control.fail(format!("{e:#}"));
+            match e.downcast_ref::<LaunchFailed>() {
+                Some(failed) => io.control.fail_launch(failed.0.clone()),
+                None => io.control.fail(format!("{e:#}")),
+            }
         }
     });
     Ok((
@@ -253,6 +264,10 @@ struct Bridge<'a> {
     /// that takes over the console (the sign-in screen, the owner's desktop after a lock)
     /// starts with the host drawing it, and the client says it only once.
     cursor_mode: std::cell::Cell<Option<bool>>,
+    /// What the last worker said when it gave up, until a frame comes again. A pipe
+    /// that broke or timed out afterwards tells less, so this is the reason the stream
+    /// gives when the console source stays unavailable.
+    reported: Option<String>,
 }
 
 impl<'a> Bridge<'a> {
@@ -358,15 +373,22 @@ impl<'a> Connection<'a> {
         }
         bridge.setup.desktop_id = *uuid::Uuid::new_v4().as_bytes();
         let launch = if let Some(game) = &bridge.game {
-            game.dispatch
-                .lock()
-                .unwrap()
-                .request(pid, role == Role::Owner)?
+            let mut dispatch = game.dispatch.lock().unwrap();
+            if game.elevated.is_some() {
+                dispatch.request_again(pid, role == Role::Owner)?
+            } else {
+                dispatch.request(pid, role == Role::Owner)?
+            }
         } else {
             None
         };
-        bridge.setup.game = launch.and_then(|_| bridge.game.as_ref().map(|game| game.app.clone()));
-        bridge.setup.game_launch_id = launch;
+        // A game that runs as administrator is not the worker's to start: the service
+        // asks the broker once the worker's first frame shows that capture runs.
+        let worker_launch =
+            launch.filter(|_| bridge.game.as_ref().is_some_and(|g| g.elevated.is_none()));
+        bridge.setup.game =
+            worker_launch.and_then(|_| bridge.game.as_ref().map(|game| game.app.clone()));
+        bridge.setup.game_launch_id = worker_launch;
         let capture_started = Instant::now();
         send(&mut file, &bridge.setup).context("Could not send capture settings")?;
         if let Some(client) = bridge.setup.lease_client
@@ -415,6 +437,7 @@ impl<'a> Connection<'a> {
         let Some((mut reply, data)) = self.exchange(bridge, desktop_ready)? else {
             return Ok(false);
         };
+        bridge.reported = None;
         bridge
             .progress
             .observe(Instant::now(), desktop_ready, !reply.paused);
@@ -446,6 +469,9 @@ impl<'a> Connection<'a> {
         if self.launch.take().is_some()
             && let Some(game) = &bridge.game
         {
+            if let Some(record) = &game.elevated {
+                native::request_elevated_launch(game.app.1, record).map_err(LaunchFailed::wrap)?;
+            }
             game.dispatch.lock().unwrap().confirmed(self.pid);
         }
         if bridge.left(self.pid, self.role) {
@@ -535,6 +561,7 @@ fn stream_loop(
         progress: CaptureProgress::new(Instant::now()),
         lease: None,
         cursor_mode: std::cell::Cell::new(None),
+        reported: None,
     };
     let mut reason = String::new();
     let mut logged = String::new();
@@ -546,7 +573,8 @@ fn stream_loop(
         );
         ensure!(
             Instant::now() < bridge.progress.deadline(),
-            "The console source is unavailable: {reason}"
+            "The console source is unavailable: {}",
+            bridge.reported.as_deref().unwrap_or(&reason)
         );
         if pid == 0 {
             // The console is between two workers. The monitor stays.
@@ -569,6 +597,15 @@ fn stream_loop(
             }
         };
         if let Err(e) = bridge.serve(file, pid, role) {
+            if e.downcast_ref::<LaunchFailed>().is_some() {
+                return Err(e);
+            }
+            if let Some(failure) = e.downcast_ref::<tick::CaptureFailure>() {
+                if failure.launch_failed {
+                    return Err(anyhow::Error::new(LaunchFailed(failure.message.clone())));
+                }
+                bridge.reported = Some(failure.message.clone());
+            }
             let msg = format!("{e:#}");
             if msg != logged {
                 if bridge.setup.lease_client.is_some() {
