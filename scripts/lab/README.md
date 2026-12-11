@@ -12,6 +12,9 @@ pwsh -File scripts/lab/Test-Lab.ps1 -Checkpoint lab-clean -Setup …            
 
 # The portable host without the services (rustyshine --console-host from the archive), from lab-clean.
 pwsh -File scripts/lab/Test-LabPortable.ps1 -Zip target/package/Rustyshine-windows-x64.zip
+
+# How often the installed host wakes up while nothing streams. A minute after a run, not sooner.
+pwsh -File scripts/lab/Measure-LabIdle.ps1 -Seconds 60 -MaxWakeups 120
 ```
 
 VM snapshots:
@@ -39,6 +42,7 @@ The report goes to `target/lab/<time>/`: `summary.json`, the client's scenario r
 | `client/` (`labclient`) | PC | A headless Moonlight client on Rustylight's core: `pair`, `check`, `launch <title>` (open a catalog entry and wait for its picture, or print the host's refusal) and `scenario xbox\|ds4\|input\|frame\|login` |
 | `rustylight.exe` from the Rustylight checkout next to this one (`../rustylight`) | PC | The real Rustylight player (`target/release`, or the path in `RUSTYLIGHT_VIEWER`). Profile, pairing and logs live in `%LOCALAPPDATA%\RustyshineLab\viewer` |
 | `SessionProbe.ps1` | guest, administrator | What a `Test-LabSignIn.ps1` pass left behind: who is on the console, Rustyshine events, how many times the service leased a monitor, whether the monitor and the layout journal remain |
+| `IdleProbe.ps1` | guest, administrator | How often the installed host wakes up while nothing streams: wakeups a second and the share of a core for every `rustyshine.exe`, with the threads behind them by name. `Measure-LabIdle.ps1` runs it from the PC and, with `-MaxWakeups`, fails above a limit |
 | `InputProbe.ps1`, `FrameProbe.ps1` | guest, standard token | Full-screen probe windows: a record of what arrived from keyboard and mouse, and a pattern that changes on Space |
 | `frame_check.py` | PC | Decodes the recorded stream (PyAV), finds the pattern and measures the time from key press to frame |
 | `drivers/vgamepad/lab` (`pad.exe`) | guest | Driver checks (`xbox`, `ds4`) and the scenario probe (`probe xbox\|ds4`) |
