@@ -9,6 +9,33 @@ tableOfContents:
 
 Die Dateien der Versionen liegen unter [GitHub Releases](https://github.com/affectman/rustyshine/releases). Der passende Client ist [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.7.0
+
+Streams auf den Fernseher laufen flüssiger, die Sitzungsseite zeigt, was der Decoder des Clients tut, und Spiele, die Administratorrechte brauchen, starten aus dem Stream. Der passende Client ist Rustylight 1.7.0.
+
+### Neu
+
+- **Aufnahme bei der Bildschirmkomposition, standardmäßig an.** Der Aufnahmetakt kommt jetzt direkt nach der Komposition eines Desktop-Bildes durch Windows statt zu einem zufälligen Zeitpunkt seiner eigenen Uhr. Auf einem Fernseher mit 4K und 60 fps wartete ein Desktop-Update vorher 4–11 ms auf die Aufnahme, jetzt unter 1 ms, und der Fernseher zeigt fast jedes Bild, statt 10–16 pro Sekunde zu verwerfen. Das gilt für die Aufnahme über Desktop Duplication, im Dienst und im portablen Host. Der Schalter liegt unter **Settings → Experiments**.
+- **Composition to capture.** Die Sitzungsseite zeigt, wie lange ein Desktop-Update auf die Aufnahme wartet, p50 / p95. Dieselben Werte schreibt der Host alle 600 Bilder ins Protokoll.
+- **Die letzten 10 Minuten eines Streams.** Die Sitzungsseite zeigt den Stream Sekunde für Sekunde: gesendete Bilder, vom Client dekodierte und verworfene Bilder, Paketverlust, RTT und die Dekodierzeit des Clients. Verwirft der Client Bilder, obwohl das Netz kaum etwas verliert, schlägt die Seite eine niedrigere Bildrate oder Auflösung vor. Nach jedem Stream speichert der Host dessen Zeitleiste, bis zu 4 Stunden, neben den Sitzungsberichten; das Diagnosearchiv legt sie unter `timelines/` ab.
+- **Was der Decoder des Clients tut.** Rustylight 1.7.0 meldet dem Host, wie viele Bilder sein Decoder geliefert und wie viele er vor der Anzeige verworfen hat, und die Dekodierzeit, wo die Plattform sie misst. Die Sitzungsseite zeigt das unter **Client**.
+- **Spiele mit Administratorrechten.** Ein Spiel im Katalog lässt sich mit **Run as administrator** markieren. Gib es einmal auf diesem PC in der Windows-Abfrage frei; danach startet der Rustyshine-Dienst es auf dem Bildschirm des Streams mit den vollen Rechten des Besitzers. Die Freigabe gehört zum Befehl des Spiels: Ein geänderter Befehl braucht eine neue. Siehe [Spielekatalog](/de/panel/games/).
+- **Kodieren beim Eintreffen des Bildes** (Experiment, aus). Der Takt kodiert ein Desktop-Update, sobald Windows es zusammengesetzt hat, ohne auf den nächsten Takt zu warten. Siehe [Experimente](/de/reference/experiments/).
+
+### Geändert
+
+- **Ein Spiel, das nicht starten kann,** wird schon bei der Anfrage des Geräts abgelehnt, und Rustylight und Moonlight zeigen den Grund: Das Spiel ist nicht freigegeben, seine Datei fehlt, oder es braucht Administratorrechte. Ein Spiel, das nicht startet, beendet den Stream sofort mit dem Grund, statt 12 Sekunden lang neu zu versuchen und in der Systemsteuerung „pipe operation timed out“ zu zeigen.
+- **Aufnahmebildschirm.** Der eigene virtuelle Bildschirm von Rustyshine wird nicht mehr als Aufnahmebildschirm angeboten. Fehlt der gewählte Bildschirm, nimmt der Host den automatischen auf und schreibt eine Warnung ins Protokoll.
+- **Gamepad-Vibration** mit dem Rustyshine-Dienst staut sich nicht mehr, solange die Aufnahme hinter einer UAC-Abfrage pausiert, und wartet ohne asynchrones NVENC nicht mehr auf das nächste Videobild.
+- **Vom Client gezeichneter Mauszeiger.** Eine neue Zeigerform erreicht den Client bis zu 25 ms früher. Zwischenablage und Bildschirmliste gehen sofort hinaus.
+- **Portabler Host.** Eine Aufnahme, die stoppt, nennt den Grund; das erneute Öffnen der Aufnahme blockiert den Stream nicht mehr und beginnt mit einem Keyframe, und der Client bekommt danach die Bildschirmliste wieder.
+- Einstellungen während eines Streams zu speichern, verzögert auf einer langsamen Festplatte nicht mehr die Tonaufnahme.
+- Die Kryptografie des Hosts nutzt eine einzige Bibliothek, aws-lc-rs, für TLS, den Stream und das Koppeln. Gekoppelte Geräte und die Signaturen der Versionen bleiben gültig.
+
+### Vor dem Update
+
+Rustyshine 1.7.0 installiert sich über 1.6.0 als normales Update und behält die Einstellungen und gekoppelten Geräte. Hast du je ein Experiment in der Systemsteuerung geändert, steht deine Wahl in `settings.json`, und die Aufnahme bei der Bildschirmkomposition bleibt aus: Schalte sie unter **Settings → Experiments** ein. Um den Decoder-Bericht zu sehen, aktualisiere auch Rustylight auf 1.7.0.
+
 ## 1.6.0
 
 Unter Windows verhält sich Rustyshine jetzt wie eine normale Windows-App: Du findest es im Startmenü, kannst es bei den Autostart-Apps ausschalten und vollständig deinstallieren. Sitzungsberichte vom Fernseher erreichen jetzt den Computer. Der passende Client ist Rustylight 1.6.0.

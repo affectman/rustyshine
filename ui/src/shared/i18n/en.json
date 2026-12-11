@@ -1106,5 +1106,7 @@
   "Игра не запускается от имени администратора": "The game does not run as administrator",
   "Файл игры не найден": "The game file was not found",
   "Запрос Windows отменён. Игра не подтверждена": "The Windows prompt was canceled. The game is not approved",
-  "Не удалось подтвердить игру": "Could not approve the game"
+  "Не удалось подтвердить игру": "Could not approve the game",
+  "Захват по композиции экрана": "Capture on screen composition",
+  "Такт захвата подстраивается так, чтобы приходить сразу после того, как Windows собрала кадр рабочего стола, а не в случайной фазе. В игре на частоте стрима кадр может появляться у клиента на несколько миллисекунд раньше.": "The capture tick adjusts to come right after Windows has composed a desktop frame, instead of at a random phase. In a game at the stream's frame rate a frame can reach the client a few milliseconds sooner."
 }
