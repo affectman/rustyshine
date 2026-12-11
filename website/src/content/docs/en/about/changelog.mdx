@@ -9,6 +9,33 @@ tableOfContents:
 
 Release files are on [GitHub Releases](https://github.com/affectman/rustyshine/releases). The matching client is [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.7.0
+
+Streams to a TV are smoother, the session page shows what the client's decoder does, and games that need administrator rights start from a stream. The matching client is Rustylight 1.7.0.
+
+### New
+
+- **Capture on screen composition, on by default.** The capture tick now comes right after Windows composes a desktop frame instead of at a random moment of its own clock. On a TV at 4K and 60 fps a desktop update waited 4–11 ms for the capture before and waits under 1 ms now, and the TV shows nearly every frame instead of dropping 10–16 a second. It works with Desktop Duplication capture, in the service and in the portable host. The switch is under **Settings → Experiments**.
+- **Composition to capture.** The session page shows how long a desktop update waits for the capture, p50 / p95. The host log carries the same numbers every 600 frames.
+- **The last 10 minutes of a stream.** The session page shows the stream second by second: frames sent, frames the client decoded and discarded, packet loss, RTT and the client's decode time. When the client discards frames although the network loses almost nothing, the page suggests a lower frame rate or resolution. After each stream the host saves its timeline, up to 4 hours, next to the session reports; the diagnostics archive carries it under `timelines/`.
+- **What the client's decoder does.** Rustylight 1.7.0 tells the host how many frames its decoder produced and how many it discarded before display, and its decode time where the platform measures it. The session page shows them under **Client**.
+- **Games that run as administrator.** A game in the catalog can be marked **Run as administrator**. Approve it once on this PC in the Windows prompt; from then on the Rustyshine service starts it on the stream's screen with the owner's full rights. The approval belongs to the game's command: a changed command needs a new one. See [Game catalog](/en/panel/games/).
+- **Encode on frame arrival** (experiment, off). The tick encodes a desktop update as soon as Windows has composed it, without waiting for the next tick. See [Experiments](/en/reference/experiments/).
+
+### Changed
+
+- **A game that cannot start** is refused when a device asks for it, and Rustylight and Moonlight show why: the game is not approved, its file is missing, or it needs administrator rights. A game that fails to start ends the stream at once with its reason, instead of 12 seconds of retries and "pipe operation timed out" in the panel.
+- **Capture screen.** Rustyshine's own virtual display is no longer offered as the capture screen. If the selected screen is gone, the host captures the automatic one and writes a warning to the log.
+- **Gamepad rumble** with the Rustyshine service is no longer held back while capture is paused behind a UAC prompt, and without asynchronous NVENC it no longer waits for the next video frame.
+- **Pointer drawn by the client.** A change of the pointer's shape reaches the client up to 25 ms sooner. Clipboard and display list updates leave at once.
+- **Portable host.** A capture that stops says why, reopening the capture no longer blocks the stream and starts with a keyframe, and the client gets the display list again afterwards.
+- Saving settings during a stream no longer delays sound capture on a slow disk.
+- The host's cryptography uses one library, aws-lc-rs, for TLS, the stream and pairing. Paired devices and release signatures stay valid.
+
+### Before you update
+
+Rustyshine 1.7.0 installs over 1.6.0 as a normal update and keeps the settings and paired devices. If you ever changed an experiment in the panel, `settings.json` holds your choice, and capture on screen composition stays off: turn it on under **Settings → Experiments**. To see the decoder report, update Rustylight to 1.7.0 as well.
+
 ## 1.6.0
 
 On Windows, Rustyshine now behaves like a regular Windows app: you can find it in Start, turn it off among the startup apps and uninstall it completely. Session reports from a TV now reach the computer. The matching client is Rustylight 1.6.0.

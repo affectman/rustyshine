@@ -9,6 +9,33 @@ tableOfContents:
 
 Los archivos de las versiones están en [GitHub Releases](https://github.com/affectman/rustyshine/releases). El cliente correspondiente es [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.7.0
+
+Los streams a un televisor son más fluidos, la página de la sesión muestra lo que hace el decodificador del cliente y los juegos que necesitan derechos de administrador se inician desde el stream. El cliente correspondiente es Rustylight 1.7.0.
+
+### Nuevo
+
+- **Captura al componer la pantalla, activada por defecto.** El ciclo de captura llega ahora justo después de que Windows compone un fotograma del escritorio, en lugar de en un momento aleatorio de su propio reloj. En un televisor a 4K y 60 fps, una actualización del escritorio esperaba antes la captura 4–11 ms y ahora menos de 1 ms, y el televisor muestra casi todos los fotogramas en lugar de descartar 10–16 por segundo. Funciona con la captura Desktop Duplication, en el servicio y en el host portátil. El interruptor está en **Settings → Experiments**.
+- **Composition to capture.** La página de la sesión muestra cuánto espera una actualización del escritorio a la captura, p50 / p95. El host escribe las mismas cifras en el registro cada 600 fotogramas.
+- **Los últimos 10 minutos del stream.** La página de la sesión muestra el stream segundo a segundo: fotogramas enviados, fotogramas que el cliente decodificó y descartó, pérdida de paquetes, RTT y tiempo de decodificación del cliente. Si el cliente descarta fotogramas aunque la red casi no pierde nada, la página sugiere bajar la frecuencia de fotogramas o la resolución. Tras cada stream, el host guarda su línea de tiempo, hasta 4 horas, junto a los informes de sesión; el archivo de diagnóstico la incluye en `timelines/`.
+- **Lo que hace el decodificador del cliente.** Rustylight 1.7.0 indica al host cuántos fotogramas produjo su decodificador y cuántos descartó antes de mostrarlos, y el tiempo de decodificación donde la plataforma lo mide. La página de la sesión lo muestra en **Client**.
+- **Juegos con derechos de administrador.** Un juego del catálogo se puede marcar con **Run as administrator**. Apruébalo una vez en este PC en la ventana de Windows; a partir de ahí, el servicio de Rustyshine lo inicia en la pantalla del stream con todos los derechos del propietario. La aprobación pertenece al comando del juego: un comando cambiado necesita otra. Consulta [Catálogo de juegos](/es/panel/games/).
+- **Codificar al llegar el fotograma** (experimento, desactivado). El ciclo codifica una actualización del escritorio en cuanto Windows la ha compuesto, sin esperar al siguiente ciclo. Consulta [Experimentos](/es/reference/experiments/).
+
+### Cambiado
+
+- **Un juego que no puede iniciarse** se rechaza ya cuando un dispositivo lo pide, y Rustylight y Moonlight muestran el motivo: el juego no está aprobado, falta su archivo o necesita derechos de administrador. Un juego que no se inicia termina el stream al momento con su motivo, en lugar de 12 segundos de reintentos y «pipe operation timed out» en el panel.
+- **Pantalla de captura.** La pantalla virtual propia de Rustyshine ya no se ofrece como pantalla de captura. Si la pantalla elegida ya no existe, el host captura la automática y escribe un aviso en el registro.
+- **La vibración del mando** con el servicio de Rustyshine ya no se acumula mientras la captura está en pausa tras una ventana de UAC y, sin NVENC asíncrono, ya no espera al siguiente fotograma de vídeo.
+- **Puntero dibujado por el cliente.** Un cambio de forma del puntero llega al cliente hasta 25 ms antes. El portapapeles y la lista de pantallas salen al momento.
+- **Host portátil.** Una captura que se detiene dice por qué, volver a abrir la captura ya no bloquea el stream y empieza con un fotograma clave, y después el cliente recibe de nuevo la lista de pantallas.
+- Guardar los ajustes durante un stream ya no retrasa la captura de sonido en un disco lento.
+- La criptografía del host usa una sola biblioteca, aws-lc-rs, para TLS, el stream y el emparejamiento. Los dispositivos emparejados y las firmas de las versiones siguen siendo válidos.
+
+### Antes de actualizar
+
+Rustyshine 1.7.0 se instala sobre 1.6.0 como una actualización normal y conserva los ajustes y los dispositivos emparejados. Si alguna vez cambiaste un experimento en el panel, `settings.json` guarda tu elección y la captura al componer la pantalla seguirá desactivada: actívala en **Settings → Experiments**. Para ver el informe del decodificador, actualiza también Rustylight a 1.7.0.
+
 ## 1.6.0
 
 En Windows, Rustyshine se comporta ahora como una aplicación normal de Windows: está en Inicio, se puede desactivar entre las aplicaciones de arranque y se desinstala por completo. Los informes de sesión del televisor llegan ahora al ordenador. El cliente correspondiente es Rustylight 1.6.0.
