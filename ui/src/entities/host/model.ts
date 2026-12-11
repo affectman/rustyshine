@@ -125,7 +125,7 @@ export const defaultExperiments: Experiments = {
   gpu_priority: null,
   realtime_threads: false,
   segmented_send: true,
-  present_phase: false,
+  present_phase: true,
   encode_on_arrival: false,
   sign_in_monitor: true,
 };

@@ -13,7 +13,7 @@ Los experimentos son cambios que ya funcionan pero cuyo beneficio aún se está 
 Cada experimento también se puede activar con una variable de entorno, lo que resulta más práctico en las pruebas de banco. La variable solo **activa**: no puede desactivar algo que está activado por defecto. Consulta [Variables de entorno](/es/reference/environment/).
 
 <Aside type="caution" title="Si cambiaste experimentos en una compilación antigua">
-El envío por lotes y el cursor en el sombreador están activados por defecto. Pero si alguna vez cambiaste experimentos en el panel de una compilación antigua, `settings.json` ya guarda tu elección y siguen desactivados. Actívalos a mano.
+El envío por lotes, el cursor en el sombreador y la captura al componer la pantalla están activados por defecto. Pero si alguna vez cambiaste experimentos en el panel de una compilación antigua, `settings.json` ya guarda tu elección y siguen desactivados. Actívalos a mano.
 </Aside>
 
 ### Invalidación de fotogramas de referencia (RFI)
@@ -53,7 +53,7 @@ El ciclo espera una actualización del escritorio y la codifica en cuanto Window
 </Setting>
 
 <Setting id="experiments.present_phase">
-El ciclo de captura se ajusta para llegar justo después de que Windows haya compuesto un fotograma del escritorio, en lugar de en la fase propia del reloj. Desactivado: en una máquina virtual no se vio ninguna mejora; hay que comprobarlo en un juego. Cuánto espera una actualización del escritorio a la captura se ve con el experimento activado o no: la fila **Composition to capture, p50 / p95** en la página de la sesión del panel y los campos `present_lag_p50_us` y `present_lag_p95_us` de la línea del registro del host cada 600 fotogramas. Solo con captura Desktop Duplication.
+El ciclo de captura se ajusta para llegar justo después de que Windows haya compuesto un fotograma del escritorio, en lugar de en la fase propia del reloj. Activado por defecto: en un televisor a 4K y 60 fps, una actualización del escritorio esperaba la captura 4–11 ms sin él y menos de 1 ms con él, y el televisor mostraba casi todos los fotogramas en lugar de descartar 10–16 por segundo. Cuánto espera una actualización del escritorio a la captura se ve con el experimento activado o no: la fila **Composition to capture, p50 / p95** en la página de la sesión del panel y los campos `present_lag_p50_us` y `present_lag_p95_us` de la línea del registro del host cada 600 fotogramas. Solo con captura Desktop Duplication.
 </Setting>
 
 ### Pantalla de la transmisión en la pantalla de inicio de sesión

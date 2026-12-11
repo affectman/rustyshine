@@ -56,8 +56,8 @@ pub fn onboarding_default(settings_existed: bool, paired: bool, profiles: bool) 
 /// which the network service and the console worker did not share; the settings reach
 /// both. The variables still turn them on for lab runs.
 ///
-/// Segmented send, the fused cursor and the monitor on the sign-in screen are on
-/// unless switched off (see `Default`).
+/// Segmented send, the fused cursor, capture on composition and the monitor on the
+/// sign-in screen are on unless switched off (see `Default`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ExperimentSettings {
@@ -90,6 +90,9 @@ impl Default for ExperimentSettings {
     ///   to one datagram per write.
     /// - `fused_cursor`: on the NV12 shader path the cursor is drawn in the conversion
     ///   pass instead of on a full copy of the frame; the output matches pixel for pixel.
+    /// - `present_phase`: on a TV at 4K60 (2026-12-10, off / on / off) a desktop update
+    ///   waited 4–11 ms for the capture with it off and under 1 ms with it on, and the TV
+    ///   showed nearly every frame instead of dropping 10–16 a second.
     /// - `sign_in_monitor`: a console without a monitor can show the sign-in screen with
     ///   no display at all, and the session then comes back without one. With the
     ///   stream's monitor already there the owner's desktop opens on it at once.
@@ -101,7 +104,7 @@ impl Default for ExperimentSettings {
             gpu_priority: None,
             realtime_threads: false,
             segmented_send: true,
-            present_phase: false,
+            present_phase: true,
             encode_on_arrival: false,
             sign_in_monitor: true,
         }

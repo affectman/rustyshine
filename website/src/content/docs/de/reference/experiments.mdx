@@ -13,7 +13,7 @@ Experimente sind Änderungen, die schon funktionieren, deren Nutzen aber noch ge
 Jedes Experiment lässt sich auch per Umgebungsvariable einschalten, was für Messläufe praktischer ist. Die Variable schaltet nur **ein**: Sie kann nichts abschalten, was standardmäßig an ist. Siehe [Umgebungsvariablen](/de/reference/environment/).
 
 <Aside type="caution" title="Wenn du Experimente in einem älteren Build geändert hast">
-Gebündeltes Senden und der Cursor im Shader sind standardmäßig an. Hast du aber je Experimente im Panel eines älteren Builds geändert, steht deine Wahl schon in `settings.json`, und sie bleiben aus. Schalte sie von Hand ein.
+Gebündeltes Senden, der Cursor im Shader und die Aufnahme bei der Bildschirmkomposition sind standardmäßig an. Hast du aber je Experimente im Panel eines älteren Builds geändert, steht deine Wahl schon in `settings.json`, und sie bleiben aus. Schalte sie von Hand ein.
 </Aside>
 
 ### Ungültigmachen von Referenzbildern (RFI)
@@ -53,7 +53,7 @@ Der Takt wartet auf ein Desktop-Update und kodiert es, sobald Windows es zusamme
 </Setting>
 
 <Setting id="experiments.present_phase">
-Der Aufnahmetakt passt sich so an, dass er direkt nach der Komposition eines Desktop-Bildes durch Windows kommt, statt in der eigenen Phase der Uhr. Aus: In einer virtuellen Maschine war kein Gewinn zu sehen; das muss in einem Spiel geprüft werden. Wie lange ein Desktop-Update auf die Aufnahme wartet, zeigt sich mit und ohne Experiment: die Zeile **Composition to capture, p50 / p95** auf der Sitzungsseite des Panels und die Felder `present_lag_p50_us` und `present_lag_p95_us` der Protokollzeile des Hosts alle 600 Bilder. Nur bei Aufnahme über Desktop Duplication.
+Der Aufnahmetakt passt sich so an, dass er direkt nach der Komposition eines Desktop-Bildes durch Windows kommt, statt in der eigenen Phase der Uhr. Standardmäßig an: Auf einem Fernseher mit 4K und 60 fps wartete ein Desktop-Update ohne dieses Experiment 4–11 ms auf die Aufnahme und mit ihm unter 1 ms, und der Fernseher zeigte fast jedes Bild, statt 10–16 pro Sekunde zu verwerfen. Wie lange ein Desktop-Update auf die Aufnahme wartet, zeigt sich mit und ohne Experiment: die Zeile **Composition to capture, p50 / p95** auf der Sitzungsseite des Panels und die Felder `present_lag_p50_us` und `present_lag_p95_us` der Protokollzeile des Hosts alle 600 Bilder. Nur bei Aufnahme über Desktop Duplication.
 </Setting>
 
 ### Stream-Monitor auf dem Anmeldebildschirm

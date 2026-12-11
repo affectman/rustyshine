@@ -13,7 +13,7 @@ Experiments are changes that already work but whose benefit is still being measu
 Each experiment can also be turned on with an environment variable, which is handier for bench runs. The variable only **turns on**: it cannot turn off something that is on by default. See [Environment variables](/en/reference/environment/).
 
 <Aside type="caution" title="If you changed experiments in an older build">
-Batched sending and the shader cursor are on by default. But if you ever changed experiments in the panel of an older build, `settings.json` already holds your choice, and they stay off. Turn them on by hand.
+Batched sending, the shader cursor and capture by screen composition are on by default. But if you ever changed experiments in the panel of an older build, `settings.json` already holds your choice, and they stay off. Turn them on by hand.
 </Aside>
 
 ### Reference frame invalidation (RFI)
@@ -53,7 +53,7 @@ The tick waits for a desktop update and encodes it as soon as Windows has compos
 </Setting>
 
 <Setting id="experiments.present_phase">
-The capture tick adjusts to arrive right after Windows has composed a desktop frame, instead of at the clock's own phase. Off: no gain was visible in a virtual machine; it needs checking in a game. How long a desktop update waits for the capture shows with the experiment on or off: the **Composition to capture, p50 / p95** row on the panel's session page and the `present_lag_p50_us` and `present_lag_p95_us` fields of the host log line every 600 frames. Desktop Duplication capture only.
+The capture tick adjusts to arrive right after Windows has composed a desktop frame, instead of at the clock's own phase. On by default: on a TV at 4K and 60 fps, a desktop update waited 4–11 ms for the capture without it and under 1 ms with it, and the TV showed nearly every frame instead of dropping 10–16 a second. How long a desktop update waits for the capture shows with the experiment on or off: the **Composition to capture, p50 / p95** row on the panel's session page and the `present_lag_p50_us` and `present_lag_p95_us` fields of the host log line every 600 frames. Desktop Duplication capture only.
 </Setting>
 
 ### Stream display on the sign-in screen

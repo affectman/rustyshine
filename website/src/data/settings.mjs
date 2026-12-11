@@ -209,7 +209,7 @@ export const settings = [
 	},
 	{
 		id: 'experiments.present_phase', struct: 'ExperimentSettings', field: 'present_phase', file: 'settings.json',
-		path: 'experiments.present_phase', default: 'false', values: 'true | false', os: windows, mode: 'manual',
+		path: 'experiments.present_phase', default: 'true', values: 'true | false', os: windows, mode: 'manual',
 		applies: 'next-connection', section: 'Эксперименты', label: 'Захват по композиции экрана',
 		// The English panel shows this label in Russian: en.json has no entry for it yet.
 		panelUntranslated: true,

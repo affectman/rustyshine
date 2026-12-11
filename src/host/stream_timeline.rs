@@ -69,7 +69,8 @@ pub(crate) fn render(
         height: summary.height,
         fps: summary.fps,
         codec: summary.codec,
-        bitrate_kbps: summary.bitrate,
+        // The summary keeps bits per second, as the encoder takes them.
+        bitrate_kbps: summary.bitrate / 1000,
         metric_definitions: [
             (
                 "t",
@@ -153,6 +154,7 @@ mod tests {
             width: 2560,
             height: 1440,
             fps: 120,
+            bitrate: 74_000_000,
             ..Default::default()
         };
         let client = ClientSample {
@@ -176,6 +178,7 @@ mod tests {
         assert_eq!(lines[0]["device"], "74c5dec080eb");
         assert_eq!(lines[0]["started_unix_ms"], 1_796_747_346_070u64);
         assert_eq!(lines[0]["width"], 2560);
+        assert_eq!(lines[0]["bitrate_kbps"], 74_000);
         assert_eq!(lines[1]["type"], "second");
         assert_eq!(lines[1]["t"], 1.0);
         assert!(lines[1]["client"].is_null());
