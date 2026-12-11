@@ -136,6 +136,8 @@ impl Drop for Tray {
     fn drop(&mut self) {
         self.closed.store(true, Ordering::Release);
         if let Some(watcher) = self.watcher.take() {
+            // It sleeps between two questions to the panel.
+            watcher.thread().unpark();
             let _ = watcher.join();
         }
         let hwnd = HWND(self.owner as _);
@@ -169,9 +171,14 @@ fn watch(port: u16, key: &str, owner: isize, queue: &Queue, closed: &AtomicBool)
             }
             last = Some(next);
         }
+        // `Drop` wakes this thread. A park may also end for no reason.
         let until = Instant::now() + POLL;
-        while Instant::now() < until && !closed.load(Ordering::Acquire) {
-            thread::sleep(Duration::from_millis(100));
+        while !closed.load(Ordering::Acquire) {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                break;
+            }
+            thread::park_timeout(left);
         }
     }
 }

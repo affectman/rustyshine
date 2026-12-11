@@ -236,7 +236,9 @@ fn accept(
             File::from(pipe),
             Instant::now() + Duration::from_secs(86400),
             stopping,
-        )?;
+        )?
+        // `stopping` is the broker's stop event, or never true in a test.
+        .woken_by(super::super::service::native::stop_wake());
         pipe.connect_server()?;
         let raw = pipe.as_raw_handle();
         let mut pid = 0;

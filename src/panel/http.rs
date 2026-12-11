@@ -276,10 +276,19 @@ impl PanelHttp {
                 }
                 next_publish = Instant::now() + Duration::from_secs(2);
             }
+            // Sleep until a request or the next thing due. The stop flag has no channel,
+            // so it is looked at four times a second.
+            let due = match &self.owner_session {
+                Some(_) => next_owner_check.min(next_publish),
+                None => next_publish,
+            };
+            let idle = due
+                .saturating_duration_since(Instant::now())
+                .min(Duration::from_millis(250));
             let (message, remote) = crossbeam_channel::select! {
                 recv(server.requests) -> m => (m, false),
                 recv(admin.requests().unwrap_or(&disabled)) -> m => (m, true),
-                default(Duration::from_millis(80)) => continue,
+                default(idle) => continue,
             };
             let Ok(message) = message else { break };
             if message.reply.is_closed() {

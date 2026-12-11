@@ -15,11 +15,11 @@ use std::{
     time::Instant,
 };
 use windows::Win32::{
-    Foundation::{ERROR_IO_PENDING, HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT},
+    Foundation::{ERROR_IO_PENDING, HANDLE, WAIT_EVENT, WAIT_OBJECT_0, WAIT_TIMEOUT},
     Storage::FileSystem::{ReadFile, WriteFile},
     System::{
         IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED},
-        Threading::{CreateEventW, WaitForSingleObject},
+        Threading::{CreateEventW, WaitForMultipleObjects, WaitForSingleObject},
     },
 };
 
@@ -29,7 +29,19 @@ pub(in super::super) struct CapturePipe<'a> {
     event: OwnedHandle,
     pub deadline: Instant,
     cancelled: Cancellation<'a>,
+    wake: Option<Arc<dyn Wake>>,
 }
+
+/// An event that is set when the cancellation of a pipe comes true. With it a wait sleeps
+/// until the transfer, the event or the deadline; without it the wait looks at the
+/// cancellation every 50 ms, which a listener that waits a day for its client should not.
+pub(in super::super) trait Wake: Send + Sync {
+    /// The event, open for as long as this value lives.
+    fn event(&self) -> RawHandle;
+}
+
+/// The longest sleep with a wake event. The deadline is looked at again after it.
+const WOKEN_WAIT_MS: u128 = 60_000;
 
 enum Cancellation<'a> {
     Flags(&'a AtomicBool, &'a AtomicBool),
@@ -65,10 +77,19 @@ impl<'a> CapturePipe<'a> {
             event: unsafe { OwnedHandle::from_raw_handle(handle.0) },
             deadline,
             cancelled,
+            wake: None,
         })
     }
 
-    fn wait_ms(&self) -> io::Result<u32> {
+    /// Sleep through the waits of this pipe: `wake` is set when its cancellation comes true.
+    pub fn woken_by(mut self, wake: Option<Arc<dyn Wake>>) -> Self {
+        self.wake = wake;
+        self
+    }
+
+    /// How long the next sleep may last: the time to the deadline. An error when the pipe
+    /// is cancelled or the deadline has passed.
+    fn remaining(&self) -> io::Result<u128> {
         let cancelled = match &self.cancelled {
             Cancellation::Flags(stop, cancelled) => {
                 stop.load(Ordering::Acquire) || cancelled.load(Ordering::Acquire)
@@ -88,15 +109,26 @@ impl<'a> CapturePipe<'a> {
                 "Windows pipe operation timed out",
             ));
         }
-        Ok(remaining.as_millis().clamp(1, 50) as u32)
+        Ok(remaining.as_millis())
     }
 
     fn wait_for_completion(&self, event: HANDLE) -> io::Result<()> {
+        // The wake event may stay set although the pipe is not cancelled: a stopping
+        // service whose pipe has another reason. Then it is no help, and the wait polls.
+        let mut wake = self.wake.as_ref().map(|wake| HANDLE(wake.event()));
         loop {
-            let wait = self.wait_ms()?;
-            match unsafe { WaitForSingleObject(event, wait) } {
+            let remaining = self.remaining()?;
+            let woken = match wake {
+                Some(wake) => unsafe {
+                    let sleep = remaining.clamp(1, WOKEN_WAIT_MS) as u32;
+                    WaitForMultipleObjects(&[event, wake], false, sleep)
+                },
+                None => unsafe { WaitForSingleObject(event, remaining.clamp(1, 50) as u32) },
+            };
+            match woken {
                 WAIT_OBJECT_0 => return Ok(()),
                 WAIT_TIMEOUT => continue,
+                WAIT_EVENT(index) if index == WAIT_OBJECT_0.0 + 1 => wake = None,
                 _ => return Err(io::Error::last_os_error()),
             }
         }
@@ -118,7 +150,7 @@ impl<'a> CapturePipe<'a> {
         &mut self,
         start: impl FnOnce(HANDLE, *mut OVERLAPPED) -> windows::core::Result<()>,
     ) -> io::Result<usize> {
-        self.wait_ms()?;
+        self.remaining()?;
         let handle = HANDLE(self.file.as_raw_handle());
         let event = HANDLE(self.event.as_raw_handle());
         let mut operation = OVERLAPPED {
