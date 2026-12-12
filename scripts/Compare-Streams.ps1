@@ -16,6 +16,11 @@ The numbers of the network come from the client's reports, which only Rustylight
 bitrate sends. RTT and jitter are measured on the control channel, which is never marked: they
 say how busy the air was, not how the video travelled.
 
+A device's own report also says how its player took pauses of the network: the keyframes it
+asked the host for and the frames it lost waiting for them. An older player does not count
+these; for it the lost frames are estimated (~) as what it received less what it decoded or
+dropped. Six such frames a second on a quiet screen are a keyframe a second.
+
   pwsh -File scripts/Compare-Streams.ps1                  # the newest archive on the desktop
   pwsh -File scripts/Compare-Streams.ps1 -Last 4 -Path C:\Users\me\Desktop\Rustyshine-diagnostics-20261212-210501.zip
   # The host's own folder, from a terminal started as administrator:
@@ -201,11 +206,24 @@ try {
             $samples = @($lines | Where-Object { $_.type -eq 'sample' -and $_.elapsed_s -gt $SkipSeconds })
             $audio = @($samples | Where-Object { $null -ne $_.audio_drops })
             $model = $lines | Where-Object type -eq 'header' | Select-Object -First 1 | ForEach-Object { $_.device }
+            # Frames lost while a keyframe was on its way: counted by the player, or what it
+            # received less what it decoded or dropped when it is too old to count them.
+            $counted = $null -ne $summary.video_skipped_frames
+            $skipped = if ($counted) { $summary.video_skipped_frames }
+                elseif ($null -ne $summary.video_submitted_fps -and $null -ne $summary.video_decoder_drops) {
+                    [math]::Max(0, [math]::Round(($summary.video_received_fps - $summary.video_submitted_fps) * $summary.elapsed_s - $summary.video_decoder_drops))
+                }
             $own = [pscustomobject]@{
                 Name = if ($model) { "$($model.manufacturer) $($model.model)".Trim() } else { '' }
                 Received = $summary.video_received_fps
                 Shown = $summary.video_rendered_callback_fps
                 Reconnects = $summary.reconnect_count
+                # The whole stream: these are counted from its first frame.
+                Whole = [math]::Max(1, $summary.elapsed_s)
+                Keyframes = $summary.video_keyframe_requests
+                Waited = $summary.video_input_waits
+                Skipped = $skipped
+                SkippedGuess = -not $counted -and $null -ne $skipped
                 # A count since the stream started: what it grew by after the skipped start.
                 AudioDrops = if ($audio) { $audio[-1].audio_drops - $audio[0].audio_drops } else { $null }
                 Latency = [double[]]@($samples | Where-Object { $null -ne $_.latency_ms } | ForEach-Object { $_.latency_ms })
@@ -280,6 +298,9 @@ $rows = [ordered]@{
     'device' = { if ($_.Own -and $_.Own.Name) { $_.Own.Name } else { '-' } }
     'received / shown, frames/s' = { if ($_.Own) { '{0} / {1}' -f (Format-Number $_.Own.Received), (Format-Number $_.Own.Shown) } else { '-' } }
     'audio packets dropped' = { if ($_.Own) { Format-Rate $_.Own.AudioDrops $_.Span } else { '-' } }
+    'keyframes it asked for' = { if ($_.Own) { Format-Rate $_.Own.Keyframes $_.Own.Whole } else { '-' } }
+    'frames lost waiting for them' = { if ($_.Own -and $null -ne $_.Own.Skipped) { $(if ($_.Own.SkippedGuess) { '~' }) + (Format-Rate $_.Own.Skipped $_.Own.Whole) } else { '-' } }
+    'frames that waited for the decoder' = { if ($_.Own) { Format-Rate $_.Own.Waited $_.Own.Whole } else { '-' } }
     'latency probe ms, median / p95 / max' = { if ($_.Own) { Format-Three $_.Own.Latency } else { '-' } }
     'reconnects' = { if ($_.Own) { Format-Number $_.Own.Reconnects '0' } else { '-' } }
 }
@@ -297,6 +318,9 @@ if (-not ($runs | Where-Object Reported)) {
 }
 if ($runs | Where-Object Marks -eq '?') {
     Write-Host "`n?: the log that covers the stream is not in the source, so its priority marks are unknown."
+}
+if ($runs | Where-Object { $_.Own -and $_.Own.SkippedGuess }) {
+    Write-Host "`n~: the player is too old to count these frames; the figure is what it received less what it decoded or dropped."
 }
 
 # The picture minute by minute. A device that shows fewer frames than it receives drops them at
@@ -321,6 +345,7 @@ if ($with -and $without) {
         'frames lost to the network /10 min' = { if ($null -ne $_.NetworkDrops) { 600 * $_.NetworkDrops / $_.Span } }
         'frames the client discarded /10 min' = { if ($null -ne $_.Discarded) { 600 * $_.Discarded / $_.Span } }
         'audio packets dropped /10 min' = { if ($_.Own -and $null -ne $_.Own.AudioDrops) { 600 * $_.Own.AudioDrops / $_.Span } }
+        'frames lost waiting for keyframes /10 min' = { if ($_.Own -and $null -ne $_.Own.Skipped) { 600 * $_.Own.Skipped / $_.Own.Whole } }
         'video Mbit/s, mean' = { Get-Mean $_.Video }
         'RTT p95 ms (control channel, unmarked)' = { Get-Rank $_.Rtt 0.95 }
     }
