@@ -1,0 +1,138 @@
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts" / "Compare-Streams.ps1"
+DEVICE = "aaaaaaaaaaaa"
+
+
+def timeline(lossy):
+    """A stream of 80 seconds; a lossy one loses ten packets and a frame in two of them."""
+    lines = [{"type": "header", "schema_version": 1, "host_version": "1.7.0+test", "started_unix_ms": 1_000_000_000_000,
+              "device": DEVICE, "application": "Desktop", "screen": "Console", "width": 3840, "height": 2160,
+              "fps": 60, "codec": "HEVC", "bitrate_kbps": 74000}]
+    for second in range(1, 81):
+        bad = lossy and second in (20, 30)
+        lines.append({"type": "second", "t": float(second), "send_fps": 60.0, "update_fps": 60.0, "video_mbps": 20.0,
+                      "p95_ms": 10.0, "present_lag_p95_ms": None,
+                      "client": {"reports": 2, "interval_ms": 1000, "expected": 1000, "lost": 10 if bad else 0,
+                                 "fec_recovered": 0, "network_drops": 1 if bad else 0, "rtt_ms": 4.0, "jitter_ms": 2.0,
+                                 "queue_drops": 0, "decoded": 60, "decoder_drops": 0, "decode_p95_ms": 5.0}})
+    return lines
+
+
+def device_report(audio_drops):
+    """What the device sends after a stream: its count of dropped audio grows to `audio_drops`."""
+    sample = {"video_received_fps": 60.0, "video_rendered_callback_fps": 58.0, "reconnect_count": 0, "latency_ms": 30.0}
+    return [{"type": "header", "schema_version": 1, "os": "android", "device": {"manufacturer": "TCL", "model": "TV"}},
+            {"type": "sample", "elapsed_s": 5.0, "audio_drops": audio_drops // 8, **sample},
+            {"type": "sample", "elapsed_s": 20.0, "audio_drops": audio_drops * 3 // 8, **sample},
+            {"type": "sample", "elapsed_s": 80.0, "audio_drops": audio_drops, **sample},
+            {"type": "summary", "elapsed_s": 80.0, "audio_drops": None, **{**sample, "latency_ms": None}}]
+
+
+def write(path, lines):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+
+
+def archive(root):
+    """An unpacked diagnostics archive: a run without the marks, one with them, one the system
+    refused to mark, and two streams that are not runs: a short one and another device's."""
+    saved = [1_000_000_080_000, 1_000_000_680_000, 1_000_001_280_000]
+    for index, lossy in enumerate((True, False, True)):
+        write(root / "timelines" / "network" / f"stream-{DEVICE}-{saved[index]}.jsonl", timeline(lossy))
+    write(root / "client-reports" / "network" / f"client-{DEVICE}-{saved[0] + 5000}.jsonl", device_report(80))
+    write(root / "client-reports" / "network" / f"client-{DEVICE}-{saved[1] + 5000}.jsonl", device_report(0))
+    write(root / "timelines" / "network" / f"stream-{DEVICE}-1000001400000.jsonl", timeline(True)[:20])
+    write(root / "timelines" / "network" / "stream-bbbbbbbbbbbb-1000001500000.jsonl", timeline(True))
+    negotiated = "INFO Stream negotiated: 3840×2160 at 60 FPS, Hevc, 74000 kbit/s (the client asked for 74000), FEC 20 %"
+    refusal = "error=The dependency service or group failed to start. (os error 1068)"
+    log = [negotiated, "INFO Stream started screen=Console",
+           f'INFO Stream timeline saved file="stream-{DEVICE}-{saved[0]}.jsonl" seconds=80',
+           negotiated, "INFO Stream started screen=Console",
+           "INFO Stream datagrams carry a priority mark traffic=Video",
+           "INFO Stream datagrams carry a priority mark traffic=Audio",
+           f'INFO Stream timeline saved file="stream-{DEVICE}-{saved[1]}.jsonl" seconds=80',
+           negotiated, "INFO Stream started screen=Console",
+           f"WARN Stream datagrams go without a priority mark traffic=Video {refusal}",
+           f"WARN Stream datagrams go without a priority mark traffic=Audio {refusal}",
+           f'INFO Stream timeline saved file="stream-{DEVICE}-{saved[2]}.jsonl" seconds=80']
+    (root / "logs" / "network").mkdir(parents=True)
+    (root / "logs" / "network" / "network-1.log").write_text(
+        "".join(f"2026-12-12T18:00:{index:02}.000000Z  {line}\n" for index, line in enumerate(log)), encoding="utf-8")
+
+
+def compare(shell, path, *arguments):
+    result = subprocess.run([shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT), "-Path", str(path),
+                             "-Device", DEVICE, *arguments], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+    output = result.stdout.decode(errors="replace")
+    if result.returncode:
+        raise AssertionError(output)
+    return output
+
+
+def row(output, name):
+    """The cells of a row of the table: two spaces or more part them."""
+    line = next(line for line in output.splitlines() if line.startswith(name + "  "))
+    return re.split(r"\s{2,}", line.strip())[1:]
+
+
+@unittest.skipUnless(sys.platform == "win32", "reads the files of the Windows host with PowerShell")
+class CompareStreamsTests(unittest.TestCase):
+    def check(self, output):
+        self.assertEqual(len(row(output, "started")), 3, output)
+        self.assertEqual(row(output, "priority marks"), ["none", "video, audio", "none (refused: video, audio)"], output)
+        self.assertEqual(row(output, "seconds reported"), ["70", "70", "70"], output)
+        self.assertEqual(row(output, "packets lost, %"), ["0.029", "0.000", "0.029"], output)
+        self.assertEqual(row(output, "seconds with loss"), ["2 (2.9 %)", "0 (0.0 %)", "2 (2.9 %)"], output)
+        self.assertEqual(row(output, "frames lost to the network"),
+                         ["2 (17.1/10 min)", "0 (0.0/10 min)", "2 (17.1/10 min)"], output)
+        self.assertEqual(row(output, "RTT ms, median / p95 / max"), ["4.0 / 4.0 / 4.0"] * 3, output)
+        self.assertEqual(row(output, "device"), ["TCL TV", "TCL TV", "-"], output)
+        self.assertEqual(row(output, "received / shown, frames/s"), ["60.0 / 58.0", "60.0 / 58.0", "-"], output)
+        # The count grew from 30 at the first sample after the skipped start to 80 at the end.
+        self.assertEqual(row(output, "audio packets dropped"), ["50 (428.6/10 min)", "0 (0.0/10 min)", "-"], output)
+        self.assertIn("Mean of the runs: 2 without the marks -> 1 with them", output)
+        means = output[output.index("Mean of the runs"):]
+        self.assertEqual(row(means, "packets lost, %"), ["0.03 -> 0.00"], output)
+        self.assertEqual(row(means, "frames lost to the network /10 min"), ["17.14 -> 0.00"], output)
+        self.assertEqual(row(means, "audio packets dropped /10 min"), ["428.57 -> 0.00"], output)
+
+    def test_runs_with_and_without_the_marks_are_read_from_an_unpacked_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive(Path(tmp))
+            self.check(compare("powershell.exe", tmp))
+
+    def test_an_archive_is_read_without_unpacking_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive(Path(tmp) / "files")
+            packed = shutil.make_archive(str(Path(tmp) / "Rustyshine-diagnostics-test"), "zip", Path(tmp) / "files")
+            self.check(compare(shutil.which("pwsh") or "powershell.exe", packed))
+
+    def test_fewer_streams_are_shown_on_request_and_streams_without_both_kinds_get_no_means(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive(Path(tmp))
+            output = compare("powershell.exe", tmp, "-Last", "1")
+            self.assertEqual(row(output, "priority marks"), ["none (refused: video, audio)"], output)
+            self.assertNotIn("Mean of the runs", output)
+
+    def test_the_log_lines_the_script_reads_are_the_ones_the_host_writes(self):
+        script = SCRIPT.read_text(encoding="utf-8")
+        written = {"Stream datagrams carry a priority mark": "protocol/src/priority.rs",
+                   "Stream datagrams go without a priority mark": "protocol/src/priority.rs",
+                   "Stream negotiated": "src/host/controller.rs",
+                   "Stream timeline saved": "src/host/controller.rs"}
+        for phrase, source in written.items():
+            self.assertIn(phrase, script)
+            self.assertIn(phrase, (ROOT / source).read_text(encoding="utf-8"), f"{source} no longer logs it")
+
+
+if __name__ == "__main__":
+    unittest.main()
