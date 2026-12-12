@@ -42,13 +42,16 @@ def write(path, lines):
     path.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
 
 
-def archive(root):
+def archive(root, first_report=True):
     """An unpacked diagnostics archive: a run without the marks, one with them, one the system
-    refused to mark, and two streams that are not runs: a short one and another device's."""
+    refused to mark, and streams that are not runs: short ones and another device's. The device
+    sent the report of its first run only after a stream of two seconds that followed it."""
     saved = [1_000_000_080_000, 1_000_000_680_000, 1_000_001_280_000]
     for index, lossy in enumerate((True, False, True)):
         write(root / "timelines" / "network" / f"stream-{DEVICE}-{saved[index]}.jsonl", timeline(lossy))
-    write(root / "client-reports" / "network" / f"client-{DEVICE}-{saved[0] + 5000}.jsonl", device_report(80))
+    write(root / "timelines" / "network" / f"stream-{DEVICE}-{saved[0] + 2000}.jsonl", timeline(False)[:3])
+    if first_report:
+        write(root / "client-reports" / "network" / f"client-{DEVICE}-{saved[0] + 5000}.jsonl", device_report(80))
     write(root / "client-reports" / "network" / f"client-{DEVICE}-{saved[1] + 5000}.jsonl", device_report(0))
     write(root / "timelines" / "network" / f"stream-{DEVICE}-1000001400000.jsonl", timeline(True)[:20])
     write(root / "timelines" / "network" / "stream-bbbbbbbbbbbb-1000001500000.jsonl", timeline(True))
@@ -100,6 +103,10 @@ class CompareStreamsTests(unittest.TestCase):
         # The count grew from 30 at the first sample after the skipped start to 80 at the end.
         self.assertEqual(row(output, "audio packets dropped"), ["50 (428.6/10 min)", "0 (0.0/10 min)", "-"], output)
         self.assertIn("Mean of the runs: 2 without the marks -> 1 with them", output)
+        # The first minute ends with the sample at 20 s and the second with the last one.
+        minutes = output[output.index("minute by minute"):output.index("Mean of the runs")]
+        self.assertEqual(minutes.count("received 60 60"), 2, output)
+        self.assertEqual(minutes.count("shown    58 58"), 2, output)
         means = output[output.index("Mean of the runs"):]
         self.assertEqual(row(means, "packets lost, %"), ["0.03 -> 0.00"], output)
         self.assertEqual(row(means, "frames lost to the network /10 min"), ["17.14 -> 0.00"], output)
@@ -122,6 +129,12 @@ class CompareStreamsTests(unittest.TestCase):
             output = compare("powershell.exe", tmp, "-Last", "1")
             self.assertEqual(row(output, "priority marks"), ["none (refused: video, audio)"], output)
             self.assertNotIn("Mean of the runs", output)
+
+    def test_a_report_goes_to_the_stream_it_followed_and_not_to_an_earlier_one_of_that_length(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive(Path(tmp), first_report=False)
+            output = compare("powershell.exe", tmp)
+            self.assertEqual(row(output, "device"), ["-", "TCL TV", "-"], output)
 
     def test_the_log_lines_the_script_reads_are_the_ones_the_host_writes(self):
         script = SCRIPT.read_text(encoding="utf-8")

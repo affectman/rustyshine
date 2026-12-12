@@ -98,6 +98,24 @@ function Format-Three([double[]]$values) {
     return '{0} / {1} / {2}' -f (Format-Number (Get-Rank $values 0.5)), (Format-Number (Get-Rank $values 0.95)),
         (Format-Number (Get-Rank $values 1))
 }
+# What the device received and showed in every minute of a stream. Its samples carry means
+# since the stream started, so a minute is the difference between its ends.
+function Get-Minutes($samples) {
+    $from = [pscustomobject]@{ elapsed_s = 0; video_received_fps = 0; video_rendered_callback_fps = 0 }
+    for ($minute = 1; $from; $minute++) {
+        $to = $samples | Where-Object { $_.elapsed_s -gt $from.elapsed_s -and $_.elapsed_s -le 60 * $minute } | Select-Object -Last 1
+        if (-not $to) { break }
+        $took = $to.elapsed_s - $from.elapsed_s
+        # The last minute counts when it is at least a quarter of one.
+        if ($took -ge 15) {
+            [pscustomobject]@{
+                Received = ($to.video_received_fps * $to.elapsed_s - $from.video_received_fps * $from.elapsed_s) / $took
+                Shown = ($to.video_rendered_callback_fps * $to.elapsed_s - $from.video_rendered_callback_fps * $from.elapsed_s) / $took
+            }
+        }
+        $from = $to
+    }
+}
 # A count as itself and as a rate, so streams of different lengths compare.
 function Format-Rate($count, [double]$span) {
     if ($null -eq $count) { return '-' }
@@ -117,6 +135,15 @@ try {
     $streams = @($streams | Where-Object Device -eq $Device)
     if (-not $streams) { throw "No stream of the device $Device in $Path." }
     $reports = @($kept | Where-Object { $_.Kind -eq 'client' -and $_.Device -eq $Device } | Sort-Object Saved)
+    # How long every stream of the device lasted: its last line says. A report belongs to
+    # the stream of its length.
+    foreach ($stream in $streams) {
+        $lines = Read-Lines $stream.File
+        $final = @($lines | Where-Object { $_ }) | Select-Object -Last 1
+        $length = if ($final) { (ConvertFrom-Json -InputObject $final).t } else { 0 }
+        Add-Member -InputObject $stream -NotePropertyName Length -NotePropertyValue ([double]$length)
+    }
+    $read = @{}
 
     # What the log says about the priority marks of each stream, by the name of its timeline.
     # The lines of a stream begin with its negotiation and end with the one that names its file.
@@ -157,14 +184,20 @@ try {
         # Builds before 1.7.0 wrote bits per second under this name.
         $target = if ($header.bitrate_kbps -gt 1000000) { $header.bitrate_kbps / 1e6 } else { $header.bitrate_kbps / 1e3 }
 
-        # The report the device sent after this stream: the first one the host saved after the
-        # stream ended and before the device's next stream did, of about the same length.
-        $after = if ($index + 1 -lt $streams.Count) { $streams[$index + 1].Saved } else { [long]::MaxValue }
+        # The report the device sent after this stream: the first one of about its length that
+        # the host saved after the stream ended. The device sends its reports when its launcher
+        # is back, which may be after a short stream that followed; a later stream of the same
+        # length that ended before the report came is its likelier owner.
         $own = $null
-        foreach ($report in $reports | Where-Object { $_.Saved -ge $stream.Saved -and $_.Saved -lt $after }) {
-            $lines = Read-Records $report.File
+        foreach ($report in $reports | Where-Object { $_.Saved -ge $stream.Saved }) {
+            if (-not $read.ContainsKey($report.File.Name)) { $read[$report.File.Name] = Read-Records $report.File }
+            $lines = $read[$report.File.Name]
             $summary = $lines | Where-Object type -eq 'summary' | Select-Object -Last 1
-            if (-not $summary -or [math]::Abs($summary.elapsed_s - $all[-1].t) -ge 30) { continue }
+            if (-not $summary -or [math]::Abs($summary.elapsed_s - $stream.Length) -ge 30) { continue }
+            $rival = $streams | Where-Object {
+                $_.Saved -gt $stream.Saved -and $_.Saved -le $report.Saved -and [math]::Abs($summary.elapsed_s - $_.Length) -lt 30
+            }
+            if ($rival) { continue }
             $samples = @($lines | Where-Object { $_.type -eq 'sample' -and $_.elapsed_s -gt $SkipSeconds })
             $audio = @($samples | Where-Object { $null -ne $_.audio_drops })
             $model = $lines | Where-Object type -eq 'header' | Select-Object -First 1 | ForEach-Object { $_.device }
@@ -176,6 +209,7 @@ try {
                 # A count since the stream started: what it grew by after the skipped start.
                 AudioDrops = if ($audio) { $audio[-1].audio_drops - $audio[0].audio_drops } else { $null }
                 Latency = [double[]]@($samples | Where-Object { $null -ne $_.latency_ms } | ForEach-Object { $_.latency_ms })
+                Minutes = @(Get-Minutes @($lines | Where-Object type -eq 'sample'))
             }
             break
         }
@@ -263,6 +297,17 @@ if (-not ($runs | Where-Object Reported)) {
 }
 if ($runs | Where-Object Marks -eq '?') {
     Write-Host "`n?: the log that covers the stream is not in the source, so its priority marks are unknown."
+}
+
+# The picture minute by minute. A device that shows fewer frames than it receives drops them at
+# its screen, and it may do so for minutes on end and then stop: a mean of the stream hides that.
+if ($runs | Where-Object { $_.Own -and $_.Own.Minutes }) {
+    Write-Host "`nFrames a second the device received and showed, minute by minute"
+    foreach ($run in $runs | Where-Object { $_.Own -and $_.Own.Minutes }) {
+        $started = $run.Started.ToString('MM-dd HH:mm:ss', $invariant)
+        Write-Host ('{0}  received {1}' -f $started, (($run.Own.Minutes | ForEach-Object { '{0,2}' -f [math]::Round($_.Received) }) -join ' '))
+        Write-Host ('{0}  shown    {1}' -f (' ' * $started.Length), (($run.Own.Minutes | ForEach-Object { '{0,2}' -f [math]::Round($_.Shown) }) -join ' '))
+    }
 }
 
 # Runs with the marks against runs without, when the streams shown have both.
