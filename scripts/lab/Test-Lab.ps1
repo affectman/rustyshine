@@ -66,7 +66,12 @@ if ($Setup) {
 
 Invoke-Step 'installed build and drivers' {
     Invoke-LabGuest @'
-$receipt = Get-ChildItem 'C:\Program Files\Rustyshine' -Filter 'release-*.json' | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content -Raw | ConvertFrom-Json
+# An installation that was refused or rolled back leaves a receipt too: it names the build
+# that did not get installed.
+$receipt = Get-ChildItem 'C:\Program Files\Rustyshine' -Filter 'release-*.json' | Sort-Object LastWriteTime |
+    ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json } |
+    Where-Object { $_.status -eq 'installed' } | Select-Object -Last 1
+if (-not $receipt) { throw 'No receipt of a finished installation' }
 "version $($receipt.version), vgamepad $($receipt.vgamepad) $($receipt.vgamepad_version), vdisplay $($receipt.vdisplay)"
 if ($receipt.vgamepad_error) { throw "vgamepad_error: $($receipt.vgamepad_error)" }
 $device = Get-PnpDevice -PresentOnly | Where-Object { $_.HardwareID -contains 'Root\RustyshineGamepad' }
