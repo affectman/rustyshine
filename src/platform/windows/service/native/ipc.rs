@@ -21,6 +21,8 @@ pub(in crate::platform::windows) enum PipeKind {
     DisplayLease,
     Power,
     GameLaunch,
+    VideoPriority,
+    AudioPriority,
 }
 
 fn name(pid: u32, kind: PipeKind) -> Vec<u16> {
@@ -36,6 +38,8 @@ fn name(pid: u32, kind: PipeKind) -> Vec<u16> {
         PipeKind::DisplayLease => "DisplayLease",
         PipeKind::Power => "Power",
         PipeKind::GameLaunch => "GameLaunch",
+        PipeKind::VideoPriority => "VideoPriority",
+        PipeKind::AudioPriority => "AudioPriority",
     };
     wide(&format!(r"\\.\pipe\Rustyshine.{name}.{pid}"))
 }
@@ -87,6 +91,13 @@ pub(super) fn power_listener() -> anyhow::Result<super::super::CapturePipe<'stat
 
 pub(super) fn game_launch_listener() -> anyhow::Result<super::super::CapturePipe<'static>> {
     listener(PipeKind::GameLaunch)
+}
+
+/// The pipe the network service asks for the priority mark of one kind of socket on.
+pub(super) fn priority_listener(
+    kind: PipeKind,
+) -> anyhow::Result<super::super::CapturePipe<'static>> {
+    listener(kind)
 }
 
 /// A pipe of the broker that only the network service may open.
@@ -385,6 +396,8 @@ fn connect(pid: u32, kind: PipeKind) -> WinResult<OwnedHandle> {
                         | PipeKind::DisplayLease
                         | PipeKind::Power
                         | PipeKind::GameLaunch
+                        | PipeKind::VideoPriority
+                        | PipeKind::AudioPriority
                 ) {
                     FILE_FLAG_OVERLAPPED
                 } else {

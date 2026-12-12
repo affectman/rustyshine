@@ -30,6 +30,7 @@ mod display_lease;
 mod elevated_game;
 mod ipc;
 mod power;
+mod priority;
 pub(crate) use access::private_profile;
 pub(in crate::platform::windows) use access::{
     admin_input_approved, request_session_access, write_session_access,
@@ -44,6 +45,7 @@ pub(in crate::platform::windows) use elevated_game::{
 };
 pub(in crate::platform::windows) use ipc::{PipeKind, accept_pipe, connect_pipe, panel_client};
 pub(in crate::platform::windows) use power::{request_restart, restart_now};
+pub(in crate::platform::windows) use priority::request_mark;
 type WinResult<T> = Result<T, u32>;
 const REGISTRY: PCWSTR = w!("SOFTWARE\\Rustyshine\\Console");
 const NETWORK: PCWSTR = w!("RustyshineNetwork");

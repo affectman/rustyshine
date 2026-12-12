@@ -10,30 +10,71 @@
 //! Some routers treat marked traffic badly, and the video queue of some access points
 //! carries fewer bytes per burst than the best-effort one, so the host marks only when
 //! the owner turned it on (`experiments.traffic_priority`).
-use std::{io, net::UdpSocket};
+//!
+//! On Windows the mark is made by qWAVE, and qWAVE answers only some accounts: a person
+//! who is signed in, an administrator (SYSTEM is one) and Network Service. Any other
+//! account gets ERROR_SERVICE_DEPENDENCY_FAIL from `QOSCreateHandle`, at once while the
+//! qWAVE service runs and after half a minute while it does not, whatever rights to
+//! that service the account is given. A service under an account of its own, as the
+//! Rustyshine network service is, has another process mark its sockets
+//! ([`mark_through`]): the mark belongs to the socket, not to the handle or the process
+//! that asked for it.
+use std::{io, net::UdpSocket, sync::OnceLock};
 
 /// What a socket carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Traffic {
+pub enum Traffic {
     Video,
     Audio,
 }
 
-/// A marked socket. Windows unmarks it when this value is dropped, so the sender keeps
-/// it for as long as it sends.
-pub(crate) struct Marked {
-    #[cfg(windows)]
-    _flow: qwave::Flow,
+/// A marked socket. The mark ends when this value is dropped, so the sender keeps it for
+/// as long as it sends.
+pub struct Marked(#[expect(dead_code, reason = "held for what its drop does")] Box<dyn Send>);
+
+impl Marked {
+    /// A mark that lasts for as long as `held` lives: what a [`Marker`] returns.
+    pub fn holding(held: impl Send + 'static) -> Self {
+        Self(Box::new(held))
+    }
+}
+
+/// Marks a connected socket of this process without this process asking Windows.
+pub type Marker = fn(&UdpSocket, Traffic) -> io::Result<Marked>;
+
+static MARKER: OnceLock<Marker> = OnceLock::new();
+
+/// Have `marker` mark the sockets of this process from now on. For a process that may
+/// not ask the platform itself; set once, before the first stream.
+pub fn mark_through(marker: Marker) {
+    let _ = MARKER.set(marker);
 }
 
 /// Mark the datagrams of a connected socket. The stream goes on unmarked if this fails:
-/// the platform's QoS service may be absent or turned off.
+/// the platform's QoS service may be absent, turned off or closed to this account.
 pub(crate) fn mark(socket: &UdpSocket, traffic: Traffic) -> io::Result<Marked> {
+    mark_as(MARKER.get().copied(), socket, traffic)
+}
+
+fn mark_as(marker: Option<Marker>, socket: &UdpSocket, traffic: Traffic) -> io::Result<Marked> {
+    match marker {
+        Some(marker) => marker(socket, traffic),
+        None => mark_here(socket, traffic),
+    }
+}
+
+/// Mark a socket by its handle in this process. A process that marks for another one
+/// copies the handle first; the copy may be closed as soon as this returns.
+#[cfg(windows)]
+pub fn mark_handle(socket: usize, traffic: Traffic) -> io::Result<Marked> {
+    Ok(Marked::holding(qwave::Flow::open(socket, traffic)?))
+}
+
+fn mark_here(socket: &UdpSocket, traffic: Traffic) -> io::Result<Marked> {
     #[cfg(windows)]
     {
-        Ok(Marked {
-            _flow: qwave::Flow::open(socket, traffic)?,
-        })
+        use std::os::windows::io::AsRawSocket;
+        mark_handle(socket.as_raw_socket() as usize, traffic)
     }
     #[cfg(unix)]
     {
@@ -50,7 +91,8 @@ pub(crate) fn mark(socket: &UdpSocket, traffic: Traffic) -> io::Result<Marked> {
         } else {
             socket.set_tos_v4(dscp << 2)?;
         }
-        Ok(Marked {})
+        // The field stays set for the life of the socket: nothing to undo.
+        Ok(Marked::holding(()))
     }
     #[cfg(not(any(windows, unix)))]
     {
@@ -68,8 +110,9 @@ pub(crate) struct Marking {
 /// Mark a media socket when the client asked and the owner allows it, and say in the
 /// log what came of it. The mark lasts until the returned value is dropped.
 ///
-/// It never holds the sender up. qWAVE starts its Windows service at the first call, and
-/// where that service cannot start the call waits for it for half a minute: in the lab a
+/// It never holds the sender up. qWAVE starts its Windows service at the first call, a
+/// process that may not ask it waits half a minute for the refusal while that service is
+/// stopped, and a process that asks another one to mark waits for that one: in the lab a
 /// stream that was marked on the sender's thread sent no frame at all.
 pub(crate) fn mark_if(wanted: bool, socket: &UdpSocket, traffic: Traffic) -> Option<Marking> {
     if !wanted {
@@ -85,6 +128,9 @@ pub(crate) fn mark_if(wanted: bool, socket: &UdpSocket, traffic: Traffic) -> Opt
         .name(format!("priority-{traffic:?}").to_lowercase())
         .spawn(move || {
             let marked = mark(&socket, traffic).map_err(unmarked);
+            // The mark is the socket's now. This handle goes at once: one that outlived
+            // the sender's would keep the stream's port taken for a moment after it.
+            drop(socket);
             if marked.is_ok() {
                 tracing::info!(?traffic, "Stream datagrams carry a priority mark");
             }
@@ -103,7 +149,7 @@ pub(crate) fn mark_if(wanted: bool, socket: &UdpSocket, traffic: Traffic) -> Opt
 #[cfg(windows)]
 mod qwave {
     use super::Traffic;
-    use std::{ffi::c_void, io, net::UdpSocket, os::windows::io::AsRawSocket, sync::OnceLock};
+    use std::{ffi::c_void, io, sync::OnceLock};
     use windows_sys::Win32::{
         Foundation::HANDLE,
         System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW},
@@ -184,7 +230,7 @@ mod qwave {
     unsafe impl Send for Flow {}
 
     impl Flow {
-        pub(super) fn open(socket: &UdpSocket, traffic: Traffic) -> io::Result<Self> {
+        pub(super) fn open(socket: usize, traffic: Traffic) -> io::Result<Self> {
             let library = library().ok_or_else(|| {
                 io::Error::new(io::ErrorKind::Unsupported, "qWAVE is not installed")
             })?;
@@ -203,12 +249,13 @@ mod qwave {
                 Traffic::Audio => VOICE,
             };
             let mut id = 0;
-            // SAFETY: the socket is open and connected, so no destination is passed; a
-            // zero id asks for a new flow, whose id is written back.
+            // SAFETY: no destination is passed, since the socket is connected, and a zero id
+            // asks for a new flow, whose id is written back. Windows refuses a handle that
+            // is not an open socket.
             let added = unsafe {
                 (library.add_socket)(
                     flow.handle,
-                    socket.as_raw_socket() as usize,
+                    socket,
                     std::ptr::null(),
                     kind,
                     NON_ADAPTIVE_FLOW,
@@ -288,9 +335,42 @@ mod tests {
     #[test]
     fn the_mark_is_the_dscp_class_in_the_type_of_service() {
         let (sender, _receiver) = connected_pair();
-        mark(&sender, Traffic::Video).unwrap();
+        mark_here(&sender, Traffic::Video).unwrap();
         assert_eq!(socket2::SockRef::from(&sender).tos_v4().unwrap(), 40 << 2);
-        mark(&sender, Traffic::Audio).unwrap();
+        mark_here(&sender, Traffic::Audio).unwrap();
         assert_eq!(socket2::SockRef::from(&sender).tos_v4().unwrap(), 48 << 2);
+    }
+
+    #[test]
+    fn a_process_that_may_not_mark_has_its_marker_do_it_and_keeps_what_it_returns() {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static HELD: AtomicU32 = AtomicU32::new(0);
+        struct Held;
+        impl Drop for Held {
+            fn drop(&mut self) {
+                HELD.fetch_sub(1, Ordering::SeqCst);
+            }
+        }
+        fn marker(_: &UdpSocket, traffic: Traffic) -> io::Result<Marked> {
+            if traffic == Traffic::Audio {
+                return Err(io::Error::other("refused"));
+            }
+            HELD.fetch_add(1, Ordering::SeqCst);
+            Ok(Marked::holding(Held))
+        }
+        let (sender, _receiver) = connected_pair();
+        let marked = mark_as(Some(marker), &sender, Traffic::Video).unwrap();
+        assert_eq!(
+            HELD.load(Ordering::SeqCst),
+            1,
+            "the mark lasts while it is held"
+        );
+        drop(marked);
+        assert_eq!(HELD.load(Ordering::SeqCst), 0);
+        // A refusal is the marker's to give: the platform is not asked behind its back.
+        let refused = mark_as(Some(marker), &sender, Traffic::Audio)
+            .err()
+            .unwrap();
+        assert_eq!(refused.to_string(), "refused");
     }
 }

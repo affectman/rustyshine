@@ -707,6 +707,14 @@ fn supervise(rt: &Runtime) -> WinResult<()> {
         });
         spawn_named("broker-display-lease", super::display_lease::serve);
         spawn_named("broker-power", super::power::serve);
+        // The network service may not ask Windows for the priority marks of its stream.
+        use rustyshine_protocol::priority::Traffic;
+        for (name, traffic) in [
+            ("broker-video-priority", Traffic::Video),
+            ("broker-audio-priority", Traffic::Audio),
+        ] {
+            spawn_named(name, move || super::priority::serve(traffic));
+        }
         let owner = rt.owner.clone();
         spawn_named("broker-elevated-games", move || {
             super::elevated_game::serve(owner)

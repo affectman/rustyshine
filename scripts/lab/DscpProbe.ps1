@@ -1,6 +1,6 @@
-# The priority class of the stream datagrams that reach this guest's network card.
-# Test-LabPriority.ps1 on the PC starts a capture here, sends marked datagrams from the
-# stream's ports and asks for the count:
+# The priority class of the stream datagrams that pass this guest's network card: those the
+# host installed here sends, or those that arrive from the stream's ports of the PC.
+# Test-LabPriority.ps1 on the PC starts a capture here, has a stream run and asks for the count:
 #
 #   DscpProbe.ps1 -Start    capture UDP of ports 47998 and 48000 with pktmon
 #   DscpProbe.ps1 -Stop     stop and print how many datagrams came with which DSCP class

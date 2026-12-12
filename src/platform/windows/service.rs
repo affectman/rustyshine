@@ -92,6 +92,9 @@ pub fn dispatch(args: &[String]) -> Result<()> {
     let is_net = args[0] == "--network-service";
     let sid = if is_net {
         ARGS.set(args[1..].to_vec()).unwrap();
+        // Windows marks the stream's sockets for SYSTEM, not for this service's account:
+        // the broker marks them.
+        rustyshine_protocol::priority::mark_through(native::request_mark);
         ""
     } else {
         args.get(1).context("Missing console owner SID")?
