@@ -489,8 +489,21 @@ fn worker_session(
         deadline.disarm();
         let request = receive(f);
         deadline.arm();
-        session.tick(f, request?)?;
+        match request {
+            Ok(request) => session.tick(f, request)?,
+            // The service closed the pipe instead of asking for the next frame: the
+            // stream ended. That is how every stream ends, not an error of capture.
+            Err(error) if pipe_closed(&error) => return Ok(()),
+            Err(error) => return Err(error),
+        }
     }
+}
+
+/// The other end of the pipe is gone: a read found its end where a message should begin.
+pub(super) fn pipe_closed(error: &anyhow::Error) -> bool {
+    error
+        .downcast_ref::<std::io::Error>()
+        .is_some_and(|error| error.kind() == std::io::ErrorKind::UnexpectedEof)
 }
 pub fn worker(args: &[String]) -> Result<()> {
     let [role] = args else {

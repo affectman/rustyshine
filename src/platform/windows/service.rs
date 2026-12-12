@@ -493,6 +493,25 @@ mod tests {
     }
 
     #[test]
+    fn a_pipe_the_service_closed_is_the_end_of_the_stream_and_a_bad_request_is_not() -> Result<()> {
+        let (mut worker_end, service_end) = pipe_pair(0)?;
+        // A request the worker cannot read is an error of the stream.
+        let mut service_end = service_end;
+        write_blob(&mut service_end, b"not a request")?;
+        let garbled = receive::<CaptureTick>(&mut worker_end)
+            .err()
+            .expect("a garbled request is refused");
+        assert!(!worker::pipe_closed(&garbled), "{garbled:#}");
+        // The service is done with the stream and closes its end.
+        drop(service_end);
+        let closed = receive::<CaptureTick>(&mut worker_end)
+            .err()
+            .expect("nothing is left to read");
+        assert!(worker::pipe_closed(&closed), "{closed:#}");
+        Ok(())
+    }
+
+    #[test]
     fn locked_console_only_accepts_desktop() {
         let desktop = rustyshine_protocol::config::ApplicationConfig {
             title: "Desktop".into(),
