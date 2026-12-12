@@ -26,11 +26,26 @@ def answers(pause_every=None, pause_ms=100, seconds=20, lost=()):
     return "\n".join(lines) + "\n"
 
 
-def measure(shell, samples):
+def clock_lines(pause_every=None, pause_ms=106, lines=750):
+    """What an Android device prints through adb: its clock every 40 ms, and when each line
+    reached this computer, whose clock is not the device's. With `pause_every` (in lines) the
+    radio is away for `pause_ms` from that line on: it and the lines behind it arrive together."""
+    out = []
+    held_until = 0.0
+    for index in range(lines):
+        sent = 40.0 * index
+        if pause_every and index % pause_every == pause_every - 1:
+            held_until = sent + pause_ms
+        arrived = max(sent, held_until)
+        out.append(f"{1797075173 + sent / 1000:.6f} {arrived + 5123.4:.3f}")
+    return "\n".join(out) + "\n"
+
+
+def measure(shell, samples, device="-Address"):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "samples.txt"
         path.write_text(samples, encoding="ascii")
-        result = subprocess.run([shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT), "-Address", "device",
+        result = subprocess.run([shell, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT), device, "device",
                                  "-Samples", str(path)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
     return result.returncode, result.stdout.decode(errors="replace")
 
@@ -60,6 +75,25 @@ class MeasureLinkPausesTests(unittest.TestCase):
         self.assertEqual(code, 0, output)
         self.assertIn("3 pauses in", output)
         self.assertIn("The pauses come at no regular interval.", output)
+
+    def test_an_android_device_is_measured_by_when_the_lines_of_its_clock_arrive(self):
+        # Every 30th line finds the radio away for 106 ms: the line waits 106, the next two 66 and 26.
+        for shell in ("powershell.exe", shutil.which("pwsh") or "powershell.exe"):
+            code, output = measure(shell, clock_lines(pause_every=30), "-Adb")
+            self.assertEqual(code, 0, output)
+            self.assertIn("750 lines, one every 40 ms. Wait above the fastest ms, median / p95 / max: 0.0 / 66.0 / 106.0", output)
+            self.assertIn("25 pauses in 30 s. Length ms, median / max: 106 / 106. Between two pauses s, median: 1.20", output)
+            self.assertIn("The link pauses for about 106 ms every 1.2 s", output)
+
+    def test_an_android_device_on_a_steady_link_has_no_pauses(self):
+        code, output = measure("powershell.exe", clock_lines(), "-Adb")
+        self.assertEqual(code, 0, output)
+        self.assertIn("No pauses: every answer came within 20 ms.", output)
+
+    def test_an_android_device_that_prints_nothing_is_an_error(self):
+        code, output = measure("powershell.exe", "sh: not found\n", "-Adb")
+        self.assertEqual(code, 1, output)
+        self.assertIn("device printed nothing through adb", output)
 
     def test_a_device_that_never_answers_is_an_error(self):
         code, output = measure("powershell.exe", answers(seconds=1, lost=range(20)))

@@ -1,7 +1,7 @@
 #!/usr/bin/env pwsh
 <#
 .SYNOPSIS
-Whether the link to a device pauses, how long and how often: pings twenty times a second.
+Whether the link to a device pauses, how long and how often: by pings, or through adb.
 
 .DESCRIPTION
 A Wi-Fi radio that leaves its channel (to scan for networks, to listen for a screen-mirroring
@@ -18,24 +18,74 @@ nothing streams to it, then again after changing a setting of the device or of t
   pwsh -File scripts/Measure-LinkPauses.ps1 -Address 192.168.1.50
   pwsh -File scripts/Measure-LinkPauses.ps1 -Address 192.168.1.50 -Seconds 120
 
+An Android device with network debugging on is measured through adb instead, which needs no
+answer to pings: the device prints its clock about thirty times a second and this computer
+notes when each line arrives. A line the radio was away for arrives late, and the lines
+behind it arrive with it.
+
+  pwsh -File scripts/Measure-LinkPauses.ps1 -Adb 192.168.1.50:5555
+
 The exit code is 0 when the link answered, with pauses or without, and 1 when it did not answer.
 #>
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'Ping')]
 param(
     # The device: its address in the local network, as its network settings show it.
-    [Parameter(Mandatory)] [string]$Address,
+    [Parameter(Mandatory, ParameterSetName = 'Ping')] [string]$Address,
+    # An Android device as adb names it (adb devices): measured through adb, not by pings.
+    [Parameter(Mandatory, ParameterSetName = 'Adb')] [string]$Adb,
     [ValidateRange(5, 3600)] [int]$Seconds = 30,
     # The time between pings.
-    [ValidateRange(10, 1000)] [int]$IntervalMs = 50,
-    # Answers already measured, one "<ms since the start> <round trip ms or lost>" a line, instead
-    # of pinging: what the tests of this script read.
+    [Parameter(ParameterSetName = 'Ping')] [ValidateRange(10, 1000)] [int]$IntervalMs = 50,
+    # What was measured already, instead of measuring: what the tests of this script read.
+    # With -Address a line is "<ms since the start> <round trip ms or lost>", with -Adb
+    # "<the device's clock, s> <ms since the start when the line arrived>".
     [string]$Samples
 )
 $ErrorActionPreference = 'Stop'
 $invariant = [cultureinfo]::InvariantCulture
 
 $answers = [Collections.Generic.List[object]]::new()
-if ($Samples) {
+if ($Adb) {
+    # The device's clock and this computer's are not set to each other. The smallest difference
+    # between a line's two times is the link at its fastest; what a line took above that is how
+    # long it waited for the radio.
+    $lines = [Collections.Generic.List[object]]::new()
+    $read = {
+        param($text, $arrived)
+        $clock = 0.0
+        if ([double]::TryParse(($text.Trim() -split '\s+')[0], [Globalization.NumberStyles]::Float, $invariant, [ref]$clock)) {
+            $lines.Add([pscustomobject]@{ Sent = 1000 * $clock; Arrived = $arrived })
+        }
+    }
+    if ($Samples) {
+        foreach ($line in Get-Content -LiteralPath $Samples) {
+            $sent, $arrived = $line.Trim() -split '\s+'
+            $at = 0.0
+            if ([double]::TryParse("$arrived", [Globalization.NumberStyles]::Float, $invariant, [ref]$at)) { & $read $sent $at }
+        }
+    } else {
+        $tool = Get-Command adb -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
+        if (-not $tool) {
+            $tool = @($env:ANDROID_HOME, $env:ANDROID_SDK_ROOT, (Join-Path $env:LOCALAPPDATA 'Android/Sdk')) | Where-Object { $_ } |
+                ForEach-Object { Join-Path $_ 'platform-tools/adb.exe' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+        }
+        if (-not $tool) { throw 'adb was not found: install the Android platform tools or add adb to PATH.' }
+        Write-Host "Reading the clock of $Adb through adb for $Seconds s..."
+        # mksh keeps the time in EPOCHREALTIME; only sleep starts a process.
+        $loop = 'end=$(( ${EPOCHREALTIME%.*} + ' + $Seconds + ' )); while [ ${EPOCHREALTIME%.*} -lt $end ]; do echo $EPOCHREALTIME; sleep 0.02; done'
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        & $tool -s $Adb shell $loop 2>$null | ForEach-Object { & $read $_ $clock.Elapsed.TotalMilliseconds }
+    }
+    if ($lines.Count -lt 20) {
+        Write-Host "$Adb printed nothing through adb. Is it listed by 'adb devices' as a device, and is its shell mksh?"
+        exit 1
+    }
+    $waits = [double[]]@($lines | ForEach-Object { $_.Arrived - $_.Sent })
+    $fastest = ($waits | Sort-Object)[[int][math]::Floor(0.05 * $waits.Count)]
+    for ($index = 0; $index -lt $lines.Count; $index++) {
+        $answers.Add([pscustomobject]@{ At = $lines[$index].Sent - $lines[0].Sent; Took = [math]::Max(0, $waits[$index] - $fastest) })
+    }
+} elseif ($Samples) {
     foreach ($line in Get-Content -LiteralPath $Samples) {
         $at, $took = $line.Trim() -split '\s+'
         if (-not $at) { continue }
@@ -81,9 +131,15 @@ function Format-Number($value, [string]$format = '0.0') {
 
 $answered = [double[]]@($answers | Where-Object { $null -ne $_.Took } | ForEach-Object { $_.Took })
 $lost = $answers.Count - $answered.Count
-Write-Host ("{0} pings, {1} without an answer. Round trip ms, median / p95 / max: {2} / {3} / {4}" -f
-    $answers.Count, $lost, (Format-Number (Get-Rank $answered 0.5)), (Format-Number (Get-Rank $answered 0.95)),
-    (Format-Number (Get-Rank $answered 1)))
+if ($Adb) {
+    Write-Host ("{0} lines, one every {1} ms. Wait above the fastest ms, median / p95 / max: {2} / {3} / {4}" -f
+        $answers.Count, (Format-Number (($answers[-1].At - $answers[0].At) / [math]::Max(1, $answers.Count - 1)) '0'),
+        (Format-Number (Get-Rank $answered 0.5)), (Format-Number (Get-Rank $answered 0.95)), (Format-Number (Get-Rank $answered 1)))
+} else {
+    Write-Host ("{0} pings, {1} without an answer. Round trip ms, median / p95 / max: {2} / {3} / {4}" -f
+        $answers.Count, $lost, (Format-Number (Get-Rank $answered 0.5)), (Format-Number (Get-Rank $answered 0.95)),
+        (Format-Number (Get-Rank $answered 1)))
+}
 if ($answered.Count -eq 0) {
     Write-Host "$Address did not answer. Is the address right, the device on, and does it answer pings at all?"
     exit 1
