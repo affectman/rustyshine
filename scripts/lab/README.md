@@ -15,6 +15,9 @@ pwsh -File scripts/lab/Test-LabPortable.ps1 -Zip target/package/Rustyshine-windo
 
 # How often the installed host wakes up while nothing streams. A minute after a run, not sooner.
 pwsh -File scripts/lab/Measure-LabIdle.ps1 -Seconds 60 -MaxWakeups 120
+
+# The priority class the stream's datagrams leave this PC with, read on the guest's network card.
+pwsh -File scripts/lab/Test-LabPriority.ps1
 ```
 
 VM snapshots:
@@ -43,6 +46,7 @@ The report goes to `target/lab/<time>/`: `summary.json`, the client's scenario r
 | `rustylight.exe` from the Rustylight checkout next to this one (`../rustylight`) | PC | The real Rustylight player (`target/release`, or the path in `RUSTYLIGHT_VIEWER`). Profile, pairing and logs live in `%LOCALAPPDATA%\RustyshineLab\viewer` |
 | `SessionProbe.ps1` | guest, administrator | What a `Test-LabSignIn.ps1` pass left behind: who is on the console, Rustyshine events, how many times the service leased a monitor, whether the monitor and the layout journal remain |
 | `IdleProbe.ps1` | guest, administrator | How often the installed host wakes up while nothing streams: wakeups a second and the share of a core for every `rustyshine.exe`, with the threads behind them by name. `Measure-LabIdle.ps1` runs it from the PC and, with `-MaxWakeups`, fails above a limit |
+| `DscpProbe.ps1` | guest, administrator | The DSCP class of the stream datagrams that reach the guest's network card: a `pktmon` capture of UDP ports 47998 and 48000, counted by class. `Test-LabPriority.ps1` runs it from the PC around the ignored test `marked_datagrams_leave_with_their_class`, which sends marked datagrams from this PC, and fails unless video came as DSCP 40 and audio as DSCP 56. The host in the guest cannot be checked this way: the qWAVE service does not start there |
 | `InputProbe.ps1`, `FrameProbe.ps1` | guest, standard token | Full-screen probe windows: a record of what arrived from keyboard and mouse, and a pattern that changes on Space |
 | `frame_check.py` | PC | Decodes the recorded stream (PyAV), finds the pattern and measures the time from key press to frame |
 | `drivers/vgamepad/lab` (`pad.exe`) | guest | Driver checks (`xbox`, `ds4`) and the scenario probe (`probe xbox\|ds4`) |
