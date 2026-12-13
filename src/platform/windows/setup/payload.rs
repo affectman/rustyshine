@@ -65,7 +65,67 @@ struct Parts<'a> {
     signature: &'a [u8],
 }
 
+/// Where an Authenticode signature of a PE file starts: the security directory of its
+/// optional header names the certificate table, which signing appends to the end of the
+/// file. None for a file without a signature or that is no PE file. `header` is enough of
+/// the start of the file to hold its headers.
+fn certificate_table(header: &[u8], len: usize) -> Option<(usize, usize)> {
+    let (_, entry) = signed_fields(header)?;
+    let u32_at = |at: usize| Some(u32::from_le_bytes(header.get(at..at + 4)?.try_into().ok()?));
+    let (offset, size) = (u32_at(entry)? as usize, u32_at(entry + 4)? as usize);
+    (size != 0 && offset < len && offset.checked_add(size)? <= len).then_some((entry, offset))
+}
+
+/// The offsets of the two header fields Authenticode signing writes: the checksum and the
+/// security directory entry. None for a file that is no PE image.
+fn signed_fields(header: &[u8]) -> Option<(usize, usize)> {
+    let u16_at = |at: usize| Some(u16::from_le_bytes(header.get(at..at + 2)?.try_into().ok()?));
+    let u32_at = |at: usize| Some(u32::from_le_bytes(header.get(at..at + 4)?.try_into().ok()?));
+    if header.get(..2)? != b"MZ" {
+        return None;
+    }
+    let pe = u32_at(0x3c)? as usize;
+    if header.get(pe..pe + 4)? != b"PE\0\0" {
+        return None;
+    }
+    let optional = pe + 24;
+    let directories = match u16_at(optional)? {
+        0x20b => optional + 112,
+        0x10b => optional + 96,
+        _ => return None,
+    };
+    let entry = directories + 4 * 8;
+    header.get(entry..entry + 8)?;
+    Some((optional + 64, entry))
+}
+
+/// The file as it was before Authenticode signing: without the certificate table and the
+/// zeros that align it to eight bytes. An unsigned file is returned as it is.
+fn unsigned(file: &[u8]) -> &[u8] {
+    match certificate_table(file, file.len()) {
+        Some((_, offset)) => {
+            let body = &file[..offset];
+            let zeros = body.iter().rev().take(7).take_while(|b| **b == 0).count();
+            &body[..body.len() - zeros]
+        }
+        None => file,
+    }
+}
+
+/// A PE image compared without what signing changes in its headers: the checksum and the
+/// security directory.
+fn normalized(image: &[u8]) -> std::borrow::Cow<'_, [u8]> {
+    let Some((checksum, entry)) = signed_fields(image) else {
+        return image.into();
+    };
+    let mut copy = image.to_vec();
+    copy[checksum..checksum + 4].fill(0);
+    copy[entry..entry + 8].fill(0);
+    copy.into()
+}
+
 fn split(file: &[u8]) -> Result<Parts<'_>> {
+    let file = unsigned(file);
     ensure!(file.len() > TRAILER, "no package");
     let tail = &file[file.len() - TRAILER..];
     ensure!(&tail[TRAILER - 8..] == TRAILER_MAGIC, "no package");
@@ -100,13 +160,32 @@ fn split(file: &[u8]) -> Result<Parts<'_>> {
 
 /// Whether this executable carries a package.
 pub(super) fn present(exe: &Path) -> bool {
-    std::fs::File::open(exe).is_ok_and(|mut f| {
-        use std::io::{Read, Seek, SeekFrom};
-        let mut tail = [0u8; 8];
-        f.seek(SeekFrom::End(-8)).is_ok()
-            && f.read_exact(&mut tail).is_ok()
-            && &tail == TRAILER_MAGIC
-    })
+    use std::io::{Read, Seek, SeekFrom};
+    let Ok(mut f) = std::fs::File::open(exe) else {
+        return false;
+    };
+    let Ok(len) = f.metadata().map(|m| m.len() as usize) else {
+        return false;
+    };
+    // The headers say where a signature begins; the package ends before it.
+    let mut header = vec![0u8; 4096.min(len)];
+    if f.read_exact(&mut header).is_err() {
+        return false;
+    }
+    let end = certificate_table(&header, len).map_or(len, |(_, offset)| offset);
+    let mut tail = [0u8; 15];
+    let Some(start) = end.checked_sub(tail.len()) else {
+        return false;
+    };
+    if f.seek(SeekFrom::Start(start as u64)).is_err() || f.read_exact(&mut tail).is_err() {
+        return false;
+    }
+    let zeros = if end == len {
+        0
+    } else {
+        tail.iter().rev().take(7).take_while(|b| **b == 0).count()
+    };
+    &tail[tail.len() - zeros - 8..tail.len() - zeros] == TRAILER_MAGIC
 }
 
 /// Read and verify the package carried by `exe`.
@@ -134,7 +213,7 @@ pub(super) fn parse_file_with(file: &[u8], keys: &[Vec<u8>]) -> Result<Package> 
         .find(|entry| entry.path == "rustyshine.exe")
         .context("The package has no rustyshine.exe")?;
     ensure!(
-        !parts.image.is_empty() && parts.image == host.data.as_slice(),
+        !parts.image.is_empty() && normalized(parts.image) == normalized(&host.data),
         "The installer's executable image differs from the host in the package"
     );
     Ok(Package {
@@ -336,6 +415,65 @@ mod tests {
         ] {
             assert!(validate(bad).is_err(), "{bad}");
         }
+        Ok(())
+    }
+
+    /// A PE32+ image: the DOS header, the PE signature and an optional header with its
+    /// data directories, the rest filler.
+    fn pe_image() -> Vec<u8> {
+        let mut image = vec![0x5a; 1024];
+        image[..2].copy_from_slice(b"MZ");
+        image[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+        image[0x80..0x84].copy_from_slice(b"PE\0\0");
+        image[0x98..0x9a].copy_from_slice(&0x20bu16.to_le_bytes());
+        // No checksum and no signature, as the linker leaves them.
+        image[0x98 + 64..0x98 + 68].fill(0);
+        image[0x98 + 112 + 32..0x98 + 112 + 40].fill(0);
+        image
+    }
+
+    /// What signing does to a file: a checksum, the security directory pointing at a
+    /// certificate table appended at an eight-byte boundary.
+    fn authenticode(file: &[u8]) -> Vec<u8> {
+        let mut signed = file.to_vec();
+        while !signed.len().is_multiple_of(8) {
+            signed.push(0);
+        }
+        let table = signed.len() as u32;
+        let certificate = vec![0x30; 1500];
+        signed[0x98 + 64..0x98 + 68].copy_from_slice(&0x1234_5678u32.to_le_bytes());
+        signed[0x98 + 144..0x98 + 148].copy_from_slice(&table.to_le_bytes());
+        signed[0x98 + 148..0x98 + 152].copy_from_slice(&(certificate.len() as u32).to_le_bytes());
+        signed.extend(certificate);
+        signed
+    }
+
+    #[test]
+    fn an_authenticode_signature_after_the_package_does_not_hide_it() -> Result<()> {
+        let image = pe_image();
+        let payload = build_payload(&[("rustyshine.exe", &image)]);
+        // Lengths that need no padding and that need some.
+        for extra in [0usize, 3] {
+            let mut manifest = manifest(&payload);
+            manifest.version.push_str(&"x".repeat(extra));
+            let file = pack(&image, &payload, &manifest, None)?;
+            let signed = authenticode(&file);
+            assert_ne!(&signed[signed.len() - 8..], TRAILER_MAGIC);
+            let package = parse_file(&signed)?;
+            assert_eq!(package.manifest, manifest);
+            let dir = tempfile::tempdir()?;
+            let exe = dir.path().join("Rustyshine-Setup.exe");
+            std::fs::write(&exe, &signed)?;
+            assert!(present(&exe), "padding {extra}");
+            assert!(read(&exe).is_ok());
+        }
+        // The host in the package must still be the image that runs, apart from what
+        // signing writes into the headers.
+        let mut other = pe_image();
+        other[600] = 1;
+        let payload = build_payload(&[("rustyshine.exe", &other)]);
+        let file = pack(&image, &payload, &manifest(&payload), None)?;
+        assert!(parse_file(&authenticode(&file)).is_err());
         Ok(())
     }
 
