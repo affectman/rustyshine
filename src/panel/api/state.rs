@@ -312,6 +312,7 @@ mod tests {
             "profile_overrides",
             "requested_bitrate",
             "screen",
+            "startup",
             "width",
         ];
         if cfg!(windows) {

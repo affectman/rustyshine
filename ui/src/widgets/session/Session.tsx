@@ -51,6 +51,18 @@ export function Session({ state }: { state: HostState }) {
     ],
     ["Настройка FEC", s.fec_percent + "%"],
   ];
+  if (s.startup) {
+    // From the launch request to the first frame that left for the client, and where
+    // the time went: a slow start is the screen being prepared far more often than the network.
+    const seconds = (value: number) => number.format(value / 1000) + tr(" с");
+    const parts = [
+      tr("экран и захват") + " " + seconds(s.startup.capture_ms),
+      tr("первый кадр") + " " + seconds(s.startup.first_frame_ms),
+    ];
+    if (s.startup.negotiation_ms != null)
+      parts.unshift(tr("согласование") + " " + seconds(s.startup.negotiation_ms));
+    rows.push(["До первого кадра", seconds(s.startup.total_ms) + " · " + parts.join(" · ")]);
+  }
   if (encoder && s.windows_encoder !== s.encoder) {
     rows.push(["Настройка кодировщика", source(encoder, "windows_encoder")]);
   }

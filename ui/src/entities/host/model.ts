@@ -217,6 +217,13 @@ export type HostState = {
     codec: string;
     bitrate: number;
     requested_bitrate: number;
+    /** How long the stream took to start, in milliseconds; absent until its first frame left. */
+    startup?: {
+      total_ms: number;
+      negotiation_ms: number | null;
+      capture_ms: number;
+      first_frame_ms: number;
+    } | null;
     bitrate_limit_mbps: number;
     fec_percent: number;
     encoder: string;

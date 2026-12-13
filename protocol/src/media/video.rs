@@ -178,7 +178,10 @@ impl<'a> VideoSender<'a> {
             return;
         }
         match self.transmit(frame) {
-            Ok(first_send) => self.delivered(frame, dequeued, first_send),
+            Ok(first_send) => {
+                self.gate.capture_ready.frame_sent();
+                self.delivered(frame, dequeued, first_send)
+            }
             Err(error) => self.failed(frame, &error),
         }
     }

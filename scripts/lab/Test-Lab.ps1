@@ -189,6 +189,27 @@ if (-not $SkipViewer) {
     }
 }
 
+Invoke-Step 'stream start times' {
+    # How long each stream of this run took from the launch request to its first frame, as the
+    # host logged it. A host before 1.9 logs none.
+    $lines = Invoke-LabGuest @'
+Get-ChildItem 'C:\ProgramData\Rustyshine\service-logs\network' -Filter 'network-*.log*' -ErrorAction SilentlyContinue |
+    Select-String -Pattern 'Stream start:' | ForEach-Object { $_.Line -replace '^.*Stream start: ', '' }
+'@
+    $starts = @($lines | Where-Object { $_ -match 'total_ms=(\d+)' } | ForEach-Object {
+        [pscustomobject]@{
+            Total = [int]$Matches[1]
+            Negotiation = if ($_ -match 'negotiation_ms=(\d+)') { [int]$Matches[1] }
+            Capture = if ($_ -match 'capture_ms=(\d+)') { [int]$Matches[1] }
+            FirstFrame = if ($_ -match 'first_frame_ms=(\d+)') { [int]$Matches[1] }
+        }
+    })
+    if (-not $starts) { return 'the host logged no stream start (a build before 1.9)' }
+    $median = { param($values) $sorted = @($values | Sort-Object); $sorted[[int][math]::Floor(($sorted.Count - 1) / 2)] }
+    "streams $($starts.Count): to the first frame median $(& $median $starts.Total) ms, max $(($starts.Total | Measure-Object -Maximum).Maximum) ms" +
+        " (negotiation $(& $median ($starts.Negotiation | Where-Object { $null -ne $_ })) ms, screen and capture $(& $median $starts.Capture) ms, first frame $(& $median $starts.FirstFrame) ms)"
+}
+
 Invoke-Step 'screenshot' { Save-LabScreenshot -Path (Join-Path $out 'desktop.png'); 'desktop.png' }
 
 $summary = [pscustomobject]@{

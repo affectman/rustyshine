@@ -37,6 +37,7 @@ def session(sample):
                 width=2560, height=1440, fps=120, codec="Hevc", bitrate=50_000_000,
                 requested_bitrate=50_000_000, bitrate_limit_mbps=0, fec_percent=20, screen="TV",
                 extensions=1, metrics=metrics,
+                startup=dict(total_ms=1700, negotiation_ms=200, capture_ms=1200, first_frame_ms=300),
                 production=dict(skipped_before_encode=0, backpressure_idr=0, queue_drops=0, waiting_for_idr=0))
 
 
@@ -75,6 +76,10 @@ class StreamTimelineTests(unittest.IsolatedAsyncioTestCase):
         group = page.locator(".session-group").filter(has=page.get_by_role("heading", name="Клиент"))
         await expect(group).to_contain_text("Декодировано")
         await expect(group).to_contain_text("Выброшено до показа за секунду")
+        # How long the stream took to start, and where the time went.
+        await expect(page.get_by_text("До первого кадра")).to_be_visible()
+        await expect(page.locator("body")).to_contain_text(
+            "1,7 с · согласование 0,2 с · экран и захват 1,2 с · первый кадр 0,3 с")
         # The same seconds as a table.
         await chart.locator("summary").click()
         await expect(chart.locator("tbody tr")).to_have_count(60)
