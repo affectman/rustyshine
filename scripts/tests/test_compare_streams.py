@@ -27,13 +27,16 @@ def timeline(lossy):
     return lines
 
 
-def device_report(audio_drops, counts=None):
+def device_report(audio_drops, counts=None, pacing=None):
     """What the device sends after a stream: its count of dropped audio grows to `audio_drops`.
     A player that counts its keyframe requests reports `counts`; an older one only what lets
-    them be estimated: 60 frames a second received, 59 decoded and 20 frames dropped."""
+    them be estimated: 60 frames a second received, 59 decoded and 20 frames dropped. A newer
+    one also says how it hands frames to the screen."""
     sample = {"video_received_fps": 60.0, "video_rendered_callback_fps": 58.0, "video_submitted_fps": 59.0,
               "video_decoder_drops": 20, "reconnect_count": 0, "latency_ms": 30.0, **(counts or {})}
-    return [{"type": "header", "schema_version": 1, "os": "android", "device": {"manufacturer": "TCL", "model": "TV"}},
+    profile = {"profile": {"fps": 60, "pacing": pacing}} if pacing else {}
+    return [{"type": "header", "schema_version": 1, "os": "android", "device": {"manufacturer": "TCL", "model": "TV"},
+             **profile},
             {"type": "sample", "elapsed_s": 5.0, "audio_drops": audio_drops // 8, **sample},
             {"type": "sample", "elapsed_s": 20.0, "audio_drops": audio_drops * 3 // 8, **sample},
             {"type": "sample", "elapsed_s": 80.0, "audio_drops": audio_drops, **sample},
@@ -57,7 +60,8 @@ def archive(root, first_report=True):
         write(root / "client-reports" / "network" / f"client-{DEVICE}-{saved[0] + 5000}.jsonl", device_report(80))
     # The second run is of a player that counts how it took the pauses of the network.
     counts = {"video_input_waits": 14, "video_keyframe_requests": 2, "video_skipped_frames": 9}
-    write(root / "client-reports" / "network" / f"client-{DEVICE}-{saved[1] + 5000}.jsonl", device_report(0, counts))
+    write(root / "client-reports" / "network" / f"client-{DEVICE}-{saved[1] + 5000}.jsonl",
+          device_report(0, counts, "low_latency"))
     write(root / "timelines" / "network" / f"stream-{DEVICE}-1000001400000.jsonl", timeline(True)[:20])
     write(root / "timelines" / "network" / "stream-bbbbbbbbbbbb-1000001500000.jsonl", timeline(True))
     negotiated = "INFO Stream negotiated: 3840×2160 at 60 FPS, Hevc, 74000 kbit/s (the client asked for 74000), FEC 20 %"
@@ -104,6 +108,7 @@ class CompareStreamsTests(unittest.TestCase):
                          ["2 (17.1/10 min)", "0 (0.0/10 min)", "2 (17.1/10 min)"], output)
         self.assertEqual(row(output, "RTT ms, median / p95 / max"), ["4.0 / 4.0 / 4.0"] * 3, output)
         self.assertEqual(row(output, "device"), ["TCL TV", "TCL TV", "-"], output)
+        self.assertEqual(row(output, "frame pacing"), ["-", "low latency", "-"], output)
         self.assertEqual(row(output, "received / shown, frames/s"), ["60.0 / 58.0", "60.0 / 58.0", "-"], output)
         # The count grew from 30 at the first sample after the skipped start to 80 at the end.
         self.assertEqual(row(output, "audio packets dropped"), ["50 (428.6/10 min)", "0 (0.0/10 min)", "-"], output)

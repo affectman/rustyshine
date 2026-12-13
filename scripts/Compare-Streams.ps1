@@ -205,7 +205,8 @@ try {
             if ($rival) { continue }
             $samples = @($lines | Where-Object { $_.type -eq 'sample' -and $_.elapsed_s -gt $SkipSeconds })
             $audio = @($samples | Where-Object { $null -ne $_.audio_drops })
-            $model = $lines | Where-Object type -eq 'header' | Select-Object -First 1 | ForEach-Object { $_.device }
+            $head = $lines | Where-Object type -eq 'header' | Select-Object -First 1
+            $model = if ($head) { $head.device }
             # Frames lost while a keyframe was on its way: counted by the player, or what it
             # received less what it decoded or dropped when it is too old to count them.
             $counted = $null -ne $summary.video_skipped_frames
@@ -215,6 +216,8 @@ try {
                 }
             $own = [pscustomobject]@{
                 Name = if ($model) { "$($model.manufacturer) $($model.model)".Trim() } else { '' }
+                # How the player hands frames to the screen: it decides how many of them the screen shows.
+                Pacing = if ($head -and $head.profile) { $head.profile.pacing } else { $null }
                 Received = $summary.video_received_fps
                 Shown = $summary.video_rendered_callback_fps
                 Reconnects = $summary.reconnect_count
@@ -296,6 +299,7 @@ $rows = [ordered]@{
     'capture to sent p95 ms, median' = { Format-Number $_.HostTime }
     "-- the device's own report" = $null
     'device' = { if ($_.Own -and $_.Own.Name) { $_.Own.Name } else { '-' } }
+    'frame pacing' = { if ($_.Own -and $_.Own.Pacing) { $_.Own.Pacing -replace '_', ' ' } else { '-' } }
     'received / shown, frames/s' = { if ($_.Own) { '{0} / {1}' -f (Format-Number $_.Own.Received), (Format-Number $_.Own.Shown) } else { '-' } }
     'audio packets dropped' = { if ($_.Own) { Format-Rate $_.Own.AudioDrops $_.Span } else { '-' } }
     'keyframes it asked for' = { if ($_.Own) { Format-Rate $_.Own.Keyframes $_.Own.Whole } else { '-' } }
