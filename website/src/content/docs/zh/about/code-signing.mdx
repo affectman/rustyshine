@@ -41,7 +41,7 @@ This program will not transfer any information to other networked systems unless
 - Rustyshine 只把画面、声音和输入发送给所有者通过 PIN 配对的设备。远程面板只有在所有者开启后才会工作。
 - 自动端口转发（UPnP）默认关闭。
 - 虚拟麦克风驱动只有在所有者点击面板中的相应按钮时才会从 VB-Audio 下载。
-- 两个程序都不会发送遥测数据，也不会自行检查更新。Rustylight 的 Discord 状态默认关闭，并且只发送给同一设备上的 Discord 应用。
+- 两个程序都不会发送遥测数据。它们每天各向 GitHub 询问一次自己最新的版本——与浏览器打开发布页面时的请求相同，不包含电脑或设备的任何信息——并显示新版本；未经用户操作不会安装任何东西。可以关闭该检查：Rustyshine 在 **Settings → Startup and updates**，Rustylight 在其设置中。Rustylight 的 Discord 状态默认关闭，并且只发送给同一设备上的 Discord 应用。
 - 诊断压缩包和会话报告会一直留在电脑上，直到用户自己把它们发给别人。
 
 ## 当前的签名

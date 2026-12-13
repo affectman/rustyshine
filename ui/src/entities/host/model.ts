@@ -161,6 +161,8 @@ export type HostState = {
   onboarding?: { done: boolean };
   tuning?: import("./tuning").Tuning;
   hardware_test?: HardwareTest;
+  /** A newer release, from the host's daily look; null without one. */
+  update?: { version: string; page: string; download: string | null } | null;
   session_access?: SessionAccess;
   /** The installed host starts with Windows; absent where there is no such switch. */
   autostart?: boolean;
@@ -181,6 +183,8 @@ export type HostState = {
     audio_output: string;
     games: Game[];
     stream: Stream;
+    /** The owner turned off the daily look for a newer release. */
+    no_update_check?: boolean;
     nvenc_input?: NvencInput;
     nvenc_nv12?: NvencNv12;
     amf?: AmfOptions;

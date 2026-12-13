@@ -28,6 +28,8 @@ pub(crate) enum SettingsEdit {
     ResetOutputs,
     SaveGame,
     RemoveGame,
+    /// The daily look for a newer release, on or off.
+    Updates,
 }
 
 const DESKTOP_ONLY: &str = "На этом хосте доступен рабочий стол";
@@ -73,6 +75,9 @@ impl Panel {
             }
             SettingsEdit::SaveGame => save_game(&mut next, capabilities, body)?,
             SettingsEdit::RemoveGame => remove_game(&mut next, capabilities, &body)?,
+            SettingsEdit::Updates => {
+                next.no_update_check = !body["check"].as_bool().context("Expected check")?;
+            }
         }
         validate_selection(
             &next.display,

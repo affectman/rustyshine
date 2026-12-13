@@ -8,11 +8,33 @@ export const startupNames = [
   "Диспетчер задач",
 ] as const;
 
+/** The daily look for a newer release: a request to GitHub without data of this computer. */
+export function UpdateSettings({ state, post }: PageProps) {
+  return (
+    <section id="updates">
+      <h3>{tr("Обновления")}</h3>
+      <Check
+        id="update-check"
+        label="Проверять раз в день, вышла ли новая версия"
+        checked={!state.settings.no_update_check}
+        onChange={(e) => void post("/settings/updates", { check: e.target.checked })}
+      />
+      <p className="hint">
+        {tr(
+          "Rustyshine спрашивает у GitHub, какой выпуск последний, и ничего не передаёт о компьютере. Новая версия появится на главной панели; ставится она только по вашей кнопке.",
+        )}
+      </p>
+    </section>
+  );
+}
+
 /** The startup entry of the installed host: the same switch as in Task Manager. */
 export function StartupSettings({ state, post }: PageProps) {
   const enabled = state.autostart;
-  if (enabled === undefined) return null;
+  if (enabled === undefined) return <UpdateSettings state={state} post={post} />;
   return (
+    <>
+    <UpdateSettings state={state} post={post} />
     <section id="startup">
       <h3>{tr("Автозапуск")}</h3>
       <Check
@@ -34,5 +56,6 @@ export function StartupSettings({ state, post }: PageProps) {
         )}
       </p>
     </section>
+    </>
   );
 }

@@ -48,7 +48,8 @@ pub(crate) enum Route {
     System(&'static str),
 }
 
-const ROUTES: [(&str, Route); 31] = [
+const ROUTES: [(&str, Route); 32] = [
+    ("/settings/updates", Route::Settings(SettingsEdit::Updates)),
     ("/state", Route::State),
     ("/games/found", Route::FoundGames),
     ("/notices", Route::Notices),

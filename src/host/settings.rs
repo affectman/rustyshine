@@ -44,6 +44,10 @@ pub struct Settings {
     /// the wizard existed lack it; the host decides at startup, see `onboarding_default`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub onboarding_done: Option<bool>,
+    /// The owner turned off the daily look for a newer release. Off by default, so a
+    /// file without it checks, and an older host reading it ignores the field.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_update_check: bool,
 }
 
 /// An install that already had settings, a paired device or a device profile is

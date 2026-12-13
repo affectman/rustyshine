@@ -146,19 +146,15 @@ export function Settings({
       keys: ["Сеть", "Подключение", "Базовый порт", "IP-адрес", "Адрес VPN", "Прямой стрим из интернета", "UPnP"],
       render: (simple) => <NetworkSettings {...props} brief={simple} />,
     },
-    ...(state.autostart !== undefined
-      ? [
-          {
-            id: "startup",
-            title: "Автозапуск",
-            icon: "power" as const,
-            simple: true,
-            single: true,
-            keys: [...startupNames],
-            render: () => <StartupSettings {...props} />,
-          },
-        ]
-      : []),
+    {
+      id: "startup",
+      title: state.autostart !== undefined ? "Автозапуск и обновления" : "Обновления",
+      icon: "power" as const,
+      simple: true,
+      single: true,
+      keys: [...startupNames, "Обновления", "Проверять раз в день, вышла ли новая версия"],
+      render: () => <StartupSettings {...props} />,
+    },
     ...(state.admin && !state.admin.remote
       ? [
           {

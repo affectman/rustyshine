@@ -174,6 +174,8 @@ impl Panel {
                 "error": test.error,
             },
             "tuning": tuning,
+            // A newer release, from the daily look: null without one.
+            "update": crate::host::updates::LATEST.lock().unwrap().clone(),
 
             "network": self.network.lock().unwrap().view(),
             "settings": settings,
@@ -241,6 +243,7 @@ mod tests {
                 "settings",
                 "status",
                 "tuning",
+                "update",
             ]
         );
         assert_eq!(state["host_status"], json!({"kind": "waiting"}));

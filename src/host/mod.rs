@@ -25,6 +25,7 @@ pub(crate) mod stream_timeline;
 #[cfg(test)]
 pub(crate) mod testing;
 pub mod tuning;
+pub(crate) mod updates;
 mod upnp;
 
 pub use session::SessionSummary;

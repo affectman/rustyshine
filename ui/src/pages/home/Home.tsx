@@ -90,6 +90,26 @@ function ReadyScene({ state, post, hardware }: PageProps & { hardware: Hardware 
         </h1>
         {trouble && <p className="notice">{statusText(state)}</p>}
         <Readiness hardware={hardware} />
+        {state.update && (
+          <p className="notice update" role="status">
+            <Icon name="sparkle" size={18} />
+            <span>
+              {tr("Вышел Rustyshine {version}.").replace("{version}", state.update.version)}{" "}
+              {state.update.download && !state.admin?.remote ? (
+                <>
+                  <a href={state.update.download}>{tr("Скачать установщик")}</a>
+                  {" · "}
+                </>
+              ) : null}
+              <a href={state.update.page} target="_blank" rel="noreferrer">
+                {tr("Что нового")}
+              </a>
+              {state.update.download && !state.admin?.remote
+                ? " " + tr("Запустите скачанный файл: обновление поставит служба Rustyshine, сопряжения и настройки сохранятся.")
+                : ""}
+            </span>
+          </p>
+        )}
         <p className="scene-lead">
           {local
             ? tr("Сейчас хост доступен только на этом компьютере. Выберите сетевой адрес, и устройства смогут подключиться.")
