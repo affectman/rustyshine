@@ -13,6 +13,10 @@ pwsh -File scripts/lab/Test-Lab.ps1 -Checkpoint lab-clean -Setup …            
 # The portable host without the services (rustyshine --console-host from the archive), from lab-clean.
 pwsh -File scripts/lab/Test-LabPortable.ps1 -Zip target/package/Rustyshine-windows-x64.zip
 
+# A long run: stream after stream, and whether a process of the host grows (handles, threads, memory).
+pwsh -File scripts/lab/Test-LabSoak.ps1 -Rounds 100
+pwsh -File scripts/lab/Test-LabSoak.ps1 -Hours 2
+
 # How often the installed host wakes up while nothing streams. A minute after a run, not sooner.
 pwsh -File scripts/lab/Measure-LabIdle.ps1 -Seconds 60 -MaxWakeups 120
 
