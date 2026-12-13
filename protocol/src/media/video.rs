@@ -2,6 +2,7 @@ use super::{MediaGate, Options, Ping, connect_media, request_keyframe, video_pac
 use crate::{
     extensions::{ProbeAck, Probes},
     packets::{Packetizer, Shard},
+    priority,
     seam::{
         ClientReports, DeliveryCounters, EncodedFrame, EncoderControl, Metrics, SharedTimeline,
         StreamMetrics, StreamStats, TimelinePoint,
@@ -60,6 +61,9 @@ pub(super) fn send_video(
     if !connect_media(&socket, &ping, gate, stop, Some(startup))? {
         return Ok(());
     }
+    // The socket is connected to the client now, which the mark needs. It lasts until
+    // the stream ends.
+    let _priority = priority::mark_if(opts.video_priority, &socket, priority::Traffic::Video);
     let mut sender = VideoSender::new(socket, opts, idr, gate, stats, probes, startup);
     while !stop.load(Ordering::Acquire) {
         ensure!(

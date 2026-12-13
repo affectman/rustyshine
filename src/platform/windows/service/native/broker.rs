@@ -13,6 +13,9 @@ struct Runtime {
     owner: String,
     run: fn() -> i32,
     stop: OwnedHandle,
+    /// Set when Windows tells the broker that a session changed: a sign-in, a lock, a
+    /// console that went to another session. Auto-reset.
+    sessions: OwnedHandle,
     scm: AtomicPtr<c_void>,
 }
 static SERVICE: Mutex<Option<Arc<Runtime>>> = Mutex::new(None);
@@ -23,6 +26,27 @@ pub(super) fn wait_for_stop(ms: u32) -> Option<u32> {
     let rt = runtime()?;
     // SAFETY: `rt` keeps the stop event open for the wait.
     Some(unsafe { WaitForSingleObject(rt.stop.as_raw_handle(), ms) })
+}
+/// The stop event of this service, kept open for a thread that waits on it together
+/// with something else. `None` in a process that is not a service.
+pub(in crate::platform::windows) struct StopEvent(Arc<Runtime>);
+impl StopEvent {
+    pub(super) fn handle(&self) -> HANDLE {
+        self.0.stop.as_raw_handle()
+    }
+}
+impl super::super::capture_pipe::Wake for StopEvent {
+    fn event(&self) -> HANDLE {
+        self.handle()
+    }
+}
+pub(in crate::platform::windows) fn stop_event() -> Option<StopEvent> {
+    runtime().map(StopEvent)
+}
+/// The stop event as what wakes a pipe of this service from its wait for a client.
+pub(in crate::platform::windows) fn stop_wake() -> Option<Arc<dyn super::super::capture_pipe::Wake>>
+{
+    stop_event().map(|event| Arc::new(event) as _)
 }
 pub(in crate::platform::windows) fn stopping() -> bool {
     wait_for_stop(0) == Some(WAIT_OBJECT_0)
@@ -45,17 +69,24 @@ fn apply_deferred_driver_updates() {
         wait_for_stop(60_000);
     }
 }
-fn service_status(state: u32, code: u32, own_exit_code: bool, checkpoint: u32) -> SERVICE_STATUS {
-    let (windows_code, service_code) = if own_exit_code && code != 0 {
+/// The status of the network service, whose exit code is its own, or of the broker,
+/// which follows the sessions of the computer and asks Windows to tell it of changes.
+fn service_status(state: u32, code: u32, network: bool, checkpoint: u32) -> SERVICE_STATUS {
+    let (windows_code, service_code) = if network && code != 0 {
         (ERROR_SERVICE_SPECIFIC_ERROR, code)
     } else {
         (code, 0)
+    };
+    let sessions = if network {
+        0
+    } else {
+        SERVICE_ACCEPT_SESSIONCHANGE
     };
     SERVICE_STATUS {
         dwServiceType: SERVICE_WIN32_OWN_PROCESS,
         dwCurrentState: state,
         dwControlsAccepted: if state == SERVICE_RUNNING {
-            SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_SHUTDOWN
+            SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_SHUTDOWN | sessions
         } else {
             0
         },
@@ -89,6 +120,13 @@ unsafe extern "system" fn control(cmd: u32, _: u32, _: *mut c_void, _: *mut c_vo
             if unsafe { SetEvent(rt.stop.as_raw_handle()) } == 0 {
                 // SAFETY: reads the calling thread's last error, right after the failure.
                 return unsafe { GetLastError() };
+            }
+            0
+        }
+        SERVICE_CONTROL_SESSIONCHANGE => {
+            if let Some(rt) = runtime() {
+                // SAFETY: the active Runtime owns the event until this call returns.
+                unsafe { SetEvent(rt.sessions.as_raw_handle()) };
             }
             0
         }
@@ -127,11 +165,16 @@ pub(in crate::platform::windows) fn dispatch(network: bool, sid: &str, run: fn()
             Ok(h) => h,
             Err(err) => return err,
         };
+        let sessions = match handle(CreateEventW(null(), 0, 0, null())) {
+            Ok(h) => h,
+            Err(err) => return err,
+        };
         let rt = Arc::new(Runtime {
             network,
             owner: sid.to_owned(),
             run,
             stop,
+            sessions,
             scm: AtomicPtr::new(null_mut()),
         });
         let name = if rt.network { NETWORK } else { BROKER };
@@ -416,7 +459,7 @@ pub(in crate::platform::windows) fn contain_capture_child(
     }
     Ok(job)
 }
-struct Key(HKEY);
+pub(super) struct Key(pub(super) HKEY);
 impl Drop for Key {
     fn drop(&mut self) {
         // SAFETY: `Key` owns the open registry key and closes it once.
@@ -548,6 +591,75 @@ impl Worker {
         Ok(())
     }
 }
+/// The owner's startup entry is mirrored about this often.
+const AUTOSTART_EVERY: Duration = Duration::from_secs(2);
+
+/// How often the broker looks at the sessions. Every look asks the session manager
+/// several questions, and at one look in 150 ms an idle broker was the busiest thread
+/// of an idle host. Windows tells the broker when a session changes and when a worker
+/// exits; around such a moment it looks as often as before, otherwise once a second.
+#[derive(Default)]
+struct Pace {
+    seen: Option<[u32; 6]>,
+    /// The sessions are in motion until then.
+    watching: Option<Instant>,
+}
+
+impl Pace {
+    /// A look while the sessions are in motion, and how long they count as that after
+    /// the last change: a sign-in passes several states, not each of them announced.
+    const WATCH_MS: u32 = 150;
+    const WATCH_FOR: Duration = Duration::from_secs(10);
+    const IDLE_MS: u32 = 1000;
+
+    /// How long to sleep after a look that saw `seen`.
+    fn sleep(&mut self, seen: [u32; 6], now: Instant) -> u32 {
+        if self.seen.replace(seen) != Some(seen) {
+            self.sessions_changed(now);
+        }
+        if self.watching.is_some_and(|until| now < until) {
+            Self::WATCH_MS
+        } else {
+            Self::IDLE_MS
+        }
+    }
+
+    fn sessions_changed(&mut self, now: Instant) {
+        self.watching = Some(now + Self::WATCH_FOR);
+    }
+}
+
+enum Woken {
+    Stopped,
+    Sessions,
+    Child,
+    Nothing,
+}
+
+/// Sleep until the service stops, Windows reports a session change, a worker exits or
+/// `ms` pass.
+fn wait_for_change(rt: &Runtime, children: &[Option<HANDLE>], ms: u32) -> Woken {
+    let mut handles = vec![rt.stop.as_raw_handle(), rt.sessions.as_raw_handle()];
+    handles.extend(children.iter().flatten());
+    // SAFETY: `rt` owns the two events and the caller's workers own their process
+    // handles for the wait.
+    let woken = unsafe { WaitForMultipleObjects(handles.len() as u32, handles.as_ptr(), 0, ms) };
+    match woken.wrapping_sub(WAIT_OBJECT_0) {
+        0 => Woken::Stopped,
+        1 => Woken::Sessions,
+        index if (index as usize) < handles.len() => Woken::Child,
+        // A failed wait must not spin: the stop event alone, for the same time.
+        _ if woken == WAIT_FAILED => {
+            // SAFETY: as above.
+            match unsafe { WaitForSingleObject(rt.stop.as_raw_handle(), ms) } {
+                WAIT_TIMEOUT => Woken::Nothing,
+                _ => Woken::Stopped,
+            }
+        }
+        _ => Woken::Nothing,
+    }
+}
+
 fn supervise(rt: &Runtime) -> WinResult<()> {
     // SAFETY: `key` owns the registry key from creation on, the owner SID value is
     // written from `sid` with its byte length, and `rt` keeps the stop event open
@@ -595,6 +707,14 @@ fn supervise(rt: &Runtime) -> WinResult<()> {
         });
         spawn_named("broker-display-lease", super::display_lease::serve);
         spawn_named("broker-power", super::power::serve);
+        // The network service may not ask Windows for the priority marks of its stream.
+        use rustyshine_protocol::priority::Traffic;
+        for (name, traffic) in [
+            ("broker-video-priority", Traffic::Video),
+            ("broker-audio-priority", Traffic::Audio),
+        ] {
+            spawn_named(name, move || super::priority::serve(traffic));
+        }
         let owner = rt.owner.clone();
         spawn_named("broker-elevated-games", move || {
             super::elevated_game::serve(owner)
@@ -606,7 +726,8 @@ fn supervise(rt: &Runtime) -> WinResult<()> {
         // The startup entry of the owner decides whether the services start with
         // Windows. Read every two seconds or so.
         let mut autostart = crate::platform::windows::setup::AutostartMirror::default();
-        let mut ticks = 0u32;
+        let mut autostart_due = Instant::now();
+        let mut pace = Pace::default();
         let result = (|| {
             input.publish(&key)?;
             capture.publish(&key)?;
@@ -660,12 +781,25 @@ fn supervise(rt: &Runtime) -> WinResult<()> {
                     remote.as_ref().map_or(local, |x| x.1.as_raw_handle()),
                     &rt.owner,
                 )?;
-                if ticks.is_multiple_of(13) {
+                let now = Instant::now();
+                if now >= autostart_due {
                     autostart.update(&rt.owner);
+                    autostart_due = now + AUTOSTART_EVERY;
                 }
-                ticks = ticks.wrapping_add(1);
-                if WaitForSingleObject(rt.stop.as_raw_handle(), 150) != WAIT_TIMEOUT {
-                    break;
+                let seen = [
+                    console,
+                    desired.code(),
+                    interactive,
+                    capture.current.pid,
+                    input.current.pid,
+                    panel.current.pid,
+                ];
+                let children = [&capture, &input, &panel]
+                    .map(|worker| worker.process.as_ref().map(AsRawHandle::as_raw_handle));
+                match wait_for_change(rt, &children, pace.sleep(seen, now)) {
+                    Woken::Stopped => break,
+                    Woken::Sessions => pace.sessions_changed(Instant::now()),
+                    Woken::Child | Woken::Nothing => {}
                 }
             }
             Ok(())
@@ -718,5 +852,42 @@ mod tests {
             service_status(SERVICE_STOP_PENDING, 0, true, 3).dwCheckPoint,
             3
         );
+    }
+
+    #[test]
+    fn only_the_running_broker_asks_windows_for_session_changes() {
+        let accepted = |network| service_status(SERVICE_RUNNING, 0, network, 0).dwControlsAccepted;
+        let stop = SERVICE_ACCEPT_STOP | SERVICE_ACCEPT_SHUTDOWN;
+        assert_eq!(accepted(false), stop | SERVICE_ACCEPT_SESSIONCHANGE);
+        assert_eq!(accepted(true), stop);
+        let stopping = service_status(SERVICE_STOP_PENDING, 0, false, 1);
+        assert_eq!(stopping.dwControlsAccepted, 0);
+    }
+
+    #[test]
+    fn the_broker_looks_often_only_while_the_sessions_are_in_motion() {
+        let start = Instant::now();
+        let second = Duration::from_secs(1);
+        let mut pace = Pace::default();
+        let owner = [1, Role::Owner.code(), 1, 40, 0, 41];
+        // The first look, and the ten seconds after it: the workers are being started.
+        assert_eq!(pace.sleep(owner, start), Pace::WATCH_MS);
+        assert_eq!(pace.sleep(owner, start + 9 * second), Pace::WATCH_MS);
+        assert_eq!(pace.sleep(owner, start + 10 * second), Pace::IDLE_MS);
+        assert_eq!(pace.sleep(owner, start + 3600 * second), Pace::IDLE_MS);
+        // Win+L: Windows says so, and the look that follows sees another desktop.
+        let locked = start + 7200 * second;
+        pace.sessions_changed(locked);
+        assert_eq!(pace.sleep(owner, locked), Pace::WATCH_MS);
+        let lock_screen = [1, Role::Locked.code(), 0, 52, 0, 0];
+        assert_eq!(pace.sleep(lock_screen, locked + second), Pace::WATCH_MS);
+        assert_eq!(
+            pace.sleep(lock_screen, locked + 10 * second),
+            Pace::WATCH_MS
+        );
+        assert_eq!(pace.sleep(lock_screen, locked + 11 * second), Pace::IDLE_MS);
+        // A worker that exits changes what a look sees, with no word from Windows.
+        let crashed = [1, Role::Locked.code(), 0, 0, 0, 0];
+        assert_eq!(pace.sleep(crashed, locked + 60 * second), Pace::WATCH_MS);
     }
 }

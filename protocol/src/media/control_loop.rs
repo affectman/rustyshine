@@ -42,12 +42,16 @@ pub(super) fn run_control(
         extensions,
         gate,
     };
-    if let Err(error) = extensions.wake.bind(&socket) {
-        tracing::debug!(
-            "Gamepad feedback and host updates will wait for the next receive: {error}"
-        );
-    }
-    let mut control = ControlLoop::new(socket, wires);
+    let woken = match extensions.wake.bind(&socket) {
+        Ok(()) => true,
+        Err(error) => {
+            tracing::debug!(
+                "Gamepad feedback and host updates will wait for the next receive: {error}"
+            );
+            false
+        }
+    };
+    let mut control = ControlLoop::new(socket, wires, woken);
     let outcome = loop {
         if let ControlFlow::Break(outcome) = control.pass(stop)? {
             break outcome;
@@ -56,6 +60,12 @@ pub(super) fn run_control(
     stop.store(true, Ordering::Release);
     control.finish()?;
     outcome
+}
+
+/// Whether the control loop looks every 5 ms instead of every 25 ms for what is due
+/// between two datagrams of the client.
+fn fast_poll(gamepads: bool, key_held: bool, woken: bool) -> bool {
+    key_held || (gamepads && !woken)
 }
 
 /// The channels of one session, owned by `start`.
@@ -91,6 +101,9 @@ struct ControlLoop<'a> {
     state: ControlState,
     buffer: [u8; 4096],
     fast_poll: bool,
+    /// What the host queues for the client wakes the receive wait, so nothing but the
+    /// repeat of a held key has to be looked for between datagrams.
+    woken: bool,
     /// When an ENet DISCONNECT arrived that authenticated traffic has not disproved.
     disconnect_at: Option<Instant>,
     /// The client is gone: there is nobody to tell that the stream ended.
@@ -121,7 +134,7 @@ struct ControlState {
 }
 
 impl<'a> ControlLoop<'a> {
-    fn new(socket: UdpSocket, wires: Wires<'a>) -> Self {
+    fn new(socket: UdpSocket, wires: Wires<'a>, woken: bool) -> Self {
         Self {
             socket,
             wires,
@@ -144,6 +157,7 @@ impl<'a> ControlLoop<'a> {
             },
             buffer: [0u8; 4096],
             fast_poll: false,
+            woken,
             disconnect_at: None,
             peer_left: false,
         }
@@ -162,8 +176,14 @@ impl<'a> ControlLoop<'a> {
             self.peer_left = true;
             return end(Ok(()));
         }
-        // A gamepad's feedback and the repeats of a held key are due between datagrams.
-        let fast_poll = self.state.active_pads != 0 || self.state.key_repeat.active();
+        // The repeats of a held key are due between datagrams. So is a gamepad's
+        // feedback when nothing wakes this wait for it: with a controller connected the
+        // loop otherwise woke 200 times a second for the whole session.
+        let fast_poll = fast_poll(
+            self.state.active_pads != 0,
+            self.state.key_repeat.active(),
+            self.woken,
+        );
         if self.fast_poll != fast_poll {
             self.fast_poll = fast_poll;
             self.socket
@@ -796,6 +816,17 @@ fn flush_arrivals(
 #[cfg(test)]
 mod queue_tests {
     use super::*;
+
+    #[test]
+    fn a_connected_gamepad_does_not_keep_the_loop_awake_when_feedback_wakes_it() {
+        // Nothing due between datagrams.
+        assert!(!fast_poll(false, false, true));
+        // A held key repeats every 33 ms, whoever wakes the loop.
+        assert!(fast_poll(false, true, true));
+        // A controller: only without the wake does its feedback have to be looked for.
+        assert!(!fast_poll(true, false, true));
+        assert!(fast_poll(true, false, false));
+    }
 
     #[test]
     fn stalled_window_keeps_one_clipboard_and_latest_control_state() {

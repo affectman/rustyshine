@@ -32,6 +32,12 @@ impl<T: Copy> Recent<T> {
         *slot = Some((Instant::now(), value));
         value
     }
+    /// Read now, whatever is kept, and keep the new answer for the next `get`.
+    pub(super) fn refresh(&self, read: impl FnOnce() -> T) -> T {
+        let value = read();
+        *self.value.lock().unwrap_or_else(|e| e.into_inner()) = Some((Instant::now(), value));
+        value
+    }
 }
 
 /// A check whose success is reused for `RECHECK`. A failure is never reused,
@@ -84,5 +90,8 @@ mod tests {
         let values = Recent::new();
         assert_eq!(values.get(|| 7), 7);
         assert_eq!(values.get(|| 8), 7);
+        // A fresh read replaces what the next `get` reuses.
+        assert_eq!(values.refresh(|| 9), 9);
+        assert_eq!(values.get(|| 10), 9);
     }
 }

@@ -606,6 +606,11 @@ fn stream_loop(
                 }
                 bridge.reported = Some(failure.message.clone());
             }
+            // The stream is over: its wait for the worker was cancelled, and nothing
+            // was interrupted that a retry would bring back.
+            if bridge.stopping() {
+                break;
+            }
             let msg = format!("{e:#}");
             if msg != logged {
                 if bridge.setup.lease_client.is_some() {

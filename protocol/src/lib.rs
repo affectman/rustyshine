@@ -16,6 +16,7 @@ mod input;
 mod media;
 pub mod net;
 mod packets;
+pub mod priority;
 #[cfg(all(windows, feature = "nvenc-rfi"))]
 mod reference_frames;
 mod scheduling;

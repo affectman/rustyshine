@@ -56,6 +56,12 @@ SDR 着色器在 BGRA/RGBA 转 NV12 的同一遍中绘制光标，无需单独�
 捕获节拍会调整为在 Windows 合成完一帧桌面后立即到达，而不是按时钟自身的相位。默认开启：在 4K、60 fps 的电视上，关闭时桌面更新要等待捕获 4–11 ms，开启后不到 1 ms，电视几乎显示每一帧，而不是每秒丢弃 10–16 帧。无论实验是否开启，都能看到桌面更新等待捕获的时间：面板会话页面中的 **Composition to capture, p50 / p95** 一行，以及主机日志中每 600 帧一行的 `present_lag_p50_us` 和 `present_lag_p95_us` 字段。仅限 Desktop Duplication 捕获。
 </Setting>
 
+### 串流流量优先级
+
+<Setting id="experiments.traffic_priority">
+当客户端提出请求时，主机会给串流的视频和音频数据报打上优先级类别（DSCP）标记：Moonlight 和 Rustylight 只在本地网络中请求，经互联网时从不请求。支持 WMM 的 Wi-Fi 接入点会从视频队列发送带标记的视频、从语音队列发送带标记的音频，排在同一网络的下载和其他串流之前，因此等待发送的时间更短。在 Windows 上由 qWAVE 服务打标记（视频 CS5，音频 CS7），在 Linux 和 macOS 上由主机自己写入该字段（CS5 和 CS6）。默认关闭：网络中只有串流时没有任何收益，有些路由器对带标记的流量处理得更差，部分接入点的视频队列每次突发能传输的数据也更少。请在会话页面上比较开启和关闭时的丢包与抖动。串流带有标记时，主机日志中会出现 `Stream datagrams carry a priority mark`。
+</Setting>
+
 ### 登录界面上的串流显示器
 
 <Setting id="experiments.sign_in_monitor">

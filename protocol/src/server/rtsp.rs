@@ -30,6 +30,7 @@ impl State {
             video_pacing: chosen.video_pacing || media::video_pacing_from_environment(),
             realtime_threads: chosen.realtime_threads,
             segmented_send: chosen.segmented_send || media::segmented_send_from_environment(),
+            traffic_priority: chosen.traffic_priority || media::traffic_priority_from_environment(),
         }
     }
 
@@ -361,5 +362,7 @@ fn media_options(
         video_pacing: experiments.video_pacing,
         realtime_threads: experiments.realtime_threads,
         segmented_send: experiments.segmented_send,
+        video_priority: experiments.traffic_priority && n.video_priority,
+        audio_priority: experiments.traffic_priority && n.audio_priority,
     }
 }

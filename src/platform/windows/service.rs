@@ -92,6 +92,9 @@ pub fn dispatch(args: &[String]) -> Result<()> {
     let is_net = args[0] == "--network-service";
     let sid = if is_net {
         ARGS.set(args[1..].to_vec()).unwrap();
+        // Windows marks the stream's sockets for SYSTEM, not for this service's account:
+        // the broker marks them.
+        rustyshine_protocol::priority::mark_through(native::request_mark);
         ""
     } else {
         args.get(1).context("Missing console owner SID")?
@@ -489,6 +492,25 @@ mod tests {
         cancel.join().unwrap();
         assert_eq!(error.kind(), io::ErrorKind::ConnectionAborted);
         assert!(started.elapsed() < Duration::from_secs(3));
+        Ok(())
+    }
+
+    #[test]
+    fn a_pipe_the_service_closed_is_the_end_of_the_stream_and_a_bad_request_is_not() -> Result<()> {
+        let (mut worker_end, service_end) = pipe_pair(0)?;
+        // A request the worker cannot read is an error of the stream.
+        let mut service_end = service_end;
+        write_blob(&mut service_end, b"not a request")?;
+        let garbled = receive::<CaptureTick>(&mut worker_end)
+            .err()
+            .expect("a garbled request is refused");
+        assert!(!worker::pipe_closed(&garbled), "{garbled:#}");
+        // The service is done with the stream and closes its end.
+        drop(service_end);
+        let closed = receive::<CaptureTick>(&mut worker_end)
+            .err()
+            .expect("nothing is left to read");
+        assert!(worker::pipe_closed(&closed), "{closed:#}");
         Ok(())
     }
 

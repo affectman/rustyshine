@@ -117,6 +117,7 @@ export type Experiments = {
   segmented_send: boolean;
   present_phase: boolean;
   encode_on_arrival: boolean;
+  traffic_priority: boolean;
   sign_in_monitor: boolean;
 };
 // Matches ExperimentSettings::default in src/host/settings.rs.
@@ -129,6 +130,7 @@ export const defaultExperiments: Experiments = {
   segmented_send: true,
   present_phase: true,
   encode_on_arrival: false,
+  traffic_priority: false,
   sign_in_monitor: true,
 };
 export type SessionAccess = "standard" | "administrator";

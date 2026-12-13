@@ -30,12 +30,13 @@ mod display_lease;
 mod elevated_game;
 mod ipc;
 mod power;
+mod priority;
 pub(crate) use access::private_profile;
 pub(in crate::platform::windows) use access::{
     admin_input_approved, request_session_access, write_session_access,
 };
 pub(in crate::platform::windows) use broker::contain_capture_child;
-pub(in crate::platform::windows) use broker::{dispatch, stopping};
+pub(in crate::platform::windows) use broker::{dispatch, stop_wake, stopping};
 pub(in crate::platform::windows) use desktop::{attach_login, detach_login, locked_desktop};
 pub(in crate::platform::windows) use display_lease::RemoteLease;
 pub(in crate::platform::windows) use elevated_game::{
@@ -44,6 +45,7 @@ pub(in crate::platform::windows) use elevated_game::{
 };
 pub(in crate::platform::windows) use ipc::{PipeKind, accept_pipe, connect_pipe, panel_client};
 pub(in crate::platform::windows) use power::{request_restart, restart_now};
+pub(in crate::platform::windows) use priority::request_mark;
 type WinResult<T> = Result<T, u32>;
 const REGISTRY: PCWSTR = w!("SOFTWARE\\Rustyshine\\Console");
 const NETWORK: PCWSTR = w!("RustyshineNetwork");
@@ -391,14 +393,26 @@ pub(in crate::platform::windows) fn arm_capture_stop() {
     CAPTURE_ARMED.store(true, Ordering::Release);
 }
 
+static PUBLISHED: super::recent::Recent<Option<u32>> = super::recent::Recent::new();
+
 /// True once this process has been published and the broker has since replaced or
-/// cleared it. The capture loops ask on every tick and accept poll, so the registry
-/// and SCM answer is reused for 100 ms, well inside the broker's 1.2 s.
+/// cleared it. The capture loops ask on every tick, so the registry and SCM answer is
+/// reused for 100 ms, well inside the broker's 1.2 s.
 pub(in crate::platform::windows) fn capture_retired() -> bool {
-    static PUBLISHED: super::recent::Recent<Option<u32>> = super::recent::Recent::new();
     capture_stop(
         CAPTURE_ARMED.load(Ordering::Acquire),
         PUBLISHED.get(published_source_pid),
+        std::process::id(),
+    )
+}
+
+/// The same answer, read now: for an accept that sleeps until the answer changes
+/// instead of asking again. `capture_retired` reuses it, so the loop that the accept
+/// returns to agrees with the reason it returned.
+fn capture_retired_now() -> bool {
+    capture_stop(
+        CAPTURE_ARMED.load(Ordering::Acquire),
+        PUBLISHED.refresh(published_source_pid),
         std::process::id(),
     )
 }

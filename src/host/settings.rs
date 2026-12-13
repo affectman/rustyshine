@@ -78,6 +78,10 @@ pub struct ExperimentSettings {
     /// Encode each desktop update as it arrives, no faster than the stream's frame rate,
     /// instead of waiting for the next tick.
     pub encode_on_arrival: bool,
+    /// Mark the stream's video and audio datagrams with a priority class (DSCP) when
+    /// the client asks, so that a Wi-Fi access point sends them from its video and
+    /// voice queues.
+    pub traffic_priority: bool,
     /// The stream's monitor appears on a Windows sign-in screen that the console
     /// leaves at sign-in, as after closing RDP or a reboot, and stays while Windows
     /// moves the console to the owner's session. Off, such a screen is streamed as
@@ -106,6 +110,7 @@ impl Default for ExperimentSettings {
             segmented_send: true,
             present_phase: true,
             encode_on_arrival: false,
+            traffic_priority: false,
             sign_in_monitor: true,
         }
     }
@@ -139,6 +144,7 @@ impl ExperimentSettings {
             video_pacing: self.video_pacing,
             realtime_threads: self.realtime_threads,
             segmented_send: self.segmented_send,
+            traffic_priority: self.traffic_priority,
         }
     }
 }

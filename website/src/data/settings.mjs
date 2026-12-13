@@ -220,6 +220,12 @@ export const settings = [
 		env: 'RUSTYSHINE_ENCODE_ON_ARRIVAL', code: 'src/host/settings.rs',
 	},
 	{
+		id: 'experiments.traffic_priority', struct: 'ExperimentSettings', field: 'traffic_priority', file: 'settings.json',
+		path: 'experiments.traffic_priority', default: 'false', values: 'true | false', mode: 'manual',
+		applies: 'next-connection', section: 'Эксперименты', label: 'Приоритет трафика стрима',
+		env: 'RUSTYSHINE_TRAFFIC_PRIORITY', code: 'src/host/settings.rs',
+	},
+	{
 		id: 'experiments.sign_in_monitor', struct: 'ExperimentSettings', field: 'sign_in_monitor', file: 'settings.json',
 		path: 'experiments.sign_in_monitor', default: 'true', values: 'true | false', os: windows, mode: 'manual',
 		applies: 'next-connection', section: 'Эксперименты', label: 'Монитор стрима на экране входа',

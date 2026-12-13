@@ -45,6 +45,8 @@ pub(super) fn audio_options(encrypted: bool) -> Options {
         video_pacing: false,
         realtime_threads: false,
         segmented_send: false,
+        video_priority: false,
+        audio_priority: false,
     }
 }
 pub(super) fn ping(payload: [u8; 16]) -> [u8; 20] {

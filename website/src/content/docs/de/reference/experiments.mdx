@@ -56,6 +56,12 @@ Der Takt wartet auf ein Desktop-Update und kodiert es, sobald Windows es zusamme
 Der Aufnahmetakt passt sich so an, dass er direkt nach der Komposition eines Desktop-Bildes durch Windows kommt, statt in der eigenen Phase der Uhr. Standardmäßig an: Auf einem Fernseher mit 4K und 60 fps wartete ein Desktop-Update ohne dieses Experiment 4–11 ms auf die Aufnahme und mit ihm unter 1 ms, und der Fernseher zeigte fast jedes Bild, statt 10–16 pro Sekunde zu verwerfen. Wie lange ein Desktop-Update auf die Aufnahme wartet, zeigt sich mit und ohne Experiment: die Zeile **Composition to capture, p50 / p95** auf der Sitzungsseite des Panels und die Felder `present_lag_p50_us` und `present_lag_p95_us` der Protokollzeile des Hosts alle 600 Bilder. Nur bei Aufnahme über Desktop Duplication.
 </Setting>
 
+### Priorität des Stream-Verkehrs
+
+<Setting id="experiments.traffic_priority">
+Der Host versieht die Video- und Audio-Datagramme des Streams mit einer Prioritätsklasse (DSCP), wenn der Client darum bittet: Moonlight und Rustylight tun das im lokalen Netz und nie über das Internet. Ein WLAN-Zugangspunkt mit WMM sendet markiertes Video aus seiner Video-Warteschlange und markierten Ton aus seiner Sprach-Warteschlange, vor Downloads und anderen Streams desselben Netzes, sodass sie kürzer auf Sendezeit warten. Unter Windows setzt der Dienst qWAVE die Markierungen (Video CS5, Ton CS7), unter Linux und macOS schreibt der Host das Feld selbst (CS5 und CS6). Aus: Ein Stream, der allein im Netz ist, gewinnt nichts, manche Router behandeln markierten Verkehr schlechter, und die Video-Warteschlange mancher Zugangspunkte überträgt weniger pro Sendefenster. Vergleichen Sie Verluste und Jitter auf der Sitzungsseite mit und ohne diese Einstellung. Ist ein Stream markiert, steht im Host-Protokoll `Stream datagrams carry a priority mark`.
+</Setting>
+
 ### Stream-Monitor auf dem Anmeldebildschirm
 
 <Setting id="experiments.sign_in_monitor">

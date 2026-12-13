@@ -154,8 +154,8 @@ fn audio_preserves_batched_pcm_and_rtp_clock_for_all_packet_durations() -> Resul
         thread::scope(|scope| -> Result<()> {
             let (gate, stop, stats) = (&gate, &stop, &stats);
             let endpoint = audio_ping(&options);
-            let sender =
-                scope.spawn(move || send_audio(udp, &endpoint, encoder, rx, gate, stop, stats));
+            let sender = scope
+                .spawn(move || send_audio(udp, &endpoint, false, encoder, rx, gate, stop, stats));
             let mut buf = [0; 1500];
             // UDP can reorder a burst on Windows loopback. Match every data
             // and parity packet, including its sequence, timestamp and payload.
@@ -199,6 +199,7 @@ fn sends_silence_through_capture_stalls_and_disconnects() -> Result<()> {
         send_audio(
             udp,
             &audio_ping(&options),
+            false,
             encoder,
             source,
             &started_media_gate(),
