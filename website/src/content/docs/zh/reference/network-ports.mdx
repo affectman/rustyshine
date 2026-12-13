@@ -26,7 +26,7 @@ import { Aside } from '@astrojs/starlight/components';
 - **用于远程面板**：还需要所选地址上的 TCP 47990。Moonlight 不需要这个端口。
 - **用于从互联网直接串流**：在路由器上放行同样的串流端口。面板会列出当前范围内的端口，UPnP 也可以自动转发。参见[在外使用](/zh/guides/outside-home/)。
 
-如果你的防火墙规则绑定到程序，在服务模式下请让规则指向 `%ProgramFiles%\Rustyshine\rustyshine.exe`。
+在服务模式下，Setup 会为 `%ProgramFiles%\Rustyshine\rustyshine.exe` 添加一条名为 **Rustyshine** 的入站规则。如果你已经为该程序建立了自己的规则，Setup 只保留它们。
 
 ## 发现
 

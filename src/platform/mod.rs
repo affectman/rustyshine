@@ -99,6 +99,11 @@ pub trait Platform {
 
     /// Runs once, before the arguments are read.
     fn boot() {}
+    /// A process of the services is about to end on a panic: write the line to the
+    /// host's log and to the log the system keeps of its services.
+    fn report_crash(line: &str) {
+        tracing::error!("{line}");
+    }
     /// A subcommand only this system has. `None` hands the arguments to the host.
     fn command(_args: &[String]) -> Option<Result<()>> {
         None

@@ -25,7 +25,7 @@ VM snapshots:
 
 | Snapshot | What it holds |
 |---|---|
-| `lab-clean` | Windows, `rslab` with automatic sign-in, the lab tools, the firewall rule. No Rustyshine at all: no profile, no certificate, no driver packages (`Clear-LabRustyshine`) |
+| `lab-clean` | Windows, `rslab` with automatic sign-in, the lab tools. No Rustyshine at all: no profile, no certificate, no driver packages (`Clear-LabRustyshine`). A snapshot made before 1.9 also carries the lab's own firewall rule for the installed service: `Test-Lab.ps1 -Setup` takes it away, so that the scenarios reach the host only through the rule Setup adds. `-KeepLabFirewallRule` leaves it for a Setup that is older and adds none |
 | `lab-release-1.0.1` | The same plus the published Rustyshine 1.0.1 with display driver 0.5.0 and no gamepad driver |
 
 Hyper-V does not take snapshots of a VM with a GPU-P adapter, even a stopped one. `Save-LabCheckpoint` and `Restore-LabCheckpoint` remove the adapter for the operation and give it back with the same video card. Its path is kept in `%LOCALAPPDATA%\RustyshineLab\gpu-partition.txt` in case the operation is interrupted. Snapshots are taken with the VM off.
@@ -40,7 +40,7 @@ The report goes to `target/lab/<time>/`: `summary.json`, the client's scenario r
 
 | File | Where it runs | What it does |
 |---|---|---|
-| `Initialize-LabGuest.ps1` | guest, administrator | The `rslab` user with automatic sign-in: a random password, stored only as an LSA secret. No first sign-in wizard and no idle lock. The firewall rule for the installed service. `-Remove` undoes all of it |
+| `Initialize-LabGuest.ps1` | guest, administrator | The `rslab` user with automatic sign-in: a random password, stored only as an LSA secret. No first sign-in wizard and no idle lock. `-Remove` undoes all of it |
 | `Invoke-InSession.ps1` | guest | A command on the `rslab` desktop through a one-off Task Scheduler task, with the full token and no UAC. `-Limited` runs it with the filtered token |
 | `LabHost.psm1` | PC | SSH and copying, desktop tasks, screenshots, VM snapshots. Client pairing and scenarios |
 | `client/` (`labclient`) | PC | A headless Moonlight client on Rustylight's core: `pair`, `check`, `launch <title>` (open a catalog entry and wait for its picture, or print the host's refusal) and `scenario xbox\|ds4\|input\|frame\|login` |

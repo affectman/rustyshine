@@ -543,8 +543,34 @@ fn only_self_connections_get_the_real_lifecycle_state_on_public_addresses() -> R
                 reply.contains("<RustyshineLocalBusy>1</RustyshineLocalBusy>"),
                 local_busy
             );
+            // The session is being set up, not kept for a device that left.
+            assert_eq!(
+                reply.contains("<RustyshineLocalSuspended>0</RustyshineLocalSuspended>"),
+                local_busy
+            );
             assert!(reply.contains("<currentgame>0</currentgame>"));
         }
+    }
+    // The device leaves without ending its game: Setup on this machine is told that
+    // the session only waits for it, and nobody else is.
+    host.state
+        .session
+        .lock()
+        .unwrap()
+        .as_mut()
+        .unwrap()
+        .suspended_until = Some(Instant::now() + Duration::from_secs(60));
+    let local: IpAddr = "192.0.2.1".parse()?;
+    for (peer, told) in [(local, true), ("192.0.2.25".parse()?, false)] {
+        let req = Request::read(&mut &b"GET /serverinfo HTTP/1.1\r\n\r\n"[..])?;
+        let mut reply = Vec::new();
+        host.state.http(&mut reply, req, peer, local, None)?;
+        let reply = String::from_utf8(reply)?;
+        assert_eq!(
+            reply.contains("<RustyshineLocalSuspended>1</RustyshineLocalSuspended>"),
+            told
+        );
+        assert_eq!(reply.contains("RustyshineLocalSuspended"), told);
     }
     assert!(get(&host, "/cancel", Some(&owner)).contains("<cancel>1"));
     Ok(())

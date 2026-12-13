@@ -65,6 +65,12 @@ export type HardwareReport = {
   /** Rustyshine Virtual Display: running, HDR10, driver version and Windows problem code. */
   virtual_displays: { installed: boolean; hdr: boolean; version: string; problem: number };
   network: NetworkAdapter[];
+  /** What the system's firewall does with connections to the host. Absent or null
+      where the host cannot tell: macOS, Linux, an older capture worker. */
+  firewall?: {
+    inbound: "open" | "allowed" | "blocked" | "no_rule";
+    public_network: boolean;
+  } | null;
   diagnostics: string[];
 };
 /** One measured step of the encoder test, ready to show. Mirrors `TestRow` in

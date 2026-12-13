@@ -1,7 +1,7 @@
 //! Windows collectors for the hardware passport.
 use super::{capture::video, display::lease as display_lease, service};
 use crate::platform::hardware::{
-    HardwareReport, LinkKind, NetworkAdapter, SystemInfo, VirtualDisplays,
+    Firewall, HardwareReport, LinkKind, NetworkAdapter, SystemInfo, VirtualDisplays,
 };
 
 /// The full report. In service mode the network service runs in session 0
@@ -44,12 +44,22 @@ pub(crate) fn local_devices() -> HardwareReport {
                 problem: if driver.present { driver.problem } else { 0 },
             }
         },
+        firewall: firewall(),
         diagnostics,
         ..Default::default()
     };
     let notes = weaker_gpu_notes(&report);
     report.diagnostics.extend(notes);
     report
+}
+
+/// What the firewall does with connections to this executable: the services, their
+/// capture worker and a host its owner started all run the same file.
+fn firewall() -> Option<Firewall> {
+    let exe = std::env::current_exe().ok()?;
+    super::firewall::state(&exe)
+        .inspect_err(|error| tracing::debug!("The firewall did not say what it does: {error:#}"))
+        .ok()
 }
 
 fn registry_string(key: &str, value: &str) -> Option<String> {

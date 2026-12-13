@@ -51,7 +51,7 @@ Windows のサインイン画面、再起動の後、RDP を閉じた後に接�
 .\Rustyshine-Setup.exe setup install --bind 192.168.1.10 --port 47989
 ```
 
-ファイアウォールのルールをプログラム単位で設定している場合は、サービス用に `%ProgramFiles%\Rustyshine\rustyshine.exe` を指定してください。
+Setup は Windows ファイアウォールに、`%ProgramFiles%\Rustyshine\rustyshine.exe` 用の受信規則 **Rustyshine** をすべての種類のネットワークに対して追加します（このプログラム用の規則をすでに自分で作成している場合は追加しません）。一時的にホストを閉じたいときは、規則を無効にしてください。削除した規則は次の更新で元に戻ります。アンインストールすると規則も削除されます。
 
 ### 自動起動をオフにする
 

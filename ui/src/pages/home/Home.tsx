@@ -10,6 +10,7 @@ import { diagnostic, language, tr } from "../../shared/i18n";
 import { Icon } from "../../shared/ui/Icon";
 import { confirmSheet } from "../../shared/ui/Sheet";
 import { Session } from "../../widgets/session/Session";
+import { Readiness } from "../../features/readiness/Readiness";
 import { go } from "../../shared/router";
 import { Devices } from "./Devices";
 import { ConnectGuide } from "./ConnectGuide";
@@ -88,6 +89,7 @@ function ReadyScene({ state, post, hardware }: PageProps & { hardware: Hardware 
           {tr(title)}
         </h1>
         {trouble && <p className="notice">{statusText(state)}</p>}
+        <Readiness hardware={hardware} />
         <p className="scene-lead">
           {local
             ? tr("Сейчас хост доступен только на этом компьютере. Выберите сетевой адрес, и устройства смогут подключиться.")

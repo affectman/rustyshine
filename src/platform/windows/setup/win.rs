@@ -21,7 +21,7 @@ pub(in crate::platform::windows::setup) use shell::*;
 // boxes and the state of the services.
 pub(in crate::platform::windows) use initiator::Initiator;
 pub(in crate::platform::windows) use services::service_state;
-pub(in crate::platform::windows) use shell::{Elevation, elevate, tell};
+pub(in crate::platform::windows) use shell::{Apartment, Elevation, elevate, tell};
 use std::os::windows::{
     ffi::OsStringExt,
     io::{AsRawHandle, FromRawHandle, OwnedHandle},
@@ -138,6 +138,24 @@ mod tests {
             }
         }
         Ok(())
+    }
+
+    #[test]
+    fn a_refused_path_names_the_account_and_the_way_to_take_the_access_back() {
+        let path = Path::new(r"C:\ProgramData\Rustyshine");
+        let account = "S-1-5-21-1-2-3-1001";
+        let told = refusal(UserWritable(account.into()).into(), path).to_string();
+        assert!(
+            told.starts_with(r"User-writable installer ACL: C:\ProgramData\Rustyshine. "),
+            "{told}"
+        );
+        assert!(
+            told.ends_with(r#"icacls "C:\ProgramData\Rustyshine" /remove *S-1-5-21-1-2-3-1001 /T"#),
+            "{told}"
+        );
+        // Any other refusal keeps its own words and gets the path.
+        let other = refusal(anyhow::anyhow!("Invalid installer ACL"), path).to_string();
+        assert_eq!(other, r"Invalid installer ACL: C:\ProgramData\Rustyshine");
     }
 
     #[test]

@@ -6,6 +6,7 @@ import { presetCaption, presetMark, type PresetId } from "../../entities/host/tu
 import { tr } from "../../shared/i18n";
 import { Icon } from "../../shared/ui/Icon";
 import { PresetCards } from "../../features/presets/PresetCards";
+import { Readiness } from "../../features/readiness/Readiness";
 import { PresetDetail } from "../quality/Quality";
 import { Pairing } from "../home/Home";
 import { EncoderTest } from "../quality/EncoderTest";
@@ -57,7 +58,7 @@ export function Welcome({
       </h1>
       {step === "meet" && <Meet state={state} post={post} hardware={hardware} next={next} />}
       {step === "preset" && <PresetStep state={state} post={post} next={next} />}
-      {step === "connect" && <Connect state={state} post={post} finish={finish} />}
+      {step === "connect" && <Connect state={state} post={post} hardware={hardware} finish={finish} />}
     </div>
   );
 }
@@ -210,7 +211,12 @@ function PresetStep({ state, post, next }: PageProps & { next: () => void }) {
   );
 }
 
-function Connect({ state, post, finish }: PageProps & { finish: () => void }) {
+function Connect({
+  state,
+  post,
+  hardware,
+  finish,
+}: PageProps & { hardware: Hardware | null; finish: () => void }) {
   const [paired] = useState(() => new Set(state.clients));
   const added = state.clients.filter((c) => !paired.has(c));
   const address = shortAddress(moonlightAddresses(state)[0], state.network.active.base);
@@ -241,6 +247,7 @@ function Connect({ state, post, finish }: PageProps & { finish: () => void }) {
         {tr("Откройте Rustylight или Moonlight на ноутбуке, телефоне или телевизоре в той же сети. Когда устройство попросит PIN, здесь появятся четыре поля для него.")}
       </p>
       <p className="guide-address">{address}</p>
+      <Readiness hardware={hardware} />
       <div className="guide">
         <section>
           <h2 className="part-title">Rustylight</h2>

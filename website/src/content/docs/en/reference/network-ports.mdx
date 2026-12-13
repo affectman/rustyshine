@@ -26,7 +26,7 @@ Every port is counted from the **base port**. The default is `47989`; the accept
 - **For the remote panel**: also TCP 47990 on the chosen address. Moonlight does not need this port.
 - **For direct streaming from the internet**: the same stream ports on the router. The panel lists them for the current range, and UPnP can forward them by itself. See [Away from home](/en/guides/outside-home/).
 
-If your firewall rules are tied to a program, point them at `%ProgramFiles%\Rustyshine\rustyshine.exe` for service mode.
+In service mode Setup adds an inbound rule named **Rustyshine** for `%ProgramFiles%\Rustyshine\rustyshine.exe`. If you have rules of your own for the program, Setup leaves them as the only ones.
 
 ## Discovery
 

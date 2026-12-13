@@ -162,13 +162,34 @@ pub(super) fn trusted_dacl(dacl: *const ACL, network_logger: Option<&str>) -> Re
                     }
                     _ => false,
                 };
-            ensure!(
-                creator || logger || trusted_owner(&sid),
-                "User-writable installer ACL"
-            );
+            if !(creator || logger || trusted_owner(&sid)) {
+                return Err(UserWritable(sid).into());
+            }
         }
     }
     Ok(())
+}
+/// An account other than the system's may write to a path of the installation. Setup
+/// refuses such a path rather than mend it: what the account put there meanwhile
+/// cannot be told from what belongs there.
+#[derive(Debug)]
+pub(super) struct UserWritable(pub(super) String);
+impl std::fmt::Display for UserWritable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("User-writable installer ACL")
+    }
+}
+impl std::error::Error for UserWritable {}
+/// What the owner reads about a refused path: which account, how it usually got
+/// there, and the command that takes the access back.
+pub(super) fn refusal(error: anyhow::Error, path: &Path) -> anyhow::Error {
+    let path = path.display();
+    match error.downcast_ref::<UserWritable>() {
+        Some(UserWritable(sid)) => anyhow::anyhow!(
+            "{error}: {path}. The account {sid} may write there; Windows Explorer grants that when the folder is opened with \"Continue\". Take it back in an administrator terminal and run Setup again: icacls \"{path}\" /remove *{sid} /T"
+        ),
+        None => anyhow::anyhow!("{error}: {path}"),
+    }
 }
 pub(super) fn inspect_object(
     file: HANDLE,
@@ -197,8 +218,7 @@ pub(super) fn inspect_object(
         );
         // The path tells the owner where to look: Explorer grants an account full
         // control of a protected folder when its owner clicks "Continue" on the way in.
-        trusted_dacl(acl, network_logger)
-            .map_err(|error| anyhow::anyhow!("{error}: {}", path.display()))?;
+        trusted_dacl(acl, network_logger).map_err(|error| refusal(error, path))?;
         let (mut control, mut revision) = (0, 0);
         ensure!(
             GetSecurityDescriptorControl(descriptor, &mut control, &mut revision) != 0,

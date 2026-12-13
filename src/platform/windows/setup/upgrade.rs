@@ -55,14 +55,56 @@ pub(super) fn host_uuid(store: &Path) -> Result<String> {
         toml::from_str::<Trust>(value).map_err(|_| anyhow::anyhow!("Invalid host trust state"))?;
     Ok(trust.unique_id.to_string())
 }
+/// What the host says about its session before an update.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Session {
+    Free,
+    /// A device left without ending its game: the host keeps the session for a minute.
+    Leaving,
+    Streaming,
+}
+pub(super) fn session(info: Result<ServerInfo>) -> Result<Session> {
+    let info = info.context("Cannot establish whether a Moonlight session is active")?;
+    Ok(match (info.state.as_str(), info.suspended) {
+        ("RUSTYSHINE_SERVER_FREE", _) => Session::Free,
+        // A host that does not say gets the wait too: a refusal sent the owner away
+        // for a session that would have been gone within the minute.
+        (_, Some(true) | None) => Session::Leaving,
+        (_, Some(false)) => Session::Streaming,
+    })
+}
+const STREAMING: &str = "A device is streaming. End the stream and run the update again";
+/// What the lab asks of a host before it replaces it: no session of any kind.
+#[cfg(test)]
 pub(super) fn require_idle(info: Result<ServerInfo>) -> Result<()> {
-    ensure!(
-        info.context("Cannot establish whether a Moonlight session is active")?
-            .state
-            == "RUSTYSHINE_SERVER_FREE",
-        "A Moonlight stream is running. End it and run the update again"
-    );
+    ensure!(session(info)? == Session::Free, STREAMING);
     Ok(())
+}
+/// The session of a device that has just left ends by itself: the update waits for
+/// that, a little longer than the host keeps it. A stream that runs is the owner's to
+/// end, and the update says so at once.
+const LEAVING: Duration = Duration::from_secs(75);
+pub(super) fn wait_idle(
+    ask: impl Fn() -> Result<Session>,
+    patience: Duration,
+    pause: Duration,
+) -> Result<()> {
+    let deadline = Instant::now() + patience;
+    let mut told = false;
+    loop {
+        match ask()? {
+            Session::Free => return Ok(()),
+            Session::Leaving if Instant::now() < deadline => {
+                if !std::mem::replace(&mut told, true) {
+                    log(
+                        "A device left its session a moment ago: waiting up to a minute for the host to let it go",
+                    );
+                }
+                std::thread::sleep(pause);
+            }
+            _ => bail!(STREAMING),
+        }
+    }
 }
 pub(super) fn update_in_place(
     layout: &Layout,
@@ -79,20 +121,24 @@ pub(super) fn update_in_place(
         "previous_sha256",
         hex::encode_upper(payload::sha256(&fs::read(layout.exe())?)),
     );
-    let check_idle = || -> Result<()> {
-        if previous[1] {
-            // A partial CLI override can retain the pending profile while using its port.
-            // Only the SCM process can satisfy the probe at either address.
-            let addresses = listen_addresses(&layout.store, &command, true)?;
-            require_idle(probe(
-                &addresses,
-                Some(&uuid),
-                Instant::now() + Duration::from_secs(3),
-            ))?;
+    let ask = || -> Result<Session> {
+        if !previous[1] {
+            return Ok(Session::Free);
         }
+        // A partial CLI override can retain the pending profile while using its port.
+        // Only the SCM process can satisfy the probe at either address.
+        let addresses = listen_addresses(&layout.store, &command, true)?;
+        session(probe(
+            &addresses,
+            Some(&uuid),
+            Instant::now() + Duration::from_secs(3),
+        ))
+    };
+    let check_idle = || -> Result<()> {
+        ensure!(ask()? == Session::Free, STREAMING);
         Ok(())
     };
-    check_idle()?;
+    wait_idle(ask, LEAVING, Duration::from_secs(1))?;
     log("Saving the previous version");
     fs::create_dir(backup)?;
     let mut saved = Vec::new();

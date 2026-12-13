@@ -138,13 +138,10 @@ Set-ItemProperty -LiteralPath $oobe -Name DisablePrivacyExperience -Value 1 -Typ
 & powercfg.exe /change hibernate-timeout-ac 0
 Set-ItemProperty -LiteralPath $system -Name InactivityTimeoutSecs -Value 0 -Type DWord
 
-# Setup adds no firewall rule: an owner allows the app at Windows' first prompt, which no one
-# sees in the lab. The installed service gets the same program rule here.
-$rule = 'Rustyshine lab: installed service'
-if (-not (Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue)) {
-    New-NetFirewallRule -DisplayName $rule -Direction Inbound -Action Allow -Profile Any `
-        -Program 'C:\Program Files\Rustyshine\rustyshine.exe' | Out-Null
-}
+# No firewall rule for the installed service here: from 1.9 on Setup adds it itself, and a rule
+# of the lab's own would hide a Setup that adds none. Snapshots made before that still carry
+# the lab's rule 'Rustyshine lab: installed service'; Test-Lab.ps1 takes it away before it runs
+# a Setup, unless -KeepLabFirewallRule asks to leave it for a Setup that is older.
 
 New-Item -ItemType Directory -Force -Path C:\lab\jobs | Out-Null
 Write-Output "$User signs in at the next boot. Restart the guest to start its desktop."

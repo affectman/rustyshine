@@ -200,6 +200,15 @@ pub(super) fn install_as(
         Ok(false) => receipt.set("autostart", "owner signed out"),
         Err(error) => receipt.set("autostart_error", format!("{error:#}")),
     }
+    // The firewall rule, on an installation and on every update: Windows asks a service
+    // no "allow access?" question, and a host an earlier version installed has no rule.
+    match crate::platform::windows::firewall::ensure(&layout.exe()) {
+        Ok(outcome) => receipt.set("firewall", outcome.as_str()),
+        Err(error) => {
+            log(&format!("The firewall rule was not added: {error:#}"));
+            receipt.set("firewall_error", format!("{error:#}"));
+        }
+    }
     if let Err(error) = receipt.save() {
         log(&format!("Amending the receipt: {error:#}"));
     }

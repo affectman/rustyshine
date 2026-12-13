@@ -16,7 +16,33 @@ pub struct HardwareReport {
     pub displays: Vec<MonitorInfo>,
     pub virtual_displays: VirtualDisplays,
     pub network: Vec<NetworkAdapter>,
+    /// What the system's firewall does with connections to the host. None where the
+    /// host cannot tell: macOS, Linux, a capture worker of an earlier version.
+    pub firewall: Option<Firewall>,
     pub diagnostics: Vec<String>,
+}
+
+/// What the firewall does with inbound connections to the host on the networks the
+/// computer is connected to right now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Inbound {
+    /// The firewall is off on every connected network.
+    Open,
+    /// A rule allows the host's executable.
+    Allowed,
+    /// A rule blocks the executable, and a block wins over every allowance.
+    Blocked,
+    /// No rule names the executable: the system drops what comes in, unless the owner
+    /// opened the ports with a rule that names no program.
+    NoRule,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Firewall {
+    pub inbound: Inbound,
+    /// One of the connected networks is a public one, where the system is strictest.
+    pub public_network: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

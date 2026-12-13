@@ -30,6 +30,9 @@ param(
     [switch]$SkipViewer,
     # Show the player's window during its steps instead of keeping it hidden.
     [switch]$VisibleViewer,
+    # Leave the firewall rule earlier snapshots carry for the installed service. For a Setup
+    # older than 1.9, which adds no rule of its own: without the lab's rule nothing reaches it.
+    [switch]$KeepLabFirewallRule,
     [string]$Output = (Join-Path $PSScriptRoot "../../target/lab/$(Get-Date -Format 'yyyyMMdd-HHmmss')")
 )
 $ErrorActionPreference = 'Stop'
@@ -55,6 +58,20 @@ if ($Checkpoint) {
 Invoke-Step 'guest desktop' { Wait-LabGuest -Desktop -TimeoutSeconds 300; Install-LabTools; 'rslab desktop up' }
 
 if ($Setup) {
+    if (-not $KeepLabFirewallRule) {
+        # Snapshots made before Setup added a firewall rule carry one of the lab's own. With it
+        # gone, the scenarios below reach the host only through the rule Setup adds.
+        Invoke-Step 'no firewall rule but the one Setup adds' {
+            Invoke-LabGuest @'
+# Every rule that names the installed executable: the lab's own, and narrow ones of earlier
+# lab setups. Setup leaves the rules an owner made as the only ones, so any of them left
+# here would keep it from adding its own.
+$rules = @(Get-NetFirewallApplicationFilter | Where-Object { $_.Program -eq 'C:\Program Files\Rustyshine\rustyshine.exe' } | Get-NetFirewallRule)
+$rules | Remove-NetFirewallRule
+"rules of earlier lab snapshots removed: $($rules.Count)"
+'@
+        }
+    }
     Invoke-Step 'Setup install in the lab session' {
         $build = (Resolve-Path -LiteralPath $Setup).Path
         Copy-ToLabGuest -Path $build -Destination 'C:\lab\builds\current'
@@ -76,6 +93,21 @@ if (-not $receipt) { throw 'No receipt of a finished installation' }
 if ($receipt.vgamepad_error) { throw "vgamepad_error: $($receipt.vgamepad_error)" }
 $device = Get-PnpDevice -PresentOnly | Where-Object { $_.HardwareID -contains 'Root\RustyshineGamepad' }
 if (-not $device -or $device.Status -ne 'OK') { throw 'Rustyshine Virtual Gamepads is not working' }
+# A service gets no "allow access?" question from Windows: Setup adds the rule itself, unless
+# the owner has rules of their own for the program.
+if ($receipt.firewall_error) { throw "firewall_error: $($receipt.firewall_error)" }
+if ($receipt.firewall -in 'added', 'kept') {
+    $rule = Get-NetFirewallRule -DisplayName 'Rustyshine' -ErrorAction SilentlyContinue
+    if (-not $rule) { throw "The receipt says the firewall rule was $($receipt.firewall), and there is none" }
+    $program = ($rule | Get-NetFirewallApplicationFilter).Program
+    if ($program -ne 'C:\Program Files\Rustyshine\rustyshine.exe') { throw "The firewall rule names $program" }
+    if ($receipt.firewall -eq 'added' -and ("$($rule.Enabled)" -ne 'True' -or "$($rule.Direction)" -ne 'Inbound' -or "$($rule.Action)" -ne 'Allow')) {
+        throw "The firewall rule Setup added is $($rule.Enabled), $($rule.Direction), $($rule.Action)"
+    }
+    "firewall rule $($receipt.firewall): $($rule.Direction) $($rule.Action), profiles $($rule.Profile)"
+} elseif ($receipt.firewall) {
+    "firewall: $($receipt.firewall)"
+}
 '@
 }
 

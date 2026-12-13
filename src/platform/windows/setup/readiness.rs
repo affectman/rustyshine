@@ -7,6 +7,9 @@ use super::*;
 pub(super) struct ServerInfo {
     pub(super) uniqueid: String,
     pub(super) state: String,
+    /// Whether the session only waits for a device that left to come back, which
+    /// lasts a minute. A host before 1.9 does not say.
+    pub(super) suspended: Option<bool>,
 }
 /// The address the network service listens on: its own `--bind`/`--port`, else the
 /// saved confirmed settings, else the defaults. 0.0.0.0 is reached on loopback.
@@ -132,6 +135,7 @@ pub(super) fn parse_server_info(reply: &str, ip: IpAddr) -> Result<ServerInfo> {
     Ok(ServerInfo {
         uniqueid: tag("uniqueid").context("No host UUID")?,
         state,
+        suspended: tag("RustyshineLocalSuspended").map(|value| value == "1"),
     })
 }
 pub(super) fn probe(

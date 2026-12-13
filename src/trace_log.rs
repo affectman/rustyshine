@@ -333,6 +333,36 @@ pub fn init() {
         .with(console)
         .with(file)
         .init();
+    let service = service_role().is_some_and(|(_, account)| account != Account::Owner);
+    report_panics(service);
+}
+
+/// A panic ends the process at once (`panic = "abort"`), and a service has no console
+/// for the words Rust prints about it. The reason was lost: the diagnostics archive
+/// showed only that a process had died. The hook writes it as the last line of the
+/// log, and a process of the services tells the system's own log as well.
+fn report_panics(service: bool) {
+    use crate::platform::{Os, Platform};
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let line = panic_line(std::thread::current().name(), &info.to_string());
+        if service {
+            Os::report_crash(&line);
+        } else {
+            tracing::error!("{line}");
+        }
+        default(info);
+    }));
+}
+
+/// One line for the log: Rust prints the place and the message on lines of their own.
+fn panic_line(thread: Option<&str>, info: &str) -> String {
+    let words: Vec<_> = info.split_whitespace().collect();
+    format!(
+        "Thread {} {}",
+        thread.unwrap_or("without a name"),
+        words.join(" ")
+    )
 }
 
 #[cfg(test)]
@@ -393,6 +423,52 @@ mod tests {
         ] {
             assert_eq!(role_of(&[command]), None, "{command}");
         }
+    }
+
+    /// Collects what a subscriber writes.
+    #[derive(Clone, Default)]
+    struct Lines(Arc<Mutex<Vec<u8>>>);
+
+    impl Write for Lines {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_panic_is_the_last_line_of_the_log() {
+        assert_eq!(
+            panic_line(Some("video-send"), "panicked at src/a.rs:3:5:\nno frame"),
+            "Thread video-send panicked at src/a.rs:3:5: no frame"
+        );
+        assert!(panic_line(None, "panicked").starts_with("Thread without a name "));
+
+        let lines = Lines::default();
+        let writer = lines.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_writer(move || writer.clone())
+            .finish();
+        let before = std::panic::take_hook();
+        report_panics(false);
+        // The subscriber belongs to this thread, so the panic is caught on it too.
+        let caught = tracing::subscriber::with_default(subscriber, || {
+            std::panic::catch_unwind(|| panic!("the reason of this test"))
+        });
+        // The other tests of this process get their hook back.
+        drop(std::panic::take_hook());
+        std::panic::set_hook(before);
+        assert!(caught.is_err());
+        let written = String::from_utf8(lines.0.lock().unwrap().clone()).unwrap();
+        assert!(written.contains("ERROR"), "{written}");
+        assert!(written.contains("a_panic_is_the_last_line_of_the_log panicked at"));
+        assert!(written.trim_end().ends_with("the reason of this test"));
+        assert_eq!(written.trim_end().lines().count(), 1, "{written}");
     }
 
     #[test]
