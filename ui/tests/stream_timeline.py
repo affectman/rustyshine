@@ -42,11 +42,12 @@ def session(sample):
 
 
 class StreamTimelineTests(unittest.IsolatedAsyncioTestCase):
-    async def render(self, behind):
-        current = state(status="Streaming", session=session(client(90, 30, p95=12.0) if behind
-                                                            else client(120, 0, p95=6.5)))
+    async def render(self, behind, active=True, points=None):
+        live = session(client(90, 30, p95=12.0) if behind else client(120, 0, p95=6.5))
+        live["active"] = active
+        current = state(status="Streaming" if active else "Ready", session=live)
         serve = handler(lambda: current, [])
-        points = timeline(behind)
+        points = points or timeline(behind)
 
         async def respond(route, request=None):
             if urlsplit(route.request.url).path == "/timeline":
@@ -90,6 +91,21 @@ class StreamTimelineTests(unittest.IsolatedAsyncioTestCase):
         shot = os.environ.get("RUSTYSHINE_TIMELINE_SHOT")
         if shot:
             await chart.screenshot(path=shot)
+
+    async def test_an_ended_session_is_summed_up_by_what_went_wrong(self):
+        # Three percent of the packets lost, and latency that jumps every tenth second.
+        points = []
+        for second in range(1, 301):
+            sample = client(120, 0, lost=360, p95=6.5)
+            sample["rtt_ms"] = 80.0 if second % 10 == 0 else 4.0
+            points.append(dict(t=float(second), send_fps=120.0, update_fps=118.0, video_mbps=48.0,
+                               p95_ms=9.0, present_lag_p95_ms=None, client=sample))
+        page = await self.render(behind=False, active=False, points=points)
+        chart = page.locator(".session-timeline")
+        await expect(chart.get_by_role("heading", name="Итог сеанса")).to_be_visible()
+        await expect(chart.locator("[data-verdict=loss]")).to_contain_text("Сеть теряет 3 % пакетов видео")
+        await expect(chart.locator("[data-verdict=rtt]")).to_contain_text("до 80 мс при обычных 4 мс")
+        await expect(chart.locator("[data-verdict]")).to_have_count(2)
 
     async def test_a_client_that_keeps_up_gets_no_advice(self):
         page = await self.render(behind=False)

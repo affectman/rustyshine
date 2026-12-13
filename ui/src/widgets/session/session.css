@@ -152,3 +152,9 @@
     margin: 0;
   }
 }
+
+.verdict-title {
+  margin: 8px 0 4px;
+  font-size: 15px;
+}
+

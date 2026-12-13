@@ -9,7 +9,7 @@ import {
 } from "../../entities/host/encoding";
 import type { HostState } from "../../entities/host/model";
 import { Icon } from "../../shared/ui/Icon";
-import { decoderBehind, discarded, lossPercent, perSecond } from "./clientHealth";
+import { discarded, lossPercent, perSecond, verdicts } from "./clientHealth";
 import { StreamTimeline, useTimeline } from "./StreamTimeline";
 const number = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
 // Negotiated Rustylight extension bits from protocol/src/extensions.rs.
@@ -191,14 +191,13 @@ export function Session({ state }: { state: HostState }) {
       {points.length > 1 && (
         <div className="session-timeline">
           <h3>{tr("Последние 10 минут")}</h3>
-          {s.active && decoderBehind(points, s.fps) && (
-            <p className="notice">
+          {!s.active && <h4 className="verdict-title">{tr("Итог сеанса")}</h4>}
+          {verdicts(points, s.fps, s.active).map((verdict) => (
+            <p key={verdict.id} className="notice" data-verdict={verdict.id}>
               <Icon name="gauge" size={18} />
-              {tr(
-                "Клиент не успевает декодировать видео: он выбрасывает кадры, хотя сеть почти ничего не теряет. Снизьте частоту кадров или разрешение в профиле этого устройства.",
-              )}
+              {tr(verdict.text).replace("{value}", verdict.value ?? "").replace("{usual}", verdict.usual ?? "")}
             </p>
-          )}
+          ))}
           <StreamTimeline points={points} fps={s.fps} active={s.active} />
         </div>
       )}
