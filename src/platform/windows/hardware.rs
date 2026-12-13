@@ -62,6 +62,19 @@ fn firewall() -> Option<Firewall> {
         .ok()
 }
 
+/// Where Steam and the Epic Games Launcher keep their libraries. Both are read from the
+/// machine's part of the registry and from ProgramData, which the services can read too.
+pub(crate) fn game_sources() -> crate::host::library::Sources {
+    let steam = registry_string(r"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath")
+        .or_else(|| registry_string(r"SOFTWARE\Valve\Steam", "InstallPath"))
+        .map(std::path::PathBuf::from)
+        .filter(|path| path.join("steam.exe").is_file());
+    let epic = std::env::var_os("ProgramData")
+        .map(|data| std::path::PathBuf::from(data).join(r"Epic\EpicGamesLauncher\Data\Manifests"))
+        .filter(|path| path.is_dir());
+    crate::host::library::Sources { steam, epic }
+}
+
 fn registry_string(key: &str, value: &str) -> Option<String> {
     use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
     let key: Vec<u16> = key.encode_utf16().chain([0]).collect();

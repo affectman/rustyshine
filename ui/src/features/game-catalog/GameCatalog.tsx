@@ -5,6 +5,7 @@ import { Check, Field, SaveForm, str } from "../../shared/ui/forms";
 import { Icon } from "../../shared/ui/Icon";
 import { Sheet, confirmSheet } from "../../shared/ui/Sheet";
 import { coverIndex, initial } from "../../shared/ui/Tile";
+import { FoundGames } from "./FoundGames";
 
 function Cover({ name }: { name: string }) {
   return (
@@ -18,6 +19,7 @@ export function GameCatalog({ state, post }: PageProps) {
   const [editing, setEditing] = useState<Game | null | undefined>();
   const [review, setReview] = useState<Game | null>(null);
   const [approving, setApproving] = useState(false);
+  const [finding, setFinding] = useState(false);
   const edit = (game: Game | null) => setEditing(game);
   const coverId = (name: string) => state.app_ids?.[name];
   const windows = state.capabilities.os === "Windows";
@@ -32,11 +34,20 @@ export function GameCatalog({ state, post }: PageProps) {
             {tr("Rustylight и Moonlight показывают эти игры рядом с рабочим столом. Игры запускаются с обычными правами владельца компьютера, а отмеченные — с правами администратора.")}
           </p>
         </div>
-        <button className="primary large" onClick={() => edit(null)}>
-          <Icon name="plus" />
-          {tr("Добавить игру")}
-        </button>
+        <div className="actions">
+          {windows && (
+            <button className="primary large" onClick={() => setFinding(true)}>
+              <Icon name="search" />
+              {tr("Найти игры на этом ПК")}
+            </button>
+          )}
+          <button className={(windows ? "" : "primary ") + "large"} onClick={() => edit(null)}>
+            <Icon name="plus" />
+            {tr("Добавить игру")}
+          </button>
+        </div>
       </div>
+      <FoundGames post={post} open={finding} onClose={() => setFinding(false)} />
       {state.game_approval_error && <p role="alert" className="form-error">{diagnostic(state.game_approval_error)}</p>}
       {review && !state.admin?.remote && (
         <section className="approval" aria-labelledby="game-approval">

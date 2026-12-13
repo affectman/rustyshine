@@ -432,6 +432,7 @@ impl PanelHttp {
             "/hardware" => Reply::json(200, &api("/hardware", None)?),
             "/notices" => Reply::json(200, &api("/notices", None)?),
             "/timeline" => Reply::json(200, &api("/timeline", None)?),
+            "/games/found" => Reply::json(200, &api("/games/found", None)?),
             "/state" => {
                 let mut state = api("/state", None)?;
                 if let Some(owner) = &self.owner_session {

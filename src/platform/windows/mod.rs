@@ -16,6 +16,7 @@ mod recent;
 mod scheduling;
 pub mod service;
 mod setup;
+pub(crate) use hardware::game_sources;
 pub(crate) use setup::service_log_root;
 mod shutdown;
 mod sound;

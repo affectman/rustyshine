@@ -109,3 +109,15 @@
     gap: 2px;
   }
 }
+
+/* The games the launchers installed, in the sheet that adds them. */
+.found-games {
+  display: grid;
+  gap: 8px;
+  max-height: 50vh;
+  margin: 12px 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+

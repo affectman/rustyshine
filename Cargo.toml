@@ -57,7 +57,7 @@ toml = "1"
 arboard = "3.7"
 # Deflate for the diagnostics archive. `image` already brings it for PNG.
 flate2 = "1"
-image = { version = "0.25", default-features = false, features = ["png"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 rustyshine-protocol = { path = "protocol", features = ["nvenc-rfi"] }
 opus = "0.4"
 wasapi = "0.25"

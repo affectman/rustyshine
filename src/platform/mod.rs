@@ -49,6 +49,9 @@ pub type Os = windows::Windows;
 // The service log is written before the host starts.
 #[cfg(windows)]
 pub(crate) use windows::service_log_root;
+// The libraries of game launchers, for the catalog.
+#[cfg(windows)]
+pub(crate) use windows::game_sources;
 
 /// A display prepared for one stream on this build's system.
 pub type Screen = <Os as Platform>::Screen;
