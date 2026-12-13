@@ -9,6 +9,26 @@ tableOfContents:
 
 Los archivos de las versiones están en [GitHub Releases](https://github.com/affectman/rustyshine/releases). El cliente correspondiente es [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.8.0
+
+Un host sin stream deja dormir al procesador, el final de un stream ya no aparece en el registro como un fallo y un stream puede pedir prioridad a la red. El cliente correspondiente es Rustylight 1.8.0.
+
+### Nuevo
+
+- **Prioridad del tráfico de la transmisión** (experimento, desactivado). El host marca el vídeo y el sonido del stream con una clase de prioridad (DSCP) cuando el cliente lo pide: Moonlight y Rustylight lo piden en una red local. Un punto de acceso Wi-Fi los envía entonces antes que las descargas y los demás streams de la misma red. Un stream que está solo en su red no gana nada. Consulta [Experimentos](/es/reference/experiments/).
+
+### Cambiado
+
+- **Un host sin stream duerme.** Sin stream, el host consultaba sus canales, la sesión de Windows y el panel: unos 380 despertares por segundo. Ahora espera eventos: 54–60 despertares por segundo y entre el 0,05 y el 0,26 % de un núcleo del procesador en lugar del 0,68 % en el equipo de pruebas.
+- **Un mando conectado** ya no despierta el canal de control de un stream 200 veces por segundo: ahora son 40.
+- **El final de un stream** ya no se escribe en el registro como una sesión interrumpida o un error de captura.
+- **Una corrección a la 1.7.0.** Aquella versión atribuía a la captura al componer la pantalla que un televisor muestre casi todos los fotogramas. Lo que hace, como se midió, es acortar la espera de una actualización del escritorio hasta la captura. Los fotogramas que un televisor de 60 Hz deja de mostrar durante minutos se deben a que los relojes del PC y del televisor se desfasan, y qué ocurre con ellos lo decide el reproductor: en Rustylight, pon **Frame pacing** en **Balanced**.
+- **Para el diagnóstico.** En el repositorio, `scripts/Compare-Streams.ps1` pone uno junto a otro los últimos streams de un dispositivo a partir de un archivo de diagnóstico, y `scripts/Measure-LinkPauses.ps1` muestra, con pings o a través de adb, si el enlace con un dispositivo se detiene.
+
+### Antes de actualizar
+
+Rustyshine 1.8.0 se instala sobre 1.7.0 como una actualización normal y conserva los ajustes y los dispositivos emparejados. Para un televisor Android con Wi-Fi, actualiza también Rustylight a 1.8.0: detiene durante el stream la escucha Wi-Fi Direct. Un televisor que espera una duplicación de pantalla escucha más o menos una vez por segundo, y el stream se paraba una décima de segundo cada vez.
+
 ## 1.7.0
 
 Los streams a un televisor son más fluidos, la página de la sesión muestra lo que hace el decodificador del cliente y los juegos que necesitan derechos de administrador se inician desde el stream. El cliente correspondiente es Rustylight 1.7.0.

@@ -9,6 +9,26 @@ tableOfContents:
 
 Release files are on [GitHub Releases](https://github.com/affectman/rustyshine/releases). The matching client is [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.8.0
+
+An idle host lets the processor sleep, the end of a stream no longer reads as a failure in the log, and a stream can ask the network for priority. The matching client is Rustylight 1.8.0.
+
+### New
+
+- **Stream traffic priority** (experiment, off). The host marks the stream's video and audio with a priority class (DSCP) when the client asks for it: Moonlight and Rustylight ask on a local network. A Wi-Fi access point then sends them ahead of downloads and other streams of the same network. A stream alone on its network gains nothing. See [Experiments](/en/reference/experiments/).
+
+### Changed
+
+- **An idle host sleeps.** With no stream the host polled its channels, the Windows session and the panel, about 380 wakeups a second. It now waits for events: 54–60 wakeups a second, and 0.05–0.26 % of a processor core instead of 0.68 % on the test machine.
+- **A connected gamepad** no longer wakes a stream's control channel 200 times a second: it is 40 now.
+- **The end of a stream** is no longer written to the log as an interrupted session or a capture error.
+- **A correction to 1.7.0.** That release credited capture on screen composition with a television showing nearly every frame. It shortens the wait of a desktop update for the capture, as measured. The frames a 60 Hz television leaves out for minutes at a time come from the clocks of the PC and the television drifting past each other, and the player decides what happens to them: in Rustylight, set **Frame pacing** to **Balanced**.
+- **For diagnostics.** In the repository, `scripts/Compare-Streams.ps1` puts the last streams of a device side by side from a diagnostics archive, and `scripts/Measure-LinkPauses.ps1` shows whether the link to a device pauses, with pings or through adb.
+
+### Before you update
+
+Rustyshine 1.8.0 installs over 1.7.0 as a normal update and keeps the settings and paired devices. For an Android TV on Wi-Fi, update Rustylight to 1.8.0 as well: it stops Wi-Fi Direct listening during a stream. A television that waits for screen mirroring listens about once a second, and the stream stood for a tenth of a second each time.
+
 ## 1.7.0
 
 Streams to a TV are smoother, the session page shows what the client's decoder does, and games that need administrator rights start from a stream. The matching client is Rustylight 1.7.0.
