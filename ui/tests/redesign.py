@@ -33,7 +33,7 @@ class RedesignTests(unittest.IsolatedAsyncioTestCase):
     async def test_simple_mode_hides_tuning_sections_and_search_offers_the_switch(self):
         await self.open(lambda: state(), "#settings")
         nav = self.page.get_by_role("navigation", name="Разделы настроек")
-        await expect(nav.get_by_role("link")).to_have_text(["Экран и звук", "Ввод и права", "Сеть"])
+        await expect(nav.get_by_role("link")).to_have_text(["Экран и звук", "Ввод и права", "Сеть", "Обновления"])
         await self.page.locator("#searchSettings").fill("Пресет производительности")
         await expect(self.page.get_by_text("Ещё найдено в режиме «Вручную»: Кодирование.")).to_be_visible()
         await self.page.get_by_role("button", name="Переключить").last.click()

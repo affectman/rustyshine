@@ -175,6 +175,11 @@ export const settings = [
 		id: 'onboarding_done', struct: 'Settings', field: 'onboarding_done', file: 'settings.json', path: 'onboarding_done',
 		default: 'null', values: 'null | true | false', mode: 'hidden', applies: 'instant', code: 'src/host/startup.rs',
 	},
+	{
+		id: 'no_update_check', struct: 'Settings', field: 'no_update_check', file: 'settings.json', path: 'no_update_check',
+		default: 'false', values: 'true | false', mode: 'simple', applies: 'instant',
+		label: 'Проверять раз в день, вышла ли новая версия', code: 'src/host/updates.rs',
+	},
 
 	// ---------- settings.json: experiments ----------
 	{
