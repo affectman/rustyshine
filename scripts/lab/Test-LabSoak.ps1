@@ -25,6 +25,9 @@ param(
     [int]$MaxHandleGrowth = 300,
     [int]$MaxThreadGrowth = 20,
     [int]$MaxMemoryGrowthMB = 64,
+    # A run right after Test-Lab.ps1 finds the session of its last stream held for a minute,
+    # in case that client comes back. The first round waits it out.
+    [int]$SettleSeconds = 70,
     [string]$Output = (Join-Path $PSScriptRoot "../../target/lab/soak-$(Get-Date -Format 'yyyyMMdd-HHmmss')")
 )
 $ErrorActionPreference = 'Stop'
@@ -46,6 +49,7 @@ Get-CimInstance Win32_Process -Filter "Name = 'rustyshine.exe'" | ForEach-Object
     }
 }
 
+if ($SettleSeconds -gt 0) { Start-Sleep -Seconds $SettleSeconds }
 $samples = [Collections.Generic.List[object]]::new()
 $failures = 0
 $started = Get-Date
@@ -58,6 +62,7 @@ while ($true) {
     $run = Invoke-LabScenario -Kind xbox -Report (Join-Path $out "round-$round.json")
     if (-not $run.Passed) {
         $failures++
+        $run.Client | Set-Content -LiteralPath (Join-Path $out "round-$round-failed.txt") -Encoding utf8
         Write-Host "round $round failed:`n$($run.Client -join "`n")" -ForegroundColor Red
     }
     foreach ($process in Read-HostProcesses) {
