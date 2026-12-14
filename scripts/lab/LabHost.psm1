@@ -287,6 +287,30 @@ function Invoke-LabScenario {
 
 <#
 .SYNOPSIS
+Open a catalog entry of the host in the guest with labclient, wait for 30 frames of it and quit
+it: a stream with no input at all.
+#>
+function Invoke-LabLaunch {
+    [CmdletBinding()]
+    param([string]$Title = 'Desktop')
+    $log = Join-Path ([IO.Path]::GetTempPath()) "labclient-launch-$PID.txt"
+    $client = Start-Process -FilePath $script:LabClient -ArgumentList 'launch', (Get-LabAddress), $Title `
+        -NoNewWindow -PassThru -RedirectStandardOutput $log
+    try {
+        if (-not $client.WaitForExit(90000)) { throw 'labclient did not finish' }
+        [pscustomobject]@{
+            Scenario = "launch $Title"
+            Passed = $client.ExitCode -eq 0
+            Client = Get-Content -LiteralPath $log
+        }
+    } finally {
+        if (-not $client.HasExited) { $client.Kill() }
+        Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue
+    }
+}
+
+<#
+.SYNOPSIS
 Open a probe window on the guest desktop (InputProbe.ps1, FrameProbe.ps1), stream to it with
 labclient scenario -Kind and return both sides: the client's output and the probe's record.
 #>
@@ -830,6 +854,6 @@ function Invoke-LabViewerFrameScenario {
 
 Export-ModuleMember -Function Invoke-LabGuest, Copy-ToLabGuest, Install-LabTools, Invoke-LabSession,
     Wait-LabGuest, Restart-LabGuest, Save-LabScreenshot, Get-LabAddress, Approve-LabPairing,
-    Register-LabClient, Test-LabClientPaired, Clear-LabRustyshine, Invoke-LabScenario, Invoke-LabInputScenario, Invoke-LabFrameScenario, Get-LabVm, Start-LabVm, Stop-LabVm, Save-LabCheckpoint,
+    Register-LabClient, Test-LabClientPaired, Clear-LabRustyshine, Invoke-LabScenario, Invoke-LabLaunch, Invoke-LabInputScenario, Invoke-LabFrameScenario, Get-LabVm, Start-LabVm, Stop-LabVm, Save-LabCheckpoint,
     Restore-LabCheckpoint, Get-LabViewer, Invoke-LabViewer, Register-LabViewer, Test-LabViewerPaired,
     Invoke-LabViewerInputScenario, Invoke-LabViewerMenuScenario, Invoke-LabViewerFrameScenario, Format-LabViewerSession

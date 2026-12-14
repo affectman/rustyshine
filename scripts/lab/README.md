@@ -13,8 +13,10 @@ pwsh -File scripts/lab/Test-Lab.ps1 -Checkpoint lab-clean -Setup …            
 # The portable host without the services (rustyshine --console-host from the archive), from lab-clean.
 pwsh -File scripts/lab/Test-LabPortable.ps1 -Zip target/package/Rustyshine-windows-x64.zip
 
-# A long run: stream after stream, and whether a process of the host grows (handles, threads, memory).
+# A long run: stream after stream, and whether a process of the host grows (handles by object type,
+# threads, memory). -Kind desktop streams with no input at all, for a control series.
 pwsh -File scripts/lab/Test-LabSoak.ps1 -Rounds 100
+pwsh -File scripts/lab/Test-LabSoak.ps1 -Rounds 100 -Kind desktop
 pwsh -File scripts/lab/Test-LabSoak.ps1 -Hours 2
 
 # How often the installed host wakes up while nothing streams. A minute after a run, not sooner.
@@ -50,6 +52,7 @@ The report goes to `target/lab/<time>/`: `summary.json`, the client's scenario r
 | `client/` (`labclient`) | PC | A headless Moonlight client on Rustylight's core: `pair`, `check`, `launch <title>` (open a catalog entry and wait for its picture, or print the host's refusal) and `scenario xbox\|ds4\|input\|frame\|login` |
 | `rustylight.exe` from the Rustylight checkout next to this one (`../rustylight`) | PC | The real Rustylight player (`target/release`, or the path in `RUSTYLIGHT_VIEWER`). Profile, pairing and logs live in `%LOCALAPPDATA%\RustyshineLab\viewer` |
 | `SessionProbe.ps1` | guest, administrator | What a `Test-LabSignIn.ps1` pass left behind: who is on the console, Rustyshine events, how many times the service leased a monitor, whether the monitor and the layout journal remain |
+| `HandleProbe.ps1` | guest, administrator | What every `rustyshine.exe` holds: handles by object type from the kernel's handle table, threads and private memory. `Test-LabSoak.ps1` reads it after every round and judges each process on its trend (Theil-Sen slope per round after the warm-up), so one handle a stream fails the run however noisy the readings are; a restarted or vanished process fails it too, since it proves nothing. `-Detail <type> -Role <role>` lists the handles of one type with what they point at |
 | `IdleProbe.ps1` | guest, administrator | How often the installed host wakes up while nothing streams: wakeups a second and the share of a core for every `rustyshine.exe`, with the threads behind them by name. `Measure-LabIdle.ps1` runs it from the PC and, with `-MaxWakeups`, fails above a limit |
 | `DscpProbe.ps1` | guest, administrator | The DSCP class of the stream datagrams that pass the guest's network card: a `pktmon` capture of UDP ports 47998 and 48000, counted by class. `Test-LabPriority.ps1` runs it from the PC around a stream of the Rustylight player from the host installed in the guest, with the experiment turned on for that stream, and fails unless video left as DSCP 40 and audio as DSCP 56. The network service of that host may not ask qWAVE itself, so this is the check of the broker marking for it. With `-FromThisPc` the capture runs around the ignored test `marked_datagrams_leave_with_their_class`, which sends marked datagrams from this PC the way a portable host marks its own |
 | `InputProbe.ps1`, `FrameProbe.ps1` | guest, standard token | Full-screen probe windows: a record of what arrived from keyboard and mouse, and a pattern that changes on Space |
