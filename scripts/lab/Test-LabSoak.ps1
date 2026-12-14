@@ -174,6 +174,7 @@ if ($Samples) {
 }
 
 Import-Module (Join-Path $PSScriptRoot 'LabHost.psm1') -Force
+Update-LabClient
 $out = (New-Item -ItemType Directory -Force -Path $Output).FullName
 Wait-LabGuest -Desktop -TimeoutSeconds 300
 Copy-ToLabGuest -Path (Join-Path $PSScriptRoot 'HandleProbe.ps1') -Destination 'C:\lab\tools'

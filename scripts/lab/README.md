@@ -98,9 +98,8 @@ The probes run with a standard user token, as a game does. Windows (UIPI) does n
 4. Build the tools on the PC:
    ```powershell
    cargo build --release -p rustyshine-vgamepad-lab --manifest-path drivers/vgamepad/Cargo.toml --target-dir target/vgamepad
-   cargo build --release --manifest-path scripts/lab/client/Cargo.toml --target-dir target/labclient
    ```
-   `labclient` takes Rustylight's core from the checkout next to this one (`../rustylight`), as `check.ps1 -Interop` does. For the player steps, build it there too: `cargo build --release -p rustylight`.
+   `labclient` (`scripts/lab/client`) is built by every run that needs it (`Update-LabClient`): it takes Rustylight's core from the checkout next to this one (`../rustylight`), as `check.ps1 -Interop` does, so an older build in `target/labclient` would miss what the client gained since. For the player steps, build it there too: `cargo build --release -p rustylight`.
 5. **Pairing.** The first `Test-Lab.ps1` does it by itself. The client asks to pair with a PIN, and the lab enters that PIN in the owner's panel in the guest: `GET /state` → `pending`, `POST /pin`. The client's identity is kept in `%LOCALAPPDATA%\RustyshineLab\labclient.json`.
 6. **VM snapshots** (`Save-/Restore-LabCheckpoint`, `Test-Lab.ps1 -Checkpoint`) work only for a member of the Hyper-V Administrators group (S-1-5-32-578), and only after signing in to Windows again: the group enters the token at sign-in.
 7. **Rebuilding the base snapshots:**

@@ -150,6 +150,19 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $script:Repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $script:LabClient = Join-Path $script:Repo 'target/labclient/release/labclient.exe'
 $script:Pad = Join-Path $script:Repo 'target/vgamepad/release/pad.exe'
+
+<#
+.SYNOPSIS
+Build labclient from scripts/lab/client before a run. Cargo does nothing when the build is
+current; a run with an older labclient.exe once lacked the `launch` command its scenarios need.
+#>
+function Update-LabClient {
+    $cargo = Get-Command cargo -ErrorAction SilentlyContinue
+    $exe = if ($cargo) { $cargo.Source } else { Join-Path $env:USERPROFILE '.cargo/bin/cargo.exe' }
+    & $exe build --release --quiet --manifest-path (Join-Path $script:Repo 'scripts/lab/client/Cargo.toml') `
+        --target-dir (Join-Path $script:Repo 'target/labclient')
+    if ($LASTEXITCODE -ne 0) { throw "labclient build failed with exit code $LASTEXITCODE" }
+}
 # The real client: Rustylight's desktop player from the checkout next to this one, unless
 # RUSTYLIGHT_VIEWER names another build. Its profile (pairing, settings, session reports) stays in
 # %LOCALAPPDATA%\RustyshineLab\viewer, apart from the owner's own Rustylight.
@@ -854,6 +867,6 @@ function Invoke-LabViewerFrameScenario {
 
 Export-ModuleMember -Function Invoke-LabGuest, Copy-ToLabGuest, Install-LabTools, Invoke-LabSession,
     Wait-LabGuest, Restart-LabGuest, Save-LabScreenshot, Get-LabAddress, Approve-LabPairing,
-    Register-LabClient, Test-LabClientPaired, Clear-LabRustyshine, Invoke-LabScenario, Invoke-LabLaunch, Invoke-LabInputScenario, Invoke-LabFrameScenario, Get-LabVm, Start-LabVm, Stop-LabVm, Save-LabCheckpoint,
+    Register-LabClient, Test-LabClientPaired, Update-LabClient, Clear-LabRustyshine, Invoke-LabScenario, Invoke-LabLaunch, Invoke-LabInputScenario, Invoke-LabFrameScenario, Get-LabVm, Start-LabVm, Stop-LabVm, Save-LabCheckpoint,
     Restore-LabCheckpoint, Get-LabViewer, Invoke-LabViewer, Register-LabViewer, Test-LabViewerPaired,
     Invoke-LabViewerInputScenario, Invoke-LabViewerMenuScenario, Invoke-LabViewerFrameScenario, Format-LabViewerSession

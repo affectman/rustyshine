@@ -9,10 +9,10 @@ pointer modes, decoder and presentation, with its session report.
 
 .DESCRIPTION
 Needs the lab guest prepared once with Initialize-LabGuest.ps1 (see README.md here), the
-Rustylight checkout next to this one and the lab tools built:
+Rustylight checkout next to this one and the lab tools built (labclient, from
+scripts/lab/client, is built by the run itself):
 
   cargo build --release -p rustyshine-vgamepad-lab --manifest-path drivers/vgamepad/Cargo.toml --target-dir target/vgamepad
-  cargo build --release --manifest-path scripts/lab/client/Cargo.toml --target-dir target/labclient
   cargo build --release -p rustylight            # in the Rustylight checkout, for the player steps
 
   pwsh -File scripts/lab/Test-Lab.ps1                         # the build already in the guest
@@ -37,6 +37,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'LabHost.psm1') -Force
+Update-LabClient
 $out = (New-Item -ItemType Directory -Force -Path $Output).FullName
 $results = [Collections.Generic.List[object]]::new()
 
