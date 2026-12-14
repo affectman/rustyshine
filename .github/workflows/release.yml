@@ -1,0 +1,213 @@
+name: Release
+# The four release packages, manifest.json and SHA256SUMS of a commit, built on GitHub's
+# runners instead of the owner's machine: a dry run that publishes nothing. The result is one
+# artifact, `release-<version>`, laid out like a release folder.
+#
+# - A `v*` tag builds its release candidate; the owner checks it and publishes it by hand.
+# - A pull request that changes this workflow or scripts/release/ builds one too, so a change
+#   to the release build is tried before it is needed.
+# - Manual: `gh workflow run Release --ref <branch or tag>`.
+#
+# Windows ships the signed drivers of the previous release (scripts/release/reuse-drivers.ps1):
+# the WDK and the driver certificate stay on the owner's machine, and the build stops if
+# drivers/ changed since. Rustyshine-Setup.exe is signed with the release key only when the
+# repository variable RUSTYSHINE_CI_SIGN_RELEASES is 1 and the `release-signing` environment
+# holds RUSTYSHINE_CI_SIGNING_KEY (scripts/release/README.md); otherwise it is unsigned and an
+# update to it asks for administrator rights.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/release/**
+      - scripts/package*
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The tags: reuse-drivers.ps1 compares drivers/ with the release they come from.
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: false
+      - name: Locate libclang for GPU SDK bindings
+        shell: pwsh
+        run: |
+          $bin = Join-Path $env:ProgramFiles 'LLVM/bin'
+          if (!(Test-Path (Join-Path $bin 'libclang.dll'))) {
+            $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+            $dll = & $vswhere -latest -products '*' -find 'VC/Tools/Llvm/x64/bin/libclang.dll' | Select-Object -First 1
+            if (!$dll) { throw 'Cannot find libclang.dll' }
+            $bin = Split-Path $dll
+          }
+          "LIBCLANG_PATH=$bin" >> $env:GITHUB_ENV
+      - name: Take the signed drivers of the previous release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/release/reuse-drivers.ps1 -Repository $env:GITHUB_REPOSITORY -OutputDirectory target/drivers-reused
+      - name: Build the Windows packages
+        shell: pwsh
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/rustyshine-release
+        run: |
+          ./scripts/package.ps1 -OutputDirectory target/release/windows `
+            -DriverPackage target/drivers-reused/vdisplay -GamepadPackage target/drivers-reused/vgamepad
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-windows
+          path: target/release/windows/Rustyshine-*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  windows-signing:
+    if: vars.RUSTYSHINE_CI_SIGN_RELEASES == '1' && github.event_name != 'pull_request'
+    needs: windows
+    runs-on: windows-2025
+    timeout-minutes: 10
+    environment: release-signing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-windows
+          path: ${{ runner.temp }}/release-windows
+      - name: Sign and verify the Windows installer
+        shell: pwsh
+        env:
+          RUSTYSHINE_CI_SIGNING_KEY: ${{ secrets.RUSTYSHINE_CI_SIGNING_KEY }}
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'release-windows/Rustyshine-Setup.exe'
+          $signed = Join-Path $env:RUNNER_TEMP "rustyshine-signed-$([Guid]::NewGuid()).exe"
+          try {
+            $openssl = Join-Path $env:ProgramFiles 'Git/usr/bin/openssl.exe'
+            ./scripts/release/sign-windows.ps1 -InputSetup $setup -OutputSetup $signed -OpenSsl $openssl `
+              -TrustedKeys ./src/platform/windows/setup/release-keys.txt
+            Move-Item -LiteralPath $signed -Destination $setup -Force
+          } finally {
+            Remove-Item Env:RUSTYSHINE_CI_SIGNING_KEY -ErrorAction SilentlyContinue
+            if (Test-Path -LiteralPath $signed) { Remove-Item -LiteralPath $signed }
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-windows-signed
+          path: ${{ runner.temp }}/release-windows/Rustyshine-*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: false
+      - run: bash scripts/package-macos.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos
+          path: target/package/Rustyshine-macos-arm64.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: false
+      - run: bash scripts/package-linux.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-linux
+          path: target/package/Rustyshine-linux-x64.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  assemble:
+    # The release folder: the packages, manifest.json and SHA256SUMS, and a check that the
+    # installer reads its own package and carries the drivers.
+    needs: [windows, windows-signing, macos, linux]
+    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.macos.result == 'success' && needs.linux.result == 'success' && needs.windows-signing.result != 'failure' }}
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.windows-signing.result == 'success' && 'release-windows-signed' || 'release-windows' }}
+          path: release/windows
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-macos
+          path: release/macos
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-linux
+          path: release/linux
+      - name: Write manifest.json and SHA256SUMS
+        id: manifest
+        shell: pwsh
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          SHA: ${{ github.sha }}
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          $tag = if ($env:REF_TYPE -eq 'tag') { $env:REF_NAME } else { "v$version" }
+          if ($env:REF_TYPE -eq 'tag' -and $tag -ne "v$version") { throw "The tag $tag does not match Cargo.toml $version" }
+          & ./release/windows/Rustyshine-Setup.exe setup verify
+          if ($LASTEXITCODE) { throw 'The installer does not read its own package' }
+          ./scripts/release/manifest.ps1 -Release release -Tag $tag -Commit $env:SHA -BuiltBy github-actions
+          New-Item -ItemType Directory -Force candidate | Out-Null
+          Get-ChildItem release -Recurse -File | Copy-Item -Destination candidate
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Get-ChildItem candidate | Select-Object Name, Length | Format-Table -AutoSize
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ steps.manifest.outputs.version }}
+          path: candidate/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

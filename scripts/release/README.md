@@ -42,6 +42,18 @@ The script builds exactly `HEAD`, including the commit SHA and date for the embe
 
 The wrapper tests run with `python scripts/release/test_release.py`.
 
+## A release candidate in GitHub Actions
+
+`.github/workflows/release.yml` builds the four packages, `manifest.json` and `SHA256SUMS` on GitHub's runners: for a `v*` tag, for a pull request that changes the release build, and by hand (`gh workflow run Release --ref <branch or tag>`). It publishes nothing: the result is the artifact `release-<version>`, laid out like a release, which the owner checks and publishes.
+
+The drivers are not built there. `reuse-drivers.ps1` takes the signed packages of the latest release, checks that they are signed by the certificate committed in `drivers/vdisplay` and carry the INF's version, and stops the build if anything under `drivers/` changed since that release: then rebuild and sign them with `scripts/build-drivers.ps1` and publish from the owner's machine. `manifest.ps1` writes `manifest.json` and `SHA256SUMS` for a release folder (`windows/`, `macos/`, `linux/`) and serves local releases the same way:
+
+```powershell
+pwsh -File scripts/release/manifest.ps1 -Release target/release-1.9.0 -Tag v1.9.0 -Commit (git rev-parse HEAD)
+```
+
+Without the variable `RUSTYSHINE_CI_SIGN_RELEASES` set to 1 and the release key in the `release-signing` environment (next section), `Rustyshine-Setup.exe` is unsigned: an installed host then updates to it only with administrator rights.
+
 ## Windows signing in CI
 
 Check the public half of a separate Ed25519 key before adding it to `src/platform/windows/setup/release-keys.txt`. That line gives the key the right to sign updates the broker installs with SYSTEM rights. Brokers of earlier versions get the updated trust list from a release signed with an earlier key, or from an installation an administrator confirms.
