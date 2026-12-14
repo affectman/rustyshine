@@ -611,10 +611,12 @@ mod tests {
         std::str::from_utf8(&reply.body).unwrap()
     }
 
-    /// Every catalog the host serves translates the texts of `en.json`, no more and no fewer,
-    /// and keeps their `{name}` values: a new text of the panel waits for all its languages.
+    /// Every catalog of the panel translates the same ids, no more and no fewer, and keeps the
+    /// `{name}` values of the Russian text: a new text of the panel waits for all its
+    /// languages. The host serves the four that the page does not carry itself.
     #[test]
-    fn every_panel_catalog_translates_what_english_does() {
+    fn every_panel_catalog_translates_what_russian_does() {
+        use crate::panel::catalog::catalog;
         use std::collections::{BTreeMap, BTreeSet};
         fn values(text: &str) -> BTreeSet<&str> {
             text.match_indices('{')
@@ -627,40 +629,66 @@ mod tests {
                 })
                 .collect()
         }
-        let english: BTreeMap<String, String> =
-            serde_json::from_str(include_str!("../../ui/src/shared/i18n/en.json")).unwrap();
-        let catalogs: Vec<_> = ASSETS
+        // `<area>.<name>`: lowercase words joined by `_`, areas by `.`.
+        fn is_id(id: &str) -> bool {
+            let mut parts = id.split('.');
+            id.split('.').count() >= 2
+                && parts.all(|part| {
+                    part.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit())
+                        && part
+                            .chars()
+                            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+                })
+        }
+        let russian = catalog("ru");
+        let bad: Vec<_> = russian.keys().filter(|id| !is_id(id)).collect();
+        assert!(bad.is_empty(), "ids are `<area>.<name>`: {bad:#?}");
+        let served: BTreeMap<_, _> = ASSETS
             .iter()
             .filter(|(path, ..)| path.starts_with("/i18n/"))
+            .map(|(path, _, bytes)| (*path, *bytes))
             .collect();
-        assert_eq!(catalogs.len(), 4, "de, es, ja and zh");
-        for (path, _, bytes) in catalogs {
-            let catalog: BTreeMap<String, String> = serde_json::from_slice(bytes).unwrap();
-            let missing: Vec<_> = english
+        assert_eq!(served.len(), 4, "de, es, ja and zh");
+        for code in ["en", "de", "es", "ja", "zh"] {
+            let path = format!("{code}.json");
+            let translated = catalog(code);
+            if let Some(bytes) = served.get(format!("/i18n/{code}.json").as_str()) {
+                let as_served: BTreeMap<String, String> = serde_json::from_slice(bytes).unwrap();
+                assert_eq!(as_served, translated, "{path} is served as it is");
+            }
+            let missing: Vec<_> = russian
                 .keys()
-                .filter(|k| !catalog.contains_key(*k))
+                .filter(|k| !translated.contains_key(*k))
                 .collect();
-            let extra: Vec<_> = catalog
+            let extra: Vec<_> = translated
                 .keys()
-                .filter(|k| !english.contains_key(*k))
+                .filter(|k| !russian.contains_key(*k))
                 .collect();
             assert!(missing.is_empty(), "{path} lacks {missing:#?}");
             assert!(
                 extra.is_empty(),
-                "{path} has texts en.json does not: {extra:#?}"
+                "{path} has ids ru.json does not: {extra:#?}"
             );
-            for (source, text) in &catalog {
+            for (id, text) in &translated {
+                let source = &russian[id];
                 assert!(
                     !text.trim().is_empty() || source.trim().is_empty(),
-                    "{path}: {source:?} is empty"
+                    "{path}: {id} is empty"
                 );
                 assert_eq!(
                     values(source),
                     values(text),
-                    "{path}: {source:?} -> {text:?}"
+                    "{path}: {id}: {source:?} -> {text:?}"
                 );
             }
         }
+        // The panel finds a text the host sends by its wording: one wording, one id.
+        let mut wordings = BTreeSet::new();
+        let repeated: Vec<_> = russian
+            .values()
+            .filter(|text| !wordings.insert(*text))
+            .collect();
+        assert!(repeated.is_empty(), "ru.json repeats {repeated:#?}");
     }
 
     #[test]

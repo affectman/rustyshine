@@ -9,7 +9,7 @@ export function Readiness({ hardware }: { hardware: Hardware | null }) {
   const found = obstacles(hardware?.report ?? null);
   if (!found.length) return null;
   return (
-    <ul className="readiness" aria-label={tr("Что мешает подключению")}>
+    <ul className="readiness" aria-label={tr("readiness.what_keeps_devices_from_connecting")}>
       {found.map((obstacle) => (
         <li key={obstacle.id} className="notice" role="alert">
           <Icon name="shield" size={18} />

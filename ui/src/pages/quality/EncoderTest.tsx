@@ -2,25 +2,25 @@ import { useEffect, useRef } from "react";
 import type { PageProps } from "../../entities/host/model";
 import type { Hardware, TestRow } from "../../entities/host/hardware";
 import type { Mode } from "../../entities/mode/useMode";
-import { diagnostic, language, tr } from "../../shared/i18n";
+import { diagnostic, language, tr, trHost, type MessageId } from "../../shared/i18n";
 import { Icon } from "../../shared/ui/Icon";
 
 const number = new Intl.NumberFormat(language, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 const date = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" });
 
 /** The host decides the verdict: "fits" leaves a fifth of the frame free. */
-const verdicts: Record<TestRow["verdict"], string> = {
-  fits: "с запасом",
-  tight: "впритык",
-  over: "не успевает",
-  failed: "не удалось",
+const verdicts: Record<TestRow["verdict"], MessageId> = {
+  fits: "quality.with_headroom",
+  tight: "quality.tight",
+  over: "quality.too_slow",
+  failed: "quality.failed",
 };
 
 /** The tables under "Все замеры", in this order. */
-const groups: [TestRow["group"], string][] = [
-  ["presets", "Пресеты кодировщика"],
-  ["paths", "Подготовка кадра"],
-  ["options", "Настройки качества"],
+const groups: [TestRow["group"], MessageId][] = [
+  ["presets", "quality.encoder_presets"],
+  ["paths", "quality.frame_preparation"],
+  ["options", "quality.quality_options"],
 ];
 
 /** The offscreen encoder test: start, progress, and what it measured.
@@ -44,26 +44,26 @@ export function EncoderTest({
     <section className="block test" aria-labelledby="test-title">
       <div className="block-head">
         <h2 id="test-title" className="section-title">
-          {tr("Проверка кодирования")}
+          {tr("quality.encoder_test")}
         </h2>
         {result?.completed_at_ms && result.state !== "none" && !running && (
           <p className="hint">
-            {tr("Проверено {date}").replace("{date}", date.format(new Date(result.completed_at_ms)))}
-            {result.steps > 0 && " · " + tr("замеров: {value}").replace("{value}", String(result.steps))}
+            {tr("quality.tested_date").replace("{date}", date.format(new Date(result.completed_at_ms)))}
+            {result.steps > 0 && " · " + tr("quality.measurements_value").replace("{value}", String(result.steps))}
           </p>
         )}
       </div>
       {result?.state === "stale" && !running && (
         <p className="notice">
           <Icon name="refresh" size={18} />
-          {tr("Результат устарел")}
+          {tr("quality.result_is_out_of_date")}
           {result.stale_reason ? ": " + diagnostic(result.stale_reason) : "."}{" "}
-          {tr("Проверьте ещё раз, чтобы пресеты учли новый драйвер.")}
+          {tr("quality.test_again_so_presets_account_for")}
         </p>
       )}
       {!rows.length && !running && (
         <p className="intro">
-          {tr("Rustyshine закодирует синтетическую картинку в режимах 1080p60, 1440p120 и 4K60 и подберёт пресеты по замерам. Экраны и запущенные программы не затрагиваются. Это займёт до минуты.")}
+          {tr("quality.rustyshine_encodes_synthetic_picture_at_1080p60")}
         </p>
       )}
       {running ? (
@@ -73,11 +73,11 @@ export function EncoderTest({
           <>
             {modes.length > 0 && <Results rows={modes} />}
             <p className="hint test-note">
-              {tr("«С запасом» — кодирование занимает до 80 % времени кадра. Проверка идёт без игры: под нагрузкой видеокарта кодирует дольше.")}
+              {tr("quality.with_headroom_means_encoding_takes_up")}
             </p>
             {more.length > 0 && (
               <details className="test-more" open={mode === "manual"}>
-                <summary>{tr("Все замеры")}</summary>
+                <summary>{tr("quality.all_measurements")}</summary>
                 {more.map(([title, list]) => (
                   <section key={title} className="test-group" aria-label={tr(title)}>
                     <h3>{tr(title)}</h3>
@@ -98,7 +98,7 @@ export function EncoderTest({
         {running ? (
           <button type="button" className="large" onClick={() => void post("/hardware/test/cancel", {})}>
             <Icon name="stop" />
-            {tr("Отменить")}
+            {tr("common.cancel")}
           </button>
         ) : (
           <button
@@ -108,7 +108,7 @@ export function EncoderTest({
             onClick={() => void post("/hardware/test", {})}
           >
             <Icon name="gauge" />
-            {rows.length ? tr("Проверить ещё раз") : tr("Проверить кодирование")}
+            {rows.length ? tr("quality.test_again") : tr("quality.test_encoding")}
           </button>
         )}
         {!job.available && job.unavailable_reason && !running && (
@@ -120,16 +120,16 @@ export function EncoderTest({
 }
 
 function Results({ rows, compact }: { rows: TestRow[]; compact?: boolean }) {
-  const header = (text: string) => (compact ? <span className="visually-hidden">{tr(text)}</span> : tr(text));
+  const header = (text: MessageId) => (compact ? <span className="visually-hidden">{tr(text)}</span> : tr(text));
   return (
     <table className={"test-table" + (compact ? " compact" : "")}>
-      <caption className="visually-hidden">{tr("Время кодирования кадра, p95")}</caption>
+      <caption className="visually-hidden">{tr("quality.frame_encoding_time_p95")}</caption>
       <thead>
         <tr>
-          <th scope="col">{header("Режим")}</th>
-          <th scope="col">{header("Кодирование кадра, p95")}</th>
+          <th scope="col">{header("quality.mode")}</th>
+          <th scope="col">{header("quality.frame_encoding_p95")}</th>
           <th scope="col">
-            <span className="visually-hidden">{tr("Запас")}</span>
+            <span className="visually-hidden">{tr("quality.headroom")}</span>
           </th>
         </tr>
       </thead>
@@ -147,8 +147,8 @@ function Result({ row }: { row: TestRow }) {
   return (
     <tr className={row.verdict}>
       <th scope="row">
-        <span className="test-mode">{tr(row.label)}</span>
-        {row.detail && <span className="test-detail">{tr(row.detail)}</span>}
+        <span className="test-mode">{trHost(row.label)}</span>
+        {row.detail && <span className="test-detail">{trHost(row.detail)}</span>}
       </th>
       <td className="test-value">
         {failed ? (
@@ -157,7 +157,7 @@ function Result({ row }: { row: TestRow }) {
           <>
             {number.format(row.p95_us / 1000)}{" "}
             <span className="dim">
-              / {number.format(row.budget_us / 1000)} {tr("мс")}
+              / {number.format(row.budget_us / 1000)} {tr("common.ms")}
             </span>
           </>
         )}
@@ -176,7 +176,7 @@ function Progress({ done, total, label }: { done: number; total: number; label: 
     <div className="test-progress" role="status">
       <div className="test-progress-head">
         <span className="spinner" />
-        <span>{label ? diagnostic(label) : tr("Готовим кодировщик…")}</span>
+        <span>{label ? diagnostic(label) : tr("quality.preparing_encoder")}</span>
         <span className="dim">
           {done} / {total}
         </span>

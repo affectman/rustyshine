@@ -3,25 +3,25 @@ import { tr } from "../../shared/i18n";
 import { Check } from "../../shared/ui/forms";
 
 export const startupNames = [
-  "Автозапуск",
-  "Запускать Rustyshine вместе с Windows",
-  "Диспетчер задач",
+  "startup.startup",
+  "startup.start_rustyshine_with_windows",
+  "startup.task_manager",
 ] as const;
 
 /** The daily look for a newer release: a request to GitHub without data of this computer. */
 export function UpdateSettings({ state, post }: PageProps) {
   return (
     <section id="updates">
-      <h3>{tr("Обновления")}</h3>
+      <h3>{tr("common.updates")}</h3>
       <Check
         id="update-check"
-        label="Проверять раз в день, вышла ли новая версия"
+        label="common.check_once_day_whether_new_version"
         checked={!state.settings.no_update_check}
         onChange={(e) => void post("/settings/updates", { check: e.target.checked })}
       />
       <p className="hint">
         {tr(
-          "Rustyshine спрашивает у GitHub, какой выпуск последний, и ничего не передаёт о компьютере. Новая версия появится на главной панели; ставится она только по вашей кнопке.",
+          "startup.rustyshine_asks_github_which_release_is",
         )}
       </p>
     </section>
@@ -36,23 +36,23 @@ export function StartupSettings({ state, post }: PageProps) {
     <>
     <UpdateSettings state={state} post={post} />
     <section id="startup">
-      <h3>{tr("Автозапуск")}</h3>
+      <h3>{tr("startup.startup")}</h3>
       <Check
         id="autostart"
-        label="Запускать Rustyshine вместе с Windows"
+        label="startup.start_rustyshine_with_windows"
         checked={enabled}
         onChange={(e) => void post("/settings/autostart", { enabled: e.target.checked })}
       />
       <p className="hint">
         {tr(
           enabled
-            ? "Moonlight подключается сразу после включения компьютера, в том числе к экрану входа Windows."
-            : "После перезагрузки Rustyshine не запустится, и Moonlight не подключится, пока вы не откроете Rustyshine из меню «Пуск».",
+            ? "startup.moonlight_can_connect_as_soon_as"
+            : "startup.after_restart_rustyshine_does_not_start",
         )}
       </p>
       <p className="hint">
         {tr(
-          "Тот же переключатель есть в «Диспетчер задач → Автозагрузка». «Выход» в меню значка в трее останавливает Rustyshine до запуска из меню «Пуск».",
+          "startup.same_switch_is_in_task_manager",
         )}
       </p>
     </section>

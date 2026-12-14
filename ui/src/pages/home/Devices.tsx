@@ -6,7 +6,7 @@ import { PresetCards, type PresetCard } from "../../features/presets/PresetCards
 import { PresetDetail } from "../quality/Quality";
 import type { Mode } from "../../entities/mode/useMode";
 import { DeviceProfileForm } from "../../features/device-profile/DeviceProfile";
-import { diagnostic, tr } from "../../shared/i18n";
+import { diagnostic, tr, trHost } from "../../shared/i18n";
 import { Icon } from "../../shared/ui/Icon";
 import { Segmented } from "../../shared/ui/Segmented";
 import { Sheet, confirmSheet } from "../../shared/ui/Sheet";
@@ -16,7 +16,7 @@ import { ConnectGuide } from "./ConnectGuide";
 
 export function presetName(state: HostState, id: PresetId) {
   const preset = state.tuning?.presets.find((p) => p.id === id);
-  return preset ? tr(preset.name) : id;
+  return preset ? trHost(preset.name) : id;
 }
 
 /** "Игры", "Качество · изменено", "Как у компьютера · Баланс" or "Свои настройки". */
@@ -26,18 +26,18 @@ export function devicePreset(state: HostState, fp: string) {
   const current = tuning.devices[fp]?.current ?? "inherit";
   if (current === "inherit") {
     const host = tuning.host.current;
-    return tr("Как у компьютера") + (host ? " · " + presetName(state, host.id) : "");
+    return tr("common.same_as_computer") + (host ? " · " + presetName(state, host.id) : "");
   }
-  if (!current) return tr("Свои настройки");
-  return presetName(state, current.id) + (current.exact ? "" : " · " + tr("изменено"));
+  if (!current) return tr("common.custom_settings");
+  return presetName(state, current.id) + (current.exact ? "" : " · " + tr("common.modified"));
 }
 
 export function screenMode(profile: Partial<Profile> | undefined) {
   if (profile?.virtual_monitor)
     return profile.exclusive
-      ? "Только виртуальный экран"
-      : "Виртуальный экран";
-  return profile?.match_mode ? "Физический экран в режиме Moonlight" : "Физический экран";
+      ? "common.virtual_display_only"
+      : "common.virtual_display";
+  return profile?.match_mode ? "common.physical_display_in_moonlight_mode" : "common.physical_display";
 }
 
 export function Devices({ state, post, mode }: PageProps & { mode: Mode }) {
@@ -54,10 +54,10 @@ export function Devices({ state, post, mode }: PageProps & { mode: Mode }) {
     <section className="block devices" aria-labelledby="devices-title">
       <div className="block-head">
         <h2 id="devices-title" className="section-title">
-          {tr("Устройства")}
+          {tr("home.devices")}
         </h2>
         {state.clients.length > 0 && (
-          <p className="hint">{tr("Нажмите на устройство, чтобы выбрать качество и экран для него.")}</p>
+          <p className="hint">{tr("home.select_device_to_choose_its_quality")}</p>
         )}
       </div>
       <div className="strip" id="clients">
@@ -73,13 +73,13 @@ export function Devices({ state, post, mode }: PageProps & { mode: Mode }) {
                 live === id ? (
                   <span className="pill live">
                     <span className="dot live" />
-                    {tr("Идёт")}
+                    {tr("home.live")}
                   </span>
                 ) : undefined
               }
               sub={
                 error ? (
-                  tr("Профиль нужно исправить")
+                  tr("home.profile_needs_fixing")
                 ) : (
                   <>
                     {devicePreset(state, id)}
@@ -94,22 +94,22 @@ export function Devices({ state, post, mode }: PageProps & { mode: Mode }) {
         })}
         <ActionTile
           icon="plus"
-          title={tr("Добавить устройство")}
-          sub={tr("Rustylight или Moonlight, PIN подтверждается здесь")}
+          title={tr("home.add_device")}
+          sub={tr("home.rustylight_or_moonlight_confirm_pin_here")}
           onClick={() => setGuide(true)}
         />
         {unpaired.length > 0 && (
           <ActionTile
             icon="more"
-            title={tr("Сохранённые профили")}
-            sub={tr("Без сопряжения: {count}").replace("{count}", String(unpaired.length))}
+            title={tr("home.saved_profiles")}
+            sub={tr("home.unpaired_count").replace("{count}", String(unpaired.length))}
             onClick={() => setSaved(true)}
           />
         )}
       </div>
       {state.clients.length === 0 && (
         <p className="empty hint">
-          {tr("Добавьте этот ПК в Moonlight и подтвердите PIN. Здесь появятся настройки экрана для устройства.")}
+          {tr("home.add_this_pc_in_moonlight_and")}
         </p>
       )}
       <Sheet
@@ -122,7 +122,7 @@ export function Devices({ state, post, mode }: PageProps & { mode: Mode }) {
           <>
             {state.profile_errors?.[current] && (
               <p className="form-error" role="alert">
-                {tr("Исправьте профиль для подключения устройства.")}{" "}
+                {tr("common.correct_profile_so_this_device_can")}{" "}
                 {diagnostic(state.profile_errors[current])}
               </p>
             )}
@@ -133,7 +133,7 @@ export function Devices({ state, post, mode }: PageProps & { mode: Mode }) {
             )}
             <div className="sheet-actions sheet-footer">
               <button type="button" onClick={() => setOpen(null)}>
-                {tr("Готово")}
+                {tr("common.done")}
               </button>
               {mode === "simple" && <Revoke id={current} state={state} post={post} onDone={() => setOpen(null)} />}
             </div>
@@ -141,9 +141,9 @@ export function Devices({ state, post, mode }: PageProps & { mode: Mode }) {
         )}
       </Sheet>
       <ConnectGuide state={state} open={guide} onClose={() => setGuide(false)} />
-      <Sheet open={saved} onClose={() => setSaved(false)} title={tr("Сохранённые профили")}>
+      <Sheet open={saved} onClose={() => setSaved(false)} title={tr("home.saved_profiles")}>
         <p className="sheet-text">
-          {tr("Эти устройства больше не сопряжены. Их настройки вернутся, если устройство снова пройдёт сопряжение.")}
+          {tr("home.these_devices_are_no_longer_paired")}
         </p>
         <ul className="saved-list">
           {unpaired.map((id) => {
@@ -157,15 +157,15 @@ export function Devices({ state, post, mode }: PageProps & { mode: Mode }) {
                   onClick={async () => {
                     if (
                       await confirmSheet({
-                        title: tr("Удалить сохранённый профиль «{name}»?").replace("{name}", name),
-                        action: tr("Удалить"),
+                        title: tr("home.delete_saved_profile_for_name").replace("{name}", name),
+                        action: tr("common.remove"),
                         danger: true,
                       })
                     )
                       void post("/profile/remove-unpaired", { fingerprint: id });
                   }}
                 >
-                  {tr("Удалить сохранённый профиль")}
+                  {tr("home.delete_saved_profile")}
                 </button>
               </li>
             );
@@ -173,7 +173,7 @@ export function Devices({ state, post, mode }: PageProps & { mode: Mode }) {
         </ul>
         <div className="sheet-actions">
           <button type="button" onClick={() => setSaved(false)}>
-            {tr("Готово")}
+            {tr("common.done")}
           </button>
         </div>
       </Sheet>
@@ -190,9 +190,9 @@ function Revoke({ id, state, post, onDone }: PageProps & { id: string; onDone: (
       onClick={async () => {
         if (
           await confirmSheet({
-            title: tr("Отозвать доступ у «{name}»?").replace("{name}", name),
-            body: tr("Для следующего подключения потребуется PIN."),
-            action: tr("Отозвать доступ"),
+            title: tr("common.revoke_access_for_name").replace("{name}", name),
+            body: tr("common.next_connection_will_need_pin"),
+            action: tr("common.revoke_access"),
             danger: true,
           })
         ) {
@@ -200,7 +200,7 @@ function Revoke({ id, state, post, onDone }: PageProps & { id: string; onDone: (
         }
       }}
     >
-      {tr("Отозвать доступ…")}
+      {tr("home.revoke_access")}
     </button>
   );
 }
@@ -237,40 +237,40 @@ function SimpleDevice({ id, state, post }: PageProps & { id: string }) {
       {tuning && (
         <section className="device-part" aria-labelledby={`q-${id}`}>
           <h3 id={`q-${id}`} className="part-title">
-            {tr("Качество для этого устройства")}
+            {tr("home.quality_for_this_device")}
           </h3>
           <DevicePresetStrip id={id} state={state} choose={choose} />
           {tuning.device_presets.find((p) => p.id === "text")?.available && (
-            <p className="hint">{tr("«Текст и работа» также включает экономию при простое рабочего стола.")}</p>
+            <p className="hint">{tr("home.text_and_work_also_turns_on")}</p>
           )}
         </section>
       )}
       <section className="device-part" aria-labelledby={`s-${id}`}>
         <h3 id={`s-${id}`} className="part-title">
-          {tr("Экран")}
+          {tr("common.display")}
         </h3>
         <Segmented<"physical" | "virtual">
-          label={tr("Экран")}
+          label={tr("common.display")}
           value={profile.virtual_monitor ? "virtual" : "physical"}
           options={[
-            ["physical", tr("Монитор компьютера")],
-            ...(canVirtual ? ([["virtual", tr("Виртуальный экран")]] as const) : []),
+            ["physical", tr("home.computers_monitor")],
+            ...(canVirtual ? ([["virtual", tr("common.virtual_display")]] as const) : []),
           ]}
           onChange={(value) => void saveProfile({ virtual_monitor: value === "virtual" })}
         />
         <p className="hint">
           {tr(
             profile.virtual_monitor
-              ? "Rustyshine создаёт отдельный экран под разрешение устройства и убирает его после сеанса."
+              ? "home.rustyshine_creates_separate_display_at_devices"
               : canVirtual
-                ? "Трансляция показывает ваш монитор. Виртуальный экран подстраивается под разрешение устройства — удобно для ноутбуков и планшетов."
-                : "Трансляция показывает ваш монитор. Для отдельного экрана под устройство нужен драйвер Rustyshine Virtual Display.",
+                ? "home.stream_shows_your_monitor_virtual_display"
+                : "home.stream_shows_your_monitor_separate_display",
           )}
         </p>
       </section>
       <section className="device-part" aria-labelledby={`n-${id}`}>
         <h3 id={`n-${id}`} className="part-title">
-          {tr("Имя")}
+          {tr("home.name")}
         </h3>
         <form
           className="inline-form"
@@ -280,7 +280,7 @@ function SimpleDevice({ id, state, post }: PageProps & { id: string }) {
           }}
         >
           <input
-            aria-label={tr("Имя устройства")}
+            aria-label={tr("common.device_name")}
             maxLength={64}
             value={name}
             placeholder={deviceName(state, id)}
@@ -289,7 +289,7 @@ function SimpleDevice({ id, state, post }: PageProps & { id: string }) {
               setName(e.target.value);
             }}
           />
-          <button disabled={name.trim() === (profile.name ?? "").trim()}>{tr("Сохранить")}</button>
+          <button disabled={name.trim() === (profile.name ?? "").trim()}>{tr("common.save")}</button>
         </form>
       </section>
       {error && (
@@ -326,7 +326,7 @@ function DevicePresetStrip({
     active === target ? (
       <p className="preset-active">
         <Icon name="check" />
-        {tr("Используется для этого устройства")}
+        {tr("home.in_use_for_this_device")}
       </p>
     ) : (
       <button type="button" className="primary large" disabled={busy} onClick={() => void apply(target)}>
@@ -336,17 +336,17 @@ function DevicePresetStrip({
   const cards: PresetCard[] = [
     {
       id: "inherit",
-      name: tr("Как у ПК"),
-      mark: tr("Общий"),
-      unit: host ? tr(host.name) : tr("свои настройки"),
-      caption: tr("следует за компьютером"),
+      name: tr("home.as_pc"),
+      mark: tr("home.shared"),
+      unit: host ? trHost(host.name) : tr("home.custom_settings"),
+      caption: tr("home.follows_computer"),
       current: active === "inherit" ? "exact" : undefined,
       detail: (
         <>
           <p className="preset-summary">
-            {tr("Устройство следует пресету компьютера и меняется вместе с ним.")}
+            {tr("home.device_follows_computers_preset_and_changes")}
           </p>
-          {action("inherit", tr("Следовать компьютеру"))}
+          {action("inherit", tr("home.follow_computer"))}
         </>
       ),
     },
@@ -354,7 +354,7 @@ function DevicePresetStrip({
       .filter((p) => p.available)
       .map((preset): PresetCard => ({
         id: preset.id,
-        name: tr(preset.name),
+        name: trHost(preset.name),
         ...presetMark(preset),
         caption: tr(presetCaption[preset.id]),
         current:
@@ -366,7 +366,7 @@ function DevicePresetStrip({
         detail: (
           <>
             <PresetDetail preset={preset} mode="simple" reasons={null} />
-            {action(preset.id, tr("Включить для этого устройства"))}
+            {action(preset.id, tr("home.use_for_this_device"))}
           </>
         ),
       })),
@@ -374,16 +374,16 @@ function DevicePresetStrip({
   if (active === "custom")
     cards.push({
       id: "custom",
-      name: tr("Свой"),
+      name: tr("common.custom"),
       mark: "—",
-      unit: tr("вручную"),
-      caption: tr("Заданы в режиме «Вручную»"),
+      unit: tr("common.manual"),
+      caption: tr("home.set_in_manual_mode"),
       current: "exact",
-      detail: <p className="preset-summary">{tr("Значения этого устройства заданы вручную. Выберите пресет, чтобы заменить их.")}</p>,
+      detail: <p className="preset-summary">{tr("home.this_devices_values_were_set_by")}</p>,
     });
   return (
     <PresetCards
-      label={tr("Качество для этого устройства")}
+      label={tr("home.quality_for_this_device")}
       cards={cards}
       selected={selected}
       onSelect={setSelected}

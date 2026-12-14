@@ -7,6 +7,8 @@
 mod admin;
 pub(crate) mod api;
 pub(crate) mod approved;
+#[cfg(test)]
+pub(crate) mod catalog;
 pub(crate) mod http;
 mod listener;
 pub(crate) mod owner;

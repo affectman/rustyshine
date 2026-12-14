@@ -278,8 +278,8 @@ export type HostState = {
 export type Post = (path: string, data: unknown, reject?: (message: string, field?: string) => void) => Promise<boolean>;
 export type PageProps = { state: HostState; post: Post };
 export const inputLabels = {
-  keyboard: "Клавиатура",
-  mouse: "Мышь",
-  gamepad: "Геймпад",
+  keyboard: "common.keyboard",
+  mouse: "common.mouse",
+  gamepad: "common.gamepad",
 } as const;
 export const inputKeys = ["keyboard", "mouse", "gamepad"] as const;

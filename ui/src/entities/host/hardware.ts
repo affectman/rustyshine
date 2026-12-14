@@ -143,13 +143,13 @@ export function mainGpu(report: HardwareReport) {
 
 export function memory(mb: number) {
   return mb >= 1024
-    ? tr("{value} ГБ").replace("{value}", String(Math.round(mb / 1024)))
-    : tr("{value} МБ").replace("{value}", String(mb));
+    ? tr("host.value_gb").replace("{value}", String(Math.round(mb / 1024)))
+    : tr("host.value_mb").replace("{value}", String(mb));
 }
 
 export function linkSpeed(mbps: number | null) {
   if (!mbps) return null;
   return mbps >= 1000 && mbps % 100 === 0
-    ? tr("{value} Гбит/с").replace("{value}", String(mbps / 1000).replace(".", ","))
-    : tr("{value} Мбит/с").replace("{value}", String(mbps));
+    ? tr("host.value_gbps").replace("{value}", String(mbps / 1000).replace(".", ","))
+    : tr("host.value_mbps").replace("{value}", String(mbps));
 }

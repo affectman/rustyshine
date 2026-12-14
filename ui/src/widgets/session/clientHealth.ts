@@ -1,3 +1,4 @@
+import type { MessageId } from "../../shared/i18n";
 import type { ClientSample, TimelinePoint } from "../../entities/host/model";
 
 /** A count over the sample's report interval, per second. */
@@ -20,7 +21,7 @@ export function discarded(sample: ClientSample): number | null {
 
 /** What went wrong in a stream, said in one sentence with what to do. `value` and `usual`
     fill the `{value}` and `{usual}` of the text after it is translated. */
-export type Verdict = { id: string; text: string; value?: string; usual?: string };
+export type Verdict = { id: string; text: MessageId; value?: string; usual?: string };
 
 /** The first seconds of a stream are its start: a keyframe, a bitrate that settles. */
 const SETTLING = 10;
@@ -40,7 +41,7 @@ export function verdicts(points: TimelinePoint[], fps: number, live: boolean): V
   if (expected > 0 && lost / expected >= 0.01)
     found.push({
       id: "loss",
-      text: "Сеть теряет {value} % пакетов видео. Подключите устройство кабелем или выберите для него пресет «Wi‑Fi».",
+      text: "session.network_loses_value_of_video_packets",
       value: format.format((100 * lost) / expected),
     });
   const rtts = samples.map((sample) => sample.rtt_ms).filter((rtt) => rtt > 0).sort((a, b) => a - b);
@@ -50,7 +51,7 @@ export function verdicts(points: TimelinePoint[], fps: number, live: boolean): V
     if (high > 3 * usual + 15)
       found.push({
         id: "rtt",
-        text: "Задержка сети скачет: до {value} мс при обычных {usual} мс. Так бывает на Wi‑Fi с помехами и у устройств, которые экономят энергию радио.",
+        text: "session.network_latency_jumps_up_to_value",
         value: format.format(high),
         usual: format.format(usual),
       });
@@ -62,14 +63,14 @@ export function verdicts(points: TimelinePoint[], fps: number, live: boolean): V
     if (short.length * 10 > seconds.length * 3)
       found.push({
         id: "encoder",
-        text: "Хост не успевает кодировать: экран обновлялся чаще, чем уходили кадры. Выберите пресет «Игры» или ограничьте частоту кадров игры.",
+        text: "session.host_cannot_keep_up_with_encoding",
       });
     const period = 1000 / fps;
     const slow = seconds.filter((point) => point.p95_ms !== null && point.p95_ms > 2 * period);
     if (slow.length * 10 > seconds.length * 3)
       found.push({
         id: "latency",
-        text: "Кадр долго идёт от захвата до сети: дольше двух кадров. Видеокарта, скорее всего, занята игрой — ограничьте её частоту кадров.",
+        text: "session.frame_takes_long_from_capture_to",
       });
   }
 
@@ -77,7 +78,7 @@ export function verdicts(points: TimelinePoint[], fps: number, live: boolean): V
   if (decoderBehind(seconds, fps))
     found.push({
       id: "decoder",
-      text: "Клиент не успевает декодировать видео: он выбрасывает кадры, хотя сеть почти ничего не теряет. Снизьте частоту кадров или разрешение в профиле этого устройства.",
+      text: "session.client_cannot_decode_video_in_time",
     });
   return found;
 }

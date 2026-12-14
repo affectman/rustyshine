@@ -66,11 +66,11 @@ function ProfileFields({ state, post, id, draft, bare }: PageProps & { id: strin
   const name = p.name || "Moonlight · " + id.slice(0, 8);
   const description = virtual
     ? p.exclusive
-      ? "Только виртуальный экран"
-      : "Виртуальный экран"
+      ? "common.virtual_display_only"
+      : "common.virtual_display"
     : p.match_mode
-      ? "Физический экран в режиме Moonlight"
-      : "Физический экран";
+      ? "common.physical_display_in_moonlight_mode"
+      : "common.physical_display";
   async function save(data: FormData, reject: (message: string) => void) {
     const optional = (value: string) => value === "" ? null : Number(value);
     const nvenc = overrides.nvenc;
@@ -116,7 +116,7 @@ function ProfileFields({ state, post, id, draft, bare }: PageProps & { id: strin
         </summary>
       )}
       {!bare && state.profile_errors?.[id] && (
-        <p role="alert">{tr("Исправьте профиль для подключения устройства.")} {diagnostic(state.profile_errors[id])}</p>
+        <p role="alert">{tr("common.correct_profile_so_this_device_can")} {diagnostic(state.profile_errors[id])}</p>
       )}
       <SaveForm
         submit={save}
@@ -125,11 +125,11 @@ function ProfileFields({ state, post, id, draft, bare }: PageProps & { id: strin
           draft.edit();
         }}
         reload={draft.stale ? draft.reload : undefined}
-        label="Сохранить профиль"
+        label="device_profile.save_profile"
       >
         {(change) => (
           <>
-            <Field title="Имя устройства">
+            <Field title="common.device_name">
               <input
                 name="name"
                 maxLength={64}
@@ -139,7 +139,7 @@ function ProfileFields({ state, post, id, draft, bare }: PageProps & { id: strin
             </Field>
             {(caps.virtual_display !== null || p.virtual_monitor) && (
               <Check
-                label="Использовать виртуальный монитор"
+                label="device_profile.use_virtual_display"
                 checked={virtual}
                 disabled={!caps.virtual_display && !p.virtual_monitor}
                 onChange={(e) => setVirtual(e.target.checked)}
@@ -147,16 +147,16 @@ function ProfileFields({ state, post, id, draft, bare }: PageProps & { id: strin
             )}
             {caps.virtual_display === false && (
               <small>
-                {tr("Для виртуального монитора нужен драйвер Rustyshine Virtual Display. Переустановите Rustyshine.")}
+                {tr("device_profile.virtual_display_needs_rustyshine_virtual_display")}
               </small>
             )}
             <div hidden={virtual}>
-              <Field title="Физический монитор устройства">
+              <Field title="device_profile.physical_display_for_this_device">
                 <select name="display" defaultValue={p.display}>
                   <Options
                     items={caps.displays}
                     selected={p.display ?? ""}
-                    empty="Как у хоста"
+                    empty={tr("device_profile.use_host_setting")}
                   />
                 </select>
               </Field>
@@ -164,44 +164,44 @@ function ProfileFields({ state, post, id, draft, bare }: PageProps & { id: strin
             <div hidden={!virtual}>
               <Check
                 name="exclusive"
-                label="Отключать физические экраны"
+                label="device_profile.turn_off_physical_displays"
                 defaultChecked={p.exclusive}
               />
             </div>
             <div hidden={virtual || !caps.match_mode}>
               <Check
                 name="match"
-                label="Применять разрешение и частоту Moonlight"
+                label="device_profile.match_moonlight_resolution_and_refresh_rate"
                 defaultChecked={p.match_mode}
               />
             </div>
             {caps.os === "Windows" && (
               <Check
                 name="desktop_idle"
-                label="Экономить при простое в Desktop и играх"
+                label="device_profile.save_bandwidth_and_gpu_power_when"
                 defaultChecked={p.desktop_idle}
               />
             )}
             {(caps.gamepad !== null || p.force_xbox) && (
               <Check
                 name="xbox"
-                label="Всегда использовать Xbox для игр с XInput"
+                label="device_profile.always_emulate_xbox_for_xinput_games"
                 defaultChecked={p.force_xbox}
               />
             )}
             <details>
-              <summary>{tr("Звук, ввод и сеть устройства")}</summary>
+              <summary>{tr("device_profile.device_audio_input_and_network")}</summary>
               {(caps.audio_outputs.length > 0 || overrides.audio_output != null) && (
-                <Field title="Источник звука">
+                <Field title="common.audio_source">
                   <select
                     value={overrides.audio_output ?? "inherit"}
                     onChange={(event) => edit({ audio_output: event.target.value === "inherit" ? null : event.target.value })}
                   >
-                    <option value="inherit">{tr("Как у хоста")}</option>
+                    <option value="inherit">{tr("device_profile.use_host_setting")}</option>
                     <Options
                       items={caps.audio_outputs}
                       selected={overrides.audio_output ?? ""}
-                      empty="Системный"
+                      empty={tr("common.system_default")}
                     />
                   </select>
                 </Field>
@@ -214,30 +214,30 @@ function ProfileFields({ state, post, id, draft, bare }: PageProps & { id: strin
                       value={String(overrides[k] ?? "")}
                       onChange={(event) => edit({ [k]: event.target.value === "" ? null : event.target.value === "true" })}
                     >
-                      <option value="">{tr("Как у хоста")}</option>
-                      <option value="true">{tr("Разрешить")}</option>
-                      <option value="false">{tr("Запретить")}</option>
+                      <option value="">{tr("device_profile.use_host_setting")}</option>
+                      <option value="true">{tr("device_profile.allow")}</option>
+                      <option value="false">{tr("device_profile.block")}</option>
                     </select>
                   </Field>
                 ))}
-              <Field title="Лимит видеобитрейта, Мбит/с" hint="0 снимает лимит.">
+              <Field title="common.video_bitrate_limit_mbps" hint="device_profile.0_removes_limit">
                 <input
                   type="number"
                   min={0}
                   max={250}
                   value={overrides.bitrate_limit_mbps}
                   onChange={(event) => edit({ bitrate_limit_mbps: event.target.value })}
-                  placeholder={tr("Как у хоста")}
+                  placeholder={tr("device_profile.use_host_setting")}
                 />
               </Field>
-              <Field title="Избыточность видео (FEC), %">
+              <Field title="common.video_redundancy_fec">
                 <input
                   type="number"
                   min={0}
                   max={100}
                   value={overrides.fec_percent}
                   onChange={(event) => edit({ fec_percent: event.target.value })}
-                  placeholder={tr("Как у хоста")}
+                  placeholder={tr("device_profile.use_host_setting")}
                 />
               </Field>
             </details>
@@ -263,12 +263,12 @@ function ProfileFields({ state, post, id, draft, bare }: PageProps & { id: strin
             )}
             {peers.length > 0 && (
               <>
-                <Field title="Скопировать настройки с…">
+                <Field title="device_profile.copy_settings_from">
                   <select value={canCopy ? source : ""} onChange={(event) => {
                     setSource(event.target.value);
                     event.stopPropagation();
                   }}>
-                    <option value="">{tr("Выберите устройство")}</option>
+                    <option value="">{tr("device_profile.choose_device")}</option>
                     {peers.map((peer) => (
                       <option value={peer} key={peer}>
                         {state.profiles[peer]?.name || "Moonlight · " + peer.slice(0, 8)}
@@ -280,7 +280,7 @@ function ProfileFields({ state, post, id, draft, bare }: PageProps & { id: strin
                   setOverrides(profileDraft(state.profiles[source] ?? {}));
                   change();
                 }}>
-                  {tr("Скопировать")}
+                  {tr("device_profile.copy")}
                 </button>
               </>
             )}
@@ -292,16 +292,16 @@ function ProfileFields({ state, post, id, draft, bare }: PageProps & { id: strin
         onClick={async () => {
           if (
             await confirmSheet({
-              title: tr("Отозвать доступ у «{name}»?").replace("{name}", () => name),
-              body: tr("Для следующего подключения потребуется PIN."),
-              action: tr("Отозвать доступ"),
+              title: tr("common.revoke_access_for_name").replace("{name}", () => name),
+              body: tr("common.next_connection_will_need_pin"),
+              action: tr("common.revoke_access"),
               danger: true,
             })
           )
             void post("/unpair", { fingerprint: id });
         }}
       >
-        {tr("Отозвать доступ")}
+        {tr("common.revoke_access")}
       </button>
     </>
   );

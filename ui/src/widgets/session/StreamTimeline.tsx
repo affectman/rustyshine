@@ -1,5 +1,5 @@
 import { useEffect, useState, type PointerEvent } from "react";
-import { tr, language } from "../../shared/i18n";
+import { tr, language, type MessageId } from "../../shared/i18n";
 import { accessHeaders } from "../../entities/host/useHost";
 import type { TimelinePoint } from "../../entities/host/model";
 import { discarded, lossPercent, perSecond } from "./clientHealth";
@@ -38,41 +38,41 @@ export function useTimeline(active: boolean) {
 }
 
 type Row = {
-  label: string;
-  unit: string;
+  label: MessageId;
+  unit: MessageId | "%";
   value: (point: TimelinePoint) => number | null;
   /** Rows of one unit share a scale, so their lines compare. */
   scale: "fps" | "own";
 };
 
 const rows: Row[] = [
-  { label: "Отправлено хостом", unit: " кадров/с", value: (p) => p.send_fps, scale: "fps" },
+  { label: "session.sent_by_host", unit: "session.fps", value: (p) => p.send_fps, scale: "fps" },
   {
-    label: "Декодировано клиентом",
-    unit: " кадров/с",
+    label: "session.decoded_by_client",
+    unit: "session.fps",
     value: (p) => (p.client ? perSecond(p.client.decoded, p.client) : null),
     scale: "fps",
   },
   {
-    label: "Выброшено клиентом",
-    unit: " кадров/с",
+    label: "session.discarded_by_client",
+    unit: "session.fps",
     value: (p) => (p.client ? perSecond(discarded(p.client), p.client) : null),
     scale: "own",
   },
   {
-    label: "Потери пакетов",
+    label: "session.packet_loss",
     unit: "%",
     value: (p) => (p.client ? lossPercent(p.client) : null),
     scale: "own",
   },
-  { label: "RTT", unit: " мс", value: (p) => p.client?.rtt_ms ?? null, scale: "own" },
+  { label: "session.rtt", unit: "session.ms", value: (p) => p.client?.rtt_ms ?? null, scale: "own" },
   {
-    label: "Декодирование клиентом, p95",
-    unit: " мс",
+    label: "session.client_decode_time_p95",
+    unit: "session.ms",
     value: (p) => p.client?.decode_p95_ms ?? null,
     scale: "own",
   },
-  { label: "Видео", unit: " Мбит/с", value: (p) => p.video_mbps, scale: "own" },
+  { label: "session.video", unit: "session.mbps", value: (p) => p.video_mbps, scale: "own" },
 ];
 
 /** A round top for a row's scale: 1, 2 or 5 times a power of ten. */
@@ -138,8 +138,9 @@ export function StreamTimeline({
     });
     setHover(nearest);
   };
-  const format = (value: number | null, unit: string) =>
-    value === null ? "—" : number.format(value) + tr(unit);
+  const unitText = (unit: Row["unit"]) => (unit === "%" ? unit : tr(unit));
+  const format = (value: number | null, unit: Row["unit"]) =>
+    value === null ? "—" : number.format(value) + unitText(unit);
   const table = points.slice(-60);
   return (
     <div className="timeline" onPointerLeave={() => setHover(null)}>
@@ -150,7 +151,7 @@ export function StreamTimeline({
           <div key={row.label} className="timeline-row">
             <span className="timeline-label">
               {tr(row.label)}
-              <small>{"0–" + number.format(max) + tr(row.unit)}</small>
+              <small>{"0–" + number.format(max) + unitText(row.unit)}</small>
             </span>
             <svg
               viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
@@ -173,15 +174,15 @@ export function StreamTimeline({
       <div className="timeline-axis" aria-hidden="true">
         <span>{ago(span)}</span>
         <span>{hover === null ? "" : ago(points[points.length - 1].t - points[at].t)}</span>
-        <span>{tr(active ? "сейчас" : "конец сеанса")}</span>
+        <span>{tr(active ? "session.now" : "session.end_of_stream")}</span>
       </div>
       <details className="timeline-table">
-        <summary>{tr("Последняя минута таблицей")}</summary>
+        <summary>{tr("session.last_minute_as_table")}</summary>
         <div className="timeline-scroll">
           <table>
             <thead>
               <tr>
-                <th>{tr("Секунда")}</th>
+                <th>{tr("session.second")}</th>
                 {shown.map(({ row }) => (
                   <th key={row.label}>{tr(row.label)}</th>
                 ))}

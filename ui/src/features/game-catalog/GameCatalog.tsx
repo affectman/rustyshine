@@ -28,22 +28,22 @@ export function GameCatalog({ state, post }: PageProps) {
       <div className="games-head">
         <div>
           <h1 id="games-title" className="headline">
-            {tr("Игры")}
+            {tr("common.games")}
           </h1>
           <p className="intro">
-            {tr("Rustylight и Moonlight показывают эти игры рядом с рабочим столом. Игры запускаются с обычными правами владельца компьютера, а отмеченные — с правами администратора.")}
+            {tr("games.rustylight_and_moonlight_list_these_games")}
           </p>
         </div>
         <div className="actions">
           {windows && (
             <button className="primary large" onClick={() => setFinding(true)}>
               <Icon name="search" />
-              {tr("Найти игры на этом ПК")}
+              {tr("games.find_games_on_this_pc")}
             </button>
           )}
           <button className={(windows ? "" : "primary ") + "large"} onClick={() => edit(null)}>
             <Icon name="plus" />
-            {tr("Добавить игру")}
+            {tr("games.add_game")}
           </button>
         </div>
       </div>
@@ -52,28 +52,28 @@ export function GameCatalog({ state, post }: PageProps) {
       {review && !state.admin?.remote && (
         <section className="approval" aria-labelledby="game-approval">
           <h2 id="game-approval" className="section-title">
-            {tr("Разрешить запуск этой команды на ПК?")}
+            {tr("games.allow_this_command_to_run_on")}
           </h2>
           <p className="hint">
-            {tr("Игру добавили или изменили. Проверьте, что команда та, которую вы ожидаете: Rustyshine запустит её по запросу клиента.")}
+            {tr("games.this_game_was_added_or_changed")}
           </p>
           <dl className="approval-list">
             {([
-              ["Название", review.name],
-              ["Путь к игре", review.executable],
-              ["Аргументы запуска", review.args],
-              ["Рабочая папка", review.working_directory],
+              ["games.name", review.name],
+              ["games.game_executable", review.executable],
+              ["games.launch_arguments", review.args],
+              ["games.working_directory", review.working_directory],
             ] as const).map(([label, value]) => (
               <div key={label}>
                 <dt>{tr(label)}</dt>
-                <dd><code>{value === null ? tr("Каталог исполняемого файла") : JSON.stringify(value)
+                <dd><code>{value === null ? tr("games.executable_directory") : JSON.stringify(value)
                   .replace(/\p{Cf}/gu, (ch) => `\\u{${ch.codePointAt(0)!.toString(16)}}`)}</code></dd>
               </div>
             ))}
           </dl>
           {review.elevated && (
             <p className="hint">
-              {tr("Игра запустится с правами администратора. Windows попросит подтвердить это решение.")}
+              {tr("games.game_will_run_with_administrator_rights")}
             </p>
           )}
           <div className="actions">
@@ -84,8 +84,8 @@ export function GameCatalog({ state, post }: PageProps) {
               } finally {
                 setApproving(false);
               }
-            }}>{tr("Разрешить запуск")}</button>
-            <button className="action" disabled={approving} onClick={() => setReview(null)}>{tr("Отменить")}</button>
+            }}>{tr("games.allow_launch")}</button>
+            <button className="action" disabled={approving} onClick={() => setReview(null)}>{tr("common.cancel")}</button>
           </div>
         </section>
       )}
@@ -94,7 +94,7 @@ export function GameCatalog({ state, post }: PageProps) {
           <div className="game-tile">
             <Cover name="Desktop" />
             <span className="game-name">Desktop</span>
-            <span className="game-note">{tr("Весь рабочий стол")}</span>
+            <span className="game-note">{tr("games.whole_desktop")}</span>
           </div>
           <div className="game-actions" aria-hidden="true" />
         </li>
@@ -105,20 +105,20 @@ export function GameCatalog({ state, post }: PageProps) {
               <div className="game-tile">
                 <Cover name={g.name} />
                 <span className="game-name">{g.name}</span>
-                {pending && <span className="game-note">{tr("Требуется подтверждение на этом ПК")}</span>}
-                {!pending && g.elevated && <span className="game-note">{tr("От имени администратора")}</span>}
+                {pending && <span className="game-note">{tr("games.approval_required_on_this_pc")}</span>}
+                {!pending && g.elevated && <span className="game-note">{tr("games.as_administrator")}</span>}
               </div>
               <div className="game-actions">
                 <button className="action" onClick={() => edit(g)}>
-                  {tr("Изменить")}
+                  {tr("games.edit")}
                 </button>
                 <button
                   className="action destructive"
                   onClick={async () => {
                     if (
                       (await confirmSheet({
-                        title: tr("Удалить «{name}» из каталога?").replace("{name}", () => g.name),
-                        action: tr("Удалить"),
+                        title: tr("games.remove_name_from_catalog").replace("{name}", () => g.name),
+                        action: tr("common.remove"),
                         danger: true,
                       })) &&
                       (await post("/games/remove", { game: g })) &&
@@ -127,11 +127,11 @@ export function GameCatalog({ state, post }: PageProps) {
                       setEditing(undefined);
                   }}
                 >
-                  {tr("Удалить")}
+                  {tr("common.remove")}
                 </button>
                 {pending && !state.admin?.remote && (
                   <button className="primary" disabled={approving} onClick={() => setReview(g)}>
-                    {tr("Подтвердить запуск")}
+                    {tr("games.approve_launch")}
                   </button>
                 )}
               </div>
@@ -142,13 +142,13 @@ export function GameCatalog({ state, post }: PageProps) {
       <Sheet
         open={editing !== undefined}
         onClose={() => setEditing(undefined)}
-        title={tr(editing ? "Изменить игру" : "Добавить игру")}
+        title={tr(editing ? "games.edit_game" : "games.add_game")}
         wide
       >
         {editing !== undefined && (
           <SaveForm
             key={editing?.name ?? ""}
-            label={editing ? "Сохранить игру" : "Добавить в каталог"}
+            label={editing ? "games.save_game" : "games.add_to_catalog"}
             submit={async (d, reject) => {
               const args = str(d, "args");
               const ok = await post("/games/save", {
@@ -165,7 +165,7 @@ export function GameCatalog({ state, post }: PageProps) {
               return ok;
             }}
           >
-            <Field title="Название">
+            <Field title="games.name">
               <input
                 name="name"
                 required
@@ -173,29 +173,29 @@ export function GameCatalog({ state, post }: PageProps) {
                 defaultValue={editing?.name}
               />
             </Field>
-            <Field title="Путь к игре" hint="Полный путь к .exe, например C:\Games\WoW\Wow.exe.">
+            <Field title="games.game_executable" hint="games.full_path_to_exe_for_example">
               <input name="exe" required defaultValue={editing?.executable} />
             </Field>
             <Field
-              title="Аргументы запуска"
-              hint="Каждый аргумент с новой строки. Пробелы внутри строки сохраняются."
+              title="games.launch_arguments"
+              hint="games.enter_one_argument_per_line_spaces"
             >
               <textarea name="args" defaultValue={editing?.args.join("\n")} />
             </Field>
-            <Field title="Рабочая папка">
+            <Field title="games.working_directory">
               <input name="dir" defaultValue={editing?.working_directory ?? ""} />
             </Field>
             {windows && (
               <Check
                 name="elevated"
-                label="Запускать от имени администратора"
-                hint="Для игры, которую Windows не запускает без прав администратора. После сохранения подтвердите запуск на этом ПК: Windows спросит разрешение."
+                label="games.run_as_administrator"
+                hint="games.for_game_that_windows_does_not"
                 defaultChecked={editing?.elevated ?? false}
               />
             )}
             {editing && coverId(editing.name) !== undefined && (
               <p className="hint">
-                {tr("Обложка для клиентов: сохраните PNG до 512 КиБ в профиле Rustyshine как")}{" "}
+                {tr("games.cover_for_clients_save_png_up")}{" "}
                 <code>covers/{coverId(editing.name)}.png</code>
               </p>
             )}
@@ -204,7 +204,7 @@ export function GameCatalog({ state, post }: PageProps) {
               className="action"
               onClick={() => setEditing(undefined)}
             >
-              {tr("Отменить")}
+              {tr("common.cancel")}
             </button>
           </SaveForm>
         )}

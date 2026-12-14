@@ -1,19 +1,19 @@
 import { defaultExperiments, type PageProps } from "../../entities/host/model";
-import { tr } from "../../shared/i18n";
+import { tr, type MessageId } from "../../shared/i18n";
 import { Check, Field } from "../../shared/ui/forms";
 
 export const experimentNames = [
-  "Эксперименты",
-  "Восстановление опорных кадров (RFI)",
-  "Сглаживание отправки видео",
-  "Курсор в шейдере NV12",
-  "Приоритет GPU захвата",
-  "Приоритет потоков трансляции",
-  "Пакетная отправка видео",
-  "Захват по композиции экрана",
-  "Кодирование по приходу кадра",
-  "Приоритет трафика стрима",
-  "Монитор стрима на экране входа",
+  "common.experiments",
+  "experiments.reference_frame_invalidation_rfi",
+  "experiments.video_send_pacing",
+  "experiments.cursor_in_nv12_shader",
+  "experiments.capture_gpu_priority",
+  "experiments.stream_thread_priority",
+  "experiments.batched_video_sending",
+  "experiments.capture_on_screen_composition",
+  "experiments.encode_on_frame_arrival",
+  "experiments.stream_traffic_priority",
+  "experiments.stream_display_on_sign_in_screen",
 ] as const;
 
 type Flag =
@@ -27,59 +27,59 @@ type Flag =
   | "traffic_priority"
   | "sign_in_monitor";
 
-const flags: { key: Flag; label: string; hint: string; nvenc: boolean }[] = [
+const flags: { key: Flag; label: MessageId; hint: MessageId; nvenc: boolean }[] = [
   {
     key: "reference_invalidation",
-    label: "Восстановление опорных кадров (RFI)",
-    hint: "После потери пакетов NVENC перестаёт ссылаться на испорченные кадры вместо отправки целого ключевого кадра. Меньше рывков на Wi‑Fi.",
+    label: "experiments.reference_frame_invalidation_rfi",
+    hint: "experiments.after_packet_loss_nvenc_stops_referencing",
     nvenc: true,
   },
   {
     key: "video_pacing",
-    label: "Сглаживание отправки видео",
-    hint: "Пакеты кадра уходят не одной пачкой, а за доли миллисекунды, и буфер отправки больше. Может снизить потери на Wi‑Fi.",
+    label: "experiments.video_send_pacing",
+    hint: "experiments.frames_packets_leave_over_fraction_of",
     nvenc: false,
   },
   {
     key: "fused_cursor",
-    label: "Курсор в шейдере NV12",
-    hint: "Курсор рисуется в том же проходе, что и преобразование в NV12, без отдельной копии кадра. Действует, когда подготовка NV12 — шейдер.",
+    label: "experiments.cursor_in_nv12_shader",
+    hint: "experiments.cursor_is_drawn_in_same_pass",
     nvenc: true,
   },
   {
     key: "realtime_threads",
-    label: "Приоритет потоков трансляции",
-    hint: "Захват кадров работает как мультимедийная задача Windows (MMCSS), а отправка видео и звука — с высоким приоритетом. Может помочь, когда игра полностью загружает процессор.",
+    label: "experiments.stream_thread_priority",
+    hint: "experiments.frame_capture_runs_as_windows_multimedia",
     nvenc: false,
   },
   {
     key: "segmented_send",
-    label: "Пакетная отправка видео",
-    hint: "Датаграммы кадра уходят несколькими большими записями, которые сеть или сетевая карта режет сама (UDP segmentation offload). Меньше работы процессора на каждый кадр. Не действует вместе со сглаживанием отправки.",
+    label: "experiments.batched_video_sending",
+    hint: "experiments.frames_datagrams_leave_in_few_large",
     nvenc: false,
   },
   {
     key: "present_phase",
-    label: "Захват по композиции экрана",
-    hint: "Такт захвата подстраивается так, чтобы приходить сразу после того, как Windows собрала кадр рабочего стола, а не в случайной фазе. В игре на частоте стрима кадр может появляться у клиента на несколько миллисекунд раньше.",
+    label: "experiments.capture_on_screen_composition",
+    hint: "experiments.capture_tick_adjusts_to_come_right",
     nvenc: false,
   },
   {
     key: "encode_on_arrival",
-    label: "Кодирование по приходу кадра",
-    hint: "Такт ждёт обновления рабочего стола и кодирует его сразу, как только Windows его собрала, но не чаще частоты стрима. Игра на частоте стрима попадает к клиенту без ожидания такта. Если обновления нет полтора периода, уходит повтор кадра. Только при захвате Desktop Duplication без асинхронного NVENC; вместе с ним «Захват по композиции экрана» не действует.",
+    label: "experiments.encode_on_frame_arrival",
+    hint: "experiments.tick_waits_for_desktop_update_and",
     nvenc: false,
   },
   {
     key: "traffic_priority",
-    label: "Приоритет трафика стрима",
-    hint: "Видео и звук помечаются классом приоритета (DSCP), когда об этом просит клиент: Moonlight и Rustylight просят в локальной сети. Точка доступа Wi‑Fi отправляет такие пакеты из очередей видео и голоса, раньше загрузок и других потоков той же сети. Если, кроме стрима, в сети ничего нет, разницы не будет. Некоторые роутеры обращаются с помеченным трафиком хуже: если с ним потерь стало больше, выключите.",
+    label: "experiments.stream_traffic_priority",
+    hint: "experiments.video_and_audio_are_marked_with",
     nvenc: false,
   },
   {
     key: "sign_in_monitor",
-    label: "Монитор стрима на экране входа",
-    hint: "Виртуальный монитор появляется уже на экране входа после закрытия RDP или перезагрузки и остаётся, пока Windows переносит консоль в ваш сеанс. Экран входа идёт в разрешении клиента, рабочий стол открывается сразу после пароля. Если выключить, такой экран входа идёт в разрешении Windows, а монитор появляется вместе с рабочим столом.",
+    label: "experiments.stream_display_on_sign_in_screen",
+    hint: "experiments.virtual_display_appears_already_on_sign",
     nvenc: false,
   },
 ];
@@ -92,9 +92,9 @@ export function ExperimentSettings({ state, post }: PageProps) {
   const nvenc = state.capabilities.encoders.includes("NVENC");
   return (
     <section id="experiments">
-      <h3>{tr("Эксперименты")}</h3>
+      <h3>{tr("common.experiments")}</h3>
       <p className="hint">
-        {tr("Возможности, которые ещё проверяются замерами. Действуют со следующего подключения.")}
+        {tr("experiments.features_still_being_measured_they_apply")}
       </p>
       {flags
         .filter((flag) => nvenc || !flag.nvenc)
@@ -112,8 +112,8 @@ export function ExperimentSettings({ state, post }: PageProps) {
         ))}
       {nvenc && (
         <Field
-          title="Приоритет GPU захвата"
-          hint="Поднимает приоритет захвата и кодирования в планировщике видеокарты, когда игра загружает её полностью."
+          title="experiments.capture_gpu_priority"
+          hint="experiments.raises_capture_and_encoding_in_gpu"
         >
           <select
             id="gpuPriority"
@@ -124,7 +124,7 @@ export function ExperimentSettings({ state, post }: PageProps) {
               })
             }
           >
-            <option value="">{tr("Как у драйвера")}</option>
+            <option value="">{tr("experiments.driver_default")}</option>
             {priorities.map((p) => (
               <option key={p} value={p}>
                 {p}

@@ -56,20 +56,20 @@ export function FoundGames({ post, open, onClose }: Pick<PageProps, "post"> & { 
     onClose();
   };
   return (
-    <Sheet open={open} onClose={close} title={tr("Игры на этом ПК")} wide>
-      {loading && <p className="sheet-text">{tr("Ищем игры Steam и Epic Games…")}</p>}
+    <Sheet open={open} onClose={close} title={tr("games.games_on_this_pc")} wide>
+      {loading && <p className="sheet-text">{tr("games.looking_for_steam_and_epic_games")}</p>}
       {error && (
         <p className="form-error" role="alert">
           {error}
         </p>
       )}
       {found && !found.length && (
-        <p className="sheet-text">{tr("Новых игр Steam и Epic Games не найдено. Добавьте игру вручную.")}</p>
+        <p className="sheet-text">{tr("games.no_new_steam_or_epic_games")}</p>
       )}
       {found && found.length > 0 && (
         <>
           <p className="sheet-text">
-            {tr("Отмеченные игры появятся в каталоге. Игры Steam запускаются через Steam, обложки берутся из Steam.")}
+            {tr("games.games_you_tick_join_catalog_steam")}
           </p>
           <ul className="found-games">
             {found.map((game) => (
@@ -97,11 +97,11 @@ export function FoundGames({ post, open, onClose }: Pick<PageProps, "post"> & { 
       <div className="sheet-actions">
         {found && found.length > 0 && (
           <button type="button" className="primary" disabled={busy || !chosen.size} onClick={add}>
-            {tr("Добавить в каталог")} ({chosen.size})
+            {tr("games.add_to_catalog")} ({chosen.size})
           </button>
         )}
         <button type="button" className="action" onClick={close}>
-          {tr("Закрыть")}
+          {tr("games.close")}
         </button>
       </div>
     </Sheet>

@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { tr } from "../i18n";
+import { tr, type MessageId } from "../i18n";
 type Option = { id: string; name: string };
 /** A label above its control, a grey hint below, as Rustylight's FormRow. */
 export function Field({
@@ -8,8 +8,8 @@ export function Field({
   error,
   children,
 }: {
-  title: string;
-  hint?: string;
+  title: MessageId;
+  hint?: MessageId;
   error?: string;
   children: ReactNode;
 }) {
@@ -27,7 +27,7 @@ export function Check({
   label,
   hint,
   ...props
-}: { label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+}: { label: MessageId; hint?: MessageId } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label className="check">
       <input type="checkbox" {...props} />
@@ -49,7 +49,7 @@ export function Options({
 }) {
   return (
     <>
-      <option value="">{tr(empty)}</option>
+      <option value="">{empty}</option>
       {items.map((d) => (
         <option key={d.id} value={d.id}>
           {d.name}
@@ -57,7 +57,7 @@ export function Options({
       ))}
       {selected && !items.some((d) => d.id === selected) && (
         <option value={selected}>
-          {selected} · {tr("недоступно")}
+          {selected} · {tr("common.unavailable")}
         </option>
       )}
     </>
@@ -66,14 +66,14 @@ export function Options({
 export function SaveForm({
   submit,
   children,
-  label = "Сохранить",
+  label = "common.save",
   reset,
   edit,
   reload,
 }: {
   submit: (data: FormData, reject: (message: string) => void) => Promise<boolean>;
   children: ReactNode | ((change: () => void) => ReactNode);
-  label?: string;
+  label?: MessageId;
   reset?: () => void;
   edit?: () => void;
   reload?: () => void;
@@ -127,19 +127,19 @@ export function SaveForm({
               change();
             }}
           >
-            {tr("Сбросить раздел")}
+            {tr("common.reset_section")}
           </button>
         )}
         {reload && (
           <button type="button" className="action" disabled={status === "busy"} onClick={reload}>
-            {tr("Загрузить сохранённую версию")}
+            {tr("common.load_saved_version")}
           </button>
         )}
         <output>
           {status === "saved"
-            ? tr("Сохранено")
+            ? tr("common.saved")
             : status === "dirty"
-              ? tr("Сохраните изменения")
+              ? tr("common.save_your_changes")
               : ""}
         </output>
       </div>

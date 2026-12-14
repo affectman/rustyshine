@@ -20,7 +20,7 @@ import {
 import { PresetCards, type PresetCard } from "../../features/presets/PresetCards";
 import type { Mode } from "../../entities/mode/useMode";
 import { go } from "../../shared/router";
-import { tr } from "../../shared/i18n";
+import { tr, trHost, type MessageId } from "../../shared/i18n";
 import { Icon, type IconName } from "../../shared/ui/Icon";
 import { EncoderTest } from "./EncoderTest";
 import "./quality.css";
@@ -41,7 +41,7 @@ export function Quality({
           {state.clients.length > 0 && <DevicePresets state={state} post={post} />}
         </>
       ) : (
-        <p className="block hint">{tr("Пресеты появятся после обновления службы Rustyshine.")}</p>
+        <p className="block hint">{tr("quality.presets_appear_after_rustyshine_service_is")}</p>
       )}
     </>
   );
@@ -61,7 +61,7 @@ function Passport({ state, hardware, mode }: { state: HostState; hardware: Hardw
   const codecs = gpu?.codecs.length ? gpu.codecs : state.capabilities.codecs;
   const hevc = gpu?.nvenc?.codecs.find((c) => c.codec === "HEVC");
   return (
-    <section className="passport" aria-label={tr("Ваш компьютер")}>
+    <section className="passport" aria-label={tr("quality.your_computer")}>
       <div className="passport-gpu">
         <h1 className="gpu-name">
           {gpu?.name || state.capabilities.encoders.join(" · ") || state.capabilities.os}
@@ -69,23 +69,23 @@ function Passport({ state, hardware, mode }: { state: HostState; hardware: Hardw
         <span className="gpu-meta">
           {[
             gpu?.encoder,
-            gpu?.driver && tr("драйвер {value}").replace("{value}", gpu.driver),
-            gpu?.vram_mb ? tr("{value} видеопамяти").replace("{value}", memory(gpu.vram_mb)) : null,
+            gpu?.driver && tr("common.driver_value").replace("{value}", gpu.driver),
+            gpu?.vram_mb ? tr("quality.value_video_memory").replace("{value}", memory(gpu.vram_mb)) : null,
             gpu?.nvenc?.engines && gpu.nvenc.engines > 1
-              ? tr("кодировщиков: {value}").replace("{value}", String(gpu.nvenc.engines))
+              ? tr("quality.encoders_value").replace("{value}", String(gpu.nvenc.engines))
               : null,
           ]
             .filter(Boolean)
             .join(" · ")}
         </span>
-        <div className="chips" aria-label={tr("Что умеет кодировщик")}>
+        <div className="chips" aria-label={tr("quality.what_encoder_can_do")}>
           {codecChips.map(([name, has]) => {
             const on = has(codecs, !!hevc?.bit10, !!hevc?.yuv444);
             return (
               <span key={name} className={"chip " + (on ? "on" : "off")}>
                 {on && <Icon name="check" size={14} />}
                 {name}
-                {!on && <span className="visually-hidden"> — {tr("нет")}</span>}
+                {!on && <span className="visually-hidden"> — {tr("common.no")}</span>}
               </span>
             );
           })}
@@ -94,7 +94,7 @@ function Passport({ state, hardware, mode }: { state: HostState; hardware: Hardw
       {report ? (
         <Spec report={report} state={state} mode={mode} />
       ) : (
-        <p className="hint">{tr("Читаем видеокарту, экраны и сеть…")}</p>
+        <p className="hint">{tr("common.reading_gpu_displays_and_network")}</p>
       )}
     </section>
   );
@@ -112,12 +112,12 @@ const linkIcon: Record<LinkKind, IconName> = {
   virtual: "link",
   other: "link",
 };
-const linkName: Record<LinkKind, string> = {
-  ethernet: "Ethernet",
-  wifi: "Wi‑Fi",
-  vpn: "VPN",
-  virtual: "Виртуальный адаптер",
-  other: "Сеть",
+const linkName: Record<LinkKind, MessageId> = {
+  ethernet: "quality.ethernet",
+  wifi: "common.wi_fi",
+  vpn: "quality.vpn",
+  virtual: "quality.virtual_adapter",
+  other: "common.network",
 };
 
 function Spec({ report, state, mode }: { report: HardwareReport; state: HostState; mode: Mode }) {
@@ -131,17 +131,17 @@ function Spec({ report, state, mode }: { report: HardwareReport; state: HostStat
       <div className="spec-row">
         <dt>
           <Icon name="monitor" />
-          {tr("Экраны")}
+          {tr("quality.displays")}
         </dt>
         <dd>
-          {physical.length === 0 && <span className="dim">{tr("Не найдены")}</span>}
+          {physical.length === 0 && <span className="dim">{tr("quality.none_found_many")}</span>}
           {physical.map((d) => (
             <span key={d.id} className="spec-line">
               <strong>{monitorName(d.name)}</strong>
               {" · "}
-              {d.width} × {d.height} · {d.hz} {tr("Гц")}
+              {d.width} × {d.height} · {d.hz} {tr("common.hz")}
               {d.max_hz > d.hz && (
-                <span className="dim"> ({tr("до {value} Гц").replace("{value}", String(d.max_hz))})</span>
+                <span className="dim"> ({tr("common.up_to_value_hz").replace("{value}", String(d.max_hz))})</span>
               )}
               {d.hdr && " · HDR"}
             </span>
@@ -151,10 +151,10 @@ function Spec({ report, state, mode }: { report: HardwareReport; state: HostStat
       <div className="spec-row">
         <dt>
           <Icon name={link ? linkIcon[link.kind] : "ethernet"} />
-          {tr("Сеть")}
+          {tr("common.network")}
         </dt>
         <dd>
-          {shown.length === 0 && <span className="dim">{tr("Не найдена")}</span>}
+          {shown.length === 0 && <span className="dim">{tr("quality.none_found_one")}</span>}
           {shown.map((a) => (
             <span key={a.name + a.addresses[0]} className="spec-line">
               <strong>{tr(linkName[a.kind])}</strong>
@@ -163,13 +163,13 @@ function Spec({ report, state, mode }: { report: HardwareReport; state: HostStat
               {a.addresses.filter((x) => !x.includes(":"))[0] ?? a.addresses[0]}
               {mode === "manual" && <span className="dim"> · {a.name}</span>}
               {a.carries_bind && report.network.length > 1 && (
-                <span className="dim"> · {tr("через него идёт трансляция")}</span>
+                <span className="dim"> · {tr("quality.carries_stream")}</span>
               )}
             </span>
           ))}
           {link?.kind === "wifi" && (
             <small className="hint">
-              {tr("По проводу трансляция стабильнее: Wi‑Fi добавляет задержку и потери.")}
+              {tr("quality.cable_makes_streaming_steadier_wi_fi")}
             </small>
           )}
         </dd>
@@ -178,7 +178,7 @@ function Spec({ report, state, mode }: { report: HardwareReport; state: HostStat
         <div className="spec-row">
           <dt>
             <Icon name="cpu" />
-            {tr("Процессор")}
+            {tr("common.processor")}
           </dt>
           <dd>
             <span className="spec-line">
@@ -186,7 +186,7 @@ function Spec({ report, state, mode }: { report: HardwareReport; state: HostStat
               {s.cores ? (
                 <span className="dim">
                   {" · "}
-                  {tr("{cores} ядер, {threads} потоков")
+                  {tr("quality.cores_cores_threads_threads")
                     .replace("{cores}", String(s.cores))
                     .replace("{threads}", String(s.threads))}
                 </span>
@@ -194,7 +194,7 @@ function Spec({ report, state, mode }: { report: HardwareReport; state: HostStat
             </span>
             {s.memory_mb > 0 && (
               <span className="spec-line">
-                {tr("Память")} · {memory(s.memory_mb)}
+                {tr("quality.memory")} · {memory(s.memory_mb)}
               </span>
             )}
           </dd>
@@ -203,7 +203,7 @@ function Spec({ report, state, mode }: { report: HardwareReport; state: HostStat
       <div className="spec-row">
         <dt>
           <Icon name="sliders" />
-          {tr("Система")}
+          {tr("quality.system")}
         </dt>
         <dd>
           <span className="spec-line">
@@ -212,23 +212,23 @@ function Spec({ report, state, mode }: { report: HardwareReport; state: HostStat
           </span>
           {state.capabilities.os === "Windows" && (
             <span className="spec-line">
-              {tr("Виртуальный экран")} ·{" "}
+              {tr("common.virtual_display")} ·{" "}
               {v.installed ? (
                 ["Rustyshine Virtual Display", v.version, v.hdr ? "HDR10" : null].filter(Boolean).join(" ")
               ) : v.problem ? (
-                <span className="dim">{tr("драйвер не запущен, код Windows") + " " + v.problem}</span>
+                <span className="dim">{tr("quality.driver_not_running_windows_code") + " " + v.problem}</span>
               ) : (
-                <span className="dim">{tr("драйвер не установлен")}</span>
+                <span className="dim">{tr("quality.driver_not_installed")}</span>
               )}
             </span>
           )}
           {state.capabilities.gamepad !== null && (
             <span className="spec-line">
-              {tr("Геймпады")} ·{" "}
+              {tr("common.gamepads")} ·{" "}
               {state.capabilities.gamepad ? (
                 "Rustyshine Virtual Gamepads"
               ) : (
-                <span className="dim">{tr("драйвер не установлен")}</span>
+                <span className="dim">{tr("quality.driver_not_installed")}</span>
               )}
             </span>
           )}
@@ -262,7 +262,7 @@ function PresetStrip({ state, post, mode }: PageProps & { mode: Mode }) {
     const recommended = tuning.host.recommended === preset.id;
     return {
       id: preset.id,
-      name: tr(preset.name),
+      name: trHost(preset.name),
       ...presetMark(preset),
       caption: mode === "manual" ? presetFacts(preset).slice(0, 2).join(" · ") : tr(presetCaption[preset.id]),
       current: isCurrent ? (current?.exact ? "exact" : "modified") : undefined,
@@ -274,14 +274,14 @@ function PresetStrip({ state, post, mode }: PageProps & { mode: Mode }) {
           {isCurrent && current?.exact ? (
             <p className="preset-active">
               <Icon name="check" />
-              {tr("Используется для всех устройств без своего пресета")}
+              {tr("quality.in_use_for_every_device_without")}
             </p>
           ) : preset.available ? (
             <button type="button" className="primary large" disabled={busy} onClick={() => void apply(preset)}>
-              {isCurrent ? tr("Вернуть значения пресета") : tr("Включить «{name}»").replace("{name}", tr(preset.name))}
+              {isCurrent ? tr("quality.restore_presets_values") : tr("quality.use_name").replace("{name}", trHost(preset.name))}
             </button>
           ) : (
-            <p className="hint">{tr(preset.unavailable_reason ?? "")}</p>
+            <p className="hint">{trHost(preset.unavailable_reason ?? "")}</p>
           )}
         </>
       ),
@@ -290,19 +290,19 @@ function PresetStrip({ state, post, mode }: PageProps & { mode: Mode }) {
   if (current === null)
     cards.push({
       id: "custom",
-      name: tr("Свой"),
+      name: tr("common.custom"),
       mark: "—",
-      unit: tr("вручную"),
-      caption: tr("Свои настройки"),
+      unit: tr("common.manual"),
+      caption: tr("common.custom_settings"),
       current: "exact",
       detail: (
         <>
           <p className="preset-summary">
-            {tr("Параметры заданы вручную и не совпадают ни с одним пресетом. Выберите пресет, чтобы вернуться к проверенным значениям.")}
+            {tr("quality.settings_were_set_by_hand_and")}
           </p>
           <button type="button" className="large" onClick={() => go("#settings/encoding")}>
             <Icon name="sliders" />
-            {tr("Открыть параметры кодирования")}
+            {tr("quality.open_encoding_settings")}
           </button>
         </>
       ),
@@ -310,12 +310,12 @@ function PresetStrip({ state, post, mode }: PageProps & { mode: Mode }) {
   return (
     <section className="block presets" aria-labelledby="presets-title">
       <h2 id="presets-title" className="headline">
-        {tr("Как стримить")}
+        {tr("quality.how_to_stream")}
       </h2>
       <p className="intro">
-        {tr("Пресет действует для всех устройств, если у устройства не выбран свой. Разрешение и частоту кадров выбирает клиент — пресет настраивает, как компьютер их кодирует и передаёт.")}
+        {tr("quality.preset_applies_to_every_device_without")}
       </p>
-      <PresetCards label={tr("Как стримить")} cards={cards} selected={selected} onSelect={setSelected} />
+      <PresetCards label={tr("quality.how_to_stream")} cards={cards} selected={selected} onSelect={setSelected} />
       {error && (
         <p className="form-error" role="alert">
           {error}
@@ -337,9 +337,9 @@ export function PresetDetail({
 }) {
   return (
     <>
-      <p className="preset-summary">{tr(preset.summary)}</p>
+      <p className="preset-summary">{trHost(preset.summary)}</p>
       {mode === "manual" && (
-        <ul className="preset-facts" aria-label={tr("Что задаёт пресет")}>
+        <ul className="preset-facts" aria-label={tr("quality.what_preset_sets")}>
           {presetFacts(preset).map((f) => (
             <li key={f}>{f}</li>
           ))}
@@ -355,7 +355,7 @@ export function PresetDetail({
           ))}
         </div>
       )}
-      {preset.measured && <p className="hint">{tr("Значения подобраны по проверке кодирования.")}</p>}
+      {preset.measured && <p className="hint">{tr("quality.values_tuned_from_encoder_test")}</p>}
       {preset.notes.map((n) => (
         <p key={n.text} className="hint">
           {hostText(n)}
@@ -372,9 +372,9 @@ function DevicePresets({ state, post }: PageProps) {
     <section className="block" aria-labelledby="device-presets-title">
       <div className="block-head">
         <h2 id="device-presets-title" className="section-title">
-          {tr("Для устройств")}
+          {tr("quality.per_device")}
         </h2>
-        <p className="hint">{tr("Например, «Wi‑Fi» для ноутбука и «Игры» для компьютера в той же сети по проводу.")}</p>
+        <p className="hint">{tr("quality.for_example_wi_fi_for_laptop")}</p>
       </div>
       <ul className="device-presets">
         {state.clients.map((fp) => {
@@ -397,20 +397,20 @@ function DevicePresets({ state, post }: PageProps) {
                   }}
                 >
                   <option value="inherit">
-                    {tr("Как у компьютера")}
+                    {tr("common.same_as_computer")}
                     {tuning.host.current
-                      ? " · " + tr(tuning.presets.find((p) => p.id === tuning.host.current?.id)?.name ?? "")
+                      ? " · " + trHost(tuning.presets.find((p) => p.id === tuning.host.current?.id)?.name ?? "")
                       : ""}
                   </option>
                   {tuning.device_presets
                     .filter((p) => p.available)
                     .map((p) => (
                       <option key={p.id} value={p.id}>
-                        {tr(p.name)}
-                        {current !== "inherit" && current?.id === p.id && !current.exact ? " · " + tr("изменено") : ""}
+                        {trHost(p.name)}
+                        {current !== "inherit" && current?.id === p.id && !current.exact ? " · " + tr("common.modified") : ""}
                       </option>
                     ))}
-                  {value === "custom" && <option value="custom">{tr("Свои настройки")}</option>}
+                  {value === "custom" && <option value="custom">{tr("common.custom_settings")}</option>}
                 </select>
               </label>
             </li>

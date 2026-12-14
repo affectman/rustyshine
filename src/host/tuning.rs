@@ -1077,8 +1077,7 @@ mod tests {
 
     #[test]
     fn every_text_the_host_sends_has_an_english_translation() {
-        let english: BTreeMap<String, String> =
-            serde_json::from_str(include_str!("../../ui/src/shared/i18n/en.json")).unwrap();
+        let english = crate::panel::catalog::english_by_russian();
         let mut texts = Vec::new();
         for inputs in fixtures() {
             for scope in [Scope::Host, Scope::Device] {
@@ -1145,6 +1144,9 @@ mod tests {
             .into_iter()
             .filter(|t| !english.contains_key(*t))
             .collect();
-        assert!(missing.is_empty(), "Add to en.json: {missing:#?}");
+        assert!(
+            missing.is_empty(),
+            "Add to ui/src/shared/i18n (ru.json and the other catalogs): {missing:#?}"
+        );
     }
 }

@@ -31,7 +31,7 @@ function NetworkSettingsForm({ state, post, draft, brief }: PageProps & { brief?
   ));
   const missingOption = (value: string) =>
     value && !n.interfaces.some((i) => i.address === value)
-      ? <option value={value}>{value} · {tr("недоступно")}</option>
+      ? <option value={value}>{value} · {tr("common.unavailable")}</option>
       : null;
   const addresses = n.interfaces.filter((i) =>
     n.active.bind === "0.0.0.0"
@@ -42,21 +42,21 @@ function NetworkSettingsForm({ state, post, draft, brief }: PageProps & { brief?
   );
   return (
     <section>
-      <h3>{tr("Подключение")}</h3>
+      <h3>{tr("common.connection")}</h3>
       <dl>
         <div>
-          <dt>{tr("Текущий адрес Moonlight")}</dt>
+          <dt>{tr("network.current_moonlight_address")}</dt>
           <dd>
             {addresses
               .map((i) => endpoint(i.address))
               .join(" · ") || endpoint(isIpv6(n.active.bind) ? "::1" : "127.0.0.1")}
             {isLinkLocal(n.active.bind) && (
-              <small>{tr("Для подключения по локальному IPv6 укажите зону интерфейса на устройстве с Moonlight.")}</small>
+              <small>{tr("network.for_link_local_ipv6_specify_interface")}</small>
             )}
           </dd>
         </div>
         <div>
-          <dt>{tr("Порты стриминга")}</dt>
+          <dt>{tr("network.streaming_ports")}</dt>
           <dd>
             TCP {n.tcp.join(", ")}
             <br />
@@ -64,17 +64,17 @@ function NetworkSettingsForm({ state, post, draft, brief }: PageProps & { brief?
           </dd>
         </div>
         <div>
-          <dt>{tr("Панель владельца")}</dt>
+          <dt>{tr("common.owner_panel")}</dt>
           <dd>127.0.0.1:{n.panel_port}</dd>
         </div>
       </dl>
       {brief ? (
         <p className="hint">
-          {tr("Адрес, порт, VPN и доступ из интернета меняются в режиме «Вручную».")}
+          {tr("network.address_port_vpn_and_internet_access")}
         </p>
       ) : (
       <SaveForm
-        label="Сохранить для перезапуска"
+        label="network.save_for_restart"
         edit={draft.edit}
         reload={draft.stale ? draft.reload : undefined}
         reset={() => {
@@ -98,8 +98,8 @@ function NetworkSettingsForm({ state, post, draft, brief }: PageProps & { brief?
         }}
       >
         <Field
-          title="IP-адрес"
-          hint={n.cli.bind ? "Параметр задан при запуске" : undefined}
+          title="common.ip_address"
+          hint={n.cli.bind ? "network.set_by_launch_argument" : undefined}
         >
           <select
             name="bind"
@@ -107,15 +107,15 @@ function NetworkSettingsForm({ state, post, draft, brief }: PageProps & { brief?
             value={bind}
             onChange={(e) => setBind(e.target.value)}
           >
-            <option value="0.0.0.0">{tr("Все интерфейсы IPv4")}</option>
-            <option value="::">{tr("Все интерфейсы IPv6")}</option>
+            <option value="0.0.0.0">{tr("network.all_ipv4_interfaces")}</option>
+            <option value="::">{tr("network.all_ipv6_interfaces")}</option>
             {bind !== "0.0.0.0" && bind !== "::" && missingOption(bind)}
             {options}
           </select>
         </Field>
         <Field
-          title="Базовый порт"
-          hint={n.cli.base ? "Параметр задан при запуске" : undefined}
+          title="common.base_port"
+          hint={n.cli.base ? "network.set_by_launch_argument" : undefined}
         >
           <input
             type="number"
@@ -129,8 +129,8 @@ function NetworkSettingsForm({ state, post, draft, brief }: PageProps & { brief?
           />
         </Field>
         <Field
-          title="Адрес VPN"
-          hint="Выберите локальный адрес WireGuard или Tailscale. Этот же адрес укажите в Moonlight."
+          title="common.vpn_address"
+          hint="network.choose_local_wireguard_or_tailscale_address"
         >
           <select
             name="vpn"
@@ -138,13 +138,13 @@ function NetworkSettingsForm({ state, post, draft, brief }: PageProps & { brief?
             value={ipv6 ? "" : vpn}
             onChange={(e) => setVpn(e.target.value)}
           >
-            <option value="">{tr("Выключено")}</option>
+            <option value="">{tr("common.off")}</option>
             {!ipv6 && missingOption(vpn)}
             {options.filter((i) => !isIpv6(i.props.value) && !String(i.props.value).startsWith("127."))}
           </select>
         </Field>
         <Check
-          label="Прямой стрим из интернета"
+          label="common.direct_internet_streaming"
           checked={direct}
           onChange={(e) => {
             setDirect(e.target.checked);
@@ -152,16 +152,16 @@ function NetworkSettingsForm({ state, post, draft, brief }: PageProps & { brief?
           }}
         />
         <Check
-          label="Автоматический проброс портов (UPnP)"
+          label="network.automatic_port_forwarding_upnp"
           checked={!ipv6 && upnp}
           disabled={ipv6 || !direct}
           onChange={(e) => setUpnp(e.target.checked)}
         />
-        <small>{tr("Применяется после перезапуска хоста.")}</small>
+        <small>{tr("network.applies_after_restarting_host")}</small>
       </SaveForm>
       )}
       {n.pending && (
-        <output>{tr("Настройки сохранены для перезапуска")}</output>
+        <output>{tr("network.settings_saved_for_restart")}</output>
       )}
       {n.warning && <p>{diagnostic(n.warning)}</p>}
     </section>
@@ -172,7 +172,7 @@ export function AdminSettings({ state, post }: PageProps) {
   if (!admin || admin.remote) return null;
   return (
     <section>
-      <h3>{tr("Управление через HTTPS")}</h3>
+      <h3>{tr("common.https_management")}</h3>
       {admin.address && (
         <p>
           <a href={"https://" + admin.address}>{admin.address}</a>
@@ -185,7 +185,7 @@ export function AdminSettings({ state, post }: PageProps) {
       )}
       {admin.error && <p role="alert">{diagnostic(admin.error)}</p>}
       <SaveForm
-        label="Включить"
+        label="network.enable"
         submit={(d) =>
           post("/admin/config", {
             address: str(d, "address"),
@@ -193,14 +193,14 @@ export function AdminSettings({ state, post }: PageProps) {
           })
         }
       >
-        <Field title="Сетевой адрес панели">
+        <Field title="network.panel_network_address">
           <select
             required
             name="address"
             defaultValue={admin.address?.split(":")[0] ?? ""}
           >
             <option value="" disabled>
-              {tr("Адрес IPv4")}
+              {tr("network.ipv4_address")}
             </option>
             {state.network.interfaces
               .filter((i) => !i.address.includes(":") && !i.address.startsWith("127."))
@@ -211,7 +211,7 @@ export function AdminSettings({ state, post }: PageProps) {
               ))}
           </select>
         </Field>
-        <Field title="Пароль владельца">
+        <Field title="common.owner_password">
           <input
             type="password"
             autoComplete="new-password"
@@ -227,7 +227,7 @@ export function AdminSettings({ state, post }: PageProps) {
           type="button"
           onClick={() => void post("/admin/config", { address: null })}
         >
-          {tr("Отключить")}
+          {tr("network.disable")}
         </button>
       )}
     </section>

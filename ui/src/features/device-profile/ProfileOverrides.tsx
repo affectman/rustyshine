@@ -17,7 +17,7 @@ import {
   type NvencOptions,
   type Profile,
 } from "../../entities/host/model";
-import { tr } from "../../shared/i18n";
+import { tr, type MessageId } from "../../shared/i18n";
 import { Check, Field } from "../../shared/ui/forms";
 
 export const encodingDefaults = { windows_encoder: null, nvenc: null, nvenc_input: null, nvenc_nv12: null, amf: null };
@@ -45,26 +45,26 @@ export function overrideDraft(profile: Partial<Profile>): OverrideDraft {
 }
 
 type Choice<T extends string> = readonly [value: T, label: string];
-const translatedChoices = <T extends string>(choices: readonly Choice<T>[]): Choice<T>[] =>
+const translatedChoices = <T extends string>(choices: readonly (readonly [value: T, label: MessageId])[]): Choice<T>[] =>
   choices.map(([id, label]) => [id, tr(label)]);
-const booleanChoices = translatedChoices([["true", "Включено"], ["false", "Выключено"]]);
-const aqChoices = [["", tr("Авто")] as const, ...booleanChoices];
+const booleanChoices = translatedChoices([["true", "common.on"], ["false", "common.off"]]);
+const aqChoices = [["", tr("common.auto")] as const, ...booleanChoices];
 const presets: Choice<string>[] = [
-  ["", tr("Авто (P3)")],
+  ["", tr("common.auto_p3")],
   ...Array.from({ length: 7 }, (_, i) => [String(i + 1), `P${i + 1}`] as const),
 ];
 const paths = translatedChoices(nv12Paths);
 const passes = translatedChoices(nvencPasses);
-const driverChoice = ["", tr("Как решит драйвер")] as const;
+const driverChoice = ["", tr("common.driver_default")] as const;
 const amfModes: Choice<AmfQuality | "">[] = [driverChoice, ...translatedChoices(amfQualities)];
 const amfSwitch = [driverChoice, ...booleanChoices];
 const inherit = "inherit";
 const bool = (value: boolean | null) => value == null ? null : String(value);
-const enabled = (flag: boolean) => tr(flag ? "Включено" : "Выключено");
-const inheritedLabel = (current: string) => tr("Как в общих (сейчас: {value})").replace("{value}", () => current);
+const enabled = (flag: boolean) => tr(flag ? "common.on" : "common.off");
+const inheritedLabel = (current: string) => tr("device_profile.inherit_currently_value").replace("{value}", () => current);
 
 function OverrideMark() {
-  return <small className="profile-override">{tr("Переопределено")}</small>;
+  return <small className="profile-override">{tr("device_profile.overridden")}</small>;
 }
 
 function OverrideSelect<T extends string>({
@@ -77,7 +77,7 @@ function OverrideSelect<T extends string>({
   mark = true,
   change,
 }: {
-  title: string;
+  title: MessageId;
   value: T | null;
   global: string;
   choices: readonly Choice<T>[];
@@ -99,7 +99,7 @@ function OverrideSelect<T extends string>({
         <option value={inherit}>{inheritedLabel(global)}</option>
         {choices.map(([id, label]) => <option value={id} key={id}>{label}</option>)}
         {value !== null && !choices.some(([id]) => id === value) && (
-          <option value={value}>{value} · {tr("недоступно")}</option>
+          <option value={value}>{value} · {tr("common.unavailable")}</option>
         )}
       </select>
     </Field>
@@ -121,7 +121,7 @@ export function EncodingOverrides({ state, overrides, edit, reset, error, detail
   const general = { ...defaultNvenc, ...stream.nvenc };
   const globalEncoder = stream.windows_encoder ?? "auto";
   const encoders: Choice<string>[] = [
-    ["auto", tr("Авто")],
+    ["auto", tr("common.auto")],
     ...state.capabilities.encoders.map((name) => [name, name] as const),
   ];
   const hasNvenc = state.capabilities.encoders.includes("NVENC");
@@ -140,9 +140,9 @@ export function EncodingOverrides({ state, overrides, edit, reset, error, detail
   }
   return (
     <details ref={detailsRef}>
-      <summary>{tr("Кодирование")}</summary>
+      <summary>{tr("common.encoding")}</summary>
       <OverrideSelect
-        title="Кодировщик"
+        title="common.encoder"
         value={overrides.windows_encoder}
         global={encoders.find(([id]) => id === globalEncoder)?.[1] ?? globalEncoder}
         choices={encoders}
@@ -152,7 +152,7 @@ export function EncodingOverrides({ state, overrides, edit, reset, error, detail
       {hasNvenc && (
         <>
           <Check
-            label="Свои параметры NVENC"
+            label="device_profile.override_nvenc_options"
             checked={nvenc !== null}
             aria-invalid={error("nvenc") ? true : undefined}
             onChange={(event) => edit({ nvenc: event.target.checked ? nvencDraft(general) : null })}
@@ -160,7 +160,7 @@ export function EncodingOverrides({ state, overrides, edit, reset, error, detail
           {nvenc && <OverrideMark />}
           {error("nvenc") && <small className="field-error" role="alert">{error("nvenc")}</small>}
           <OverrideSelect
-            title="Пресет производительности"
+            title="common.performance_preset"
             value={nvenc ? String(nvenc.preset ?? "") : null}
             global={`P${general.preset ?? 3}`}
             choices={presets}
@@ -170,7 +170,7 @@ export function EncodingOverrides({ state, overrides, edit, reset, error, detail
             change={(value) => editNvenc({ preset: value === null ? general.preset : value ? Number(value) : null })}
           />
           <OverrideSelect
-            title="Проходы кодирования"
+            title="common.encoding_passes"
             value={nvenc?.passes ?? null}
             global={passes.find(([id]) => id === general.passes)?.[1] ?? general.passes}
             choices={passes}
@@ -180,16 +180,16 @@ export function EncodingOverrides({ state, overrides, edit, reset, error, detail
             change={(value) => editNvenc({ passes: value ?? general.passes })}
           />
           <OverrideSelect
-            title="Spatial AQ"
+            title="stream.spatial_aq"
             value={nvenc ? bool(nvenc.spatial_aq) ?? "" : null}
-            global={general.spatial_aq === null ? tr("Авто") : enabled(general.spatial_aq)}
+            global={general.spatial_aq === null ? tr("common.auto") : enabled(general.spatial_aq)}
             choices={aqChoices}
             disabled={!nvenc}
             mark={false}
             error={error("nvenc.spatial_aq")}
             change={(value) => editNvenc({ spatial_aq: value === null ? general.spatial_aq : value ? value === "true" : null })}
           />
-          <Field title="Запас буфера VBV, %" error={error("nvenc.vbv_increase")}>
+          <Field title="common.vbv_buffer_increase" error={error("nvenc.vbv_increase")}>
             <input
               aria-invalid={error("nvenc.vbv_increase") ? true : undefined}
               type="number"
@@ -223,7 +223,7 @@ export function EncodingOverrides({ state, overrides, edit, reset, error, detail
       {hasAmf && (
         <>
           <Check
-            label="Свои параметры AMD AMF"
+            label="device_profile.override_amd_amf_options"
             checked={amf !== null}
             aria-invalid={error("amf") ? true : undefined}
             onChange={(event) => edit({ amf: event.target.checked ? { ...generalAmf } : null })}
@@ -252,7 +252,7 @@ export function EncodingOverrides({ state, overrides, edit, reset, error, detail
           />
         </>
       )}
-      <button className="action" type="button" onClick={reset}>{tr("Сбросить к общим")}</button>
+      <button className="action" type="button" onClick={reset}>{tr("device_profile.reset_to_global_settings")}</button>
     </details>
   );
 }
@@ -261,12 +261,12 @@ export function ExtensionOverrides({ state, overrides, edit, reset, error, detai
   const general = state.settings.extensions ?? defaultExtensions;
   const audio = state.capabilities.audio_outputs;
   const mic = general.microphone_output;
-  const globalMicrophone = mic ? audio.find((device) => device.id === mic)?.name ?? mic : tr("Выключен");
+  const globalMicrophone = mic ? audio.find((device) => device.id === mic)?.name ?? mic : tr("common.off_masculine");
   return (
     <details ref={detailsRef}>
-      <summary>{tr("Расширения")}</summary>
+      <summary>{tr("common.extensions")}</summary>
       <OverrideSelect
-        title="Адаптивный битрейт"
+        title="common.adaptive_bitrate"
         value={bool(overrides.adaptive_bitrate)}
         global={enabled(general.adaptive_bitrate)}
         choices={booleanChoices}
@@ -274,22 +274,22 @@ export function ExtensionOverrides({ state, overrides, edit, reset, error, detai
         change={(value) => edit({ adaptive_bitrate: value === null ? null : value === "true" })}
       />
       <OverrideSelect
-        title="Общий буфер обмена"
+        title="common.shared_clipboard"
         value={bool(overrides.clipboard)}
-        global={general.clipboard ? enabled(true) : tr("Только передача файлов с подтверждением")}
+        global={general.clipboard ? enabled(true) : tr("device_profile.file_transfer_with_confirmation_only")}
         choices={booleanChoices}
         error={error("clipboard")}
         change={(value) => edit({ clipboard: value === null ? null : value === "true" })}
       />
       <OverrideSelect
-        title="Микрофон клиента"
+        title="common.client_microphone"
         value={overrides.microphone_output}
         global={globalMicrophone}
-        choices={[["", tr("Выключен")], ...audio.map(({ id, name }) => [id, name] as const)]}
+        choices={[["", tr("common.off_masculine")], ...audio.map(({ id, name }) => [id, name] as const)]}
         error={error("microphone_output")}
         change={(microphone_output) => edit({ microphone_output })}
       />
-      <button className="action" type="button" onClick={reset}>{tr("Сбросить к общим")}</button>
+      <button className="action" type="button" onClick={reset}>{tr("device_profile.reset_to_global_settings")}</button>
     </details>
   );
 }

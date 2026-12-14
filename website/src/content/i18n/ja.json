@@ -17,7 +17,6 @@
 	"rs.setting.env": "環境変数",
 	"rs.path.settings": "Settings",
 	"rs.path.device": "Home → デバイス",
-	"rs.path.untranslated": "英語版パネルではこのラベルがまだロシア語で表示されます",
 	"rs.apply.instant": "選択した直後",
 	"rs.apply.next-connection": "次回の接続から",
 	"rs.apply.restart": "ホストの再起動後",

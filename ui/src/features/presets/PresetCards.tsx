@@ -106,10 +106,10 @@ export function PresetCards({
                 {card.current && (
                   <span className="pill ok">
                     <span className="dot" />
-                    {card.current === "exact" ? tr("Сейчас") : tr("Сейчас · изменено")}
+                    {card.current === "exact" ? tr("presets.current") : tr("presets.current_modified")}
                   </span>
                 )}
-                {card.recommended && !card.current && <span className="pill">{tr("Рекомендуем")}</span>}
+                {card.recommended && !card.current && <span className="pill">{tr("presets.recommended")}</span>}
               </span>
               <span className={"preset-mark" + (card.mark.length > 4 ? " long" : "")}>{card.mark}</span>
               <span className="preset-unit">{card.unit}</span>

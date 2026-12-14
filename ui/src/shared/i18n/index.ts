@@ -1,16 +1,25 @@
-import messages from "./en.json";
+import english from "./en.json";
+import russian from "./ru.json";
 
 /**
- * The panel is written in Russian: every `tr()` text is the Russian source, and each catalog maps
- * it to a language. English is built in, because the host writes its own errors and statuses in
- * English and the panel translates them back through it. The other catalogs (`<code>.json` next
- * to this file) are served by the host and loaded once, before the panel renders: only the one
+ * Every text of the panel has a stable id, `<area>.<name>` (`games.edit`), and each catalog
+ * next to this file maps the ids to one language. Russian and English are built in: the panel
+ * draws them without a request, and the host writes its own errors and statuses in English (and
+ * some panel texts in Russian), which the panel looks up by their whole text. The other catalogs
+ * (`<code>.json`) are served by the host and loaded once, before the panel renders: only the one
  * the page speaks costs a request.
+ *
+ * A new text goes into all six catalogs under one id; `tr` takes only ids that `en.json` has, so
+ * a mistyped or missing id fails the build.
  */
-const english: Record<string, string> = messages;
-const russian = Object.fromEntries(
-  Object.entries(english).map(([ru, en]) => [en, ru]),
-);
+export type MessageId = keyof typeof english;
+
+const en: Record<MessageId, string> = english;
+const ru: Record<MessageId, string> = russian;
+
+/** The id of a whole text, by its English or its Russian wording. A repeated text keeps its last id. */
+const byEnglish = new Map(Object.entries(en).map(([id, text]) => [text, id as MessageId]));
+const byRussian = new Map(Object.entries(ru).map(([id, text]) => [text, id as MessageId]));
 
 /** The panel's languages, as the documentation site has them: code and the language's own name. */
 export const languages = [
@@ -51,7 +60,7 @@ export const language: Language = pick(
 );
 
 /** The loaded catalog of a language other than Russian and English. */
-let catalog: Record<string, string> = {};
+let catalog: Partial<Record<MessageId, string>> = {};
 
 /**
  * Loads the catalog of the page's language. A catalog that cannot be loaded (an older host, a
@@ -67,17 +76,45 @@ export async function loadLanguage(): Promise<void> {
   }
 }
 
-export function tr(text: string) {
-  if (language === "ru") return text;
-  return catalog[text] ?? english[text] ?? text;
+/** The text of `id` in the page's language. */
+export function tr(id: MessageId): string {
+  if (language === "ru") return ru[id];
+  return catalog[id] ?? en[id];
+}
+
+/**
+ * A panel text the host sends in Russian (a preset's name, a row of the encoder test), in the
+ * page's language. A text the catalogs do not know stays as it came.
+ */
+export function trHost(text: string): string {
+  const id = byRussian.get(text);
+  return id ? tr(id) : text;
+}
+
+function isMessageId(text: string): text is MessageId {
+  return Object.hasOwn(en, text);
+}
+
+/**
+ * What the settings search looks in: a text in the page's language and in Russian, so the
+ * panel's own source words find it in every language. Anything else (an encoder's name) as is.
+ */
+export function searchText(key: string): string {
+  return isMessageId(key) ? tr(key) + " " + ru[key] : key;
 }
 
 /** A known whole text in this language, whether it came in Russian or as the host's English. */
 function known(text: string): string | undefined {
-  if (language === "ru") return russian[text];
-  if (language === "en") return english[text];
-  const source = russian[text] ?? text;
-  return catalog[source] ?? english[source];
+  if (language === "ru") {
+    const id = byEnglish.get(text);
+    return id && ru[id];
+  }
+  if (language === "en") {
+    const id = byRussian.get(text);
+    return id && en[id];
+  }
+  const id = byEnglish.get(text) ?? byRussian.get(text);
+  return id && (catalog[id] ?? en[id]);
 }
 
 /**
@@ -89,7 +126,7 @@ export function diagnostic(text: string): string {
   const whole = known(text);
   if (whole) return whole;
   if (language !== "ru" && text.startsWith("Трансляция "))
-    return tr("Трансляция") + " " + text.slice("Трансляция ".length);
+    return tr("common.streaming") + " " + text.slice("Трансляция ".length);
   const at = text.indexOf(": ");
   return at > 0
     ? (known(text.slice(0, at)) ?? text.slice(0, at)) +

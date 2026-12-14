@@ -72,16 +72,16 @@ function ReadyScene({ state, post, hardware }: PageProps & { hardware: Hardware 
   const last = state.session.application ? state.session : null;
   const title =
     status === "preparing"
-      ? "Готовим экран"
+      ? "home.preparing_display"
       : status === "reconnecting"
-        ? "Ждём клиента"
+        ? "home.waiting_for_client"
         : status === "restoring_displays"
-          ? "Возвращаем экраны"
+          ? "home.restoring_displays"
           : trouble
-            ? "Нужна помощь"
+            ? "home.needs_attention"
             : state.clients.length
-              ? "Готов к подключению"
-              : "Подключите устройство";
+              ? "home.ready_to_connect"
+              : "common.connect_device";
   return (
     <section className="scene ready" aria-labelledby="scene-title">
       <div className="scene-copy">
@@ -94,39 +94,39 @@ function ReadyScene({ state, post, hardware }: PageProps & { hardware: Hardware 
           <p className="notice update" role="status">
             <Icon name="sparkle" size={18} />
             <span>
-              {tr("Вышел Rustyshine {version}.").replace("{version}", state.update.version)}{" "}
+              {tr("home.rustyshine_version_is_out").replace("{version}", state.update.version)}{" "}
               {state.update.download && !state.admin?.remote ? (
                 <>
-                  <a href={state.update.download}>{tr("Скачать установщик")}</a>
+                  <a href={state.update.download}>{tr("home.download_installer")}</a>
                   {" · "}
                 </>
               ) : null}
               <a href={state.update.page} target="_blank" rel="noreferrer">
-                {tr("Что нового")}
+                {tr("home.whats_new")}
               </a>
               {state.update.download && !state.admin?.remote
-                ? " " + tr("Запустите скачанный файл: обновление поставит служба Rustyshine, сопряжения и настройки сохранятся.")
+                ? " " + tr("home.run_downloaded_file_rustyshine_service_installs")
                 : ""}
             </span>
           </p>
         )}
         <p className="scene-lead">
           {local
-            ? tr("Сейчас хост доступен только на этом компьютере. Выберите сетевой адрес, и устройства смогут подключиться.")
+            ? tr("home.right_now_host_is_reachable_from")
             : state.clients.length
-              ? tr("Откройте Rustylight или Moonlight на устройстве и выберите этот компьютер.")
-              : tr("Добавьте этот компьютер в Rustylight или Moonlight по адресу ниже и подтвердите PIN здесь.")}
+              ? tr("home.open_rustylight_or_moonlight_on_your")
+              : tr("home.add_this_computer_in_rustylight_or")}
         </p>
         <div className="scene-actions">
           {local && (
             <button className="primary large" onClick={() => go("#settings/network")}>
               <Icon name="ethernet" />
-              {tr("Настроить сеть")}
+              {tr("home.set_up_network")}
             </button>
           )}
           <button className={(local ? "" : "primary ") + "large"} onClick={() => setGuide(true)}>
             <Icon name="plus" />
-            {tr("Подключить устройство…")}
+            {tr("home.connect_device_open_guide")}
           </button>
           {trouble && (
             <button
@@ -134,27 +134,27 @@ function ReadyScene({ state, post, hardware }: PageProps & { hardware: Hardware 
               onClick={async () => {
                 if (
                   await confirmSheet({
-                    title: tr("Восстановить экраны?"),
-                    body: tr("Rustyshine вернёт раскладку мониторов, которая была до трансляции."),
-                    action: tr("Восстановить"),
+                    title: tr("home.restore_displays"),
+                    body: tr("home.rustyshine_will_bring_back_monitor_layout"),
+                    action: tr("common.restore"),
                   })
                 )
                   void post("/restore", {});
               }}
             >
               <Icon name="refresh" />
-              {tr("Восстановить мои экраны")}
+              {tr("common.restore_my_displays")}
             </button>
           )}
         </div>
         {last && (
           <p className="scene-last">
-            {tr("Последний сеанс")} · {deviceName(state, last.client)} · {last.application}
+            {tr("common.last_session")} · {deviceName(state, last.client)} · {last.application}
             {last.width ? ` · ${last.width} × ${last.height}` : ""}
           </p>
         )}
       </div>
-      <div className="plate" aria-label={tr("Адрес для подключения")}>
+      <div className="plate" aria-label={tr("home.connection_address")}>
         {addresses.slice(0, 2).map((a) => {
           const text = shortAddress(a, base);
           return (
@@ -168,13 +168,13 @@ function ReadyScene({ state, post, hardware }: PageProps & { hardware: Hardware 
         })}
         {local ? (
           <span className="plate-note warn">
-            {tr("Хост слушает только этот компьютер. Чтобы подключить устройство, выберите сетевой адрес в «Настройки → Сеть».")}
+            {tr("home.host_listens_on_this_computer_only")}
           </span>
         ) : (
           <span className="plate-note">
             {base === 47989
-              ? tr("Адрес для Moonlight и Rustylight")
-              : tr("Адрес и порт для Moonlight и Rustylight")}
+              ? tr("home.address_for_moonlight_and_rustylight")
+              : tr("home.address_and_port_for_moonlight_and")}
           </span>
         )}
         <span className="plate-rule" />
@@ -188,7 +188,7 @@ function ReadyScene({ state, post, hardware }: PageProps & { hardware: Hardware 
                 : [state.capabilities.encoders.join(" · "), codecNames(state.capabilities.codecs)]
               )
                 .filter(Boolean)
-                .join(" — ") || tr("Аппаратный кодировщик не найден")}
+                .join(" — ") || tr("home.no_hardware_encoder_found")}
             </span>
           </span>
         </span>
@@ -211,7 +211,7 @@ function LiveScene({ state }: PageProps) {
     s.nvenc_input === "BGRA" || s.nvenc_input === "bgra" ? "BGRA" : nv12 ? tr(nv12) : null,
     s.fec_percent != null ? `FEC ${s.fec_percent}%` : null,
     s.bitrate_limit_mbps
-      ? tr("потолок {value} Мбит/с").replace("{value}", String(s.bitrate_limit_mbps))
+      ? tr("home.ceiling_value_mbps").replace("{value}", String(s.bitrate_limit_mbps))
       : null,
   ].filter(Boolean) as string[];
   // Meters stay neutral and turn amber or red only past a threshold.
@@ -223,17 +223,17 @@ function LiveScene({ state }: PageProps) {
       <div className="scene-copy">
         <h1 id="scene-title" className="scene-title live-title">
           <span className="dot live" aria-hidden="true" />
-          <span className="visually-hidden">{tr("Идёт трансляция")}: </span>
+          <span className="visually-hidden">{tr("home.streaming")}: </span>
           {name}
         </h1>
         <p className="scene-app">{s.application}</p>
         {s.width > 0 && (
           <p className="scene-mode">
-            {s.width} × {s.height} · {s.fps} {tr("Гц")} · {s.codec}
-            {s.bitrate ? ` · ${number.format(s.bitrate / 1e6)} ${tr("Мбит/с")}` : ""}
+            {s.width} × {s.height} · {s.fps} {tr("common.hz")} · {s.codec}
+            {s.bitrate ? ` · ${number.format(s.bitrate / 1e6)} ${tr("home.mbps")}` : ""}
           </p>
         )}
-        <div className="chips" aria-label={tr("Что использует хост")}>
+        <div className="chips" aria-label={tr("home.what_host_uses")}>
           {facts.map((f) => (
             <span className="chip" key={f}>
               {f}
@@ -241,7 +241,7 @@ function LiveScene({ state }: PageProps) {
           ))}
           {skipped > 0 && (
             <span className="chip warn-chip">
-              {tr("пропущено кадров: {value}").replace("{value}", number.format(skipped))}
+              {tr("home.frames_skipped_value").replace("{value}", number.format(skipped))}
             </span>
           )}
         </div>
@@ -249,18 +249,18 @@ function LiveScene({ state }: PageProps) {
       </div>
       <dl className="gauges">
         <div className="gauge">
-          <dt>{tr("Отправка")}</dt>
+          <dt>{tr("common.sending")}</dt>
           <dd>
             <span className="gauge-value">{m ? Math.round(m.send_fps) : "—"}</span>
-            <span className="gauge-unit">/ {s.fps} {tr("к/с")}</span>
+            <span className="gauge-unit">/ {s.fps} {tr("home.fps")}</span>
           </dd>
           <Meter value={sendShare} level={sendShare < 0.75 ? "bad" : sendShare < 0.9 ? "warn" : undefined} />
         </div>
         <div className="gauge">
-          <dt>{tr("От захвата до сети, p95")}</dt>
+          <dt>{tr("home.capture_to_network_p95")}</dt>
           <dd>
             <span className="gauge-value">{m?.p95_ms != null ? number.format(m.p95_ms) : "—"}</span>
-            <span className="gauge-unit">{tr("мс")}</span>
+            <span className="gauge-unit">{tr("common.ms")}</span>
           </dd>
           <Meter
             value={latencyFrames / 3}
@@ -268,10 +268,10 @@ function LiveScene({ state }: PageProps) {
           />
         </div>
         <div className="gauge">
-          <dt>{tr("Видео с коррекцией")}</dt>
+          <dt>{tr("home.video_with_fec")}</dt>
           <dd>
             <span className="gauge-value">{m ? number.format(m.video_udp_bps / 1e6) : "—"}</span>
-            <span className="gauge-unit">{tr("Мбит/с")}</span>
+            <span className="gauge-unit">{tr("home.mbps")}</span>
           </dd>
           <Meter value={m ? Math.min(1, m.video_udp_bps / Math.max(1, s.bitrate * 1.4)) : 0} />
         </div>
@@ -320,7 +320,7 @@ export function Pairing({ id, label, post }: { id: string; label: string; post: 
     <section id="pair" className="scene pairing" aria-labelledby="pair-title">
       <div className="scene-copy">
         <h1 id="pair-title" className="scene-title">
-          {tr("Введите цифры с экрана устройства")}
+          {tr("home.enter_digits_from_device")}
         </h1>
         <p className="scene-lead pairing-device">{label}</p>
         <form
@@ -335,7 +335,7 @@ export function Pairing({ id, label, post }: { id: string; label: string; post: 
           }}
         >
           <label className="pin" htmlFor="pin">
-            <span className="visually-hidden">{tr("Четыре цифры на экране клиента")}</span>
+            <span className="visually-hidden">{tr("home.four_digits_shown_on_client")}</span>
             <input
               ref={input}
               id="pin"
@@ -366,20 +366,20 @@ export function Pairing({ id, label, post }: { id: string; label: string; post: 
           <div className="scene-actions">
             <button className="primary large" disabled={busy || pin.length !== 4}>
               <Icon name="check" />
-              {tr("Подтвердить PIN")}
+              {tr("home.confirm_pin")}
             </button>
             <button type="button" className="large" onClick={() => void post("/pair/reject", { id })}>
-              {tr("Отклонить")}
+              {tr("home.decline")}
             </button>
           </div>
         </form>
       </div>
       <aside className="pair-help">
-        <h2 className="section-title">{tr("Где взять PIN")}</h2>
+        <h2 className="section-title">{tr("home.where_pin_comes_from")}</h2>
         <ol>
-          <li>{tr("На устройстве выберите этот компьютер в Rustylight или Moonlight.")}</li>
-          <li>{tr("Клиент покажет четыре цифры. Введите их здесь.")}</li>
-          <li>{tr("После подтверждения устройство появится в списке и сможет подключаться без PIN.")}</li>
+          <li>{tr("home.on_device_choose_this_computer_in")}</li>
+          <li>{tr("home.client_shows_four_digits_enter_them")}</li>
+          <li>{tr("home.once_confirmed_device_appears_in_list")}</li>
         </ol>
       </aside>
     </section>
