@@ -44,6 +44,8 @@ The wrapper tests run with `python scripts/release/test_release.py`.
 
 ## A release candidate in GitHub Actions
 
+A release starts with its version: `pwsh -File scripts/release/bump-version.ps1 <version>` sets `[package]` of `Cargo.toml` and its `Cargo.lock` entry, the only place the host keeps it. Rustylight has the same script for its packages.
+
 `.github/workflows/release.yml` builds the four packages, `manifest.json` and `SHA256SUMS` on GitHub's runners: for a `v*` tag, for a pull request that changes the release build, and by hand (`gh workflow run Release --ref <branch or tag>`). It publishes nothing: the result is the artifact `release-<version>`, laid out like a release, which the owner checks and publishes.
 
 The drivers are not built there. `reuse-drivers.ps1` takes the signed packages of the latest release, checks that they are signed by the certificate committed in `drivers/vdisplay` and carry the INF's version, and stops the build if anything under `drivers/` changed since that release: then rebuild and sign them with `scripts/build-drivers.ps1` and publish from the owner's machine. `manifest.ps1` writes `manifest.json` and `SHA256SUMS` for a release folder (`windows/`, `macos/`, `linux/`) and serves local releases the same way:
