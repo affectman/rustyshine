@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import type { PageProps } from "../../entities/host/model";
 import type { Hardware } from "../../entities/host/hardware";
 import { linkSpeed, memory } from "../../entities/host/hardware";
@@ -212,7 +212,10 @@ export function Settings({
   return (
     <div className="settings">
       <aside className="settings-side">
-        <h1 className="settings-title">{tr("common.settings")}</h1>
+        {/* A long word ("EINSTELLUNGEN") gets a smaller size instead of leaving the column. */}
+        <h1 className="settings-title" style={{ "--letters": tr("common.settings").length } as CSSProperties}>
+          {tr("common.settings")}
+        </h1>
         <label className="search">
           <Icon name="search" size={18} />
           <span className="visually-hidden">{tr("settings.search_settings")}</span>
