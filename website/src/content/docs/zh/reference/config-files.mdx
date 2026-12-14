@@ -30,14 +30,8 @@ import { Aside } from '@astrojs/starlight/components';
   ],
   "audio_output": "",
   "stream": {
-    "bitrate_limit_mbps": 0,
-    "fec_percent": 20,
-    "keyboard": true,
-    "mouse": true,
-    "gamepad": true,
-    "linux_encoder": "auto",
-    "windows_encoder": "auto",
-    "nvenc": { "preset": null, "passes": "auto", "spatial_aq": null, "vbv_increase": 0 }
+    "bitrate_limit_mbps": 80,
+    "nvenc": { "preset": 5 }
   },
   "nvenc_input": "bgra",
   "extensions": { "clipboard": true },
@@ -47,7 +41,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 - **必填字段**：`display` 和 `games`，即使为空也必须有。缺少它们时文件无法加载。
 - `stream`、`extensions`、`experiments` 和 `nvenc` 拒绝未知字段：名称写错就是加载错误。缺少的字段取默认值。
-- 当 `nvenc_input`、`nvenc_nv12`、`extensions` 和 `experiments` 等于默认值时，主机不会写入它们。
+- 主机只在 `nvenc_input` 和 `nvenc_nv12` 不同于默认值时写入它们；在 `stream`、`extensions` 和 `experiments` 中只写入不同于默认值的字段。保持默认值的字段不会出现在文件中，并跟随下一个版本的默认值；旧版本完整写入的部分会在下次保存时缩减为其更改。
 - 如果某个实验功能超出范围，主机在加载时会把**所有**实验功能重置为默认值并记录到日志，但仍会启动。
 - 游戏：`executable` 是指向现有 EXE 的绝对路径，`args` 是字符串数组，`working_directory` 是绝对路径或 `null`。手动添加的游戏仍需要[在本地面板中批准](/zh/panel/games/#为什么需要批准)。 `elevated: true` 表示游戏以管理员身份运行（仅限 Windows）；该字段为 `false` 时主机不写入它。
 

@@ -6,7 +6,7 @@ use super::{
 use crate::{
     host::tuning::{self, Scope, TuningFields},
     platform::Capabilities,
-    settings::{Game, Settings, save_json},
+    settings::{Game, Settings},
 };
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
@@ -91,7 +91,7 @@ impl Panel {
             &capabilities.audio_outputs,
             "Источник звука недоступен",
         )?;
-        save_json(&self.path, &next)?;
+        next.save(&self.path)?;
         if settings.games != next.games {
             self.engine.set_applications(next.apps());
         }

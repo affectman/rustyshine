@@ -215,7 +215,7 @@ fn decide_onboarding(
     ));
     // Persist now: otherwise the first save inside the wizard would create
     // settings.json and the next start would think the host was set up.
-    if let Err(e) = settings::save_json(settings_file, &*saved) {
+    if let Err(e) = saved.save(settings_file) {
         tracing::warn!("Could not save the setup wizard settings: {e:#}");
     }
 }

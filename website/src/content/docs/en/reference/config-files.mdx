@@ -30,14 +30,8 @@ The host's shared settings. Each field is described in the [settings reference](
   ],
   "audio_output": "",
   "stream": {
-    "bitrate_limit_mbps": 0,
-    "fec_percent": 20,
-    "keyboard": true,
-    "mouse": true,
-    "gamepad": true,
-    "linux_encoder": "auto",
-    "windows_encoder": "auto",
-    "nvenc": { "preset": null, "passes": "auto", "spatial_aq": null, "vbv_increase": 0 }
+    "bitrate_limit_mbps": 80,
+    "nvenc": { "preset": 5 }
   },
   "nvenc_input": "bgra",
   "extensions": { "clipboard": true },
@@ -47,7 +41,7 @@ The host's shared settings. Each field is described in the [settings reference](
 
 - **Required fields**: `display` and `games`, even if empty. Without them the file does not load.
 - `stream`, `extensions`, `experiments` and `nvenc` refuse unknown fields: a typo in a name is a load error. Missing fields take their defaults.
-- The host does not write `nvenc_input`, `nvenc_nv12`, `extensions` and `experiments` while they equal the defaults.
+- The host writes `nvenc_input` and `nvenc_nv12` only when they differ from the defaults, and in `stream`, `extensions` and `experiments` only the fields that differ. A field left at its default is absent from the file and follows the default of the next release; a section an older release wrote in full shrinks to its changes on the next save.
 - If an experiment is out of range, the host resets **all** experiments to their defaults on load and logs it, but still starts.
 - A game: `executable` is an absolute path to an existing EXE, `args` an array of strings, `working_directory` an absolute path or `null`. A game added by hand still needs [approval in the local panel](/en/panel/games/#why-approval). `elevated: true` makes the game run as administrator (Windows only); the host leaves the field out while it is `false`.
 
