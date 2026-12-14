@@ -19,10 +19,12 @@ use std::{
 };
 use subtle::ConstantTimeEq;
 
-/// The page, its tab icon and its fonts: path, content type, bytes. They are as
-/// public as a login page. Every other request needs the owner. The fonts are Fira
-/// Sans subsets shared with Rustylight (see scripts/subset-panel-fonts.py).
-const ASSETS: [(&str, &str, &[u8]); 9] = [
+/// The page, its tab icon, its fonts and its catalogs: path, content type, bytes. They
+/// are as public as a login page. Every other request needs the owner. The fonts are Fira
+/// Sans subsets shared with Rustylight (see scripts/subset-panel-fonts.py); Chinese and
+/// Japanese come from the browser's own fonts. English is built into the page, the other
+/// languages are loaded by the page that speaks them.
+const ASSETS: [(&str, &str, &[u8]); 13] = [
     (
         "/",
         "text/html; charset=utf-8",
@@ -67,6 +69,26 @@ const ASSETS: [(&str, &str, &[u8]); 9] = [
         "/fonts/fira-sans-xc-700.woff2",
         "font/woff2",
         include_bytes!("../../ui/dist/fonts/fira-sans-xc-700.woff2"),
+    ),
+    (
+        "/i18n/de.json",
+        "application/json; charset=utf-8",
+        include_bytes!("../../ui/src/shared/i18n/de.json"),
+    ),
+    (
+        "/i18n/es.json",
+        "application/json; charset=utf-8",
+        include_bytes!("../../ui/src/shared/i18n/es.json"),
+    ),
+    (
+        "/i18n/ja.json",
+        "application/json; charset=utf-8",
+        include_bytes!("../../ui/src/shared/i18n/ja.json"),
+    ),
+    (
+        "/i18n/zh.json",
+        "application/json; charset=utf-8",
+        include_bytes!("../../ui/src/shared/i18n/zh.json"),
     ),
 ];
 
@@ -589,6 +611,58 @@ mod tests {
         std::str::from_utf8(&reply.body).unwrap()
     }
 
+    /// Every catalog the host serves translates the texts of `en.json`, no more and no fewer,
+    /// and keeps their `{name}` values: a new text of the panel waits for all its languages.
+    #[test]
+    fn every_panel_catalog_translates_what_english_does() {
+        use std::collections::{BTreeMap, BTreeSet};
+        fn values(text: &str) -> BTreeSet<&str> {
+            text.match_indices('{')
+                .filter_map(|(at, _)| {
+                    let rest = &text[at..];
+                    let end = rest.find('}')?;
+                    let name = &rest[1..end];
+                    (!name.is_empty() && name.chars().all(|c| c.is_ascii_lowercase() || c == '_'))
+                        .then_some(&rest[..=end])
+                })
+                .collect()
+        }
+        let english: BTreeMap<String, String> =
+            serde_json::from_str(include_str!("../../ui/src/shared/i18n/en.json")).unwrap();
+        let catalogs: Vec<_> = ASSETS
+            .iter()
+            .filter(|(path, ..)| path.starts_with("/i18n/"))
+            .collect();
+        assert_eq!(catalogs.len(), 4, "de, es, ja and zh");
+        for (path, _, bytes) in catalogs {
+            let catalog: BTreeMap<String, String> = serde_json::from_slice(bytes).unwrap();
+            let missing: Vec<_> = english
+                .keys()
+                .filter(|k| !catalog.contains_key(*k))
+                .collect();
+            let extra: Vec<_> = catalog
+                .keys()
+                .filter(|k| !english.contains_key(*k))
+                .collect();
+            assert!(missing.is_empty(), "{path} lacks {missing:#?}");
+            assert!(
+                extra.is_empty(),
+                "{path} has texts en.json does not: {extra:#?}"
+            );
+            for (source, text) in &catalog {
+                assert!(
+                    !text.trim().is_empty() || source.trim().is_empty(),
+                    "{path}: {source:?} is empty"
+                );
+                assert_eq!(
+                    values(source),
+                    values(text),
+                    "{path}: {source:?} -> {text:?}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn local_state_and_changes_require_the_current_owner_link() -> Result<()> {
         let dir = tempfile::tempdir()?;
@@ -600,6 +674,9 @@ mod tests {
             ("GET", "/favicon.svg", "", "", 200),
             ("GET", "/fonts/fira-sans-400.woff2", "", "", 200),
             ("GET", "/fonts/unknown.woff2", "", "", 403),
+            // A sign-in page in German needs its catalog before anyone has signed in.
+            ("GET", "/i18n/de.json", "", "", 200),
+            ("GET", "/i18n/ru.json", "", "", 403),
             ("GET", "/state", "", "", 403),
             ("GET", "/state", "previous", "", 403),
             ("GET", "/state", "owner", "", 200),

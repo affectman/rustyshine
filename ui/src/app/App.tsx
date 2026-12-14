@@ -8,7 +8,7 @@ import { useHost } from "../entities/host/useHost";
 import { useHardware } from "../entities/host/hardware";
 import { statusText } from "../entities/host/status";
 import { useMode, type Mode } from "../entities/mode/useMode";
-import { language, tr } from "../shared/i18n";
+import { language, languages, tr } from "../shared/i18n";
 import { Field, SaveForm, str } from "../shared/ui/forms";
 import { Mark } from "../shared/ui/Icon";
 import { Segmented } from "../shared/ui/Segmented";
@@ -122,8 +122,11 @@ export function App() {
               location.reload();
             }}
           >
-            <option value="ru">RU</option>
-            <option value="en">EN</option>
+            {languages.map(([code, name]) => (
+              <option key={code} value={code} title={name}>
+                {code.toUpperCase()}
+              </option>
+            ))}
           </select>
           {state?.admin?.remote && (
             <button className="ghost" onClick={() => void post("/admin/logout", {})}>

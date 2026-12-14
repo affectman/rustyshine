@@ -21,8 +21,8 @@ sys.path.insert(0, str(ROOT / "ui" / "tests"))
 from panel_fixture import HARDWARE, handler, mode, state  # noqa: E402
 
 OUT = ROOT / "website" / "src" / "assets" / "screenshots"
-# The panel's own languages: Russian is its source, English its one translation.
-LANGUAGES = {"ru": "ru-RU", "en": "en-US"}
+# The panel's own languages, the site's six: Russian is its source.
+LANGUAGES = {"ru": "ru-RU", "en": "en-US", "de": "de-DE", "es": "es-ES", "ja": "ja-JP", "zh": "zh-CN"}
 VIEWPORT = dict(width=1280, height=800)
 
 GAME = dict(name="World of Warcraft", executable=r"C:\Games\World of Warcraft\_retail_\Wow.exe",
