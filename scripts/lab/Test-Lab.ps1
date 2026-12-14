@@ -175,6 +175,13 @@ if (-not $SkipViewer) {
             $run.Checks.Keys | ForEach-Object { "ok   $_" }
             Format-LabViewerSession $run.Session
         }
+        Invoke-Step 'Rustylight player: stream menu' {
+            $run = Invoke-LabViewerMenuScenario -Directory (Join-Path $out 'viewer-menu') -Visible:$VisibleViewer
+            $run.Seen | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $out 'viewer-menu/input-probe.json') -Encoding utf8
+            $failed = @($run.Checks.Keys | Where-Object { -not $run.Checks[$_] })
+            if (-not $run.Passed) { throw "failed: $($failed -join ', ')`nseen: $($run.Seen | ConvertTo-Json -Compress)`nplayer:`n$($run.Client -join "`n")" }
+            $run.Checks.Keys | ForEach-Object { "ok   $_" }
+        }
         foreach ($codec in 'h264', 'hevc') {
             Invoke-Step "Rustylight player: picture, $codec" {
                 $run = Invoke-LabViewerFrameScenario -Output $out -Codec $codec -Visible:$VisibleViewer

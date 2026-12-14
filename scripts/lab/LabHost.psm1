@@ -749,6 +749,48 @@ function Invoke-LabViewerInputScenario {
 
 <#
 .SYNOPSIS
+The player's stream menu (Rustylight 1.9): opened with Ctrl+Shift+Alt+O, it takes the keys and
+nothing of them reaches the host; Escape closes it and typing reaches the host again without a
+modifier left held; "Disconnect" in the menu ends the session long before the run's limit.
+#>
+function Invoke-LabViewerMenuScenario {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Directory, [switch]$Visible)
+    $menu = 'down Left Ctrl', 'down Left Shift', 'down Left Alt', 'key O', 'up Left Alt', 'up Left Shift', 'up Left Ctrl', 'wait 300'
+    $script = @(
+        'frames 30', 'pointer desktop', 'click left 640 360', 'wait 300', 'key A', 'wait 200'
+    ) + $menu + @(
+        # Inside the menu: none of these reaches the host. Escape closes it.
+        'key B', 'key Down', 'key Up', 'key Return', 'wait 200'
+    ) + $menu + @(
+        'key Escape', 'wait 300', 'key C', 'wait 200', 'key F12', 'wait 1000'
+    ) + $menu + @(
+        # From "Continue", up three entries: "Disconnect" (above "End the game" and "Close").
+        'key Up', 'key Up', 'key Up', 'key Return', 'wait 60000', 'end'
+    )
+    $run = Invoke-LabViewerWindowScenario -Probe InputProbe.ps1 -Directory $Directory -Script $script -Visible:$Visible
+    $seen = $run.Seen
+    $watched = 'A', 'B', 'C', 'Up', 'Down', 'Return', 'Escape', 'F12'
+    $keys = @($seen.keys | Where-Object { $_ -in $watched })
+    $checks = [ordered]@{
+        'only the keys outside the menu' = ($keys -join ',') -eq 'A,C,F12'
+        'typed a and c, no modifier left held' = (@($seen.codes) -join ',') -eq '97,99'
+        'probe ended by F12' = -not $seen.timeout
+        'Disconnect in the menu ended the session' = $run.Session -and $run.Session.elapsed_s -lt 45
+    }
+    $failed = @($checks.Keys | Where-Object { -not $checks[$_] })
+    [pscustomobject]@{
+        Scenario = 'viewer menu'
+        Passed = $run.ClientExit -eq 0 -and $run.ProbeExit -eq 0 -and $failed.Count -eq 0
+        Checks = $checks
+        Seen = $seen
+        Client = $run.Client
+        Session = $run.Session
+    }
+}
+
+<#
+.SYNOPSIS
 The picture through the real player: FrameProbe.ps1's pattern, 40 Space presses by the scripted
 user, the access units recorded as they reach the player's decoder. frame_check.py measures each
 press to the first frame that shows it, as for labclient; the session report adds what labclient
@@ -790,4 +832,4 @@ Export-ModuleMember -Function Invoke-LabGuest, Copy-ToLabGuest, Install-LabTools
     Wait-LabGuest, Restart-LabGuest, Save-LabScreenshot, Get-LabAddress, Approve-LabPairing,
     Register-LabClient, Test-LabClientPaired, Clear-LabRustyshine, Invoke-LabScenario, Invoke-LabInputScenario, Invoke-LabFrameScenario, Get-LabVm, Start-LabVm, Stop-LabVm, Save-LabCheckpoint,
     Restore-LabCheckpoint, Get-LabViewer, Invoke-LabViewer, Register-LabViewer, Test-LabViewerPaired,
-    Invoke-LabViewerInputScenario, Invoke-LabViewerFrameScenario, Format-LabViewerSession
+    Invoke-LabViewerInputScenario, Invoke-LabViewerMenuScenario, Invoke-LabViewerFrameScenario, Format-LabViewerSession
