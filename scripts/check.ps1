@@ -58,8 +58,18 @@ Invoke-Step 'cargo fmt (gamepad driver)' { cargo fmt --manifest-path drivers/vga
 Invoke-Step 'cargo test (gamepad driver, no WDK)' { cargo test --locked --manifest-path drivers/vgamepad/Cargo.toml }
 Invoke-Step 'python scripts/tests' { python -B -m unittest discover -s scripts/tests -q }
 if (-not $SkipWebsite) {
-    if (-not (Test-Path -LiteralPath (Join-Path $repo 'website/node_modules'))) {
-        Invoke-Step 'website dependencies (npm ci)' { npm ci --prefix website --no-audit --no-fund }
+    # The stamp is the lock file the dependencies were installed from, as build.rs keeps it for
+    # ui/. A missing folder, an emptied one (a removed worktree once took its contents through a
+    # junction) or a changed lock file installs them again.
+    $lock = Join-Path $repo 'website/package-lock.json'
+    $stamp = Join-Path $repo 'website/node_modules/.rustyshine-lock'
+    $installed = (Test-Path -LiteralPath $stamp) -and
+        ((Get-FileHash -LiteralPath $stamp).Hash -eq (Get-FileHash -LiteralPath $lock).Hash)
+    if (-not $installed) {
+        Invoke-Step 'website dependencies (npm ci)' {
+            npm ci --prefix website --no-audit --no-fund
+            if (-not $LASTEXITCODE) { Copy-Item -LiteralPath $lock -Destination $stamp }
+        }
     }
     Invoke-Step 'website (reference, translations, build)' { npm --prefix website run check }
 }

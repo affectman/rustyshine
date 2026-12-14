@@ -30,6 +30,7 @@ git config core.hooksPath .githooks
 - Name a branch `<type>/<short-name>` in kebab case: `fix/ds4-clock`, `feature/gamepad-led`, `docs/hdr-guide`, `chore/update-deps`.
 - Write the commit subject as a short sentence about what changes and why, up to about 72 characters: `Tray menu follows the Windows interface language`. Use the body for the reason and for anything a reviewer would otherwise have to rediscover.
 - Keep a pull request to one topic. Rebase on `main` rather than merging `main` into your branch.
+- Work on a branch in a worktree next to the clone: `pwsh -File scripts/worktree.ps1 add <name> -Branch <type>/<name>`, and remove it with `scripts/worktree.ps1 remove <name>`. Don't link `node_modules` or other folders into a worktree with a junction: `git worktree remove` on Windows deletes what a junction points to. The script unlinks them before removing the worktree.
 
 ## Building and checking
 
