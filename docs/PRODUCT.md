@@ -61,7 +61,7 @@ Rustyshine is the host half of a host + client family. Rustylight is the client,
 - macOS hosts use VideoToolbox H.264. Linux hosts use VA-API or OpenH264 H.264.
 - Virtual displays come from Rustyshine Virtual Display, the IddCx driver Setup installs: a monitor in the client's mode, HDR10 included, for the length of the stream.
 - Device profiles inherit the host settings and may override them.
-- The panel speaks Russian and English: the Russian strings are the source in the code, and English is a translation (`ui/src/shared/i18n/en.json`). Russian strings run about 30% longer. The documentation site is written in English first and translated into Russian, Chinese, Japanese, Spanish and German.
+- The panel speaks Russian, English, German, Spanish, Japanese and Chinese: every text has a stable id, and `ui/src/shared/i18n/<code>.json` holds it in each language. Russian strings run about 30% longer. The documentation site is written in English first and translated into Russian, Chinese, Japanese, Spanish and German.
 
 ## Brand Commitments
 
