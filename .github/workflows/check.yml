@@ -24,6 +24,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      protocol: ${{ steps.diff.outputs.protocol }}
     steps:
       - if: github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,11 +38,14 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           code=true
+          protocol=false
           if [ "$EVENT" = pull_request ]; then
             docs='^(website/|docs/readme/|\.github/ISSUE_TEMPLATE/|\.github/[^/]+\.md$)'
             git diff --name-only "$BASE...$HEAD" | grep -qvE "$docs" || code=false
+            git diff --name-only "$BASE...$HEAD" | grep -qE '^protocol/' && protocol=true
           fi
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+          echo "protocol=$protocol" | tee -a "$GITHUB_OUTPUT"
   commit-language:
     # Commit messages and the pull request title are written in English (.github/CONTRIBUTING.md).
     if: github.event_name == 'pull_request'
@@ -92,6 +96,55 @@ jobs:
       # translations and the Astro build of the documentation site.
       - run: npm ci --prefix website --no-audit --no-fund
       - run: npm --prefix website run check
+  contract:
+    # Rustylight's main against this branch's extension contract,
+    # protocol/extensions-contract.json (protocol/src/extensions/contract.rs): a change of
+    # the host's messages that the client does not share fails here, in a few minutes.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: affectman/rustylight
+          path: rustylight
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rustylight
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - working-directory: rustylight
+        run: |
+          if [ ! -f core/stream/src/extensions/contract.rs ]; then
+            echo "::notice::Rustylight's main does not check the extension contract yet"
+            exit 0
+          fi
+          RUSTYSHINE_CONTRACT="$GITHUB_WORKSPACE/protocol/extensions-contract.json"             cargo test --locked -p rustylight-stream -p rustylight-app contract
+  interop:
+    # A pull request that changes protocol/ runs Rustylight's loopback interop against it:
+    # pairing, input, media and resume in both transport modes. Rustylight runs the same
+    # stand against its paired host release on every push to its main.
+    needs: changes
+    if: needs.changes.outputs.protocol == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: affectman/rustylight
+          path: rustylight
+          persist-credentials: false
+      - name: Exercise pairing, input, media and resume against this protocol crate
+        shell: pwsh
+        working-directory: rustylight
+        run: |
+          . ./scripts/env.ps1
+          ./core/host/tests/interop/run.ps1 -Rustyshine $env:GITHUB_WORKSPACE -BinaryClipboard
   host:
     needs: changes
     if: needs.changes.outputs.code == 'true'
