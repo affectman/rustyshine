@@ -38,6 +38,45 @@ pub struct SessionSummary {
     /// What capture reports: the encoder in use and the frame counters.
     #[serde(flatten, serialize_with = "snapshot")]
     pub telemetry: Arc<platform::StreamTelemetry>,
+    /// How long the stream took to start. None until its first frame has left.
+    pub startup: Option<Startup>,
+}
+
+/// The start of a stream as the host saw it, in milliseconds: from the request to
+/// launch to the first frame that left for the client, and the three parts of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Startup {
+    /// The whole of it. Without a launch request before this stream (a client that
+    /// came back to its session) it counts from the negotiation.
+    pub total_ms: u64,
+    /// From the launch request to the negotiated stream: the client's RTSP handshake.
+    /// None for a stream without a launch request of its own.
+    pub negotiation_ms: Option<u64>,
+    /// Preparing the screen and starting capture and the encoder.
+    pub capture_ms: u64,
+    /// From there to the first frame sent.
+    pub first_frame_ms: u64,
+}
+
+/// The moments of a stream's start, until its first frame has left.
+pub(crate) struct Starting {
+    pub launched: Option<std::time::Instant>,
+    pub negotiated: std::time::Instant,
+    pub captured: std::time::Instant,
+}
+
+impl Starting {
+    pub(crate) fn finished(&self, first_frame: std::time::Instant) -> Startup {
+        let ms = |from: std::time::Instant, to: std::time::Instant| {
+            to.saturating_duration_since(from).as_millis() as u64
+        };
+        Startup {
+            total_ms: ms(self.launched.unwrap_or(self.negotiated), first_frame),
+            negotiation_ms: self.launched.map(|launched| ms(launched, self.negotiated)),
+            capture_ms: ms(self.negotiated, self.captured),
+            first_frame_ms: ms(self.captured, first_frame),
+        }
+    }
 }
 
 fn snapshot<T: Serialize, S: serde::Serializer>(
@@ -63,7 +102,32 @@ fn label(name: &str, (width, height, hz): (u32, u32, u32)) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::label;
+    use super::{Starting, Startup, label};
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn the_start_of_a_stream_is_the_sum_of_its_parts() {
+        let launched = Instant::now();
+        let at = |ms| launched + Duration::from_millis(ms);
+        let mut starting = Starting {
+            launched: Some(launched),
+            negotiated: at(180),
+            captured: at(1400),
+        };
+        assert_eq!(
+            starting.finished(at(1650)),
+            Startup {
+                total_ms: 1650,
+                negotiation_ms: Some(180),
+                capture_ms: 1220,
+                first_frame_ms: 250
+            }
+        );
+        // A client that came back to its session asked for no launch.
+        starting.launched = None;
+        let resumed = starting.finished(at(1650));
+        assert_eq!((resumed.total_ms, resumed.negotiation_ms), (1470, None));
+    }
 
     #[test]
     fn an_unknown_refresh_rate_is_left_out_of_the_label() {

@@ -65,6 +65,12 @@ export type HardwareReport = {
   /** Rustyshine Virtual Display: running, HDR10, driver version and Windows problem code. */
   virtual_displays: { installed: boolean; hdr: boolean; version: string; problem: number };
   network: NetworkAdapter[];
+  /** What the system's firewall does with connections to the host. Absent or null
+      where the host cannot tell: macOS, Linux, an older capture worker. */
+  firewall?: {
+    inbound: "open" | "allowed" | "blocked" | "no_rule";
+    public_network: boolean;
+  } | null;
   diagnostics: string[];
 };
 /** One measured step of the encoder test, ready to show. Mirrors `TestRow` in
@@ -137,13 +143,13 @@ export function mainGpu(report: HardwareReport) {
 
 export function memory(mb: number) {
   return mb >= 1024
-    ? tr("{value} ГБ").replace("{value}", String(Math.round(mb / 1024)))
-    : tr("{value} МБ").replace("{value}", String(mb));
+    ? tr("host.value_gb").replace("{value}", String(Math.round(mb / 1024)))
+    : tr("host.value_mb").replace("{value}", String(mb));
 }
 
 export function linkSpeed(mbps: number | null) {
   if (!mbps) return null;
   return mbps >= 1000 && mbps % 100 === 0
-    ? tr("{value} Гбит/с").replace("{value}", String(mbps / 1000).replace(".", ","))
-    : tr("{value} Мбит/с").replace("{value}", String(mbps));
+    ? tr("host.value_gbps").replace("{value}", String(mbps / 1000).replace(".", ","))
+    : tr("host.value_mbps").replace("{value}", String(mbps));
 }

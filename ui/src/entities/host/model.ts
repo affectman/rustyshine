@@ -161,6 +161,8 @@ export type HostState = {
   onboarding?: { done: boolean };
   tuning?: import("./tuning").Tuning;
   hardware_test?: HardwareTest;
+  /** A newer release, from the host's daily look; null without one. */
+  update?: { version: string; page: string; download: string | null } | null;
   session_access?: SessionAccess;
   /** The installed host starts with Windows; absent where there is no such switch. */
   autostart?: boolean;
@@ -181,6 +183,8 @@ export type HostState = {
     audio_output: string;
     games: Game[];
     stream: Stream;
+    /** The owner turned off the daily look for a newer release. */
+    no_update_check?: boolean;
     nvenc_input?: NvencInput;
     nvenc_nv12?: NvencNv12;
     amf?: AmfOptions;
@@ -217,6 +221,13 @@ export type HostState = {
     codec: string;
     bitrate: number;
     requested_bitrate: number;
+    /** How long the stream took to start, in milliseconds; absent until its first frame left. */
+    startup?: {
+      total_ms: number;
+      negotiation_ms: number | null;
+      capture_ms: number;
+      first_frame_ms: number;
+    } | null;
     bitrate_limit_mbps: number;
     fec_percent: number;
     encoder: string;
@@ -267,8 +278,8 @@ export type HostState = {
 export type Post = (path: string, data: unknown, reject?: (message: string, field?: string) => void) => Promise<boolean>;
 export type PageProps = { state: HostState; post: Post };
 export const inputLabels = {
-  keyboard: "Клавиатура",
-  mouse: "Мышь",
-  gamepad: "Геймпад",
+  keyboard: "common.keyboard",
+  mouse: "common.mouse",
+  gamepad: "common.gamepad",
 } as const;
 export const inputKeys = ["keyboard", "mouse", "gamepad"] as const;

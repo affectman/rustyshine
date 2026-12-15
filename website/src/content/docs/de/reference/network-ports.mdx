@@ -26,7 +26,7 @@ Jeder Port wird vom **Basisport** aus gezählt. Der Standard ist `47989`; erlaub
 - **Für das entfernte Panel**: zusätzlich TCP 47990 auf der gewählten Adresse. Moonlight braucht diesen Port nicht.
 - **Für direktes Streaming aus dem Internet**: dieselben Stream-Ports am Router. Das Panel listet sie für den aktuellen Bereich auf, und UPnP kann sie selbst weiterleiten. Siehe [Unterwegs](/de/guides/outside-home/).
 
-Sind deine Firewall-Regeln an ein Programm gebunden, richte sie für den Dienstmodus auf `%ProgramFiles%\Rustyshine\rustyshine.exe`.
+Im Dienstmodus fügt Setup eine eingehende Regel namens **Rustyshine** für `%ProgramFiles%\Rustyshine\rustyshine.exe` hinzu. Hast du für das Programm eigene Regeln, lässt Setup nur diese bestehen.
 
 ## Erkennung
 

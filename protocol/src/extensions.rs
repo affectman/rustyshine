@@ -789,6 +789,9 @@ pub(crate) fn required(kind: u16) -> u32 {
 }
 
 #[cfg(test)]
+mod contract;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

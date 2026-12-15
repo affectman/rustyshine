@@ -1,16 +1,16 @@
 import { useEffect, useRef } from "react";
 import { defaultExtensions, type PageProps } from "../../entities/host/model";
-import { diagnostic, tr } from "../../shared/i18n";
+import { diagnostic, tr, type MessageId } from "../../shared/i18n";
 import { Check, Field, Options } from "../../shared/ui/forms";
 
 export const rustylightNames = [
-  "Возможности Rustylight",
-  "Адаптивный битрейт",
-  "Общий буфер обмена",
-  "Замер задержки",
-  "Перенос сеанса между устройствами",
-  "Выбор экрана из клиента",
-  "Микрофон клиента",
+  "common.rustylight_features",
+  "common.adaptive_bitrate",
+  "common.shared_clipboard",
+  "common.latency_measurement",
+  "common.move_sessions_between_devices",
+  "common.display_selection_from_client",
+  "common.client_microphone",
 ] as const;
 
 type Flag =
@@ -21,36 +21,36 @@ type Flag =
   | "display_select"
   | "remote_restart";
 
-const flags: { key: Flag; label: string; hint: string }[] = [
+const flags: { key: Flag; label: MessageId; hint: MessageId }[] = [
   {
     key: "adaptive_bitrate",
-    label: "Адаптивный битрейт",
-    hint: "При потерях или росте задержки хост снижает битрейт ниже лимита и плавно возвращает его. Поддерживается NVIDIA NVENC и AMD AMF.",
+    label: "common.adaptive_bitrate",
+    hint: "rustylight.on_packet_loss_or_rising_latency",
   },
   {
     key: "clipboard",
-    label: "Общий буфер обмена",
-    hint: "Текст, скопированный на хосте или клиенте, появляется на другой стороне. В буфере бывают пароли, поэтому по умолчанию выключено.",
+    label: "common.shared_clipboard",
+    hint: "rustylight.text_copied_on_host_or_client",
   },
   {
     key: "latency_probe",
-    label: "Замер задержки",
-    hint: "Клиент измеряет время от нажатия до показа первого изменившегося кадра.",
+    label: "common.latency_measurement",
+    hint: "rustylight.client_measures_time_from_key_or",
   },
   {
     key: "session_takeover",
-    label: "Перенос сеанса между устройствами",
-    hint: "Другое сопряжённое устройство может продолжить идущую игру без её перезапуска.",
+    label: "common.move_sessions_between_devices",
+    hint: "rustylight.another_paired_device_can_continue_running",
   },
   {
     key: "display_select",
-    label: "Выбор экрана из клиента",
-    hint: "Клиент переключает захват между активными мониторами хоста во время трансляции.",
+    label: "common.display_selection_from_client",
+    hint: "rustylight.client_switches_capture_between_hosts_active",
   },
   {
     key: "remote_restart",
-    label: "Перезагрузка ПК из клиента",
-    hint: "Сопряжённое устройство может перезагрузить этот ПК, когда рабочий стол недоступен. Открытые программы закрываются без сохранения.",
+    label: "common.restart_pc_from_client",
+    hint: "rustylight.paired_device_can_restart_this_pc",
   },
 ];
 
@@ -60,9 +60,9 @@ export function RustylightSettings({ state, post }: PageProps) {
   const c = state.capabilities;
   return (
     <section id="rustylight">
-      <h3>{tr("Возможности Rustylight")}</h3>
+      <h3>{tr("common.rustylight_features")}</h3>
       <p className="hint">
-        {tr("Работают с клиентом Rustylight и действуют со следующего подключения.")}
+        {tr("rustylight.these_work_with_rustylight_client_and")}
       </p>
       {flags.map((flag) => (
         <div key={flag.key}>
@@ -77,8 +77,8 @@ export function RustylightSettings({ state, post }: PageProps) {
         </div>
       ))}
       <Field
-        title="Микрофон клиента"
-        hint="Голос клиента звучит на выбранном устройстве вывода. Чтобы программы видели его как микрофон, выберите вход виртуального кабеля."
+        title="common.client_microphone"
+        hint="rustylight.clients_voice_plays_on_selected_output"
       >
         <select
           id="microphoneOutput"
@@ -92,7 +92,7 @@ export function RustylightSettings({ state, post }: PageProps) {
           <Options
             items={c.audio_outputs}
             selected={current.microphone_output}
-            empty="Выключен"
+            empty={tr("common.off_masculine")}
           />
         </select>
       </Field>
@@ -138,20 +138,20 @@ function VirtualMicrophoneSetup({ state, post }: PageProps) {
         <>
           <p className="hint">
             {tr(
-              "Чтобы программы на этом ПК, например Discord, слышали голос клиента как микрофон, нужен виртуальный кабель. Rustyshine скачает с vb-audio.com и установит VB-CABLE — драйвер VB-Audio. Он распространяется как donationware: если пригодится, поддержите автора на vb-cable.com.",
+              "rustylight.for_programs_on_this_pc_such",
             )}
           </p>
           {state.admin?.remote ? (
             <p className="hint">
-              {tr("Установить кабель можно из панели, открытой из трея Windows на этом ПК.")}
+              {tr("rustylight.you_can_install_cable_from_panel")}
             </p>
           ) : (
             <div className="actions">
               <button type="button" disabled={installing} onClick={install}>
                 {tr(
                   installing
-                    ? "Установка… Подтвердите запрос Windows на этом ПК"
-                    : "Установить виртуальный микрофон",
+                    ? "rustylight.installing_approve_windows_prompt_on_this"
+                    : "rustylight.install_virtual_microphone",
                 )}
               </button>
             </div>
@@ -159,7 +159,7 @@ function VirtualMicrophoneSetup({ state, post }: PageProps) {
         </>
       ) : selected === cable.output ? (
         <p className="hint">
-          {tr("В Discord и других программах выберите микрофон «{name}».").replace(
+          {tr("rustylight.in_discord_and_other_programs_choose").replace(
             "{name}",
             cable.input,
           )}
@@ -167,14 +167,14 @@ function VirtualMicrophoneSetup({ state, post }: PageProps) {
       ) : (
         <div className="actions">
           <button type="button" onClick={use}>
-            {tr("Использовать виртуальный микрофон")}
+            {tr("rustylight.use_virtual_microphone")}
           </button>
         </div>
       )}
       {cable.default_output && (
         <p className="notice">
           {tr(
-            "Windows выводит звук по умолчанию в виртуальный кабель: голос клиента смешается со звуком программ. Выберите другие колонки по умолчанию в параметрах звука Windows.",
+            "rustylight.windows_plays_its_default_sound_into",
           )}
         </p>
       )}

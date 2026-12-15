@@ -6,6 +6,7 @@ mod diagnostics;
 pub mod display;
 mod elevation;
 mod extensions;
+mod firewall;
 mod hardware;
 mod input;
 mod local_panel;
@@ -15,6 +16,7 @@ mod recent;
 mod scheduling;
 pub mod service;
 mod setup;
+pub(crate) use hardware::game_sources;
 pub(crate) use setup::service_log_root;
 mod shutdown;
 mod sound;
@@ -119,6 +121,12 @@ impl Platform for Windows {
         // Every process starts its log with the build that wrote it.
         tracing::info!("Rustyshine {}", setup::VERSION);
         tracing::info!("Windows modules: {NATIVE_MODULES}");
+    }
+
+    fn report_crash(line: &str) {
+        // The diagnostics archive takes the event log without administrator rights,
+        // the log files of the services only with them.
+        service::native::event(tracing::Level::ERROR, line);
     }
 
     fn command(args: &[String]) -> Option<Result<()>> {

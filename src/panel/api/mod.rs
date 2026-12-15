@@ -28,6 +28,8 @@ pub(crate) enum Route {
     Notices,
     /// The last minutes of the running or last stream, second by second.
     Timeline,
+    /// Games installed through Steam or the Epic Games Launcher, not yet in the catalog.
+    FoundGames,
     Settings(SettingsEdit),
     Network,
     ApproveGame,
@@ -46,8 +48,10 @@ pub(crate) enum Route {
     System(&'static str),
 }
 
-const ROUTES: [(&str, Route); 30] = [
+const ROUTES: [(&str, Route); 32] = [
+    ("/settings/updates", Route::Settings(SettingsEdit::Updates)),
     ("/state", Route::State),
+    ("/games/found", Route::FoundGames),
     ("/notices", Route::Notices),
     ("/timeline", Route::Timeline),
     ("/hardware", Route::Hardware),
@@ -116,11 +120,16 @@ impl Panel {
                 Some(Route::State) => Ok(self.state(capabilities())),
                 Some(Route::Notices) => Ok(self.notices()),
                 Some(Route::Timeline) => Ok(self.timeline()),
+                Some(Route::FoundGames) => Ok(self.found_games()),
                 _ => Err(anyhow!("POST required")),
             };
         };
         match route.context("Unknown panel request")? {
-            Route::State | Route::Hardware | Route::Notices | Route::Timeline => {
+            Route::State
+            | Route::Hardware
+            | Route::Notices
+            | Route::Timeline
+            | Route::FoundGames => {
                 bail!("Unknown panel request")
             }
             Route::Settings(edit) => self.change_settings(edit, body, &capabilities())?,

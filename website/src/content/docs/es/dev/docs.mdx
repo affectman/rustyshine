@@ -60,7 +60,7 @@ Crea un archivo `.mdx` en el grupo correcto bajo `src/content/docs/en/<grupo>/`.
 
 <Steps>
 
-1. Añade una entrada a `src/data/settings.mjs`: el archivo y la ruta JSON, el valor predeterminado, los valores admitidos, el SO, el modo del panel, cuándo se aplica, la sección y la etiqueta **exactamente como la tiene el texto de origen del panel** (los textos del panel están escritos en ruso en el código).
+1. Añade una entrada a `src/data/settings.mjs`: el archivo y la ruta JSON, el valor predeterminado, los valores admitidos, el SO, el modo del panel, cuándo se aplica, la sección y la etiqueta **como identificadores del panel** (claves de `ui/src/shared/i18n/en.json`).
 2. En la página de referencia, añade un encabezado y una tarjeta:
 
 	```mdx
@@ -75,7 +75,7 @@ Crea un archivo `.mdx` en el grupo correcto bajo `src/content/docs/en/<grupo>/`.
 
 </Steps>
 
-La tarjeta toma la etiqueta en inglés de `ui/src/shared/i18n/en.json`, el mismo diccionario que usa el panel. Así la etiqueta del sitio siempre coincide con lo que ve el usuario.
+La tarjeta toma la etiqueta del diccionario del panel para el idioma de la página, `ui/src/shared/i18n/<código>.json`, el mismo que usa el panel. Así la etiqueta del sitio siempre coincide con lo que ve el usuario.
 
 ## Añadir un idioma
 
@@ -89,7 +89,7 @@ La tarjeta toma la etiqueta en inglés de `ui/src/shared/i18n/en.json`, el mismo
 
 Hasta que una página esté traducida, el sitio muestra el texto en inglés con una nota de que aún no hay traducción. La interfaz integrada de Starlight —búsqueda, menús, botones— ya está traducida a una treintena de idiomas. Sin su propia carpeta `src/assets/screenshots/fr/`, un idioma usa las capturas en inglés.
 
-El propio panel solo habla ruso e inglés por ahora. Por eso las etiquetas del panel en las páginas de todos los demás idiomas se muestran en inglés, tal como las verá un usuario con el navegador en ese idioma.
+El panel habla los seis idiomas del sitio. Por eso cada página cita las etiquetas del panel en su propio idioma, tal como las ve un usuario con el navegador en ese idioma.
 
 Las traducciones al chino, japonés, español y alemán se hicieron con IA y lo indican en la parte superior de cada página. Las correcciones son bienvenidas como pull requests.
 

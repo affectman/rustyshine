@@ -23,7 +23,6 @@ const where = (() => {
 	if (spec.mode === 'device') return [t('rs.path.device'), label];
 	return [t('rs.path.settings'), panelText(spec.section, lang), label];
 })();
-const untranslated = spec.panelUntranslated && lang !== 'ru';
 const modeText = t(`rs.mode.${spec.mode}`);
 const appliesText = t(`rs.apply.${spec.applies}`);
 const inheritNote = spec.file === 'devices.json' && spec.default === 'null' ? t('rs.value.inherit') : null;
@@ -39,7 +38,6 @@ const inheritNote = spec.file === 'devices.json' && spec.default === 'null' ? t(
 						<>{i > 0 && <span class="sep" aria-hidden="true">→</span>}<span class:list={{ leaf: i === where.length - 1 }}>{part}</span></>
 					))}</span>
 					<span class="pill">{modeText}</span>
-					{untranslated && <span class="note">({t('rs.path.untranslated')})</span>}
 				</dd>
 			</div>
 		)}

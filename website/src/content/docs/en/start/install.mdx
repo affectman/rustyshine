@@ -51,7 +51,7 @@ You can set the network interface and base port up front in an administrator ter
 .\Rustyshine-Setup.exe setup install --bind 192.168.1.10 --port 47989
 ```
 
-If your firewall rules are tied to a program, point them at `%ProgramFiles%\Rustyshine\rustyshine.exe` for the service.
+Setup adds an inbound rule named **Rustyshine** for `%ProgramFiles%\Rustyshine\rustyshine.exe` to Windows Firewall, on every kind of network, unless you already have rules of your own for that program. To keep the host closed for a while, switch the rule off: a rule you delete comes back with the next update. Uninstalling removes it.
 
 ### Turn automatic start off
 

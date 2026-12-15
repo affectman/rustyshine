@@ -6,7 +6,7 @@ use super::{
 use crate::{
     host::tuning::{self, Scope, TuningFields},
     platform::Capabilities,
-    settings::{Game, Settings, save_json},
+    settings::{Game, Settings},
 };
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
@@ -28,6 +28,8 @@ pub(crate) enum SettingsEdit {
     ResetOutputs,
     SaveGame,
     RemoveGame,
+    /// The daily look for a newer release, on or off.
+    Updates,
 }
 
 const DESKTOP_ONLY: &str = "На этом хосте доступен рабочий стол";
@@ -73,6 +75,9 @@ impl Panel {
             }
             SettingsEdit::SaveGame => save_game(&mut next, capabilities, body)?,
             SettingsEdit::RemoveGame => remove_game(&mut next, capabilities, &body)?,
+            SettingsEdit::Updates => {
+                next.no_update_check = !body["check"].as_bool().context("Expected check")?;
+            }
         }
         validate_selection(
             &next.display,
@@ -86,7 +91,7 @@ impl Panel {
             &capabilities.audio_outputs,
             "Источник звука недоступен",
         )?;
-        save_json(&self.path, &next)?;
+        next.save(&self.path)?;
         if settings.games != next.games {
             self.engine.set_applications(next.apps());
         }
@@ -96,8 +101,19 @@ impl Panel {
             .set_session_takeover(next.extensions.session_takeover);
         self.engine
             .set_stream_experiments(next.experiments.stream());
+        let added: Vec<_> = next
+            .apps()
+            .into_iter()
+            .filter_map(|app| {
+                let game = next.games.iter().find(|game| game.name == app.title)?;
+                (!settings.games.contains(game)).then(|| (game.clone(), app.id()))
+            })
+            .collect();
         *self.settings.lock().unwrap() = next;
         drop(saving);
+        for (game, app) in added {
+            self.add_cover(&game, app);
+        }
         if restrict_clipboard {
             // Profile changes apply at the next negotiation. Keep the old global
             // PNG restriction for the running generation if it inherited clipboard.
@@ -234,6 +250,54 @@ fn edit_experiments(
         "NVENC unavailable"
     );
     Ok(())
+}
+
+impl Panel {
+    /// `/games/found`: what the launchers installed and the catalog does not hold yet.
+    pub(super) fn found_games(&self) -> Value {
+        #[cfg(windows)]
+        {
+            let catalog = self.settings.lock().unwrap().games.clone();
+            let found: Vec<_> = crate::host::library::discover(&crate::platform::game_sources())
+                .into_iter()
+                .filter(|found| {
+                    !catalog.iter().any(|game| {
+                        game.name.eq_ignore_ascii_case(&found.game.name)
+                            || (game.executable == found.game.executable
+                                && game.args == found.game.args)
+                    })
+                })
+                .collect();
+            serde_json::json!({ "games": found })
+        }
+        #[cfg(not(windows))]
+        serde_json::json!({ "games": [] })
+    }
+
+    /// A game of Steam added to the catalog gets the cover Steam keeps for it, unless the
+    /// owner already put one there. A cover that cannot be written costs nothing else.
+    fn add_cover(&self, game: &Game, app: i32) {
+        #[cfg(windows)]
+        {
+            let Some(source) =
+                crate::host::library::cover_for(game, &crate::platform::game_sources())
+            else {
+                return;
+            };
+            let Some(profile) = self.path.parent() else {
+                return;
+            };
+            let destination = profile.join("covers").join(format!("{app}.png"));
+            if destination.exists() {
+                return;
+            }
+            if let Err(error) = crate::host::library::write_cover(&source, &destination) {
+                tracing::warn!("The cover of a game was not saved: {error:#}");
+            }
+        }
+        #[cfg(not(windows))]
+        let _ = (game, app);
+    }
 }
 
 fn save_game(next: &mut Settings, capabilities: &Capabilities, body: Value) -> Result<()> {

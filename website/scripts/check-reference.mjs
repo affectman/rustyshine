@@ -4,8 +4,8 @@
 //
 // 1. Every field of the settings structs in Rust has an entry in src/data/settings.mjs
 //    (or a stated reason in `undocumentedFields`), and no entry names a field that is gone.
-// 2. Every panel label in that data is a real string of the panel: a key of
-//    ui/src/shared/i18n/en.json, whose keys are the panel's Russian source strings.
+// 2. Every panel label and section in that data is a real text of the panel: an id of
+//    ui/src/shared/i18n/en.json, which every catalog of the panel translates.
 // 3. Every RUSTYSHINE_* variable the host reads at run time is on the environment page.
 // 4. Every setting has a card on an English page, and every translated page carries
 //    the same cards as its English source.
@@ -84,19 +84,10 @@ const panel = JSON.parse(readFileSync(join(repo, 'ui', 'src', 'shared', 'i18n', 
 const labels = new Set();
 for (const spec of settings) {
 	if (spec.section) labels.add(spec.section);
-	if (!spec.label || spec.neutralLabel) continue;
-	const known = Object.hasOwn(panel, spec.label);
-	if (spec.panelUntranslated) {
-		if (known) errors.push(`${spec.id}: en.json now translates "${spec.label}" — drop panelUntranslated`);
-		else notes.push(`${spec.id}: the English panel still shows "${spec.label}" in Russian`);
-		const used = walk(join(repo, 'ui', 'src'), (p) => /\.tsx?$/.test(p)).some((p) => readFileSync(p, 'utf8').includes(`"${spec.label}"`));
-		if (!used) errors.push(`${spec.id}: the panel no longer has the label "${spec.label}"`);
-	} else {
-		labels.add(spec.label);
-	}
+	if (spec.label) labels.add(spec.label);
 }
 for (const label of labels) {
-	if (!Object.hasOwn(panel, label)) errors.push(`panel label "${label}" is not in ui/src/shared/i18n/en.json — renamed in the panel?`);
+	if (!Object.hasOwn(panel, label)) errors.push(`panel text "${label}" is not an id of ui/src/shared/i18n/en.json — renamed in the panel?`);
 }
 
 // ---------- 3. Environment variables ----------

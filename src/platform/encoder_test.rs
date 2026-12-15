@@ -1145,8 +1145,7 @@ mod tests {
 
     #[test]
     fn every_text_of_the_tables_has_an_english_translation() {
-        let english: std::collections::BTreeMap<String, String> =
-            serde_json::from_str(include_str!("../../ui/src/shared/i18n/en.json")).unwrap();
+        let english = crate::panel::catalog::english_by_russian();
         let nvenc = simulate(
             &PlannerCaps {
                 av1: true,
@@ -1168,7 +1167,10 @@ mod tests {
         texts.sort_unstable();
         texts.dedup();
         let missing: Vec<_> = texts.iter().filter(|t| !english.contains_key(*t)).collect();
-        assert!(missing.is_empty(), "Add to en.json: {missing:#?}");
+        assert!(
+            missing.is_empty(),
+            "Add to ui/src/shared/i18n (ru.json and the other catalogs): {missing:#?}"
+        );
     }
 
     #[test]

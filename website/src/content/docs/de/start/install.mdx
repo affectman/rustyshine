@@ -51,7 +51,7 @@ Netzwerkschnittstelle und Basisport kannst du vorab in einem Administrator-Termi
 .\Rustyshine-Setup.exe setup install --bind 192.168.1.10 --port 47989
 ```
 
-Sind deine Firewall-Regeln an ein Programm gebunden, richte sie für den Dienst auf `%ProgramFiles%\Rustyshine\rustyshine.exe`.
+Setup fügt der Windows-Firewall eine eingehende Regel namens **Rustyshine** für `%ProgramFiles%\Rustyshine\rustyshine.exe` hinzu, für jede Art von Netzwerk – sofern du für dieses Programm noch keine eigenen Regeln hast. Um den Host vorübergehend zu schließen, deaktiviere die Regel: Eine gelöschte Regel kommt mit dem nächsten Update zurück. Bei der Deinstallation wird sie entfernt.
 
 ### Automatischen Start ausschalten
 

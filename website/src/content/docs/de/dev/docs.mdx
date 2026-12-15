@@ -60,7 +60,7 @@ Lege eine `.mdx`-Datei in der passenden Gruppe unter `src/content/docs/en/<Grupp
 
 <Steps>
 
-1. Füge einen Eintrag zu `src/data/settings.mjs` hinzu: Datei und JSON-Pfad, Standardwert, erlaubte Werte, Betriebssystem, Panel-Modus, wann sie wirkt, Abschnitt und Beschriftung **genau so, wie der Ausgangstext des Panels sie hat** (die Texte des Panels sind im Code auf Russisch geschrieben).
+1. Füge einen Eintrag zu `src/data/settings.mjs` hinzu: Datei und JSON-Pfad, Standardwert, erlaubte Werte, Betriebssystem, Panel-Modus, wann sie wirkt, Abschnitt und Beschriftung **als Kennungen des Panels** (Schlüssel von `ui/src/shared/i18n/en.json`).
 2. Setze auf der Referenzseite eine Überschrift und eine Karte:
 
 	```mdx
@@ -75,7 +75,7 @@ Lege eine `.mdx`-Datei in der passenden Gruppe unter `src/content/docs/en/<Grupp
 
 </Steps>
 
-Die Karte nimmt die englische Beschriftung aus `ui/src/shared/i18n/en.json` — demselben Wörterbuch, das das Panel nutzt. So stimmt die Beschriftung auf der Website immer mit dem überein, was der Benutzer sieht.
+Die Karte nimmt die Beschriftung aus dem Wörterbuch des Panels für die Sprache der Seite, `ui/src/shared/i18n/<code>.json` — demselben, das das Panel nutzt. So stimmt die Beschriftung auf der Website immer mit dem überein, was der Benutzer sieht.
 
 ## Eine Sprache hinzufügen
 
@@ -89,7 +89,7 @@ Die Karte nimmt die englische Beschriftung aus `ui/src/shared/i18n/en.json` — 
 
 Solange eine Seite nicht übersetzt ist, zeigt die Website den englischen Text mit dem Hinweis, dass es noch keine Übersetzung gibt. Die eingebaute Oberfläche von Starlight — Suche, Menüs, Schaltflächen — ist schon in etwa dreißig Sprachen übersetzt. Ohne eigenen Ordner `src/assets/screenshots/fr/` nutzt eine Sprache die englischen Screenshots.
 
-Das Panel selbst spricht vorerst nur Russisch und Englisch. Deshalb erscheinen Panel-Beschriftungen auf den Seiten aller anderen Sprachen auf Englisch — so, wie ein Benutzer mit einem Browser in dieser Sprache sie sieht.
+Das Panel spricht die sechs Sprachen der Website. Deshalb zitiert jede Seite die Panel-Beschriftungen in ihrer eigenen Sprache — so, wie ein Benutzer mit einem Browser in dieser Sprache sie sieht.
 
 Die Übersetzungen ins Chinesische, Japanische, Spanische und Deutsche wurden mit KI erstellt und sagen das oben auf jeder Seite. Korrekturen sind als Pull Requests willkommen.
 

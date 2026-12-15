@@ -20,7 +20,6 @@ export const rsStringNames = [
 	'rs.setting.env',
 	'rs.path.settings',
 	'rs.path.device',
-	'rs.path.untranslated',
 	'rs.apply.instant',
 	'rs.apply.next-connection',
 	'rs.apply.restart',

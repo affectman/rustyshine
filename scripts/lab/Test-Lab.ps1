@@ -9,10 +9,10 @@ pointer modes, decoder and presentation, with its session report.
 
 .DESCRIPTION
 Needs the lab guest prepared once with Initialize-LabGuest.ps1 (see README.md here), the
-Rustylight checkout next to this one and the lab tools built:
+Rustylight checkout next to this one and the lab tools built (labclient, from
+scripts/lab/client, is built by the run itself):
 
   cargo build --release -p rustyshine-vgamepad-lab --manifest-path drivers/vgamepad/Cargo.toml --target-dir target/vgamepad
-  cargo build --release --manifest-path scripts/lab/client/Cargo.toml --target-dir target/labclient
   cargo build --release -p rustylight            # in the Rustylight checkout, for the player steps
 
   pwsh -File scripts/lab/Test-Lab.ps1                         # the build already in the guest
@@ -30,10 +30,14 @@ param(
     [switch]$SkipViewer,
     # Show the player's window during its steps instead of keeping it hidden.
     [switch]$VisibleViewer,
+    # Leave the firewall rule earlier snapshots carry for the installed service. For a Setup
+    # older than 1.9, which adds no rule of its own: without the lab's rule nothing reaches it.
+    [switch]$KeepLabFirewallRule,
     [string]$Output = (Join-Path $PSScriptRoot "../../target/lab/$(Get-Date -Format 'yyyyMMdd-HHmmss')")
 )
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'LabHost.psm1') -Force
+Update-LabClient
 $out = (New-Item -ItemType Directory -Force -Path $Output).FullName
 $results = [Collections.Generic.List[object]]::new()
 
@@ -55,6 +59,20 @@ if ($Checkpoint) {
 Invoke-Step 'guest desktop' { Wait-LabGuest -Desktop -TimeoutSeconds 300; Install-LabTools; 'rslab desktop up' }
 
 if ($Setup) {
+    if (-not $KeepLabFirewallRule) {
+        # Snapshots made before Setup added a firewall rule carry one of the lab's own. With it
+        # gone, the scenarios below reach the host only through the rule Setup adds.
+        Invoke-Step 'no firewall rule but the one Setup adds' {
+            Invoke-LabGuest @'
+# Every rule that names the installed executable: the lab's own, and narrow ones of earlier
+# lab setups. Setup leaves the rules an owner made as the only ones, so any of them left
+# here would keep it from adding its own.
+$rules = @(Get-NetFirewallApplicationFilter | Where-Object { $_.Program -eq 'C:\Program Files\Rustyshine\rustyshine.exe' } | Get-NetFirewallRule)
+$rules | Remove-NetFirewallRule
+"rules of earlier lab snapshots removed: $($rules.Count)"
+'@
+        }
+    }
     Invoke-Step 'Setup install in the lab session' {
         $build = (Resolve-Path -LiteralPath $Setup).Path
         Copy-ToLabGuest -Path $build -Destination 'C:\lab\builds\current'
@@ -76,6 +94,21 @@ if (-not $receipt) { throw 'No receipt of a finished installation' }
 if ($receipt.vgamepad_error) { throw "vgamepad_error: $($receipt.vgamepad_error)" }
 $device = Get-PnpDevice -PresentOnly | Where-Object { $_.HardwareID -contains 'Root\RustyshineGamepad' }
 if (-not $device -or $device.Status -ne 'OK') { throw 'Rustyshine Virtual Gamepads is not working' }
+# A service gets no "allow access?" question from Windows: Setup adds the rule itself, unless
+# the owner has rules of their own for the program.
+if ($receipt.firewall_error) { throw "firewall_error: $($receipt.firewall_error)" }
+if ($receipt.firewall -in 'added', 'kept') {
+    $rule = Get-NetFirewallRule -DisplayName 'Rustyshine' -ErrorAction SilentlyContinue
+    if (-not $rule) { throw "The receipt says the firewall rule was $($receipt.firewall), and there is none" }
+    $program = ($rule | Get-NetFirewallApplicationFilter).Program
+    if ($program -ne 'C:\Program Files\Rustyshine\rustyshine.exe') { throw "The firewall rule names $program" }
+    if ($receipt.firewall -eq 'added' -and ("$($rule.Enabled)" -ne 'True' -or "$($rule.Direction)" -ne 'Inbound' -or "$($rule.Action)" -ne 'Allow')) {
+        throw "The firewall rule Setup added is $($rule.Enabled), $($rule.Direction), $($rule.Action)"
+    }
+    "firewall rule $($receipt.firewall): $($rule.Direction) $($rule.Action), profiles $($rule.Profile)"
+} elseif ($receipt.firewall) {
+    "firewall: $($receipt.firewall)"
+}
 '@
 }
 
@@ -143,6 +176,13 @@ if (-not $SkipViewer) {
             $run.Checks.Keys | ForEach-Object { "ok   $_" }
             Format-LabViewerSession $run.Session
         }
+        Invoke-Step 'Rustylight player: stream menu' {
+            $run = Invoke-LabViewerMenuScenario -Directory (Join-Path $out 'viewer-menu') -Visible:$VisibleViewer
+            $run.Seen | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $out 'viewer-menu/input-probe.json') -Encoding utf8
+            $failed = @($run.Checks.Keys | Where-Object { -not $run.Checks[$_] })
+            if (-not $run.Passed) { throw "failed: $($failed -join ', ')`nseen: $($run.Seen | ConvertTo-Json -Compress)`nplayer:`n$($run.Client -join "`n")" }
+            $run.Checks.Keys | ForEach-Object { "ok   $_" }
+        }
         foreach ($codec in 'h264', 'hevc') {
             Invoke-Step "Rustylight player: picture, $codec" {
                 $run = Invoke-LabViewerFrameScenario -Output $out -Codec $codec -Visible:$VisibleViewer
@@ -155,6 +195,27 @@ if (-not $SkipViewer) {
             }
         }
     }
+}
+
+Invoke-Step 'stream start times' {
+    # How long each stream of this run took from the launch request to its first frame, as the
+    # host logged it. A host before 1.9 logs none.
+    $lines = Invoke-LabGuest @'
+Get-ChildItem 'C:\ProgramData\Rustyshine\service-logs\network' -Filter 'network-*.log*' -ErrorAction SilentlyContinue |
+    Select-String -Pattern 'Stream start:' | ForEach-Object { $_.Line -replace '^.*Stream start: ', '' }
+'@
+    $starts = @($lines | Where-Object { $_ -match 'total_ms=(\d+)' } | ForEach-Object {
+        [pscustomobject]@{
+            Total = [int]$Matches[1]
+            Negotiation = if ($_ -match 'negotiation_ms=(\d+)') { [int]$Matches[1] }
+            Capture = if ($_ -match 'capture_ms=(\d+)') { [int]$Matches[1] }
+            FirstFrame = if ($_ -match 'first_frame_ms=(\d+)') { [int]$Matches[1] }
+        }
+    })
+    if (-not $starts) { return 'the host logged no stream start (a build before 1.9)' }
+    $median = { param($values) $sorted = @($values | Sort-Object); $sorted[[int][math]::Floor(($sorted.Count - 1) / 2)] }
+    "streams $($starts.Count): to the first frame median $(& $median $starts.Total) ms, max $(($starts.Total | Measure-Object -Maximum).Maximum) ms" +
+        " (negotiation $(& $median ($starts.Negotiation | Where-Object { $null -ne $_ })) ms, screen and capture $(& $median $starts.Capture) ms, first frame $(& $median $starts.FirstFrame) ms)"
 }
 
 Invoke-Step 'screenshot' { Save-LabScreenshot -Path (Join-Path $out 'desktop.png'); 'desktop.png' }

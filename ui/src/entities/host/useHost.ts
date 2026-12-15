@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { diagnostic, tr } from "../../shared/i18n";
+import { diagnostic, tr, type MessageId } from "../../shared/i18n";
 import type { HostState, Post } from "./model";
 
 const params = new URLSearchParams(location.hash.slice(1));
@@ -15,7 +15,7 @@ export function accessHeaders(): Record<string, string> {
 async function withDeadline<T>(
   controller: AbortController,
   timeout: number,
-  message: string,
+  message: MessageId,
   run: (signal: AbortSignal) => Promise<T>,
 ): Promise<T> {
   const timer = setTimeout(() => controller.abort(Error(tr(message))), timeout);
@@ -43,7 +43,7 @@ export function useHost() {
     request.current?.controller.abort();
     const controller = new AbortController();
     const current = () => request.current?.controller === controller;
-    const done = withDeadline(controller, 10_000, "Истекло время ожидания ответа хоста.", async (signal) => {
+    const done = withDeadline(controller, 10_000, "host.host_response_timed_out", async (signal) => {
       const response = await fetch("/state", {
         headers: accessHeaders(), cache: "no-store", redirect: "error", signal,
       });
@@ -68,9 +68,9 @@ export function useHost() {
             setLogin(false);
           }
           const fallback = response.status === 403
-            ? "Откройте панель из меню Rustyshine или по ссылке владельца в файле panel-url."
-            : "Нет связи с хостом";
-          throw Error(diagnostic(typeof reply?.error === "string" && reply.error ? reply.error : fallback));
+            ? "host.open_panel_from_rustyshine_menu_or"
+            : "host.host_unreachable";
+          throw Error(typeof reply?.error === "string" && reply.error ? diagnostic(reply.error) : tr(fallback));
         }
         setOffline(false);
         setRefreshError("");
@@ -119,7 +119,7 @@ export function useHost() {
       const { response, reply } = await withDeadline(
         new AbortController(),
         60_000,
-        "Истекло время ожидания ответа хоста. Проверьте, выполнилось ли действие, прежде чем повторять запрос.",
+        "host.host_response_timed_out_check_whether",
         async (signal) => {
           const response = await fetch(path, {
             method: "POST",
@@ -142,7 +142,7 @@ export function useHost() {
         reject(
           diagnostic(
             (typeof reply?.error === "string" && reply.error) ||
-              tr("Хост отклонил запрос. Обновите страницу и повторите."),
+              tr("host.host_rejected_request_refresh_page_and"),
           ),
           typeof reply?.field === "string" ? reply.field : undefined,
         );

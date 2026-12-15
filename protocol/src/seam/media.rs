@@ -239,8 +239,21 @@ pub struct MediaReady {
     hdr: Mutex<Option<HdrMetadata>>,
     last_keyframe: Mutex<Option<Instant>>,
     keyframe_requested: AtomicBool,
+    first_frame_sent: std::sync::OnceLock<Instant>,
 }
 impl MediaReady {
+    /// A whole frame left for the client. The first one ends the start of the stream.
+    pub(crate) fn frame_sent(&self) {
+        if self.first_frame_sent.get().is_none() {
+            let _ = self.first_frame_sent.set(Instant::now());
+        }
+    }
+
+    /// When the first frame of the stream had left for the client.
+    pub fn first_frame_sent(&self) -> Option<Instant> {
+        self.first_frame_sent.get().copied()
+    }
+
     /// Publish the adaptive bitrate in force on the current encoder. An encoder
     /// replacement clears a previous confirmation until it reapplies the target.
     pub fn observe_bitrate(&self, applied_kbps: Option<u32>) {

@@ -37,7 +37,7 @@ In practice:
 - Rustyshine sends the picture, sound and input only to devices the owner paired with a PIN. The remote panel works only after the owner turns it on.
 - Automatic port forwarding (UPnP) is off by default.
 - The virtual microphone driver is downloaded from VB-Audio only when the owner clicks the button for it in the panel.
-- Neither program sends telemetry or checks for updates on its own. Rustylight's Discord status is off by default and goes only to the Discord app on the same device.
+- Neither program sends telemetry. Once a day each asks GitHub which of its releases is the latest — the request a browser makes for the releases page, with nothing about the computer or the device — and shows a newer version; nothing is installed without the user. The check can be turned off: Rustyshine under **Settings → Startup and updates**, Rustylight in its settings. Rustylight's Discord status is off by default and goes only to the Discord app on the same device.
 - Diagnostics archives and session reports stay on the computer until the user sends them to someone.
 
 ## Signatures today

@@ -9,10 +9,10 @@ export function DisplaySettings({ state, post }: PageProps) {
   const layout = c.match_mode || c.virtual_display !== null;
   return (
     <section className="display-settings">
-      <h3>{tr("Экран и звук")}</h3>
-      <p className="hint">{tr("Сохраняется сразу. Действует со следующего подключения.")}</p>
+      <h3>{tr("common.display_and_audio")}</h3>
+      <p className="hint">{tr("display.saves_at_once_applies_from_next")}</p>
       <div className="group-fields">
-        <Field title="Физический монитор" hint="Экран компьютера, который видят устройства без своего выбора.">
+        <Field title="common.physical_monitor" hint="display.computers_display_that_devices_see_unless">
           <select
             id="display"
             value={state.settings.display}
@@ -21,21 +21,21 @@ export function DisplaySettings({ state, post }: PageProps) {
             <Options
               items={c.displays}
               selected={state.settings.display}
-              empty={c.os === "Linux" ? "Выбор через портал" : "Основной экран"}
+              empty={tr(c.os === "Linux" ? "display.choose_in_portal" : "display.primary_display")}
             />
           </select>
         </Field>
         {c.os === "Linux" && (
           <button onClick={() => void post("/authorize-display", {})}>
-            {tr("Выбрать экран в GNOME")}
+            {tr("display.choose_display_in_gnome")}
           </button>
         )}
         {state.screen && (
           <p className="hint">
-            {tr("Экран сессии")} · {state.screen}
+            {tr("display.session_display")} · {state.screen}
           </p>
         )}
-        <Field title="Источник звука">
+        <Field title="common.audio_source">
           <select
             id="audio"
             disabled={!c.audio_outputs.length && !state.settings.audio_output}
@@ -45,7 +45,7 @@ export function DisplaySettings({ state, post }: PageProps) {
             <Options
               items={c.audio_outputs}
               selected={state.settings.audio_output}
-              empty={c.default_audio ? tr("Системный · ") + c.default_audio : "Системный"}
+              empty={c.default_audio ? tr("display.system") + c.default_audio : tr("common.system_default")}
             />
           </select>
         </Field>
@@ -57,14 +57,14 @@ export function DisplaySettings({ state, post }: PageProps) {
                 if (
                   !state.screen ||
                   (await confirmSheet({
-                    title: tr("Завершить трансляцию и восстановить раскладку экранов?"),
-                    action: tr("Восстановить"),
+                    title: tr("display.end_stream_and_restore_display_layout"),
+                    action: tr("common.restore"),
                   }))
                 )
                   void post("/restore", {});
               }}
             >
-              {tr("Восстановить мои экраны")}
+              {tr("common.restore_my_displays")}
             </button>
           )}
           {layout && (
@@ -73,21 +73,21 @@ export function DisplaySettings({ state, post }: PageProps) {
               onClick={async () => {
                 if (
                   await confirmSheet({
-                    title: tr("Архивировать журнал экранов и не восстанавливать эту раскладку?"),
-                    body: tr("Используйте, если Rustyshine пытается вернуть раскладку, которой больше нет."),
-                    action: tr("Сбросить журнал экранов"),
+                    title: tr("display.archive_display_journal_and_leave_this"),
+                    body: tr("display.use_this_when_rustyshine_keeps_restoring"),
+                    action: tr("common.reset_display_journal"),
                     danger: true,
                   })
                 )
                   void post("/discard-display-journal", {});
               }}
             >
-              {tr("Сбросить журнал экранов")}
+              {tr("common.reset_display_journal")}
             </button>
           )}
           {(state.settings.audio_output || state.settings.display) && (
             <button className="action" onClick={() => void post("/settings/outputs/reset", {})}>
-              {tr("Сбросить раздел")}
+              {tr("common.reset_section")}
             </button>
           )}
         </div>

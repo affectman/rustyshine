@@ -17,7 +17,6 @@
 	"rs.setting.env": "Переменная",
 	"rs.path.settings": "Настройки",
 	"rs.path.device": "Главная → устройство",
-	"rs.path.untranslated": "",
 	"rs.apply.instant": "сразу после выбора",
 	"rs.apply.next-connection": "со следующего подключения",
 	"rs.apply.restart": "после перезапуска хоста",

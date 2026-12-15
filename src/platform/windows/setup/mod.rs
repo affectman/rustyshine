@@ -41,8 +41,8 @@ use ui::say;
 use uninstall::*;
 use upgrade::*;
 use win::{SERVICE_RUNNING, ServiceSpec};
-// What the diagnostics archive shares with Setup.
-pub(super) use win::{Elevation, Initiator, elevate, service_state, tell};
+// What the diagnostics archive and the firewall rule share with Setup.
+pub(super) use win::{Apartment, Elevation, Initiator, elevate, service_state, tell};
 // The Start menu, the startup apps, the tray and the broker.
 pub(crate) use startup::{
     AutostartMirror, autostart, autostart_command, open_command, set_autostart,
@@ -710,11 +710,63 @@ mod tests {
         assert!(
             require_idle(Ok(ServerInfo {
                 uniqueid: "id".into(),
-                state: "RUSTYSHINE_SERVER_BUSY".into()
+                state: "RUSTYSHINE_SERVER_BUSY".into(),
+                suspended: None,
             }))
             .is_err()
         );
         Ok(())
+    }
+
+    #[test]
+    fn an_update_waits_for_a_device_that_just_left_and_not_for_a_stream() {
+        use std::cell::Cell;
+        let info = |state: &str, suspended| {
+            Ok(ServerInfo {
+                uniqueid: "id".into(),
+                state: format!("RUSTYSHINE_SERVER_{state}"),
+                suspended,
+            })
+        };
+        assert_eq!(session(info("FREE", Some(false))).unwrap(), Session::Free);
+        assert_eq!(session(info("BUSY", Some(true))).unwrap(), Session::Leaving);
+        assert_eq!(
+            session(info("BUSY", Some(false))).unwrap(),
+            Session::Streaming
+        );
+        // A host before 1.9 does not say which: the update gives it the minute.
+        assert_eq!(session(info("BUSY", None)).unwrap(), Session::Leaving);
+        assert!(session(Err(anyhow::anyhow!("no answer"))).is_err());
+
+        let short = Duration::from_millis(1);
+        // The host lets the session go on the third look.
+        let looks = Cell::new(0);
+        let leaving = || {
+            looks.set(looks.get() + 1);
+            Ok(if looks.get() < 3 {
+                Session::Leaving
+            } else {
+                Session::Free
+            })
+        };
+        wait_idle(leaving, Duration::from_secs(30), short).unwrap();
+        assert_eq!(looks.get(), 3);
+        // A stream ends the wait at once, also one that began while the update waited.
+        let looks = Cell::new(0);
+        let returned = || {
+            looks.set(looks.get() + 1);
+            Ok(if looks.get() < 2 {
+                Session::Leaving
+            } else {
+                Session::Streaming
+            })
+        };
+        assert!(wait_idle(returned, Duration::from_secs(30), short).is_err());
+        assert_eq!(looks.get(), 2);
+        // A session that never goes away does not hold the update for ever.
+        assert!(wait_idle(|| Ok(Session::Leaving), Duration::ZERO, short).is_err());
+        // What the host could not say is an error of its own, not a stream.
+        assert!(wait_idle(|| Err(anyhow::anyhow!("no answer")), short, short).is_err());
     }
 
     #[test]
@@ -918,7 +970,8 @@ mod tests {
             parse_server_info(ok, loopback).unwrap(),
             ServerInfo {
                 uniqueid: "abc".into(),
-                state: "RUSTYSHINE_SERVER_FREE".into()
+                state: "RUSTYSHINE_SERVER_FREE".into(),
+                suspended: None,
             }
         );
         assert!(
@@ -943,6 +996,15 @@ mod tests {
             "RUSTYSHINE_SERVER_BUSY"
         );
         assert!(require_idle(parse_server_info(&busy, public)).is_err());
+        assert_eq!(parse_server_info(&busy, public).unwrap().suspended, None);
+        let leaving = busy.replace(
+            "</root>",
+            "<RustyshineLocalSuspended>1</RustyshineLocalSuspended></root>",
+        );
+        assert_eq!(
+            parse_server_info(&leaving, public).unwrap().suspended,
+            Some(true)
+        );
     }
 
     #[test]

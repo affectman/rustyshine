@@ -50,6 +50,9 @@ pub(super) fn uninstall(initiator: &win::Initiator, remove_profile: bool) -> Res
         )?;
     }
     win::delete_tree(win::HKEY_LOCAL_MACHINE, EVENT_SOURCE)?;
+    if let Err(error) = crate::platform::windows::firewall::remove() {
+        log(&format!("The firewall rule remains: {error:#}"));
+    }
     // What Windows lists of a program: the shortcut and the startup entry.
     if let Err(error) = startup::remove_shortcut() {
         log(&format!("Start menu shortcut remains: {error:#}"));

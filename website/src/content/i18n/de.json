@@ -17,7 +17,6 @@
 	"rs.setting.env": "Variable",
 	"rs.path.settings": "Settings",
 	"rs.path.device": "Home → Gerät",
-	"rs.path.untranslated": "das englische Panel zeigt diese Beschriftung noch auf Russisch",
 	"rs.apply.instant": "sofort nach der Auswahl",
 	"rs.apply.next-connection": "ab der nächsten Verbindung",
 	"rs.apply.restart": "nach einem Neustart des Hosts",

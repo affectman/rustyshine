@@ -8,7 +8,7 @@ import { useHost } from "../entities/host/useHost";
 import { useHardware } from "../entities/host/hardware";
 import { statusText } from "../entities/host/status";
 import { useMode, type Mode } from "../entities/mode/useMode";
-import { language, tr } from "../shared/i18n";
+import { language, languages, tr, type MessageId } from "../shared/i18n";
 import { Field, SaveForm, str } from "../shared/ui/forms";
 import { Mark } from "../shared/ui/Icon";
 import { Segmented } from "../shared/ui/Segmented";
@@ -46,8 +46,8 @@ function useRoute() {
 
 
 const modes = [
-  ["simple", "Просто"],
-  ["manual", "Вручную"],
+  ["simple", "app.simple"],
+  ["manual", "app.manual"],
 ] as const;
 
 export function App() {
@@ -64,13 +64,13 @@ export function App() {
   const { hardware } = useHardware(state?.hardware?.revision, state !== null && !login);
   useEffect(() => {
     document.documentElement.lang = language;
-    document.title = tr("Rustyshine · Управление хостом");
+    document.title = tr("app.rustyshine_host_control");
   }, []);
-  const tabs: [Page, string][] = [
-    ["home", "Главная"],
-    ["quality", "Качество"],
-    ...(state?.capabilities.games ? [["games", "Игры"] as [Page, string]] : []),
-    ["settings", "Настройки"],
+  const tabs: [Page, MessageId][] = [
+    ["home", "app.home"],
+    ["quality", "common.quality"],
+    ...(state?.capabilities.games ? [["games", "common.games"] as [Page, MessageId]] : []),
+    ["settings", "common.settings"],
   ];
   const live = state?.session.active;
   const finishWizard = async () => {
@@ -86,7 +86,7 @@ export function App() {
           <span className="wordmark">RUSTYSHINE</span>
         </a>
         {!login && !wizard && (
-          <nav className="tabs" aria-label={tr("Навигация")}>
+          <nav className="tabs" aria-label={tr("app.navigation")}>
             {tabs.map(([page, label]) => (
               <a
                 key={page}
@@ -101,7 +101,7 @@ export function App() {
         <div className="topbar-tools">
           {!login && state && !wizard && (
             <Segmented<Mode>
-              label={tr("Режим панели")}
+              label={tr("app.panel_mode")}
               className="mode-switch"
               value={mode}
               options={modes.map(([id, text]) => [id, tr(text)] as const)}
@@ -111,7 +111,7 @@ export function App() {
           <select
             id="language"
             className="language"
-            aria-label={tr("Язык панели")}
+            aria-label={tr("app.panel_language")}
             value={language}
             onChange={(e) => {
               try {
@@ -122,12 +122,15 @@ export function App() {
               location.reload();
             }}
           >
-            <option value="ru">RU</option>
-            <option value="en">EN</option>
+            {languages.map(([code, name]) => (
+              <option key={code} value={code} title={name}>
+                {code.toUpperCase()}
+              </option>
+            ))}
           </select>
           {state?.admin?.remote && (
             <button className="ghost" onClick={() => void post("/admin/logout", {})}>
-              {tr("Выйти")}
+              {tr("app.sign_out")}
             </button>
           )}
         </div>
@@ -140,10 +143,10 @@ export function App() {
           />
           <p role="status">
             {offline
-              ? tr("Нет связи с Rustyshine. Проверьте, запущен ли хост.")
+              ? tr("app.rustyshine_is_unreachable_check_that_host")
               : state
                 ? statusText(state)
-                : tr("Подключение к хосту…")}
+                : tr("app.connecting_to_host")}
           </p>
         </div>
       )}
@@ -155,15 +158,15 @@ export function App() {
       <main className="page">
         {login ? (
           <section className="login">
-            <h1 className="caps">{tr("Панель владельца")}</h1>
+            <h1 className="caps">{tr("common.owner_panel")}</h1>
             <p className="muted">
-              {tr("Введите пароль, который задали в локальной панели Rustyshine.")}
+              {tr("app.enter_password_set_in_local_rustyshine")}
             </p>
             <SaveForm
-              label="Войти"
+              label="app.sign_in"
               submit={async (d) => post("/admin/login", { password: str(d, "password") })}
             >
-              <Field title="Пароль владельца">
+              <Field title="common.owner_password">
                 <input
                   type="password"
                   name="password"

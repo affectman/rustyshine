@@ -51,7 +51,7 @@ Windows 安装程序的窗口和托盘菜单，以及 macOS 菜单栏菜单，�
 .\Rustyshine-Setup.exe setup install --bind 192.168.1.10 --port 47989
 ```
 
-如果你的防火墙规则绑定到程序，请让服务的规则指向 `%ProgramFiles%\Rustyshine\rustyshine.exe`。
+Setup 会在 Windows 防火墙中为 `%ProgramFiles%\Rustyshine\rustyshine.exe` 添加一条名为 **Rustyshine** 的入站规则，适用于所有类型的网络——除非你已经为该程序建立了自己的规则。想暂时关闭主机时，请停用这条规则：被删除的规则会在下次更新时恢复。卸载时会移除这条规则。
 
 ### 关闭自动启动
 

@@ -19,10 +19,12 @@ use std::{
 };
 use subtle::ConstantTimeEq;
 
-/// The page, its tab icon and its fonts: path, content type, bytes. They are as
-/// public as a login page. Every other request needs the owner. The fonts are Fira
-/// Sans subsets shared with Rustylight (see scripts/subset-panel-fonts.py).
-const ASSETS: [(&str, &str, &[u8]); 9] = [
+/// The page, its tab icon, its fonts and its catalogs: path, content type, bytes. They
+/// are as public as a login page. Every other request needs the owner. The fonts are Fira
+/// Sans subsets shared with Rustylight (see scripts/subset-panel-fonts.py); Chinese and
+/// Japanese come from the browser's own fonts. English is built into the page, the other
+/// languages are loaded by the page that speaks them.
+const ASSETS: [(&str, &str, &[u8]); 13] = [
     (
         "/",
         "text/html; charset=utf-8",
@@ -67,6 +69,26 @@ const ASSETS: [(&str, &str, &[u8]); 9] = [
         "/fonts/fira-sans-xc-700.woff2",
         "font/woff2",
         include_bytes!("../../ui/dist/fonts/fira-sans-xc-700.woff2"),
+    ),
+    (
+        "/i18n/de.json",
+        "application/json; charset=utf-8",
+        include_bytes!("../../ui/src/shared/i18n/de.json"),
+    ),
+    (
+        "/i18n/es.json",
+        "application/json; charset=utf-8",
+        include_bytes!("../../ui/src/shared/i18n/es.json"),
+    ),
+    (
+        "/i18n/ja.json",
+        "application/json; charset=utf-8",
+        include_bytes!("../../ui/src/shared/i18n/ja.json"),
+    ),
+    (
+        "/i18n/zh.json",
+        "application/json; charset=utf-8",
+        include_bytes!("../../ui/src/shared/i18n/zh.json"),
     ),
 ];
 
@@ -432,6 +454,7 @@ impl PanelHttp {
             "/hardware" => Reply::json(200, &api("/hardware", None)?),
             "/notices" => Reply::json(200, &api("/notices", None)?),
             "/timeline" => Reply::json(200, &api("/timeline", None)?),
+            "/games/found" => Reply::json(200, &api("/games/found", None)?),
             "/state" => {
                 let mut state = api("/state", None)?;
                 if let Some(owner) = &self.owner_session {
@@ -588,6 +611,86 @@ mod tests {
         std::str::from_utf8(&reply.body).unwrap()
     }
 
+    /// Every catalog of the panel translates the same ids, no more and no fewer, and keeps the
+    /// `{name}` values of the Russian text: a new text of the panel waits for all its
+    /// languages. The host serves the four that the page does not carry itself.
+    #[test]
+    fn every_panel_catalog_translates_what_russian_does() {
+        use crate::panel::catalog::catalog;
+        use std::collections::{BTreeMap, BTreeSet};
+        fn values(text: &str) -> BTreeSet<&str> {
+            text.match_indices('{')
+                .filter_map(|(at, _)| {
+                    let rest = &text[at..];
+                    let end = rest.find('}')?;
+                    let name = &rest[1..end];
+                    (!name.is_empty() && name.chars().all(|c| c.is_ascii_lowercase() || c == '_'))
+                        .then_some(&rest[..=end])
+                })
+                .collect()
+        }
+        // `<area>.<name>`: lowercase words joined by `_`, areas by `.`.
+        fn is_id(id: &str) -> bool {
+            let mut parts = id.split('.');
+            id.split('.').count() >= 2
+                && parts.all(|part| {
+                    part.starts_with(|c: char| c.is_ascii_lowercase() || c.is_ascii_digit())
+                        && part
+                            .chars()
+                            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+                })
+        }
+        let russian = catalog("ru");
+        let bad: Vec<_> = russian.keys().filter(|id| !is_id(id)).collect();
+        assert!(bad.is_empty(), "ids are `<area>.<name>`: {bad:#?}");
+        let served: BTreeMap<_, _> = ASSETS
+            .iter()
+            .filter(|(path, ..)| path.starts_with("/i18n/"))
+            .map(|(path, _, bytes)| (*path, *bytes))
+            .collect();
+        assert_eq!(served.len(), 4, "de, es, ja and zh");
+        for code in ["en", "de", "es", "ja", "zh"] {
+            let path = format!("{code}.json");
+            let translated = catalog(code);
+            if let Some(bytes) = served.get(format!("/i18n/{code}.json").as_str()) {
+                let as_served: BTreeMap<String, String> = serde_json::from_slice(bytes).unwrap();
+                assert_eq!(as_served, translated, "{path} is served as it is");
+            }
+            let missing: Vec<_> = russian
+                .keys()
+                .filter(|k| !translated.contains_key(*k))
+                .collect();
+            let extra: Vec<_> = translated
+                .keys()
+                .filter(|k| !russian.contains_key(*k))
+                .collect();
+            assert!(missing.is_empty(), "{path} lacks {missing:#?}");
+            assert!(
+                extra.is_empty(),
+                "{path} has ids ru.json does not: {extra:#?}"
+            );
+            for (id, text) in &translated {
+                let source = &russian[id];
+                assert!(
+                    !text.trim().is_empty() || source.trim().is_empty(),
+                    "{path}: {id} is empty"
+                );
+                assert_eq!(
+                    values(source),
+                    values(text),
+                    "{path}: {id}: {source:?} -> {text:?}"
+                );
+            }
+        }
+        // The panel finds a text the host sends by its wording: one wording, one id.
+        let mut wordings = BTreeSet::new();
+        let repeated: Vec<_> = russian
+            .values()
+            .filter(|text| !wordings.insert(*text))
+            .collect();
+        assert!(repeated.is_empty(), "ru.json repeats {repeated:#?}");
+    }
+
     #[test]
     fn local_state_and_changes_require_the_current_owner_link() -> Result<()> {
         let dir = tempfile::tempdir()?;
@@ -599,6 +702,9 @@ mod tests {
             ("GET", "/favicon.svg", "", "", 200),
             ("GET", "/fonts/fira-sans-400.woff2", "", "", 200),
             ("GET", "/fonts/unknown.woff2", "", "", 403),
+            // A sign-in page in German needs its catalog before anyone has signed in.
+            ("GET", "/i18n/de.json", "", "", 200),
+            ("GET", "/i18n/ru.json", "", "", 403),
             ("GET", "/state", "", "", 403),
             ("GET", "/state", "previous", "", 403),
             ("GET", "/state", "owner", "", 200),

@@ -41,6 +41,10 @@ pub(super) struct SessionController {
     started: Option<Instant>,
     /// Where a stream's timeline is kept when it ends. Tests keep none.
     timelines: Option<PathBuf>,
+    /// When the client asked to launch, until the stream it asked for starts.
+    launched: Option<Instant>,
+    /// The start of the running stream, until its first frame has left.
+    starting: Option<(super::session::Starting, Arc<MediaReady>)>,
 }
 
 /// A stream the engine negotiated: the fields of `SessionEvent::StreamsStarted`.
@@ -73,6 +77,8 @@ impl SessionController {
             awake: None,
             started: None,
             timelines: None,
+            launched: None,
+            starting: None,
         }
     }
 
@@ -85,6 +91,7 @@ impl SessionController {
     /// are free apply a journal an earlier stream could not.
     pub(super) fn tick(&mut self) {
         self.keep_awake_while_reserved();
+        self.note_first_frame();
         match self.running.as_deref_mut() {
             Some(stream) => self.backend.poll(stream),
             None => Os::release_stuck_input(),
@@ -94,6 +101,48 @@ impl SessionController {
             self.next_recovery = Instant::now() + Duration::from_secs(5);
             background_restore(&self.shared.status, Os::recovery_pending(), Os::recover);
         }
+    }
+
+    /// The client finished its handshake: the stream it asked to launch begins to start.
+    fn note_negotiated(&mut self, ready: &Arc<MediaReady>) {
+        let now = Instant::now();
+        let starting = super::session::Starting {
+            launched: self.launched.take(),
+            negotiated: now,
+            captured: now,
+        };
+        self.starting = Some((starting, ready.clone()));
+    }
+
+    /// The screen is prepared and capture was asked to start.
+    fn note_captured(&mut self) {
+        if let Some((starting, _)) = &mut self.starting {
+            starting.captured = Instant::now();
+        }
+    }
+
+    /// Once the first frame of a stream has left: how long its start took and where the
+    /// time went, for the log, the panel and the line the log gets when the stream ends.
+    fn note_first_frame(&mut self) {
+        let Some(first_frame) = self
+            .starting
+            .as_ref()
+            .and_then(|(_, ready)| ready.first_frame_sent())
+        else {
+            return;
+        };
+        let Some((starting, _)) = self.starting.take() else {
+            return;
+        };
+        let startup = starting.finished(first_frame);
+        tracing::info!(
+            total_ms = startup.total_ms,
+            negotiation_ms = startup.negotiation_ms,
+            capture_ms = startup.capture_ms,
+            first_frame_ms = startup.first_frame_ms,
+            "Stream start: the first frame left for the client"
+        );
+        self.shared.session.lock().unwrap().startup = Some(startup);
     }
 
     /// A client that only watches sends no input, and the system would sleep mid-stream
@@ -194,6 +243,7 @@ impl SessionController {
         });
         self.backend.reserve(resumes(self.reserved, previous));
         self.reserved = Some(generation);
+        self.launched = Some(Instant::now());
     }
 
     fn start(&mut self, stream: Negotiated) {
@@ -210,6 +260,7 @@ impl SessionController {
         if self.reserved != Some(generation) || pipes.cancel.load(Ordering::Acquire) {
             return;
         }
+        self.note_negotiated(&pipes.ready);
         let profile = match self.shared.session_profile(&owner) {
             Ok(profile) => profile,
             Err(error) => return self.fail_launch(generation, error.to_string()),
@@ -310,6 +361,7 @@ impl SessionController {
             encoder => tracing::info!(screen = %screen, encoder, "Stream started"),
         }
         self.started = Some(Instant::now());
+        self.note_captured();
         self.policy = cfg.stream.clone();
         self.running = Some(stream);
         self.input = input;
@@ -340,6 +392,7 @@ impl SessionController {
             audio_metrics: pipes.audio_metrics,
             timeline: pipes.timeline,
             telemetry: control.telemetry.clone(),
+            startup: None,
         };
     }
 
@@ -386,6 +439,8 @@ impl SessionController {
     /// the stream is gone before the backend touches the displays.
     fn end_stream(&mut self) {
         self.input = crossbeam_channel::never();
+        self.note_first_frame();
+        self.starting = None;
         {
             let mut summary = self.shared.session.lock().unwrap();
             if let Some(started) = self.started.take() {

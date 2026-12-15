@@ -44,6 +44,10 @@ pub struct Settings {
     /// the wizard existed lack it; the host decides at startup, see `onboarding_default`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub onboarding_done: Option<bool>,
+    /// The owner turned off the daily look for a newer release. Off by default, so a
+    /// file without it checks, and an older host reading it ignores the field.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_update_check: bool,
 }
 
 /// An install that already had settings, a paired device or a device profile is
@@ -581,6 +585,49 @@ impl Settings {
         Ok(())
     }
 
+    /// Writes settings.json with the sections a release may give new defaults (`stream`,
+    /// `experiments`, `extensions`) reduced to the values that differ from this release's
+    /// defaults. Each of them reads a missing field as its default (`#[serde(default)]` on
+    /// the struct), and so do the releases before this one. `amf` stays whole: a set of AMF
+    /// options replaces another as a unit.
+    /// A value the owner never changed is then absent from the file, and the next release's
+    /// default reaches it. Written in full, a section kept the defaults of the release that
+    /// first saved it: `present_phase` became the default on 2026-12-10 and still had to be
+    /// switched on by hand where an experiment had been saved before.
+    pub fn save(&self, path: &Path) -> Result<()> {
+        save_json(path, &self.stored()?)
+    }
+
+    /// The file's form of these settings, see `save`.
+    pub fn stored(&self) -> Result<serde_json::Value> {
+        let mut value = serde_json::to_value(self)?;
+        // From the sections themselves: `Settings` leaves a section at its defaults out.
+        let defaults = [
+            ("stream", serde_json::to_value(StreamSettings::default())?),
+            (
+                "experiments",
+                serde_json::to_value(ExperimentSettings::default())?,
+            ),
+            (
+                "extensions",
+                serde_json::to_value(ExtensionSettings::default())?,
+            ),
+        ];
+        let fields = value
+            .as_object_mut()
+            .context("Settings are a JSON object")?;
+        for (section, default) in &defaults {
+            let Some(stored) = fields.get_mut(*section) else {
+                continue;
+            };
+            drop_defaults(stored, default);
+            if stored.as_object().is_some_and(serde_json::Map::is_empty) {
+                fields.remove(*section);
+            }
+        }
+        Ok(value)
+    }
+
     pub fn load(path: &Path) -> Result<Self> {
         match fs::read(path) {
             Ok(bytes) => {
@@ -693,6 +740,25 @@ pub(crate) fn amf_from_panel(value: serde_json::Value) -> Result<AmfOptions> {
     })
 }
 
+/// Removes from `stored` every field equal to the same field of `default`, nested objects
+/// field by field; an object left empty goes too.
+fn drop_defaults(stored: &mut serde_json::Value, default: &serde_json::Value) {
+    let (Some(fields), Some(defaults)) = (stored.as_object_mut(), default.as_object()) else {
+        return;
+    };
+    fields.retain(|name, value| {
+        let Some(default) = defaults.get(name) else {
+            return true;
+        };
+        if value.is_object() && default.is_object() {
+            drop_defaults(value, default);
+            !value.as_object().is_some_and(serde_json::Map::is_empty)
+        } else {
+            value != default
+        }
+    });
+}
+
 pub fn save_json(path: &Path, value: &impl Serialize) -> Result<()> {
     let dir = path.parent().context("settings directory")?;
     fs::create_dir_all(dir)?;
@@ -706,6 +772,91 @@ pub fn save_json(path: &Path, value: &impl Serialize) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Only what the owner changed reaches the file, so the next release's defaults reach
+    /// the rest; the file reads back as the same settings.
+    #[test]
+    fn a_saved_file_holds_only_what_differs_from_the_defaults() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("settings.json");
+        let mut settings = Settings {
+            display: "screen A".into(),
+            ..Settings::default()
+        };
+        settings.experiments.reference_invalidation = true;
+        settings.stream.fec_percent = 35;
+        settings.stream.nvenc.preset = Some(5);
+        settings.save(&path)?;
+
+        let saved: serde_json::Value = serde_json::from_slice(&fs::read(&path)?)?;
+        assert_eq!(
+            saved["experiments"],
+            serde_json::json!({"reference_invalidation": true})
+        );
+        assert_eq!(
+            saved["stream"],
+            serde_json::json!({"fec_percent": 35, "nvenc": {"preset": 5}})
+        );
+        assert!(saved.get("extensions").is_none());
+        assert_eq!(saved["display"], "screen A");
+        assert_eq!(saved["games"], serde_json::json!([]));
+
+        let loaded = Settings::load(&path)?;
+        assert_eq!(
+            serde_json::to_value(&loaded)?,
+            serde_json::to_value(&settings)?
+        );
+        Ok(())
+    }
+
+    /// A file an older release wrote in full: values at today's defaults leave it on the
+    /// next save, the owner's own choices stay.
+    #[test]
+    fn a_full_section_of_an_older_file_shrinks_to_its_changes() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("settings.json");
+        let mut experiments = serde_json::to_value(ExperimentSettings::default())?;
+        experiments["video_pacing"] = true.into();
+        let mut extensions = serde_json::to_value(ExtensionSettings::default())?;
+        extensions["clipboard"] = true.into();
+        fs::write(
+            &path,
+            serde_json::to_vec(&serde_json::json!({
+                "display": "", "games": [],
+                "stream": serde_json::to_value(StreamSettings::default())?,
+                "experiments": experiments,
+                "extensions": extensions,
+            }))?,
+        )?;
+        Settings::load(&path)?.save(&path)?;
+        let saved: serde_json::Value = serde_json::from_slice(&fs::read(&path)?)?;
+        assert!(saved.get("stream").is_none());
+        assert_eq!(
+            saved["experiments"],
+            serde_json::json!({"video_pacing": true})
+        );
+        assert_eq!(saved["extensions"], serde_json::json!({"clipboard": true}));
+        Ok(())
+    }
+
+    #[test]
+    fn defaults_go_field_by_field_and_leave_no_empty_objects() {
+        let mut stored = serde_json::json!({
+            "same": 1, "changed": 2, "only_here": 3,
+            "nested": {"same": true, "changed": "b"},
+            "all_default": {"a": null, "b": [1]},
+        });
+        let default = serde_json::json!({
+            "same": 1, "changed": 1,
+            "nested": {"same": true, "changed": "a"},
+            "all_default": {"a": null, "b": [1]},
+        });
+        drop_defaults(&mut stored, &default);
+        assert_eq!(
+            stored,
+            serde_json::json!({"changed": 2, "only_here": 3, "nested": {"changed": "b"}})
+        );
+    }
 
     /// What a rollback meets: files of a newer version, with fields this one lacks in
     /// the sections that refuse unknown names. They load, and the known values stay.

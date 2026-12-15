@@ -38,6 +38,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'LabHost.psm1') -Force
+Update-LabClient
 $out = (New-Item -ItemType Directory -Force -Path $Output).FullName
 $client = Join-Path $PSScriptRoot '../../target/labclient/release/labclient.exe'
 $stream = '1280x720'

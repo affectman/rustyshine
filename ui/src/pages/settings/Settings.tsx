@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import type { PageProps } from "../../entities/host/model";
 import type { Hardware } from "../../entities/host/hardware";
 import { linkSpeed, memory } from "../../entities/host/hardware";
@@ -11,14 +11,14 @@ import { RustylightSettings, rustylightNames } from "../../features/rustylight/R
 import { SessionAccessSettings, accessLabels } from "../../features/stream-settings/SessionAccess";
 import { StreamSettings, settingNames, type Group } from "../../features/stream-settings/StreamSettings";
 import { StartupSettings, startupNames } from "../../features/startup/StartupSettings";
-import { diagnostic, tr } from "../../shared/i18n";
+import { diagnostic, tr, searchText, type MessageId } from "../../shared/i18n";
 import { Icon, type IconName } from "../../shared/ui/Icon";
 import { go } from "../../shared/router";
 import "./settings.css";
 
 type Section = {
   id: string;
-  title: string;
+  title: MessageId;
   icon: IconName;
   simple: boolean;
   /** One form whose own heading repeats the section title. */
@@ -26,6 +26,9 @@ type Section = {
   keys: string[];
   render: (simple: boolean) => ReactNode;
 };
+
+/** Keeps a conditional section's title an id, as the array's own items are. */
+const asSection = (s: Section) => s;
 
 const aliases: Record<string, string> = {
   NVENC: "NVIDIA NVENC",
@@ -64,31 +67,31 @@ export function Settings({
   const sections: Section[] = [
     {
       id: "display",
-      title: "Экран и звук",
+      title: "common.display_and_audio",
       icon: "monitor",
       simple: true,
       single: true,
       keys: [
-        "Экран и звук",
-        "Физический монитор",
-        "Источник звука",
+        "common.display_and_audio",
+        "common.physical_monitor",
+        "common.audio_source",
         ...c.audio_outputs.map((d) => d.name),
         ...c.displays.map((d) => d.name),
         ...(c.match_mode || c.virtual_display !== null
-          ? ["Восстановить мои экраны", "Сбросить журнал экранов"]
+          ? ["common.restore_my_displays", "common.reset_display_journal"]
           : []),
       ],
       render: () => <DisplaySettings {...props} />,
     },
     {
       id: "input",
-      title: "Ввод и права",
+      title: "settings.input_and_rights",
       icon: "keyboard",
       simple: true,
       keys: [
-        "Ввод и права",
-        ...settingNames.input.filter((k) => k !== "Геймпад" || c.gamepad),
-        ...(windows ? [...Object.values(accessLabels), "Режим удалённого ввода"] : []),
+        "settings.input_and_rights",
+        ...settingNames.input.filter((k) => k !== "common.gamepad" || c.gamepad),
+        ...(windows ? [...Object.values(accessLabels), "common.remote_input_mode"] : []),
       ],
       render: () => (
         <>
@@ -99,13 +102,13 @@ export function Settings({
     },
     ...(encodingGroups.length
       ? [
-          {
+          asSection({
             id: "encoding",
-            title: "Кодирование",
+            title: "common.encoding",
             icon: "gpu" as const,
             simple: false,
             keys: [
-              "Кодирование",
+              "common.encoding",
               ...encodingGroups.flatMap((g) => settingNames[g]),
               ...encoderNames,
               ...(c.encoders.includes("NVENC") && c.nvenc_bgra ? [nvencInputLabel] : []),
@@ -113,12 +116,12 @@ export function Settings({
             ],
             render: () =>
               encodingGroups.map((g) => <StreamSettings key={g} {...props} group={g} />),
-          },
+          }),
         ]
       : []),
     {
       id: "connection",
-      title: "Качество соединения",
+      title: "common.connection_quality",
       icon: "gauge",
       simple: false,
       single: true,
@@ -127,75 +130,71 @@ export function Settings({
     },
     ...(windows
       ? [
-          {
+          asSection({
             id: "rustylight",
-            title: "Возможности Rustylight",
+            title: "common.rustylight_features",
             icon: "sparkle" as const,
             simple: false,
             single: true,
             keys: [...rustylightNames],
             render: () => <RustylightSettings {...props} />,
-          },
+          }),
         ]
       : []),
     {
       id: "network",
-      title: "Сеть",
+      title: "common.network",
       icon: "ethernet",
       simple: true,
-      keys: ["Сеть", "Подключение", "Базовый порт", "IP-адрес", "Адрес VPN", "Прямой стрим из интернета", "UPnP"],
+      keys: ["common.network", "common.connection", "common.base_port", "common.ip_address", "common.vpn_address", "common.direct_internet_streaming", "UPnP"],
       render: (simple) => <NetworkSettings {...props} brief={simple} />,
     },
-    ...(state.autostart !== undefined
-      ? [
-          {
-            id: "startup",
-            title: "Автозапуск",
-            icon: "power" as const,
-            simple: true,
-            single: true,
-            keys: [...startupNames],
-            render: () => <StartupSettings {...props} />,
-          },
-        ]
-      : []),
+    {
+      id: "startup",
+      title: state.autostart !== undefined ? "settings.startup_and_updates" : "common.updates",
+      icon: "power" as const,
+      simple: true,
+      single: true,
+      keys: [...startupNames, "common.updates", "common.check_once_day_whether_new_version"],
+      render: () => <StartupSettings {...props} />,
+    },
     ...(state.admin && !state.admin.remote
       ? [
-          {
+          asSection({
             id: "remote",
-            title: "Удалённое управление",
+            title: "settings.remote_management",
             icon: "shield" as const,
             simple: false,
-            keys: ["Удалённое управление", "Управление через HTTPS", "Пароль владельца", "LAN", "VPN"],
+            keys: ["settings.remote_management", "common.https_management", "common.owner_password", "LAN", "VPN"],
             render: () => <AdminSettings {...props} />,
-          },
+          }),
         ]
       : []),
     ...(windows
       ? [
-          {
+          asSection({
             id: "experiments",
-            title: "Эксперименты",
+            title: "common.experiments",
             icon: "sparkle" as const,
             simple: false,
             single: true,
             keys: [...experimentNames],
             render: () => <ExperimentSettings {...props} />,
-          },
+          }),
         ]
       : []),
     {
       id: "diagnostics",
-      title: "Диагностика",
+      title: "settings.diagnostics",
       icon: "search",
       simple: false,
       keys: [
-        "Диагностика",
-        "Кодеки хоста",
+        "settings.diagnostics",
+        "settings.host_codecs",
         ...c.codecs,
         ...encoderNames,
         ...c.diagnostics.map(diagnostic),
-        ...(state.session.active && state.session.nvenc_input ? ["Текущий формат входа NVENC"] : []),
+        ...(state.session.active && state.session.nvenc_input ? ["common.current_nvenc_input_format"] : []),
         ...(c.gamepad !== null ? ["Rustyshine Virtual Gamepads"] : []),
         ...(c.virtual_display !== null ? ["Rustyshine Virtual Display"] : []),
       ],
@@ -204,7 +203,7 @@ export function Settings({
   ];
   const simple = mode === "simple";
   const visible = sections.filter((s) => !simple || s.simple);
-  const matches = (s: Section) => s.keys.some((k) => (tr(k) + " " + k).toLocaleLowerCase().includes(q));
+  const matches = (s: Section) => s.keys.some((k) => searchText(k).toLocaleLowerCase().includes(q));
   const found = q ? visible.filter(matches) : [];
   const hidden = q && simple ? sections.filter((s) => !s.simple && matches(s)) : [];
   const active = visible.find((s) => s.id === section) ?? visible[0];
@@ -213,19 +212,22 @@ export function Settings({
   return (
     <div className="settings">
       <aside className="settings-side">
-        <h1 className="settings-title">{tr("Настройки")}</h1>
+        {/* A long word ("EINSTELLUNGEN") gets a smaller size instead of leaving the column. */}
+        <h1 className="settings-title" style={{ "--letters": tr("common.settings").length } as CSSProperties}>
+          {tr("common.settings")}
+        </h1>
         <label className="search">
           <Icon name="search" size={18} />
-          <span className="visually-hidden">{tr("Поиск настроек")}</span>
+          <span className="visually-hidden">{tr("settings.search_settings")}</span>
           <input
             id="searchSettings"
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={tr("Экран, звук, битрейт…")}
+            placeholder={tr("settings.display_audio_bitrate")}
           />
         </label>
-        <nav className="section-tabs" aria-label={tr("Разделы настроек")}>
+        <nav className="section-tabs" aria-label={tr("settings.settings_sections")}>
           {visible.map((s) => (
             <a
               key={s.id}
@@ -241,9 +243,9 @@ export function Settings({
         </nav>
         {simple && (
           <p className="side-note">
-            {tr("Тонкая настройка кодировщика, сети и диагностика — в режиме «Вручную».")}{" "}
+            {tr("settings.encoder_and_network_fine_tuning_and")}{" "}
             <button type="button" className="action" onClick={() => setMode("manual")}>
-              {tr("Переключить")}
+              {tr("settings.switch")}
             </button>
           </p>
         )}
@@ -251,16 +253,16 @@ export function Settings({
       <div className="settings-content">
         {wanted && !q && (
           <p className="notice switch-note">
-            {tr("Раздел «{name}» доступен в режиме «Вручную».").replace("{name}", tr(wanted.title))}{" "}
+            {tr("settings.name_is_available_in_manual_mode").replace("{name}", tr(wanted.title))}{" "}
             <button type="button" className="action" onClick={() => setMode("manual")}>
-              {tr("Переключить")}
+              {tr("settings.switch")}
             </button>
           </p>
         )}
-        {q && !found.length && !hidden.length && <p className="hint">{tr("Настройки не найдены")}</p>}
+        {q && !found.length && !hidden.length && <p className="hint">{tr("settings.no_matching_settings")}</p>}
         {hidden.length > 0 && (
           <p className="notice switch-note">
-            {tr("Ещё найдено в режиме «Вручную»: {list}.").replace(
+            {tr("settings.also_found_in_manual_mode_list").replace(
               "{list}",
               hidden.map((s) => tr(s.title)).join(", "),
             )}{" "}
@@ -272,7 +274,7 @@ export function Settings({
                 go("#settings/" + hidden[0].id);
               }}
             >
-              {tr("Переключить")}
+              {tr("settings.switch")}
             </button>
           </p>
         )}
@@ -301,34 +303,34 @@ function Diagnostics({ state, hardware }: { state: PageProps["state"]; hardware:
     <section className="diagnostics">
       <dl className="facts">
         <div>
-          <dt>{tr("Кодеки хоста")}</dt>
-          <dd>{c.codecs.join(", ") || tr("Нет доступных кодеков")}</dd>
+          <dt>{tr("settings.host_codecs")}</dt>
+          <dd>{c.codecs.join(", ") || tr("settings.no_codecs_available")}</dd>
         </div>
         {c.encoders.length > 0 && (
           <div>
-            <dt>{tr("Кодировщик")}</dt>
+            <dt>{tr("common.encoder")}</dt>
             <dd>{c.encoders.join(", ")}</dd>
           </div>
         )}
         {state.session.active && state.session.nvenc_input && (
           <div>
-            <dt>{tr("Текущий формат входа NVENC")}</dt>
+            <dt>{tr("common.current_nvenc_input_format")}</dt>
             <dd>{state.session.nvenc_input}</dd>
           </div>
         )}
         {c.virtual_display !== null && (
           <div>
-            <dt>{tr("Виртуальный экран")}</dt>
+            <dt>{tr("common.virtual_display")}</dt>
             <dd>
-              {tr(c.virtual_display ? "Rustyshine Virtual Display работает" : "Драйвер Rustyshine Virtual Display не установлен")}
+              {tr(c.virtual_display ? "settings.rustyshine_virtual_display_is_running" : "settings.rustyshine_virtual_display_driver_not_installed")}
             </dd>
           </div>
         )}
         {c.gamepad !== null && (
           <div>
-            <dt>{tr("Геймпады")}</dt>
+            <dt>{tr("common.gamepads")}</dt>
             <dd>
-              {tr(c.gamepad ? "Rustyshine Virtual Gamepads работает" : "Драйвер Rustyshine Virtual Gamepads не установлен")}
+              {tr(c.gamepad ? "settings.rustyshine_virtual_gamepads_is_running" : "settings.rustyshine_virtual_gamepads_driver_not_installed")}
             </dd>
           </div>
         )}
@@ -342,18 +344,18 @@ function Diagnostics({ state, hardware }: { state: PageProps["state"]; hardware:
       )}
       {report && (
         <>
-          <h3>{tr("Видеокарты")}</h3>
+          <h3>{tr("settings.graphics_cards")}</h3>
           {report.gpus.map((g) => (
             <div key={g.name + g.device_id} className="gpu-block">
               <p className="gpu-block-title">
                 {g.name}
-                {g.preferred && <span className="pill">{tr("основная")}</span>}
+                {g.preferred && <span className="pill">{tr("settings.primary")}</span>}
               </p>
               <p className="hint">
                 {[
                   g.vendor,
                   `${g.vendor_id.toString(16).padStart(4, "0")}:${g.device_id.toString(16).padStart(4, "0")}`,
-                  g.driver && tr("драйвер {value}").replace("{value}", g.driver),
+                  g.driver && tr("common.driver_value").replace("{value}", g.driver),
                   g.vram_mb ? memory(g.vram_mb) : null,
                   g.encoder,
                   g.codecs.join(", "),
@@ -366,7 +368,7 @@ function Diagnostics({ state, hardware }: { state: PageProps["state"]; hardware:
                   <thead>
                     <tr>
                       <th scope="col">NVENC</th>
-                      <th scope="col">{tr("Максимум")}</th>
+                      <th scope="col">{tr("settings.maximum")}</th>
                       <th scope="col">10-bit</th>
                       <th scope="col">4:4:4</th>
                       <th scope="col">Async</th>
@@ -391,13 +393,13 @@ function Diagnostics({ state, hardware }: { state: PageProps["state"]; hardware:
               )}
             </div>
           ))}
-          <h3>{tr("Сетевые адаптеры")}</h3>
+          <h3>{tr("settings.network_adapters")}</h3>
           <ul className="diagnostic-list">
             {report.network.map((a) => (
               <li key={a.name + a.addresses.join()}>
                 {a.name} · {a.kind}
                 {a.link_mbps ? " · " + linkSpeed(a.link_mbps) : ""} · {a.addresses.join(", ")}
-                {a.default_route ? " · " + tr("маршрут по умолчанию") : ""}
+                {a.default_route ? " · " + tr("settings.default_route") : ""}
               </li>
             ))}
           </ul>
@@ -418,9 +420,9 @@ function Yes({ value }: { value: boolean }) {
   return value ? (
     <span className="yes">
       <Icon name="check" size={16} />
-      <span className="visually-hidden">{tr("да")}</span>
+      <span className="visually-hidden">{tr("settings.yes")}</span>
     </span>
   ) : (
-    <span className="dim">{tr("нет")}</span>
+    <span className="dim">{tr("common.no")}</span>
   );
 }

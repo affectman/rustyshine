@@ -13,6 +13,12 @@ pwsh -File scripts/lab/Test-Lab.ps1 -Checkpoint lab-clean -Setup …            
 # The portable host without the services (rustyshine --console-host from the archive), from lab-clean.
 pwsh -File scripts/lab/Test-LabPortable.ps1 -Zip target/package/Rustyshine-windows-x64.zip
 
+# A long run: stream after stream, and whether a process of the host grows (handles by object type,
+# threads, memory). -Kind desktop streams with no input at all, for a control series.
+pwsh -File scripts/lab/Test-LabSoak.ps1 -Rounds 100
+pwsh -File scripts/lab/Test-LabSoak.ps1 -Rounds 100 -Kind desktop
+pwsh -File scripts/lab/Test-LabSoak.ps1 -Hours 2
+
 # How often the installed host wakes up while nothing streams. A minute after a run, not sooner.
 pwsh -File scripts/lab/Measure-LabIdle.ps1 -Seconds 60 -MaxWakeups 120
 
@@ -25,7 +31,7 @@ VM snapshots:
 
 | Snapshot | What it holds |
 |---|---|
-| `lab-clean` | Windows, `rslab` with automatic sign-in, the lab tools, the firewall rule. No Rustyshine at all: no profile, no certificate, no driver packages (`Clear-LabRustyshine`) |
+| `lab-clean` | Windows, `rslab` with automatic sign-in, the lab tools. No Rustyshine at all: no profile, no certificate, no driver packages (`Clear-LabRustyshine`). A snapshot made before 1.9 also carries the lab's own firewall rule for the installed service: `Test-Lab.ps1 -Setup` takes it away, so that the scenarios reach the host only through the rule Setup adds. `-KeepLabFirewallRule` leaves it for a Setup that is older and adds none |
 | `lab-release-1.0.1` | The same plus the published Rustyshine 1.0.1 with display driver 0.5.0 and no gamepad driver |
 
 Hyper-V does not take snapshots of a VM with a GPU-P adapter, even a stopped one. `Save-LabCheckpoint` and `Restore-LabCheckpoint` remove the adapter for the operation and give it back with the same video card. Its path is kept in `%LOCALAPPDATA%\RustyshineLab\gpu-partition.txt` in case the operation is interrupted. Snapshots are taken with the VM off.
@@ -40,12 +46,13 @@ The report goes to `target/lab/<time>/`: `summary.json`, the client's scenario r
 
 | File | Where it runs | What it does |
 |---|---|---|
-| `Initialize-LabGuest.ps1` | guest, administrator | The `rslab` user with automatic sign-in: a random password, stored only as an LSA secret. No first sign-in wizard and no idle lock. The firewall rule for the installed service. `-Remove` undoes all of it |
+| `Initialize-LabGuest.ps1` | guest, administrator | The `rslab` user with automatic sign-in: a random password, stored only as an LSA secret. No first sign-in wizard and no idle lock. `-Remove` undoes all of it |
 | `Invoke-InSession.ps1` | guest | A command on the `rslab` desktop through a one-off Task Scheduler task, with the full token and no UAC. `-Limited` runs it with the filtered token |
 | `LabHost.psm1` | PC | SSH and copying, desktop tasks, screenshots, VM snapshots. Client pairing and scenarios |
 | `client/` (`labclient`) | PC | A headless Moonlight client on Rustylight's core: `pair`, `check`, `launch <title>` (open a catalog entry and wait for its picture, or print the host's refusal) and `scenario xbox\|ds4\|input\|frame\|login` |
 | `rustylight.exe` from the Rustylight checkout next to this one (`../rustylight`) | PC | The real Rustylight player (`target/release`, or the path in `RUSTYLIGHT_VIEWER`). Profile, pairing and logs live in `%LOCALAPPDATA%\RustyshineLab\viewer` |
 | `SessionProbe.ps1` | guest, administrator | What a `Test-LabSignIn.ps1` pass left behind: who is on the console, Rustyshine events, how many times the service leased a monitor, whether the monitor and the layout journal remain |
+| `HandleProbe.ps1` | guest, administrator | What every `rustyshine.exe` holds: handles by object type from the kernel's handle table, threads and private memory. `Test-LabSoak.ps1` reads it after every round and judges each process on its trend (Theil-Sen slope per round after the warm-up), so one handle a stream fails the run however noisy the readings are; a restarted or vanished process fails it too, since it proves nothing. `-Detail <type> -Role <role>` lists the handles of one type with what they point at |
 | `IdleProbe.ps1` | guest, administrator | How often the installed host wakes up while nothing streams: wakeups a second and the share of a core for every `rustyshine.exe`, with the threads behind them by name. `Measure-LabIdle.ps1` runs it from the PC and, with `-MaxWakeups`, fails above a limit |
 | `DscpProbe.ps1` | guest, administrator | The DSCP class of the stream datagrams that pass the guest's network card: a `pktmon` capture of UDP ports 47998 and 48000, counted by class. `Test-LabPriority.ps1` runs it from the PC around a stream of the Rustylight player from the host installed in the guest, with the experiment turned on for that stream, and fails unless video left as DSCP 40 and audio as DSCP 56. The network service of that host may not ask qWAVE itself, so this is the check of the broker marking for it. With `-FromThisPc` the capture runs around the ignored test `marked_datagrams_leave_with_their_class`, which sends marked datagrams from this PC the way a portable host marks its own |
 | `InputProbe.ps1`, `FrameProbe.ps1` | guest, standard token | Full-screen probe windows: a record of what arrived from keyboard and mouse, and a pattern that changes on Space |
@@ -91,9 +98,8 @@ The probes run with a standard user token, as a game does. Windows (UIPI) does n
 4. Build the tools on the PC:
    ```powershell
    cargo build --release -p rustyshine-vgamepad-lab --manifest-path drivers/vgamepad/Cargo.toml --target-dir target/vgamepad
-   cargo build --release --manifest-path scripts/lab/client/Cargo.toml --target-dir target/labclient
    ```
-   `labclient` takes Rustylight's core from the checkout next to this one (`../rustylight`), as `check.ps1 -Interop` does. For the player steps, build it there too: `cargo build --release -p rustylight`.
+   `labclient` (`scripts/lab/client`) is built by every run that needs it (`Update-LabClient`): it takes Rustylight's core from the checkout next to this one (`../rustylight`), as `check.ps1 -Interop` does, so an older build in `target/labclient` would miss what the client gained since. For the player steps, build it there too: `cargo build --release -p rustylight`.
 5. **Pairing.** The first `Test-Lab.ps1` does it by itself. The client asks to pair with a PIN, and the lab enters that PIN in the owner's panel in the guest: `GET /state` → `pending`, `POST /pin`. The client's identity is kept in `%LOCALAPPDATA%\RustyshineLab\labclient.json`.
 6. **VM snapshots** (`Save-/Restore-LabCheckpoint`, `Test-Lab.ps1 -Checkpoint`) work only for a member of the Hyper-V Administrators group (S-1-5-32-578), and only after signing in to Windows again: the group enters the token at sign-in.
 7. **Rebuilding the base snapshots:**

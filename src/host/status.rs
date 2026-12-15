@@ -169,18 +169,15 @@ mod tests {
         assert_eq!(read, status);
     }
 
-    /// The English of every status is the panel's: the translation in `en.json` of the
+    /// The English of every status is the panel's: the English text of the id whose
     /// Russian text the panel looks up.
     #[test]
     fn the_english_status_is_the_one_the_panel_shows() {
-        let en: serde_json::Value =
-            serde_json::from_str(include_str!("../../ui/src/shared/i18n/en.json"))
-                .expect("en.json is JSON");
+        let en = crate::panel::catalog::english_by_russian();
         let english = |russian: &str| {
-            en[russian]
-                .as_str()
-                .unwrap_or_else(|| panic!("no {russian:?} in en.json"))
-                .to_owned()
+            en.get(russian)
+                .unwrap_or_else(|| panic!("no {russian:?} in ru.json"))
+                .clone()
         };
         for status in [
             HostStatus::Waiting,

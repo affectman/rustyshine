@@ -48,11 +48,11 @@ pub(in crate::platform::windows::setup) fn remove_startup_task(owner: &str) -> R
         }
     }
 }
-/// The COM apartment of a short Shell or Task Scheduler call. A thread that already
-/// joined another apartment keeps it.
-struct Apartment(bool);
+/// The COM apartment of a short Shell, Task Scheduler or firewall call. A thread that
+/// already joined another apartment keeps it.
+pub(in crate::platform::windows) struct Apartment(bool);
 impl Apartment {
-    fn enter() -> Result<Self> {
+    pub(in crate::platform::windows) fn enter() -> Result<Self> {
         use windows::Win32::{
             Foundation::RPC_E_CHANGED_MODE,
             System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx},

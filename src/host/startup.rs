@@ -120,6 +120,11 @@ impl Host {
             Some((_, access_key)) => publish_owner_link(&dir, port, access_key, &stop)?,
             None => None,
         };
+        // Tests and second instances keep a profile of their own and ask nobody.
+        if !cfg!(test) {
+            let settings = shared.settings.clone();
+            super::updates::watch(move || !settings.lock().unwrap().no_update_check);
+        }
         let mut sessions = SessionController::new(engine.clone(), shared, backend);
         sessions.keep_timelines(super::client_reports::directory(&dir));
         let panel = platform::spawn_named("panel", {
@@ -210,7 +215,7 @@ fn decide_onboarding(
     ));
     // Persist now: otherwise the first save inside the wizard would create
     // settings.json and the next start would think the host was set up.
-    if let Err(e) = settings::save_json(settings_file, &*saved) {
+    if let Err(e) = saved.save(settings_file) {
         tracing::warn!("Could not save the setup wizard settings: {e:#}");
     }
 }

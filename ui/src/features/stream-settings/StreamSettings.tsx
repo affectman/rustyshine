@@ -22,25 +22,25 @@ import {
   nvencNv12Label,
   nvencPasses,
 } from "../../entities/host/encoding";
-const timing = "Применяется при следующем подключении.";
+const timing = "stream.applies_on_next_connection";
 export const settingNames = {
-  input: ["Удалённый ввод", "Клавиатура", "Мышь", "Геймпад"],
+  input: ["stream.remote_input", "common.keyboard", "common.mouse", "common.gamepad"],
   quality: [
-    "Качество соединения",
-    "Лимит видеобитрейта, Мбит/с",
-    "Избыточность видео (FEC), %",
+    "common.connection_quality",
+    "common.video_bitrate_limit_mbps",
+    "common.video_redundancy_fec",
   ],
   nvenc: [
-    "NVIDIA NVENC",
-    "Пресет производительности",
-    "Проходы кодирования",
-    "Spatial AQ",
-    "Запас буфера VBV, %",
+    "stream.nvidia_nvenc",
+    "common.performance_preset",
+    "common.encoding_passes",
+    "stream.spatial_aq",
+    "common.vbv_buffer_increase",
   ],
-  amf: ["AMD AMF", amfQualityLabel, amfVbaqLabel, amfAv1Label],
-  windows: ["Кодировщик", "GPU"],
-  linux: ["Кодировщик", "H.264"],
-};
+  amf: ["common.amd_amf", amfQualityLabel, amfVbaqLabel, amfAv1Label],
+  windows: ["common.encoder", "stream.gpu"],
+  linux: ["common.encoder", "stream.h_264"],
+} as const;
 type NumberField = "bitrate_limit_mbps" | "fec_percent" | "vbv_increase";
 type Fields = Omit<Stream, "nvenc" | NumberField> &
   Omit<NvencOptions, NumberField> &
@@ -194,7 +194,7 @@ export function StreamSettings({
           <>
             <Field
               title={settingNames.quality[1]}
-              hint="0 использует битрейт Moonlight. Лимит помогает оставить полосу для других устройств."
+              hint="stream.0_uses_bitrate_requested_by_moonlight"
             >
               <input
                 type="number"
@@ -208,7 +208,7 @@ export function StreamSettings({
             </Field>
             <Field
               title={settingNames.quality[2]}
-              hint="Дополнительные пакеты помогают восстановить потерянные данные и занимают полосу сети. По умолчанию 20%."
+              hint="stream.repair_packets_help_recover_lost_data"
             >
               <input
                 type="number"
@@ -224,14 +224,14 @@ export function StreamSettings({
         )}
         {group === "windows" && (
           <Field
-            title="GPU"
-            hint="Авто использует адаптер выбранного монитора. Для другого GPU выберите подключённый к нему экран."
+            title="stream.gpu"
+            hint="stream.auto_uses_adapter_driving_selected_display"
           >
             <select
               value={draft.windows_encoder}
               onChange={(e) => change("windows_encoder", e.target.value)}
             >
-              <option value="auto">{tr("Авто")}</option>
+              <option value="auto">{tr("common.auto")}</option>
               {[
                 ...new Set([
                   ...state.capabilities.encoders,
@@ -246,12 +246,12 @@ export function StreamSettings({
           </Field>
         )}
         {group === "linux" && (
-          <Field title="H.264">
+          <Field title="stream.h_264">
             <select
               value={draft.linux_encoder}
               onChange={(e) => change("linux_encoder", e.target.value)}
             >
-              <option value="auto">{tr("Авто")}</option>
+              <option value="auto">{tr("common.auto")}</option>
               {[
                 ...new Set([
                   ...state.capabilities.encoders,
@@ -269,13 +269,13 @@ export function StreamSettings({
           <>
             <Field
               title={amfQualityLabel}
-              hint="«Скорость» кодирует кадр быстрее всего. «Качество» улучшает изображение при том же битрейте и тратит на кадр больше времени."
+              hint="stream.speed_encodes_frame_fastest_quality_improves"
             >
               <select
                 value={draft.amf_quality ?? ""}
                 onChange={(e) => change("amf_quality", (e.target.value || null) as AmfQuality | null)}
               >
-                <option value="">{tr("Как решит драйвер")}</option>
+                <option value="">{tr("common.driver_default")}</option>
                 {amfQualities.map(([value, text]) => (
                   <option value={value} key={value}>
                     {tr(text)}
@@ -285,7 +285,7 @@ export function StreamSettings({
             </Field>
             <Field
               title={amfVbaqLabel}
-              hint="Отдаёт больше битов участкам, где глаз заметнее видит потери: тексту, лицам, плавным переходам."
+              hint="stream.gives_more_bits_to_areas_where"
             >
               <select
                 value={String(draft.amf_vbaq ?? "")}
@@ -293,9 +293,9 @@ export function StreamSettings({
                   change("amf_vbaq", e.target.value === "" ? null : e.target.value === "true")
                 }
               >
-                <option value="">{tr("Как решит драйвер")}</option>
-                <option value="true">{tr("Включено")}</option>
-                <option value="false">{tr("Выключено")}</option>
+                <option value="">{tr("common.driver_default")}</option>
+                <option value="true">{tr("common.on")}</option>
+                <option value="false">{tr("common.off")}</option>
               </select>
             </Field>
             <Check
@@ -305,7 +305,7 @@ export function StreamSettings({
             />
             <p className="hint">
               {tr(
-                "Клиент сможет выбрать AV1, если видеокарта его кодирует (Radeon RX 7000 и новее). Поток AV1 с Radeon ещё не проверен на клиентах: при проблемах выключите.",
+                "stream.client_can_choose_av1_when_graphics",
               )}
             </p>
           </>
@@ -314,7 +314,7 @@ export function StreamSettings({
           <>
             <Field
               title={settingNames.nvenc[1]}
-              hint="P1 кодирует быстрее. Более высокие пресеты могут улучшить изображение при том же битрейте."
+              hint="stream.p1_encodes_fastest_higher_presets_can"
             >
               <select
                 value={draft.preset ?? ""}
@@ -322,7 +322,7 @@ export function StreamSettings({
                   change("preset", e.target.value ? Number(e.target.value) : null)
                 }
               >
-                <option value="">{tr("Авто (P3)")}</option>
+                <option value="">{tr("common.auto_p3")}</option>
                 {[1, 2, 3, 4, 5, 6, 7].map((i) => (
                   <option value={i} key={i}>
                     P{i}
@@ -333,7 +333,7 @@ export function StreamSettings({
             {state.capabilities.nvenc_bgra && (
               <Field
                 title={nvencInputLabel}
-                hint="BGRA доступен для DXGI и HEVC P3 без масштабирования с BT.601 или BT.709. Если режим недоступен, хост использует NV12."
+                hint="stream.bgra_is_available_with_dxgi_and"
               >
                 <select
                   value={draft.nvenc_input}
@@ -348,7 +348,7 @@ export function StreamSettings({
             )}
             <Field
               title={nvencNv12Label}
-              hint="Видеопроцессор работает синхронно и проверен дольше всего. Асинхронный режим держит в работе два кадра. Шейдер работает для HEVC SDR на P3, в остальных случаях хост использует видеопроцессор. Если BGRA недоступен, хост использует этот способ."
+              hint="stream.video_processor_runs_synchronously_and_is"
             >
               <select
                 value={draft.nvenc_nv12}
@@ -374,8 +374,8 @@ export function StreamSettings({
               </select>
             </Field>
             <Field
-              title="Spatial AQ"
-              hint="Перераспределяет биты между участками кадра при ограниченном битрейте."
+              title="stream.spatial_aq"
+              hint="stream.redistributes_bits_across_frame_when_bitrate"
             >
               <select
                 value={String(draft.spatial_aq ?? "")}
@@ -386,14 +386,14 @@ export function StreamSettings({
                   )
                 }
               >
-                <option value="">{tr("Авто")}</option>
-                <option value="true">{tr("Включено")}</option>
-                <option value="false">{tr("Выключено")}</option>
+                <option value="">{tr("common.auto")}</option>
+                <option value="true">{tr("common.on")}</option>
+                <option value="false">{tr("common.off")}</option>
               </select>
             </Field>
             <Field
               title={settingNames.nvenc[4]}
-              hint="0 соответствует одному кадру. Увеличение допускает короткие всплески битрейта."
+              hint="stream.0_uses_single_frame_buffer_larger"
             >
               <input
                 type="number"

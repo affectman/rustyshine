@@ -49,6 +49,9 @@ pub type Os = windows::Windows;
 // The service log is written before the host starts.
 #[cfg(windows)]
 pub(crate) use windows::service_log_root;
+// The libraries of game launchers, for the catalog.
+#[cfg(windows)]
+pub(crate) use windows::game_sources;
 
 /// A display prepared for one stream on this build's system.
 pub type Screen = <Os as Platform>::Screen;
@@ -99,6 +102,11 @@ pub trait Platform {
 
     /// Runs once, before the arguments are read.
     fn boot() {}
+    /// A process of the services is about to end on a panic: write the line to the
+    /// host's log and to the log the system keeps of its services.
+    fn report_crash(line: &str) {
+        tracing::error!("{line}");
+    }
     /// A subcommand only this system has. `None` hands the arguments to the host.
     fn command(_args: &[String]) -> Option<Result<()>> {
         None

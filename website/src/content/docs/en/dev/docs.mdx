@@ -60,7 +60,7 @@ Create an `.mdx` file in the right group under `src/content/docs/en/<group>/`. `
 
 <Steps>
 
-1. Add an entry to `src/data/settings.mjs`: the file and JSON path, the default, the accepted values, the OS, the panel mode, when it takes effect, the section and the label **exactly as the panel's source string has it** (the panel's strings are written in Russian in the code).
+1. Add an entry to `src/data/settings.mjs`: the file and JSON path, the default, the accepted values, the OS, the panel mode, when it takes effect, the section and the label **as the panel's ids** (keys of `ui/src/shared/i18n/en.json`).
 2. On the reference page, add a heading and a card:
 
 	```mdx
@@ -75,7 +75,7 @@ Create an `.mdx` file in the right group under `src/content/docs/en/<group>/`. `
 
 </Steps>
 
-The card takes the English label from `ui/src/shared/i18n/en.json` — the same dictionary the panel uses. So the label on the site always matches what the user sees.
+The card takes the label from the panel's dictionary for the page's language, `ui/src/shared/i18n/<code>.json` — the same one the panel uses. So the label on the site always matches what the user sees.
 
 ## Adding a language
 
@@ -89,7 +89,7 @@ The card takes the English label from `ui/src/shared/i18n/en.json` — the same 
 
 Until a page is translated, the site shows the English text with a note that no translation exists yet. Starlight's built-in interface — search, menus, buttons — is already translated into some thirty languages. Without its own `src/assets/screenshots/fr/` folder a language uses the English screenshots.
 
-The panel itself speaks only Russian and English so far. So panel labels on the pages of every other language show in English — as a user with a browser in that language will see them.
+The panel speaks the site's six languages. So every page quotes the panel's labels in its own language — as a user with a browser in that language sees them.
 
 The translations into Chinese, Japanese, Spanish and German were made with AI and say so at the top of each page. Corrections are welcome as pull requests.
 

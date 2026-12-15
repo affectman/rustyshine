@@ -1,8 +1,7 @@
 ---
 // A screenshot of the panel in the page's language. scripts/screenshots.py renders
-// them from the panel's test fixture into src/assets/screenshots/<lang>/<name>.png;
-// a language without its own set uses the English one, which matches the English panel
-// labels that pages in such a language quote (src/lib/panel-text.mjs).
+// them from the panel's test fixture into src/assets/screenshots/<lang>/<name>.png, in
+// every language the panel speaks; a language without its own set falls back to English.
 import { Image } from 'astro:assets';
 import { defaultLocale } from '../locales.mjs';
 

@@ -3,6 +3,9 @@ export default defineConfig({
   build: {
     // The host's CSP forbids data: URIs, so nothing may be inlined.
     assetsInlineLimit: 0,
+    // One file on purpose: the host embeds it, and it carries the Russian and English
+    // catalogs so that both draw without a request (about 160 KB gzipped in all).
+    chunkSizeWarningLimit: 700,
     rollupOptions: {
       output: {
         entryFileNames: "panel.js",

@@ -4,6 +4,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 DIST = Path(__file__).resolve().parents[1] / "dist"
+# The catalogs the host serves at /i18n/<code>.json, as src/panel/http.rs embeds them.
+CATALOGS = Path(__file__).resolve().parents[1] / "src" / "shared" / "i18n"
 NVENC = dict(preset=None, passes="auto", spatial_aq=None, vbv_increase=0)
 BALANCE = dict(bitrate_limit_mbps=0, fec_percent=20, adaptive_bitrate=True, nvenc=NVENC,
                nvenc_input="nv12", nvenc_nv12="video-processor")
@@ -91,6 +93,11 @@ def handler(current, posts, replies=None, hardware=None):
             if reply:
                 return await route.fulfill(status=reply[0], json=reply[1])
             return await route.fulfill(json={})
+        if path.startswith("/i18n/") and path.count("/") == 2:
+            catalog = CATALOGS / path.removeprefix("/i18n/")
+            if catalog.suffix == ".json" and catalog.stem not in ("en", "ru") and catalog.is_file():
+                return await route.fulfill(path=catalog)
+            return await route.fulfill(status=403, body="")
         target = DIST / (path[1:] or "index.html")
         if target.is_file():
             return await route.fulfill(path=target)

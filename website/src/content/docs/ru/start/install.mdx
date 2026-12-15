@@ -47,7 +47,7 @@ import { Tabs, TabItem, Steps, Aside } from '@astrojs/starlight/components';
 .\Rustyshine-Setup.exe setup install --bind 192.168.1.10 --port 47989
 ```
 
-Если правила брандмауэра привязаны к программе, для службы укажите `%ProgramFiles%\Rustyshine\rustyshine.exe`.
+Setup добавляет в брандмауэр Windows входящее правило **Rustyshine** для `%ProgramFiles%\Rustyshine\rustyshine.exe`, для сетей любого типа — если у вас ещё нет своих правил для этой программы. Чтобы на время закрыть хост, выключите правило: удалённое правило вернётся со следующим обновлением. При удалении Rustyshine правило убирается.
 
 ### Выключить автозапуск
 

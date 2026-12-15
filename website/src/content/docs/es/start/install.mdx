@@ -51,7 +51,7 @@ Puedes fijar de antemano la interfaz de red y el puerto base en una terminal de 
 .\Rustyshine-Setup.exe setup install --bind 192.168.1.10 --port 47989
 ```
 
-Si tus reglas de firewall están ligadas a un programa, apúntalas a `%ProgramFiles%\Rustyshine\rustyshine.exe` para el servicio.
+Setup añade al Firewall de Windows una regla de entrada llamada **Rustyshine** para `%ProgramFiles%\Rustyshine\rustyshine.exe`, en cualquier tipo de red, salvo que ya tengas reglas propias para ese programa. Para cerrar el host por un tiempo, desactiva la regla: una regla eliminada vuelve con la siguiente actualización. Al desinstalar se quita.
 
 ### Desactivar el inicio automático
 

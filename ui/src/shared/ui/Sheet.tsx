@@ -99,7 +99,7 @@ export function ConfirmHost() {
           {question ? question.action : ""}
         </button>
         <button type="button" onClick={() => answer(false)}>
-          {tr("Отмена")}
+          {tr("common.cancel_dialog")}
         </button>
       </div>
     </Sheet>

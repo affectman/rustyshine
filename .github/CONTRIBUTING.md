@@ -17,7 +17,7 @@ Everything that goes into the repository history is written in **English**:
 - code identifiers, comments and developer documentation;
 - log messages and error texts: `tracing` messages and the texts of errors (`bail!`, `anyhow!`, `ensure!`, `.context(…)` and the like). One language in the log keeps issue reports readable; `scripts/check-log-language.py` checks it, and CI runs it on every push. A message kept in a variable would slip past that check, so outside tests a Cyrillic string literal is allowed only in the files the script lists in `INTERFACE`: the ones that build text for people, such as panel answers, the tray, dialogs and the installer. A new file with such text goes on the list in the same change.
 
-The panel's source strings stay in Russian for now: the English translation is in `ui/src/shared/i18n/en.json`, and every new string needs an entry there. The panel turns an English error text of the host back into Russian through the same file, so an error the panel shows needs an entry too: its Russian text as the key, the host's English text as the value.
+Every text of the panel has a stable id, `<area>.<name>` such as `games.edit`, and the code passes only ids to `tr()`: a mistyped or missing id fails the build. A new text goes into all six catalogs in `ui/src/shared/i18n/` (`ru`, `en`, `de`, `es`, `ja`, `zh`) under one id, and a test of the host checks that they hold the same ids and `{name}` values. Rewording a text changes its catalogs, not its id. The panel finds a text the host sends by its whole wording (an English error, or a Russian panel text such as a preset's name), so an error the panel shows needs an entry too, with the host's English text in `en.json`.
 
 Turn on the commit hook once per clone. It rejects a commit message with Cyrillic text, and CI runs the same check on every pull request:
 
@@ -30,6 +30,7 @@ git config core.hooksPath .githooks
 - Name a branch `<type>/<short-name>` in kebab case: `fix/ds4-clock`, `feature/gamepad-led`, `docs/hdr-guide`, `chore/update-deps`.
 - Write the commit subject as a short sentence about what changes and why, up to about 72 characters: `Tray menu follows the Windows interface language`. Use the body for the reason and for anything a reviewer would otherwise have to rediscover.
 - Keep a pull request to one topic. Rebase on `main` rather than merging `main` into your branch.
+- Work on a branch in a worktree next to the clone: `pwsh -File scripts/worktree.ps1 add <name> -Branch <type>/<name>`, and remove it with `scripts/worktree.ps1 remove <name>`. Don't link `node_modules` or other folders into a worktree with a junction: `git worktree remove` on Windows deletes what a junction points to. The script unlinks them before removing the worktree.
 
 ## Building and checking
 

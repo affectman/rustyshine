@@ -13,6 +13,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $Repo 'scripts/lab/LabHost.psm1') -Force
+Update-LabClient
 $out = (New-Item -ItemType Directory -Force -Path $Output).FullName
 $labclient = Join-Path $Repo 'target/labclient/release/labclient.exe'
 $results = [Collections.Generic.List[object]]::new()

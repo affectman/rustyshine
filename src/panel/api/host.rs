@@ -7,7 +7,7 @@ use crate::{
         Capabilities, Os, Platform,
         encoder_test::{self, TestCommand, TestState},
     },
-    settings::{Game, save_json},
+    settings::Game,
 };
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
@@ -63,7 +63,7 @@ impl Panel {
         let _saving = self.saving.lock().unwrap();
         let mut next = self.settings.lock().unwrap().clone();
         next.onboarding_done = Some(done);
-        save_json(&self.path, &next)?;
+        next.save(&self.path)?;
         *self.settings.lock().unwrap() = next;
         Ok(())
     }

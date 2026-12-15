@@ -1,5 +1,8 @@
 use rustyshine_protocol::seam::{InputEvent, MAX_TOUCH_CONTACTS, PointerAction, PointerSample};
-use std::time::{Duration, Instant};
+use std::{
+    sync::Mutex,
+    time::{Duration, Instant},
+};
 use windows::Win32::{
     Foundation::{ERROR_NOT_READY, POINT, RECT},
     UI::{
@@ -12,18 +15,104 @@ use windows::Win32::{
     },
 };
 
-struct Device(HSYNTHETICPOINTERDEVICE);
+/// A synthetic pen or touch device of this process.
+///
+/// Windows keeps one `RawInputManager` handle in the process for every synthetic pointer
+/// device it ever created: `DestroySyntheticPointerDevice` does not give it back, and neither
+/// does the exit of the thread that created the device (measured 2026-12-14 on Windows 11
+/// builds 26100 and 26300). The console worker opened a pen and a touch device for every
+/// stream to answer whether the host can inject them, and grew by two handles a stream.
+/// So a device that is no longer needed waits in [`SPARES`] for the next user instead of
+/// being destroyed, and the process holds no more devices of a kind than it ever used at
+/// once: one for a stream, two while a stream takes over the session of another. Only a
+/// device that failed is destroyed, since its state in Windows is unknown.
+///
+/// A device is an object of the process, not of the thread that created it: in the lab guest
+/// a pen and a touch device created on a thread that had exited took hover, down and up
+/// frames from two other threads, and a new contact after one left down.
+struct Device {
+    handle: HSYNTHETICPOINTERDEVICE,
+    kind: POINTER_INPUT_TYPE,
+}
+
+/// A device handle on its way between threads.
+struct Spare(HSYNTHETICPOINTERDEVICE);
+
+// SAFETY: A synthetic pointer device belongs to the process and works from any of its threads
+// (see `Device`); the handle is used by one owner at a time, which `SPARES` hands it to.
+unsafe impl Send for Spare {}
+
+/// The devices no one uses now.
+static SPARES: Mutex<Spares<Spare>> = Mutex::new(Spares::new());
+
+/// The idle items of each kind of pointer, all of them: destroying a device would not give
+/// its handle back (see `Device`).
+struct Spares<T> {
+    pen: Vec<T>,
+    touch: Vec<T>,
+}
+
+impl<T> Spares<T> {
+    const fn new() -> Self {
+        Self {
+            pen: Vec::new(),
+            touch: Vec::new(),
+        }
+    }
+
+    fn kind(&mut self, kind: POINTER_INPUT_TYPE) -> &mut Vec<T> {
+        if kind == PT_PEN {
+            &mut self.pen
+        } else {
+            &mut self.touch
+        }
+    }
+
+    fn take(&mut self, kind: POINTER_INPUT_TYPE) -> Option<T> {
+        self.kind(kind).pop()
+    }
+
+    /// Keeps `item` for the next user of its kind.
+    fn give(&mut self, kind: POINTER_INPUT_TYPE, item: T) {
+        self.kind(kind).push(item);
+    }
+}
 
 impl Device {
-    fn open(kind: POINTER_INPUT_TYPE, count: u32) -> windows::core::Result<Self> {
+    /// The idle device of this kind, or a new one. A pen has one contact, a touch device
+    /// `MAX_TOUCH_CONTACTS`, so the kind decides the device.
+    fn open(kind: POINTER_INPUT_TYPE) -> windows::core::Result<Self> {
+        let spare = SPARES
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take(kind);
+        if let Some(Spare(handle)) = spare {
+            return Ok(Self { handle, kind });
+        }
+        let count = if kind == PT_PEN {
+            1
+        } else {
+            MAX_TOUCH_CONTACTS as u32
+        };
         // SAFETY: The arguments describe one pen or a fixed maximum of touch contacts.
-        unsafe { CreateSyntheticPointerDevice(kind, count, POINTER_FEEDBACK_NONE).map(Self) }
+        let handle = unsafe { CreateSyntheticPointerDevice(kind, count, POINTER_FEEDBACK_NONE)? };
+        Ok(Self { handle, kind })
+    }
+
+    /// Destroys a device whose injection failed instead of keeping it for the next user.
+    fn discard(self) {
+        let handle = self.handle;
+        std::mem::forget(self);
+        // SAFETY: The handle came from CreateSyntheticPointerDevice and had this single owner,
+        // which is gone without its Drop.
+        unsafe { DestroySyntheticPointerDevice(handle) };
     }
 
     fn send(&self, frame: &[POINTER_TYPE_INFO]) -> windows::core::Result<()> {
-        // SAFETY: This live device belongs to the current desktop thread. The selected union
-        // member in each initialized record matches the device type. The call consumes the slice synchronously.
-        let result = unsafe { InjectSyntheticPointerInput(self.0, frame) };
+        // SAFETY: This live device belongs to the process and has this single owner. The
+        // selected union member in each initialized record matches the device type. The call
+        // consumes the slice synchronously.
+        let result = unsafe { InjectSyntheticPointerInput(self.handle, frame) };
         if result
             .as_ref()
             .is_err_and(|error| error.code() == ERROR_NOT_READY.to_hresult())
@@ -34,16 +123,19 @@ impl Device {
                 std::hint::spin_loop();
             }
             // SAFETY: The previously attempted frame and live device are unchanged.
-            return unsafe { InjectSyntheticPointerInput(self.0, frame) };
+            return unsafe { InjectSyntheticPointerInput(self.handle, frame) };
         }
         result
     }
 }
 
 impl Drop for Device {
+    /// Back to the spares for the next user.
     fn drop(&mut self) {
-        // SAFETY: This handle was created on this desktop thread and has a single owner.
-        unsafe { DestroySyntheticPointerDevice(self.0) };
+        SPARES
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .give(self.kind, Spare(self.handle));
     }
 }
 
@@ -53,9 +145,8 @@ pub(in crate::platform::windows) fn supported() -> bool {
     }
     static SUPPORT: crate::platform::Cached<bool> =
         crate::platform::Cached::new(Duration::from_secs(3));
-    SUPPORT.get(|| {
-        Device::open(PT_PEN, 1).is_ok() && Device::open(PT_TOUCH, MAX_TOUCH_CONTACTS as u32).is_ok()
-    })
+    // The devices go back to the spares, so the next check and the next stream reuse them.
+    SUPPORT.get(|| Device::open(PT_PEN).is_ok() && Device::open(PT_TOUCH).is_ok())
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -370,7 +461,7 @@ impl PointerInput {
             r#type: PT_PEN,
             Anonymous: POINTER_TYPE_INFO_0 { penInfo: info },
         }];
-        let result = send(&mut self.pen_device, PT_PEN, 1, &frame);
+        let result = send(&mut self.pen_device, PT_PEN, &frame);
         self.pen = (result && info.pointerInfo.pointerFlags.contains(POINTER_FLAG_INRANGE))
             .then_some(info);
         result
@@ -389,12 +480,7 @@ impl PointerInput {
         if count == 0 {
             return true;
         }
-        let result = send(
-            &mut self.touch_device,
-            PT_TOUCH,
-            MAX_TOUCH_CONTACTS as u32,
-            &frame[..count],
-        );
+        let result = send(&mut self.touch_device, PT_TOUCH, &frame[..count]);
         self.touches = if result {
             contacts.map(|contact| {
                 contact.filter(|(_, info)| {
@@ -436,19 +522,20 @@ impl PointerInput {
 fn send(
     device: &mut Option<Device>,
     kind: POINTER_INPUT_TYPE,
-    count: u32,
     frame: &[POINTER_TYPE_INFO],
 ) -> bool {
     let outcome = (|| {
         if device.is_none() {
-            *device = Some(Device::open(kind, count)?);
+            *device = Some(Device::open(kind)?);
         }
         device.as_ref().unwrap().send(frame)
     })();
     if let Err(error) = outcome {
         // Close the potentially invalidated handle so a later down starts from clean OS state.
         tracing::debug!(?kind, %error, "Synthetic pointer injection failed");
-        *device = None;
+        if let Some(failed) = device.take() {
+            failed.discard();
+        }
         return false;
     }
     true
@@ -612,10 +699,75 @@ mod tests {
     }
 
     #[test]
+    fn every_spare_waits_for_the_next_user_of_its_kind() {
+        let mut spares = Spares::new();
+        spares.give(PT_PEN, 1);
+        spares.give(PT_TOUCH, 2);
+        // The pen of a stream that took over another one's session waits too.
+        spares.give(PT_PEN, 3);
+        assert_eq!(spares.take(PT_TOUCH), Some(2));
+        assert_eq!(spares.take(PT_TOUCH), None);
+        assert_eq!(spares.take(PT_PEN), Some(3));
+        assert_eq!(spares.take(PT_PEN), Some(1));
+        assert_eq!(spares.take(PT_PEN), None);
+    }
+
+    #[test]
     #[ignore = "requires the Windows synthetic pointer APIs in the test session"]
     fn opens_pen_and_multitouch_devices_without_injecting() -> windows::core::Result<()> {
-        let _pen = Device::open(PT_PEN, 1)?;
-        let _touch = Device::open(PT_TOUCH, MAX_TOUCH_CONTACTS as u32)?;
+        let _pen = Device::open(PT_PEN)?;
+        let _touch = Device::open(PT_TOUCH)?;
+        Ok(())
+    }
+
+    /// Windows keeps a handle for every synthetic pointer device the process ever created, so
+    /// streams that open pens and touch devices one after another must reuse them. Run in a
+    /// desktop session; it injects nothing.
+    #[test]
+    #[ignore = "requires the Windows synthetic pointer APIs in the test session"]
+    fn devices_of_one_stream_after_another_leave_no_handles_behind() -> windows::core::Result<()> {
+        use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessHandleCount};
+        let handles = || {
+            let mut count = 0;
+            // SAFETY: the pseudo handle of this process and a local out value.
+            unsafe { GetProcessHandleCount(GetCurrentProcess(), &mut count) }.map(|()| count)
+        };
+        // Each stream's input runs on its own thread and opens both devices.
+        let stream = || {
+            std::thread::spawn(|| {
+                let _pointers = PointerInput {
+                    pen_device: Some(Device::open(PT_PEN)?),
+                    touch_device: Some(Device::open(PT_TOUCH)?),
+                    ..PointerInput::default()
+                };
+                Ok::<_, windows::core::Error>(())
+            })
+            .join()
+            .unwrap()
+        };
+        // A stream that takes over a session starts while the old one still holds its devices.
+        let takeover = || {
+            let _old = (Device::open(PT_PEN)?, Device::open(PT_TOUCH)?);
+            stream()
+        };
+        // The first streams create the devices and whatever Windows keeps for the threads
+        // that use them: on Windows 11 the count settles within ten.
+        for _ in 0..10 {
+            stream()?;
+            takeover()?;
+        }
+        let before = handles()?;
+        for _ in 0..20 {
+            stream()?;
+            takeover()?;
+        }
+        let after = handles()?;
+        // Without the spares this left 120 handles, one for every device created, and with
+        // one spare of a kind 40: each takeover's second pair was destroyed, its handles stayed.
+        assert!(
+            after <= before + 2,
+            "{before} handles before, {after} after 20 streams and 20 takeovers"
+        );
         Ok(())
     }
 }

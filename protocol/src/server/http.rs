@@ -207,15 +207,17 @@ impl State {
     ) -> String {
         let visible = private || client.is_some();
         let session = if visible || same_machine {
-            self.session
-                .lock()
-                .unwrap()
-                .as_ref()
-                .map(|s| (s.app, client.is_some_and(|c| c != s.owner)))
+            self.session.lock().unwrap().as_ref().map(|s| {
+                (
+                    s.app,
+                    client.is_some_and(|c| c != s.owner),
+                    s.suspended_until.is_some(),
+                )
+            })
         } else {
             None
         };
-        let (app, elsewhere) = session.unwrap_or_default();
+        let (app, elsewhere, suspended) = session.unwrap_or_default();
         let current = if visible { app } else { 0 };
         let codecs = (self.codecs)(client);
         let hevc = codecs.contains(&VideoFormat::Hevc);
@@ -239,6 +241,13 @@ impl State {
                 "<RustyshineLocalBusy>1</RustyshineLocalBusy>"
             } else {
                 "<RustyshineLocalBusy>0</RustyshineLocalBusy>"
+            });
+            // A device that left without ending its game may come back for a minute.
+            // Setup waits that minute out; a stream that runs it does not wait for.
+            audio.push_str(if suspended {
+                "<RustyshineLocalSuspended>1</RustyshineLocalSuspended>"
+            } else {
+                "<RustyshineLocalSuspended>0</RustyshineLocalSuspended>"
             });
         }
         if client.is_none()
