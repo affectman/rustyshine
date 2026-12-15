@@ -23,7 +23,8 @@ use windows::Win32::{
 /// builds 26100 and 26300). The console worker opened a pen and a touch device for every
 /// stream to answer whether the host can inject them, and grew by two handles a stream.
 /// So a device that is no longer needed waits in [`SPARES`] for the next user instead of
-/// being destroyed, and the process creates one device of a kind for its whole life. Only a
+/// being destroyed, and the process holds no more devices of a kind than it ever used at
+/// once: one for a stream, two while a stream takes over the session of another. Only a
 /// device that failed is destroyed, since its state in Windows is unknown.
 ///
 /// A device is an object of the process, not of the thread that created it: in the lab guest
@@ -41,24 +42,25 @@ struct Spare(HSYNTHETICPOINTERDEVICE);
 // (see `Device`); the handle is used by one owner at a time, which `SPARES` hands it to.
 unsafe impl Send for Spare {}
 
-/// The devices no one uses now, at most one of each kind.
+/// The devices no one uses now.
 static SPARES: Mutex<Spares<Spare>> = Mutex::new(Spares::new());
 
-/// At most one idle item for each kind of pointer.
+/// The idle items of each kind of pointer, all of them: destroying a device would not give
+/// its handle back (see `Device`).
 struct Spares<T> {
-    pen: Option<T>,
-    touch: Option<T>,
+    pen: Vec<T>,
+    touch: Vec<T>,
 }
 
 impl<T> Spares<T> {
     const fn new() -> Self {
         Self {
-            pen: None,
-            touch: None,
+            pen: Vec::new(),
+            touch: Vec::new(),
         }
     }
 
-    fn slot(&mut self, kind: POINTER_INPUT_TYPE) -> &mut Option<T> {
+    fn kind(&mut self, kind: POINTER_INPUT_TYPE) -> &mut Vec<T> {
         if kind == PT_PEN {
             &mut self.pen
         } else {
@@ -67,17 +69,12 @@ impl<T> Spares<T> {
     }
 
     fn take(&mut self, kind: POINTER_INPUT_TYPE) -> Option<T> {
-        self.slot(kind).take()
+        self.kind(kind).pop()
     }
 
-    /// Keeps `item` for the next user of its kind, or hands it back when one already waits.
-    fn give(&mut self, kind: POINTER_INPUT_TYPE, item: T) -> Option<T> {
-        let slot = self.slot(kind);
-        if slot.is_some() {
-            return Some(item);
-        }
-        *slot = Some(item);
-        None
+    /// Keeps `item` for the next user of its kind.
+    fn give(&mut self, kind: POINTER_INPUT_TYPE, item: T) {
+        self.kind(kind).push(item);
     }
 }
 
@@ -133,18 +130,12 @@ impl Device {
 }
 
 impl Drop for Device {
-    /// Back to the spares for the next user; destroyed only when a device of its kind already
-    /// waits there.
+    /// Back to the spares for the next user.
     fn drop(&mut self) {
-        let extra = SPARES
+        SPARES
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .give(self.kind, Spare(self.handle));
-        if let Some(Spare(handle)) = extra {
-            // SAFETY: The handle came from CreateSyntheticPointerDevice and had this single
-            // owner, which is being dropped.
-            unsafe { DestroySyntheticPointerDevice(handle) };
-        }
     }
 }
 
@@ -708,14 +699,15 @@ mod tests {
     }
 
     #[test]
-    fn a_spare_waits_for_the_next_user_of_its_kind() {
+    fn every_spare_waits_for_the_next_user_of_its_kind() {
         let mut spares = Spares::new();
-        assert_eq!(spares.give(PT_PEN, 1), None);
-        assert_eq!(spares.give(PT_TOUCH, 2), None);
-        // One spare of a kind: another one comes back to be destroyed.
-        assert_eq!(spares.give(PT_PEN, 3), Some(3));
+        spares.give(PT_PEN, 1);
+        spares.give(PT_TOUCH, 2);
+        // The pen of a stream that took over another one's session waits too.
+        spares.give(PT_PEN, 3);
         assert_eq!(spares.take(PT_TOUCH), Some(2));
         assert_eq!(spares.take(PT_TOUCH), None);
+        assert_eq!(spares.take(PT_PEN), Some(3));
         assert_eq!(spares.take(PT_PEN), Some(1));
         assert_eq!(spares.take(PT_PEN), None);
     }
@@ -753,20 +745,28 @@ mod tests {
             .join()
             .unwrap()
         };
+        // A stream that takes over a session starts while the old one still holds its devices.
+        let takeover = || {
+            let _old = (Device::open(PT_PEN)?, Device::open(PT_TOUCH)?);
+            stream()
+        };
         // The first streams create the devices and whatever Windows keeps for the threads
         // that use them: on Windows 11 the count settles within ten.
         for _ in 0..10 {
             stream()?;
+            takeover()?;
         }
         let before = handles()?;
         for _ in 0..20 {
             stream()?;
+            takeover()?;
         }
         let after = handles()?;
-        // Without the spares each stream left two handles: +40 here.
+        // Without the spares this left 120 handles, one for every device created, and with
+        // one spare of a kind 40: each takeover's second pair was destroyed, its handles stayed.
         assert!(
             after <= before + 2,
-            "{before} handles before, {after} after 20 streams"
+            "{before} handles before, {after} after 20 streams and 20 takeovers"
         );
         Ok(())
     }
