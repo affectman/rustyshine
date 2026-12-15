@@ -9,6 +9,31 @@ tableOfContents:
 
 Die Dateien der Versionen liegen unter [GitHub Releases](https://github.com/affectman/rustyshine/releases). Der passende Client ist [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.9.0
+
+Ein neu installierter Host nimmt Geräte gleich beim ersten Versuch an, das Panel spricht sechs Sprachen und meldet neue Versionen, und der Konsolen-Worker verliert nicht mehr mit jedem Stream Handles. Der passende Client ist Rustylight 1.9.0.
+
+### Neu
+
+- **Die Firewall-Regel.** Windows stellt einem Dienst keine Frage „Zugriff zulassen?“, daher verwarf ein frisch installierter Host jede eingehende Verbindung ohne Meldung. Setup legt jetzt bei Installation und Update eine eingehende Regel für den Host an, sofern du für das Programm keine eigenen Regeln hast, und entfernt sie bei der Deinstallation. Was die Firewall mit dem Host macht, zeigt das Panel auf **Start**.
+- **Hinweis auf neue Versionen.** Einmal am Tag fragt der Host GitHub nach dem neuesten Release, und **Start** nennt eine neuere Version mit Installer und Release Notes. Nichts installiert sich von selbst. Die tägliche Abfrage lässt sich unter **Einstellungen** → **Updates** abschalten.
+- **Spiele auf diesem PC finden.** Die Seite **Spiele** listet, was Steam und der Epic Games Launcher installiert haben, und fügt die angehakten Spiele auf einmal hinzu, Steam-Spiele mit ihrem Cover. Jedes Spiel wird weiterhin am PC freigegeben.
+- **Was im Stream schiefging.** Die Sitzungsseite nennt die Ursache — verlorene Pakete, springende Latenz, ein Encoder, der nicht nachkommt, langsame Bilder zwischen Erfassung und Netzwerk, der Decoder des Clients — und was du versuchen kannst; nach dem Stream unter **Sitzungszusammenfassung**.
+- **Sechs Sprachen.** Das Panel spricht Englisch, Russisch, Deutsch, Spanisch, Japanisch und Chinesisch, wie diese Website. Deutsch, Spanisch, Japanisch und Chinesisch sind maschinelle Übersetzungen.
+- **Zeit bis zum ersten Bild.** Protokoll und Sitzungsseite zeigen, wie lange ein Stream von der Startanfrage bis zum ersten Bild brauchte und wofür die Zeit verging.
+
+### Geändert
+
+- **Der Konsolen-Worker verliert keine Handles mehr.** Windows behält für jeden synthetischen Stift und jedes synthetische Touch-Gerät, das ein Prozess je erstellt, ein Handle. Der Host öffnete bei jedem Stream beide, um zu prüfen, ob er sie nutzen kann: zwei Handles pro Stream, solange der Dienst lief. Jetzt verwendet er seine Geräte wieder; 100 Streams im Testlabor ließen die Zahl unverändert.
+- **Neue Standardwerte erreichen deine Einstellungen.** Die Einstellungsdatei speicherte ganze Abschnitte, daher erreichte ein in einer späteren Version geänderter Standardwert keine Installation, die ihre Einstellungen einmal gespeichert hatte. Die Datei enthält jetzt nur noch, was von den Standardwerten abweicht; ein vollständiger Abschnitt aus einer älteren Datei schrumpft beim nächsten Speichern.
+- **Update direkt nach einem Stream.** Setup wartet bis zu 75 s auf die Sitzung eines Geräts, das gerade getrennt wurde, statt das Update abzulehnen; ein laufender Stream schiebt es weiterhin auf.
+- **Ein Absturz hinterlässt seinen Grund.** Ein abgestürzter Host-Prozess schreibt den Grund in sein Protokoll und in das Windows-Ereignisprotokoll, das das Diagnosearchiv liest.
+- Der deutsche Titel der Einstellungen läuft nicht mehr in die Abschnittsüberschrift.
+
+### Vor dem Update
+
+Rustyshine 1.9.0 installiert sich über 1.8.0 als normales Update und behält die Einstellungen und gekoppelten Geräte. Es ist wie bisher mit dem Release-Schlüssel des Maintainers signiert und fügt den Schlüsseln, denen ein installierter Host vertraut, den Schlüssel des Release-Builds in GitHub Actions hinzu: Spätere dort gebaute Versionen aktualisieren ihn auf dieselbe Weise. Aktualisiere auch Rustylight auf 1.9.0: Der Android-Build ist halb so groß, und chinesischer Text erscheint auf manchen Fernsehern nicht mehr als leere Kästchen.
+
 ## 1.8.0
 
 Ein Host ohne Stream lässt den Prozessor schlafen, das Ende eines Streams steht nicht mehr als Fehler im Protokoll, und ein Stream kann das Netzwerk um Vorrang bitten. Der passende Client ist Rustylight 1.8.0.

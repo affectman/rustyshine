@@ -9,6 +9,31 @@ tableOfContents:
 
 Los archivos de las versiones están en [GitHub Releases](https://github.com/affectman/rustyshine/releases). El cliente correspondiente es [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.9.0
+
+Un host recién instalado acepta los dispositivos al primer intento, el panel habla seis idiomas y avisa de las nuevas versiones, y el proceso de la consola ya no pierde identificadores con cada stream. El cliente correspondiente es Rustylight 1.9.0.
+
+### Nuevo
+
+- **La regla del firewall.** Windows no le pregunta «¿permitir el acceso?» a un servicio, así que un host recién instalado descartaba sin aviso todas las conexiones entrantes. Ahora el instalador añade una regla de entrada para el host al instalar y al actualizar, salvo que ya tengas reglas propias para el programa, y la quita al desinstalar. El panel muestra en **Inicio** qué hace el firewall con el host.
+- **Aviso de nuevas versiones.** Una vez al día el host pregunta a GitHub por la última versión, e **Inicio** muestra la versión nueva con su instalador y sus notas. Nada se instala solo. La consulta diaria se desactiva en **Ajustes** → **Actualizaciones**.
+- **Buscar juegos en este PC.** La página **Juegos** lista lo que instalaron Steam y Epic Games Launcher y añade de una vez los juegos marcados, los de Steam con su portada. Cada juego se sigue aprobando en el PC.
+- **Qué falló en un stream.** La página de la sesión nombra la causa —paquetes perdidos, latencia que salta, un codificador que se queda atrás, fotogramas lentos entre la captura y la red, el decodificador del cliente— y qué probar; al terminar, en **Resumen de la sesión**.
+- **Seis idiomas.** El panel habla inglés, ruso, alemán, español, japonés y chino, como este sitio. El alemán, el español, el japonés y el chino son traducciones automáticas.
+- **Tiempo hasta el primer fotograma.** El registro y la página de la sesión muestran cuánto tardó un stream desde la petición de inicio hasta el primer fotograma y en qué se fue el tiempo.
+
+### Cambiado
+
+- **El proceso de la consola ya no pierde identificadores.** Windows conserva un identificador (handle) por cada lápiz o dispositivo táctil sintético que crea un proceso. El host abría ambos en cada stream para comprobar si podía usarlos: dos identificadores por stream mientras el servicio estuviera en marcha. Ahora reutiliza sus dispositivos; 100 streams en el laboratorio dejaron la cifra igual.
+- **Los nuevos valores predeterminados llegan a tus ajustes.** El archivo de ajustes guardaba secciones completas, así que un valor predeterminado cambiado en una versión posterior no llegaba a una instalación que hubiera guardado sus ajustes alguna vez. Ahora el archivo solo guarda lo que difiere de los valores predeterminados; una sección completa de un archivo antiguo se reduce la próxima vez que se guarden los ajustes.
+- **Actualizar justo después de un stream.** El instalador espera hasta 75 s a que se cierre la sesión de un dispositivo que acaba de desconectarse en lugar de rechazar la actualización; un stream en curso la sigue aplazando.
+- **Un fallo deja su motivo.** Un proceso del host que falla escribe el motivo en su registro y en el registro de eventos de Windows, que lee el archivo de diagnóstico.
+- El título alemán de los ajustes ya no invade el encabezado de la sección.
+
+### Antes de actualizar
+
+Rustyshine 1.9.0 se instala sobre 1.8.0 como una actualización normal y conserva los ajustes y los dispositivos emparejados. Está firmado con la clave de versiones del mantenedor, como antes, y añade a las claves en las que confía un host instalado la de la compilación de versiones en GitHub Actions: las próximas versiones compiladas allí lo actualizarán igual. Actualiza también Rustylight a 1.9.0: su compilación para Android ocupa la mitad y el texto en chino ya no aparece como cuadros vacíos en algunos televisores.
+
 ## 1.8.0
 
 Un host sin stream deja dormir al procesador, el final de un stream ya no aparece en el registro como un fallo y un stream puede pedir prioridad a la red. El cliente correspondiente es Rustylight 1.8.0.

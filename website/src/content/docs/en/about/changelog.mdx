@@ -9,6 +9,31 @@ tableOfContents:
 
 Release files are on [GitHub Releases](https://github.com/affectman/rustyshine/releases). The matching client is [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.9.0
+
+A newly installed host accepts devices on the first try, the panel speaks six languages and says when a newer release is out, and the console worker no longer leaks with every stream. The matching client is Rustylight 1.9.0.
+
+### New
+
+- **The firewall rule.** Windows asks a service no "allow access?" question, so a freshly installed host dropped every inbound connection without a word. Setup now adds an inbound rule for the host on install and update, unless you already have rules for the program, and removes it on uninstall. The panel shows on **Home** what the firewall does with the host.
+- **Update notice.** Once a day the host asks GitHub for its latest release, and **Home** names a newer version with its installer and release notes. Nothing installs by itself. The daily look can be turned off under **Settings** → **Updates**.
+- **Find games on this PC.** The **Games** page lists what Steam and the Epic Games Launcher installed and adds the ticked games in one go, Steam games with their covers. Each game is still approved on the PC.
+- **What went wrong in a stream.** The session page names the cause — lost packets, latency that jumps, an encoder that falls behind, frames slow from capture to the network, the client's decoder — and what to try; after the stream, under **Session summary**.
+- **Six languages.** The panel speaks English, Russian, German, Spanish, Japanese and Chinese, like this site. German, Spanish, Japanese and Chinese are machine translations.
+- **Time to the first frame.** The log and the session page show how long a stream took from the launch request to the first frame, and where the time went.
+
+### Changed
+
+- **The console worker no longer leaks handles.** Windows keeps a handle for every synthetic pen or touch device a process ever creates. The host opened both for every stream to check that it could use them: two handles a stream for as long as the service ran. It now reuses its devices; 100 streams in the lab left the count flat.
+- **New defaults reach your settings.** The settings file kept whole sections, so a default changed by a later release never reached an install that had saved its settings once. The file now keeps only what differs from the defaults; a full section from an older file shrinks the next time settings are saved.
+- **Updating right after a stream.** Setup waits up to 75 s for the session of a device that has just left instead of refusing the update; a stream that runs still puts it off.
+- **A crash leaves its reason.** A host process that crashes writes why to its log and to the Windows event log, which the diagnostics archive reads.
+- The German settings title no longer runs into the section heading.
+
+### Before you update
+
+Rustyshine 1.9.0 installs over 1.8.0 as a normal update and keeps the settings and paired devices. It is signed with the maintainer's release key, as before, and adds the key of the release build in GitHub Actions to the keys an installed host trusts, so later releases built there update it the same way. Update Rustylight to 1.9.0 as well: its Android build is half the size, and Chinese text no longer shows as empty boxes on some televisions.
+
 ## 1.8.0
 
 An idle host lets the processor sleep, the end of a stream no longer reads as a failure in the log, and a stream can ask the network for priority. The matching client is Rustylight 1.8.0.
