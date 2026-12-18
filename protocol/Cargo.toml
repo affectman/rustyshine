@@ -10,7 +10,7 @@ anyhow = "1"
 aws-lc-rs = "1"
 crossbeam-channel = "0.5"
 hex = "0.4"
-if-addrs = "0.15"
+if-addrs = "0.16"
 mac_address = "1.2"
 mdns-sd = "0.20"
 mio = { version = "1", features = ["net", "os-poll"] }
