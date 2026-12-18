@@ -4,8 +4,16 @@ import { accessHeaders } from "../../entities/host/useHost";
 import { tr } from "../../shared/i18n";
 import { Sheet } from "../../shared/ui/Sheet";
 
-/** A game Steam or the Epic Games Launcher installed. Mirrors `Found` in src/host/library.rs. */
-type Found = Game & { store: "steam" | "epic"; cover: boolean };
+/** A game Steam or the Epic Games Launcher installed, or an app set up in Sunshine or Apollo.
+    Mirrors `Found` in src/host/library.rs. */
+type Found = Game & { store: "steam" | "epic" | "sunshine" | "apollo"; cover: boolean };
+
+const STORES: Record<Found["store"], string> = {
+  steam: "Steam",
+  epic: "Epic Games",
+  sunshine: "Sunshine",
+  apollo: "Apollo",
+};
 
 /** "Find games on this PC": what the launchers installed, ticked by default, added to the
     catalog in one go. Each game is then approved here on the PC, as any other. */
@@ -37,17 +45,30 @@ export function FoundGames({ post, open, onClose }: Pick<PageProps, "post"> & { 
   async function add() {
     setBusy(true);
     setError("");
+    const added = new Set<string>();
+    let failed = false;
     for (const game of found ?? []) {
       if (!chosen.has(game.name)) continue;
       const { store: _store, cover: _cover, ...entry } = game;
       const ok = await post("/games/save", { original: null, game: { ...entry, elevated: false } }, (message) =>
         setError(`${game.name}: ${message}`),
       );
-      if (!ok) break;
+      if (!ok) {
+        failed = true;
+        break;
+      }
+      added.add(game.name);
     }
     setBusy(false);
-    setFound(null);
-    onClose();
+    if (!failed) {
+      setFound(null);
+      onClose();
+      return;
+    }
+    // The sheet stays with the error: what was saved leaves the list, the rest stays
+    // ticked for another try, so nothing is added twice.
+    setFound((list) => (list ?? []).filter((game) => !added.has(game.name)));
+    setChosen((names) => new Set([...names].filter((name) => !added.has(name))));
   }
 
   const close = () => {
@@ -86,7 +107,7 @@ export function FoundGames({ post, open, onClose }: Pick<PageProps, "post"> & { 
                     }}
                   />
                   <span>
-                    {game.name} <span className="hint">· {game.store === "steam" ? "Steam" : "Epic Games"}</span>
+                    {game.name} <span className="hint">· {STORES[game.store] ?? game.store}</span>
                   </span>
                 </label>
               </li>

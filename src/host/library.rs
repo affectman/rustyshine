@@ -2,6 +2,9 @@
 //! Launcher, so that the catalog is filled with a click instead of paths typed by hand.
 //! A game of Steam starts through Steam (`steam.exe -applaunch <id>`), which keeps its
 //! updates, its overlay and its DRM; its cover comes from Steam's own cache.
+//!
+//! The apps an owner set up in Sunshine or Apollo are found the same way, from their
+//! `apps.json`, so a host that moves to Rustyshine keeps its list and its covers.
 use super::settings::Game;
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
@@ -14,6 +17,9 @@ pub(crate) struct Sources {
     pub steam: Option<PathBuf>,
     /// The folder of the Epic Games Launcher's `*.item` manifests.
     pub epic: Option<PathBuf>,
+    /// The installation folders of Sunshine and Apollo ("sunshine", "apollo") that hold a
+    /// `config/apps.json`.
+    pub gamestream: Vec<(&'static str, PathBuf)>,
 }
 
 /// A game found in a library, as the catalog would hold it.
@@ -21,7 +27,7 @@ pub(crate) struct Sources {
 pub(crate) struct Found {
     #[serde(flatten)]
     pub game: Game,
-    /// "steam" or "epic".
+    /// "steam", "epic", "sunshine" or "apollo".
     pub store: &'static str,
     /// The launcher has a cover for it.
     pub cover: bool,
@@ -44,6 +50,15 @@ pub(crate) fn discover(sources: &Sources) -> Vec<Found> {
     if let Some(epic) = &sources.epic {
         found.extend(epic_games(epic));
     }
+    for (store, folder) in &sources.gamestream {
+        found.extend(
+            gamestream_apps(store, folder, sources.steam.as_deref())
+                .into_iter()
+                .map(|(found, _)| found),
+        );
+    }
+    // A stable sort: of two entries with one name, Steam's and the Epic Games Launcher's
+    // come before the same game set up by hand in Sunshine.
     found.sort_by_key(|game| game.game.name.to_lowercase());
     found.dedup_by(|a, b| a.game.name.eq_ignore_ascii_case(&b.game.name));
     found
@@ -175,6 +190,135 @@ fn epic_game(item: &str) -> Option<Found> {
     })
 }
 
+/// The apps of a Sunshine or Apollo installation, with the file of each one's cover. An app
+/// counts when its command starts an existing .exe, or is a `steam://` link Steam opens;
+/// Desktop, which has no command, and commands of a shell or with variables do not.
+fn gamestream_apps(
+    store: &'static str,
+    folder: &Path,
+    steam: Option<&Path>,
+) -> Vec<(Found, Option<PathBuf>)> {
+    let Some(list) = std::fs::read_to_string(folder.join("config").join("apps.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+    else {
+        return Vec::new();
+    };
+    let assets = folder.join("assets");
+    list["apps"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|app| gamestream_app(store, app, &assets, steam))
+        .collect()
+}
+
+fn gamestream_app(
+    store: &'static str,
+    app: &serde_json::Value,
+    assets: &Path,
+    steam: Option<&Path>,
+) -> Option<(Found, Option<PathBuf>)> {
+    let text = |key: &str| app[key].as_str().map(str::trim).filter(|v| !v.is_empty());
+    let name = clean_name(text("name")?);
+    // `cmd` runs for the length of the stream, `detached` commands only start something.
+    let command = text("cmd").or_else(|| {
+        app["detached"]
+            .as_array()?
+            .iter()
+            .find_map(|c| c.as_str().map(str::trim).filter(|c| !c.is_empty()))
+    })?;
+    let steam_link = command
+        .get(..8)
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("steam://"));
+    let (executable, args) = if steam_link {
+        (steam?.join("steam.exe"), vec![command.to_owned()])
+    } else {
+        split_command(command)?
+    };
+    let is_exe = executable
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("exe"));
+    if !is_exe || !executable.is_absolute() || !executable.is_file() {
+        return None;
+    }
+    let working_directory = text("working-dir")
+        .map(PathBuf::from)
+        .filter(|dir| dir.is_absolute() && dir.is_dir());
+    // Sunshine reads a relative image path in its assets folder.
+    let cover = text("image-path")
+        .map(PathBuf::from)
+        .map(|path| {
+            if path.is_absolute() {
+                path
+            } else {
+                assets.join(path)
+            }
+        })
+        .filter(|path| path.is_file());
+    let found = Found {
+        game: Game {
+            name,
+            executable,
+            args,
+            working_directory,
+            elevated: false,
+        },
+        store,
+        cover: cover.is_some(),
+    };
+    Some((found, cover))
+}
+
+/// A Windows command line as a program and its arguments. The program is quoted, or is the
+/// shortest start of the line that names an existing .exe, as `C:\Program Files\x.exe -a`.
+fn split_command(command: &str) -> Option<(PathBuf, Vec<String>)> {
+    let command = command.trim();
+    let (program, rest) = if let Some(quoted) = command.strip_prefix('"') {
+        let end = quoted.find('"')?;
+        (quoted[..end].to_owned(), &quoted[end + 1..])
+    } else {
+        let ends = command
+            .char_indices()
+            .filter(|(_, c)| c.is_whitespace())
+            .map(|(at, _)| at)
+            .chain([command.len()]);
+        ends.map(|end| (command[..end].to_owned(), &command[end..]))
+            .find(|(program, _)| {
+                program.to_ascii_lowercase().ends_with(".exe") && Path::new(program).is_file()
+            })?
+    };
+    Some((PathBuf::from(program), split_arguments(rest)))
+}
+
+/// Arguments split at spaces outside double quotes, the quotes removed.
+fn split_arguments(text: &str) -> Vec<String> {
+    let (mut args, mut current, mut quoted, mut started) =
+        (Vec::new(), String::new(), false, false);
+    for c in text.chars() {
+        match c {
+            '"' => {
+                quoted = !quoted;
+                started = true;
+            }
+            c if c.is_whitespace() && !quoted => {
+                if started {
+                    args.push(std::mem::take(&mut current));
+                    started = false;
+                }
+            }
+            c => {
+                current.push(c);
+                started = true;
+            }
+        }
+    }
+    if started {
+        args.push(current);
+    }
+    args
+}
+
 /// A store's name made fit for the catalog: no trademark signs, no control characters.
 fn clean_name(name: &str) -> String {
     let name: String = name
@@ -199,15 +343,26 @@ fn steam_cover(steam: &Path, id: &str) -> Option<PathBuf> {
 /// The cover of a catalog entry, when it is a game of Steam that has one. Found again
 /// from the entry itself: a request never names a file for the host to read.
 pub(crate) fn cover_for(game: &Game, sources: &Sources) -> Option<PathBuf> {
-    let steam = sources.steam.as_ref()?;
     let is_steam = game
         .executable
         .file_name()
         .is_some_and(|name| name.eq_ignore_ascii_case("steam.exe"));
-    match (is_steam, game.args.as_slice()) {
-        (true, [flag, id]) if flag == "-applaunch" => steam_cover(steam, id),
-        _ => None,
+    if let (Some(steam), true, [flag, id]) = (&sources.steam, is_steam, game.args.as_slice())
+        && flag == "-applaunch"
+    {
+        return steam_cover(steam, id);
     }
+    // An app of Sunshine or Apollo: the cover of the app the entry was made from.
+    sources.gamestream.iter().find_map(|(store, folder)| {
+        gamestream_apps(store, folder, sources.steam.as_deref())
+            .into_iter()
+            .find(|(found, _)| {
+                found.game.name.eq_ignore_ascii_case(&game.name)
+                    && found.game.executable == game.executable
+                    && found.game.args == game.args
+            })?
+            .1
+    })
 }
 
 /// The largest cover the host serves (see `/appasset`).
@@ -305,7 +460,7 @@ mod tests {
             .save_with_format(cache.join("library_600x900.jpg"), image::ImageFormat::Jpeg)?;
         let sources = Sources {
             steam: Some(steam.clone()),
-            epic: None,
+            ..Default::default()
         };
         let found = discover(&sources);
         assert_eq!(found.len(), 1);
@@ -339,5 +494,125 @@ mod tests {
         assert_eq!(found.game.args, ["-dx12", "-fullscreen"]);
         assert!(epic_game(&item.replace("false", "true")).is_none());
         assert!(epic_game(r#"{"DisplayName":"Engine"}"#).is_none());
+    }
+
+    #[test]
+    fn a_command_line_is_split_into_its_program_and_arguments() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let folder = dir.path().join("My Games");
+        std::fs::create_dir_all(&folder)?;
+        let exe = folder.join("game.exe");
+        std::fs::write(&exe, b"MZ")?;
+        let line = format!("{} -windowed --name \"two words\"", exe.display());
+        assert_eq!(
+            split_command(&line),
+            Some((
+                exe.clone(),
+                vec!["-windowed".into(), "--name".into(), "two words".into()]
+            ))
+        );
+        let quoted = format!("\"{}\" \"\" -x", exe.display());
+        assert_eq!(
+            split_command(&quoted),
+            Some((exe.clone(), vec![String::new(), "-x".into()]))
+        );
+        assert_eq!(split_command("cmd /c start x"), None);
+        assert_eq!(
+            split_command(&format!("{} -a", folder.join("none.exe").display())),
+            None
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn the_apps_of_sunshine_become_catalog_entries_with_their_covers() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let steam = dir.path().join("Steam");
+        std::fs::create_dir_all(&steam)?;
+        std::fs::write(steam.join("steam.exe"), b"MZ")?;
+        let sunshine = dir.path().join("Sunshine");
+        let (config, assets) = (sunshine.join("config"), sunshine.join("assets"));
+        std::fs::create_dir_all(&config)?;
+        std::fs::create_dir_all(&assets)?;
+        let game = dir
+            .path()
+            .join("Cyberpunk")
+            .join("bin")
+            .join("Cyberpunk2077.exe");
+        std::fs::create_dir_all(game.parent().unwrap())?;
+        std::fs::write(&game, b"MZ")?;
+        image::RgbImage::from_pixel(600, 900, image::Rgb([40, 120, 200]))
+            .save_with_format(assets.join("steam.png"), image::ImageFormat::Png)?;
+        // The first two entries are the list of a fresh Sunshine installation, as it ships.
+        let apps = serde_json::json!({
+            "env": {},
+            "apps": [
+                {"name": "Desktop", "image-path": "desktop.png"},
+                {"name": "Steam Big Picture", "cmd": "steam://open/bigpicture",
+                 "prep-cmd": [{"do": "", "undo": "steam://close/bigpicture"}],
+                 "auto-detach": true, "wait-all": true, "image-path": "steam.png"},
+                {"name": "Cyberpunk 2077™", "cmd": format!("\"{}\" --launcher-skip", game.display()),
+                 "working-dir": game.parent().unwrap(), "elevated": false},
+                {"name": "Script", "cmd": "cmd /c run.bat"},
+                {"name": "Gone", "cmd": dir.path().join("gone.exe")},
+            ]
+        });
+        std::fs::write(config.join("apps.json"), serde_json::to_vec_pretty(&apps)?)?;
+        let sources = Sources {
+            steam: Some(steam.clone()),
+            gamestream: vec![("sunshine", sunshine.clone())],
+            ..Default::default()
+        };
+        let found = discover(&sources);
+        let names: Vec<_> = found.iter().map(|f| f.game.name.as_str()).collect();
+        assert_eq!(names, ["Cyberpunk 2077", "Steam Big Picture"]);
+        let cyberpunk = &found[0];
+        assert_eq!(cyberpunk.game.executable, game);
+        assert_eq!(cyberpunk.game.args, ["--launcher-skip"]);
+        assert_eq!(cyberpunk.game.working_directory.as_deref(), game.parent());
+        assert!(cyberpunk.store == "sunshine" && !cyberpunk.cover);
+        let big_picture = &found[1];
+        assert_eq!(big_picture.game.executable, steam.join("steam.exe"));
+        assert_eq!(big_picture.game.args, ["steam://open/bigpicture"]);
+        assert!(big_picture.cover);
+        assert_eq!(
+            cover_for(&big_picture.game, &sources),
+            Some(assets.join("steam.png"))
+        );
+        assert_eq!(cover_for(&cyberpunk.game, &sources), None);
+        // Without Steam a steam:// link has nothing to open it.
+        let without_steam = Sources {
+            gamestream: sources.gamestream.clone(),
+            ..Default::default()
+        };
+        assert_eq!(discover(&without_steam).len(), 1);
+
+        // A fresh Apollo installation starts Steam with a detached command.
+        let apollo = dir.path().join("Apollo");
+        std::fs::create_dir_all(apollo.join("config"))?;
+        let apps = serde_json::json!({
+            "env": {},
+            "apps": [
+                {"name": "Desktop", "image-path": "desktop.png", "allow-client-commands": false},
+                {"name": "Steam Big Picture",
+                 "prep-cmd": [{"do": "", "undo": "steam://close/bigpicture", "elevated": false}],
+                 "detached": ["steam://open/bigpicture"], "image-path": "steam.png"},
+            ]
+        });
+        std::fs::write(
+            apollo.join("config").join("apps.json"),
+            serde_json::to_vec_pretty(&apps)?,
+        )?;
+        let found = discover(&Sources {
+            steam: Some(steam.clone()),
+            gamestream: vec![("apollo", apollo)],
+            ..Default::default()
+        });
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].store, "apollo");
+        assert_eq!(found[0].game.args, ["steam://open/bigpicture"]);
+        // Its assets folder is missing here, and so is the cover.
+        assert!(!found[0].cover);
+        Ok(())
     }
 }
