@@ -1,0 +1,82 @@
+---
+title: Questions and answers
+description: What new users ask most often — installing, the first connection, no sound on a TV, stutters, gamepads, Sunshine and Moonlight.
+sidebar:
+  order: 6
+---
+
+Short answers with links to the full pages. A symptom that is not here is probably in [Troubleshooting](/en/troubleshooting/).
+
+## Installing
+
+### Windows says "Windows protected your PC"
+
+Releases have no Authenticode signature yet. Click **More info**, then **Run anyway**, and compare the file's SHA-256 with the release's `SHA256SUMS`. See [Install](/en/start/install/).
+
+### The TV says "App not installed"
+
+The TV most likely has a 32-bit system: take `Rustylight-android-armeabi-v7a.apk` instead of `arm64-v8a`. See [Installing Rustylight on a TV](/en/guides/rustylight/#installing-rustylight-on-a-tv).
+
+### Does it work on Windows 10?
+
+Rustyshine is built and tested on Windows 11, and its virtual display and gamepad drivers install only there. See [Compatibility](/en/start/requirements/).
+
+### How do I update?
+
+Once a day the host's **Home** names a newer release: run its `Rustyshine-Setup.exe`, and settings and pairings stay. Rustylight on Android and TVs updates from **Settings → Update the app**; on Windows and macOS **About** opens the installer. See [Update and uninstall](/en/start/update-uninstall/).
+
+## First connection
+
+### The client does not see the computer
+
+Both have to be on the same network or VPN; guest Wi-Fi often keeps devices apart. Add the computer by hand with the address from the panel's **Home**, such as `192.168.1.50`. **Home** also shows whether the firewall lets connections in. See [Troubleshooting](/en/troubleshooting/#moonlight-does-not-see-the-host).
+
+### Where do I enter the PIN?
+
+The client shows four digits. On the computer the request opens on the panel's **Home**, and the tray shows **Pairing request**: enter the digits and click **Confirm PIN**. A request that waited too long expires; connect again.
+
+### The screen is black after connecting
+
+Most often RDP is still open, or the host runs without the service while Windows is locked. See [Troubleshooting](/en/troubleshooting/#pairing-worked-but-the-screen-is-black).
+
+### Can I connect from outside home?
+
+Yes. The simpler and safer way is a VPN such as Tailscale or WireGuard. See [Away from home](/en/guides/outside-home/).
+
+## Sound
+
+### There is no sound on the TV
+
+1. Check the TV's own volume, and that the game or video on the computer plays sound at all.
+2. In the panel, **Settings → Display and audio → Audio source** must be the output the application plays to.
+3. If the picture comes but the TV stays silent, turn on **Settings → Audio → System audio effects** in Rustylight and start the stream again. Rustylight then plays through the TV's ordinary system output instead of the low-latency one, which some televisions keep silent. The sound comes a little later.
+
+### The computer's speakers go quiet during a stream
+
+That is the default: the sound goes only to the client. To hear it on the computer too, turn on **Settings → Audio → Also play audio on the host** in Rustylight, or clear **Mute host PC speakers while streaming** in Moonlight. See [Sound](/en/guides/audio/).
+
+## During a stream
+
+### How do I open the menu or leave a stream?
+
+- **Windows and macOS:** Ctrl+Shift+Alt+O (Option on a Mac) opens the stream menu, Ctrl+Alt+Shift+Q closes the stream.
+- **Android, Android TV and LG:** the **Back** button opens the session menu.
+- **A controller on Windows, macOS or Android:** hold **Select** and **Start** together for a second.
+
+### The picture stutters
+
+After the stream the panel's **Session summary** names the cause: lost packets, latency that jumps, an encoder that falls behind or the client's decoder. A cable instead of Wi-Fi usually helps the most. See [Troubleshooting](/en/troubleshooting/#the-picture-stutters).
+
+### A game does not see the gamepad
+
+The host needs its gamepad driver: **Settings → Diagnostics** shows **Rustyshine Virtual Gamepads is running**. Setup installs the driver; the archive without installation does not. See [Gamepads](/en/guides/gamepads/).
+
+## Sunshine and Moonlight
+
+### Can I keep Sunshine or Apollo?
+
+Yes, on another base port. To move over, **Find games on this PC** on the **Games** tab takes their apps and covers along, and each device pairs once more. See [Next to Sunshine](/en/guides/next-to-sunshine/#moving-from-sunshine-or-apollo).
+
+### Do I need Rustylight, or is Moonlight enough?
+
+Moonlight is enough for the desktop, games, sound and gamepads. Rustylight adds what GameStream lacks: a shared clipboard, file transfer, moving a session to another device, the microphone and adaptive bitrate. See [Rustylight features](/en/guides/rustylight/).

@@ -33,6 +33,14 @@ import { Tabs, TabItem, Steps, Aside } from '@astrojs/starlight/components';
 
 </Steps>
 
+<Aside type="caution" title="Система Windows защитила ваш компьютер">
+У выпусков пока нет подписи Authenticode: заявка на [подпись кода](/ru/about/code-signing/) в работе. При первом запуске SmartScreen может показать **Система Windows защитила ваш компьютер**: нажмите **Подробнее**, затем **Выполнить в любом случае**. Чтобы убедиться, что файл тот самый, сверьте его SHA-256 с файлом `SHA256SUMS` того же выпуска:
+
+```powershell
+Get-FileHash .\Rustyshine-Setup.exe -Algorithm SHA256
+```
+</Aside>
+
 Установщик:
 
 - регистрирует службы `RustyshineConsole` и `RustyshineNetwork`, которые запускаются вместе с Windows и после сбоя;

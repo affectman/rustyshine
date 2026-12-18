@@ -37,6 +37,14 @@ Lo necesitas para conectarte a la pantalla de inicio de sesión de Windows, tras
 
 </Steps>
 
+<Aside type="caution" title="Windows protegió su PC">
+Las versiones aún no tienen firma Authenticode: la solicitud de [firma de código](/es/about/code-signing/) está en curso. En el primer inicio SmartScreen puede mostrar **Windows protegió su PC**: haz clic en **Más información** y después en **Ejecutar de todas formas**. Para comprobar que el archivo es el publicado, compara su SHA-256 con el archivo `SHA256SUMS` de la misma versión:
+
+```powershell
+Get-FileHash .\Rustyshine-Setup.exe -Algorithm SHA256
+```
+</Aside>
+
 El instalador:
 
 - registra los servicios `RustyshineConsole` y `RustyshineNetwork`, que se inician con Windows y tras un fallo;

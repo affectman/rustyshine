@@ -37,6 +37,14 @@ You need this to connect to the Windows sign-in screen, after a reboot and after
 
 </Steps>
 
+<Aside type="caution" title="Windows protected your PC">
+Releases have no Authenticode signature yet: the [code signing](/en/about/code-signing/) application is in progress. On the first start SmartScreen may show **Windows protected your PC**: click **More info**, then **Run anyway**. To make sure the file is the published one, compare its SHA-256 with the `SHA256SUMS` file of the same release:
+
+```powershell
+Get-FileHash .\Rustyshine-Setup.exe -Algorithm SHA256
+```
+</Aside>
+
 The installer:
 
 - registers the `RustyshineConsole` and `RustyshineNetwork` services, which start with Windows and after a failure;

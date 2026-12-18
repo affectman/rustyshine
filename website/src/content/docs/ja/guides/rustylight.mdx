@@ -92,3 +92,19 @@ Rustylight が HDR を求め、デバイスプロファイルで[仮想ディス
 <Aside type="note">
 Rustylight の機能は、今のところ Windows ホストでしか使えません。macOS と Linux では、ホストはそれらを知らせません。
 </Aside>
+
+## テレビに Rustylight をインストールする
+
+### Android TV と Google TV
+
+<Steps>
+
+1. ビルドを選びます。多くのテレビは 64 ビットのプロセッサーでも 32 ビットの Android で動いており、`Rustylight-android-armeabi-v7a.apk` が必要です。`arm64-v8a` のビルドは 64 ビットのシステムにしかインストールできず、それ以外では Android が **アプリはインストールされていません** と表示します。adb があれば `adb shell getprop ro.product.cpu.abilist` でテレビのシステムがわかります。先頭が `arm64-v8a` なら 64 ビットです。
+2. ファイルをテレビに入れます。いちばん簡単なのは、テレビの Google Play から無料の **Downloader** アプリを使う方法です。`https://github.com/affectman/rustylight/releases/latest/download/Rustylight-android-armeabi-v7a.apk` か、末尾が `arm64-v8a.apk` の同じアドレスを入力します。ファイルマネージャーと USB メモリ、または `adb install` でもかまいません。
+3. Android に聞かれたら、インストール元のアプリに不明なアプリのインストールを許可し、Rustylight を開きます。以降のバージョンは Rustylight の **設定 → アプリを更新** から入ります。
+
+</Steps>
+
+### LG のテレビ
+
+LG 用のクライアントは開発者モードでインストールします。LG Content Store にはありません。[Rustylight の README](https://github.com/affectman/rustylight#lg-tvs) のとおりに開発者モードをオンにします。コマンドラインを使わない場合は、[webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) に IP アドレスとパスフレーズでテレビを追加し、リリースの `Rustylight-lg-webos-arm.ipk` をインストールします。開発者モードは 1000 時間有効です。Developer Mode アプリで延長しないと、webOS がそこでインストールしたアプリを削除します。

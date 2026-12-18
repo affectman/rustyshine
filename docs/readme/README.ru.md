@@ -8,6 +8,16 @@ Rustyshine передаёт рабочий стол, игры и системн�
 
 **Документация: [affectman.github.io/rustyshine](https://affectman.github.io/rustyshine/ru/)** — на русском, английском, китайском, японском, испанском и немецком.
 
+## Чем Rustyshine отличается
+
+- **Подключается после удалённого рабочего стола и на экране входа.** Служба Windows показывает экран входа и возвращает рабочий стол на консоль после RDP — частая причина, по которой Moonlight не подключается.
+- **Виртуальный монитор в режиме клиента,** например 3024 × 1964 при 120 Гц для MacBook. После стрима раскладка экранов возвращается.
+- **Свой драйвер геймпадов.** Xbox Series и DualShock 4 с вибрацией, датчиками движения, тачпадом и подсветкой, без ViGEmBus.
+- **Работает с первого раза.** Setup сам добавляет правило брандмауэра, а **Главная** панели показывает, что ещё мешает подключению.
+- **Объясняет, почему стрим тормозил:** потери пакетов, скачки задержки, отстающий кодировщик или декодер клиента — и что попробовать.
+- **Клиент из той же семьи.** [Rustylight](https://github.com/affectman/rustylight) для Windows, macOS, Android, Android TV и телевизоров LG добавляет общий буфер обмена, передачу файлов и перенос сеанса на другое устройство.
+- **Переходите с Sunshine или Apollo?** **Найти игры на этом ПК** перенесёт их приложения и обложки: [как переехать](https://affectman.github.io/rustyshine/ru/guides/next-to-sunshine/).
+
 ## Быстрый старт
 
 1. **Установите хост.** Возьмите файл для своей системы в [Releases](https://github.com/affectman/rustyshine/releases): `Rustyshine-Setup.exe` для Windows, `Rustyshine-macos-arm64.zip` для Mac на Apple Silicon, `Rustyshine-linux-x64.tar.gz` для Ubuntu с GNOME Wayland. [Подробно для каждой системы](https://affectman.github.io/rustyshine/ru/start/install/)
@@ -28,6 +38,7 @@ Rustyshine передаёт рабочий стол, игры и системн�
 
 ## Документация
 
+- [Частые вопросы](https://affectman.github.io/rustyshine/ru/start/faq/): нет звука на телевизоре, не тот APK, SmartScreen, чёрный экран, рывки.
 - [Панель управления](https://affectman.github.io/rustyshine/ru/panel/overview/): Главная, качество и пресеты, профили устройств, каталог игр, удалённая панель.
 - [Руководства](https://affectman.github.io/rustyshine/ru/guides/virtual-display/): виртуальный монитор, HDR10, чёткий текст, геймпады, звук, вход в Windows, работа вне дома.
 - [Справочник](https://affectman.github.io/rustyshine/ru/reference/settings/): все настройки, командная строка, порты и файлы.

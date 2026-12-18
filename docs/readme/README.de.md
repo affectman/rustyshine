@@ -8,6 +8,16 @@ Rustyshine streamt Desktop, Spiele und Systemton eines Computers mit Windows, ma
 
 **Dokumentation: [affectman.github.io/rustyshine](https://affectman.github.io/rustyshine/de/)** — auf Deutsch, Englisch, Russisch, Chinesisch, Japanisch und Spanisch. Die deutsche Übersetzung wurde mit KI erstellt; Korrekturen sind willkommen.
 
+## Was Rustyshine anders macht
+
+- **Verbindet nach Remotedesktop und am Anmeldebildschirm.** Der Windows-Dienst zeigt den Anmeldebildschirm und holt den Desktop nach RDP auf die Konsole zurück – ein häufiger Grund, warum Moonlight keine Verbindung bekommt.
+- **Ein virtueller Bildschirm im Modus des Clients,** etwa 3024 × 1964 bei 120 Hz für ein MacBook. Nach dem Stream kehrt die Bildschirmanordnung zurück.
+- **Ein eigener Gamepad-Treiber.** Xbox Series und DualShock 4 mit Vibration, Bewegungssensoren, Touchpad und Lightbar, ohne ViGEmBus.
+- **Klappt beim ersten Versuch.** Setup legt die Firewall-Regel an, und die Seite **Start** des Panels zeigt, was einer Verbindung noch im Weg steht.
+- **Sagt, warum ein Stream geruckelt hat:** verlorene Pakete, springende Latenz, ein Encoder, der nicht hinterherkommt, oder der Decoder des Clients – und was zu tun ist.
+- **Ein Client aus derselben Familie.** [Rustylight](https://github.com/affectman/rustylight) für Windows, macOS, Android, Android TV und LG-Fernseher bringt eine gemeinsame Zwischenablage, Dateiübertragung und das Übergeben einer Sitzung an ein anderes Gerät.
+- **Du kommst von Sunshine oder Apollo?** **Spiele auf diesem PC finden** übernimmt deren Apps und Titelbilder: [Umzug](https://affectman.github.io/rustyshine/de/guides/next-to-sunshine/).
+
 ## Schnellstart
 
 1. **Installiere den Host.** Lade die Datei für dein System unter [Releases](https://github.com/affectman/rustyshine/releases) herunter: `Rustyshine-Setup.exe` für Windows, `Rustyshine-macos-arm64.zip` für einen Mac mit Apple Silicon, `Rustyshine-linux-x64.tar.gz` für Ubuntu mit GNOME Wayland. [Schritt für Schritt für jedes System](https://affectman.github.io/rustyshine/de/start/install/)
@@ -30,6 +40,7 @@ Das Panel gibt es vorerst nur auf Englisch und Russisch, deshalb stehen die Name
 
 ## Dokumentation
 
+- [Fragen und Antworten](https://affectman.github.io/rustyshine/de/start/faq/): kein Ton auf dem Fernseher, das falsche APK, SmartScreen, ein schwarzer Bildschirm, Ruckeln.
 - [Bedienfeld](https://affectman.github.io/rustyshine/de/panel/overview/): Home, Qualität und Voreinstellungen, Geräteprofile, der Spielekatalog, das Remote-Panel.
 - [Anleitungen](https://affectman.github.io/rustyshine/de/guides/virtual-display/): der virtuelle Monitor, HDR10, scharfe Schrift, Gamepads, Ton, Windows-Anmeldung, Streaming von unterwegs.
 - [Referenz](https://affectman.github.io/rustyshine/de/reference/settings/): alle Einstellungen, die Kommandozeile, Ports und Dateien.

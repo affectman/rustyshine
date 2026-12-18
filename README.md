@@ -8,6 +8,16 @@ Rustyshine streams the desktop, games and system sound of a Windows, macOS or Li
 
 **Documentation: [affectman.github.io/rustyshine](https://affectman.github.io/rustyshine/en/)** — in English, Russian, Chinese, Japanese, Spanish and German.
 
+## Why Rustyshine
+
+- **Connects after Remote Desktop and at the sign-in screen.** The Windows service shows the sign-in screen and brings the desktop back to the console after RDP, a common reason Moonlight cannot connect.
+- **A virtual display in the client's mode,** such as 3024 × 1964 at 120 Hz for a MacBook. The display layout comes back after the stream.
+- **Its own gamepad driver.** Xbox Series and DualShock 4 with rumble, motion, touchpad and light bar, without ViGEmBus.
+- **Ready on the first try.** Setup adds the firewall rule, and the panel's **Home** shows what still stands in the way of a connection.
+- **Says why a stream stuttered:** lost packets, latency that jumps, an encoder that falls behind or the client's decoder, and what to try.
+- **A client of the same family.** [Rustylight](https://github.com/affectman/rustylight) for Windows, macOS, Android, Android TV and LG TVs adds a shared clipboard, file transfer and moving a session to another device.
+- **Coming from Sunshine or Apollo?** **Find games on this PC** takes their apps and covers along: [moving over](https://affectman.github.io/rustyshine/en/guides/next-to-sunshine/).
+
 ## Quick start
 
 1. **Install the host.** Download the file for your system from [Releases](https://github.com/affectman/rustyshine/releases): `Rustyshine-Setup.exe` for Windows, `Rustyshine-macos-arm64.zip` for a Mac with Apple Silicon, `Rustyshine-linux-x64.tar.gz` for Ubuntu with GNOME Wayland. [Step by step for each system](https://affectman.github.io/rustyshine/en/start/install/)
@@ -28,6 +38,7 @@ Rustyshine streams the desktop, games and system sound of a Windows, macOS or Li
 
 ## Documentation
 
+- [Questions and answers](https://affectman.github.io/rustyshine/en/start/faq/): no sound on a TV, the wrong APK, SmartScreen, a black screen, stutters.
 - [Control panel](https://affectman.github.io/rustyshine/en/panel/overview/): Home, quality and presets, device profiles, the game catalog, the remote panel.
 - [Guides](https://affectman.github.io/rustyshine/en/guides/virtual-display/): the virtual display, HDR10, sharp text, gamepads, sound, Windows sign-in, streaming away from home.
 - [Reference](https://affectman.github.io/rustyshine/en/reference/settings/): every setting, the command line, ports and files.
