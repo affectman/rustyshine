@@ -1,0 +1,82 @@
+---
+title: Preguntas y respuestas
+description: Lo que más preguntan los usuarios nuevos — instalación, primera conexión, sin sonido en el televisor, tirones, mandos, Sunshine y Moonlight.
+sidebar:
+  order: 6
+---
+
+Respuestas breves con enlaces a las páginas completas. Si tu síntoma no está aquí, mira en [Solución de problemas](/es/troubleshooting/).
+
+## Instalación
+
+### Windows dice «Windows protegió su PC»
+
+Las versiones aún no tienen firma Authenticode. Haz clic en **Más información** y después en **Ejecutar de todas formas**, y compara el SHA-256 del archivo con el `SHA256SUMS` de la versión. Consulta [Instalación](/es/start/install/).
+
+### El televisor dice «No se ha instalado la aplicación»
+
+Lo más probable es que el televisor tenga un sistema de 32 bits: usa `Rustylight-android-armeabi-v7a.apk` en lugar de `arm64-v8a`. Consulta [Instalar Rustylight en un televisor](/es/guides/rustylight/#instalar-rustylight-en-un-televisor).
+
+### ¿Funciona en Windows 10?
+
+Rustyshine se compila y se prueba en Windows 11, y los controladores de la pantalla virtual y de los mandos solo se instalan allí. Consulta [Compatibilidad](/es/start/requirements/).
+
+### ¿Cómo actualizo?
+
+Una vez al día el **Inicio** del host indica una versión más nueva: ejecuta su `Rustyshine-Setup.exe`, y los ajustes y emparejamientos se conservan. Rustylight en Android y televisores se actualiza desde **Ajustes → Actualizar la aplicación**; en Windows y macOS, **Acerca de** abre el instalador. Consulta [Actualizar y desinstalar](/es/start/update-uninstall/).
+
+## Primera conexión
+
+### El cliente no ve el equipo
+
+Los dos tienen que estar en la misma red o en la misma VPN; el Wi-Fi de invitados suele separar los dispositivos. Añade el equipo a mano con la dirección del **Inicio** del panel, por ejemplo `192.168.1.50`. El **Inicio** también muestra si el firewall deja pasar las conexiones. Consulta [Solución de problemas](/es/troubleshooting/#moonlight-no-ve-el-host).
+
+### ¿Dónde introduzco el PIN?
+
+El cliente muestra cuatro dígitos. En el equipo, la solicitud se abre en el **Inicio** del panel y la bandeja muestra **Solicitud de emparejamiento**: introduce los dígitos y haz clic en **Confirmar PIN**. Una solicitud que esperó demasiado caduca; vuelve a conectar.
+
+### Después de conectar la pantalla queda negra
+
+Casi siempre sigue abierto RDP, o el host funciona sin el servicio mientras Windows está bloqueado. Consulta [Solución de problemas](/es/troubleshooting/#el-emparejamiento-funcionó-pero-la-pantalla-está-en-negro).
+
+### ¿Puedo conectarme fuera de casa?
+
+Sí. Lo más sencillo y seguro es una VPN como Tailscale o WireGuard. Consulta [Fuera de casa](/es/guides/outside-home/).
+
+## Sonido
+
+### No hay sonido en el televisor
+
+1. Comprueba el volumen del propio televisor y que el juego o el vídeo del equipo reproduzca sonido.
+2. En el panel, **Ajustes → Pantalla y audio → Fuente de audio** debe ser la salida en la que suena la aplicación.
+3. Si llega la imagen pero el televisor sigue en silencio, activa en Rustylight **Ajustes → Audio → Efectos de audio del sistema** y vuelve a iniciar el stream. Rustylight sonará entonces por la salida normal del sistema del televisor en lugar de la de baja latencia, que algunos televisores dejan en silencio. El sonido llega un poco más tarde.
+
+### Los altavoces del equipo se callan durante el stream
+
+Es lo predeterminado: el sonido va solo al cliente. Para oírlo también en el equipo, activa en Rustylight **Ajustes → Audio → Reproducir el audio también en el host** o desmarca en Moonlight **Mute host PC speakers while streaming**. Consulta [Sonido](/es/guides/audio/).
+
+## Durante el stream
+
+### ¿Cómo abro el menú o salgo del stream?
+
+- **Windows y macOS:** Ctrl+Shift+Alt+O (Option en un Mac) abre el menú del stream y Ctrl+Alt+Shift+Q cierra el stream.
+- **Android, Android TV y LG:** el botón **Atrás** abre el menú de la sesión.
+- **Un mando en Windows, macOS o Android:** mantén pulsados **Select** y **Start** a la vez durante un segundo.
+
+### La imagen va a tirones
+
+Después del stream, el **Resumen de la sesión** del panel indica la causa: paquetes perdidos, latencia que salta, un codificador que se queda atrás o el decodificador del cliente. Lo que más suele ayudar es un cable en lugar del Wi-Fi. Consulta [Solución de problemas](/es/troubleshooting/#la-imagen-da-tirones).
+
+### Un juego no ve el mando
+
+El host necesita su controlador de mandos: **Ajustes → Diagnóstico** muestra **Rustyshine Virtual Gamepads está en marcha**. Setup instala el controlador; el archivo sin instalación, no. Consulta [Mandos](/es/guides/gamepads/).
+
+## Sunshine y Moonlight
+
+### ¿Puedo conservar Sunshine o Apollo?
+
+Sí, en otro puerto base. Para pasarte, **Buscar juegos en este PC** en la pestaña **Juegos** se trae sus aplicaciones y portadas, y cada dispositivo se empareja otra vez. Consulta [Junto a Sunshine](/es/guides/next-to-sunshine/#pasar-de-sunshine-o-apollo).
+
+### ¿Necesito Rustylight o basta con Moonlight?
+
+Moonlight basta para el escritorio, los juegos, el sonido y los mandos. Rustylight añade lo que GameStream no tiene: portapapeles compartido, transferencia de archivos, el paso de una sesión a otro dispositivo, el micrófono y la tasa de bits adaptativa. Consulta [Funciones de Rustylight](/es/guides/rustylight/).

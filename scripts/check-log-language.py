@@ -13,6 +13,7 @@ ratchet: a file whose last Cyrillic literal is gone has to leave it.
 
     python scripts/check-log-language.py [path ...]
 """
+import json
 import re
 import subprocess
 import sys
@@ -21,6 +22,8 @@ import sys
 CYRILLIC = re.compile("[Ѐ-ԯᲀ-᲏ⷠ-ⷿꙀ-ꚟ]")
 ROOTS = ["src", "protocol/src", "drivers"]
 TEST_FILE = re.compile(r"(^|/)(tests?|[^/]*_tests?)(\.rs$|/)")
+# Named like tests, but the host's encoder test: code that runs in every build.
+NOT_TESTS = {"src/platform/encoder_test.rs", "src/platform/windows/capture/encoder_test.rs"}
 CALL = re.compile(
     r"(?<![\w:])(?:\w+::)*(?:trace|debug|info|warn|error|bail|anyhow|ensure|panic|unreachable|todo|unimplemented)!\s*[(\[{]"
     r"|\.(?:context|with_context|expect)\s*\("
@@ -30,33 +33,33 @@ CALL = re.compile(
     r"|\bError::other\s*\("
 )
 CLOSE = {"(": ")", "[": "]", "{": "}"}
+CATALOG = "ui/src/shared/i18n/ru.json"
+SLOT = re.compile(r"\{[^{}]*\}")
 # The only files whose string literals may hold Cyrillic outside tests.
-INTERFACE = {
-    # Answers and errors the panel shows as they are, and the console banner.
-    "src/host/benchmark.rs",
+# Texts the panel shows. It finds them in its catalogs by their Russian wording, so each one has
+# to be in `CATALOG`; a text with values, piece by piece.
+PANEL = {
+    # Answers and errors the panel shows as they are.
     "src/host/network.rs",
-    "src/host/session.rs",
     "src/host/settings.rs",
-    "src/host/startup.rs",
     "src/host/status.rs",
     "src/host/tuning.rs",
-    "src/panel/admin.rs",
     "src/panel/api/host.rs",
     "src/panel/api/profiles.rs",
     "src/panel/api/settings.rs",
     "src/panel/api/validation.rs",
     "src/panel/http.rs",
+    "src/platform/encoder_test.rs",
     # What the host can do, and the names of its screens and devices.
-    "src/platform/linux/grant.rs",
     "src/platform/linux/mod.rs",
     "src/platform/macos/mod.rs",
     "src/platform/windows/capture/video/inventory.rs",
     "src/platform/windows/capture/video/outputs.rs",
-    "src/platform/windows/hardware.rs",
     "src/platform/windows/mod.rs",
-    "src/platform/windows/service/console.rs",
     "src/platform/windows/service/stream.rs",
-    "src/platform/windows/service/worker.rs",
+}
+INTERFACE = PANEL | {
+    # The names Windows gives the virtual microphone, in the language of Windows.
     "src/platform/windows/sound/cable.rs",
     # Windows itself shows these: the tray, dialogs, the installer, power and restart reasons.
     "src/platform/windows/extensions/binary_clipboard/consent.rs",
@@ -179,8 +182,15 @@ def closing(masked, open_at):
     return len(masked)
 
 
-def problems(path, text, interface=None):
-    """Cyrillic literals that reach the log, or that sit outside the interface files.
+def untranslated(literal, wordings):
+    """Whether a panel text, or a piece of it between its `{}` values, is missing from the catalog."""
+    pieces = (piece.strip(" :.,«»") for piece in SLOT.split(literal.replace("\\n", " ")))
+    return any(CYRILLIC.search(piece) and not any(piece in w for w in wordings) for piece in pieces)
+
+
+def problems(path, text, interface=None, wordings=None):
+    """Cyrillic literals that reach the log, that sit outside the interface files, or that
+    the panel shows and its catalog does not know.
 
     Adds `path` to the `interface` set, when given, if the file is allowed and holds
     such a literal.
@@ -209,25 +219,32 @@ def problems(path, text, interface=None):
             line = text.count("\n", 0, start) + 1
             literal = text[start:stop].replace("\n", " ")
             yield f"{path}:{line}: {literal[:100]}"
+        elif path in PANEL and wordings is not None and untranslated(text[start:stop], wordings):
+            line = text.count("\n", 0, start) + 1
+            literal = text[start:stop].replace("\n", " ")
+            yield f"{path}:{line}: not in {CATALOG}: {literal[:100]}"
 
 
 def tracked(paths):
     files = subprocess.check_output(["git", "ls-files", "--", *paths], encoding="utf-8").splitlines()
-    return [f for f in files if f.endswith(".rs") and not TEST_FILE.search(f)]
+    return [f for f in files if f.endswith(".rs") and (f in NOT_TESTS or not TEST_FILE.search(f))]
 
 
 def main():
     found, interface = [], set()
+    with open(CATALOG, encoding="utf-8") as file:
+        wordings = list(json.load(file).values())
     for path in tracked(sys.argv[1:] or ROOTS):
         with open(path, encoding="utf-8") as file:
-            found += problems(path, file.read(), interface)
+            found += problems(path, file.read(), interface, wordings)
     # The ratchet needs the whole tree: a narrower run cannot tell a stale entry.
     stale = [] if sys.argv[1:] else sorted(INTERFACE - interface)
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if found:
         print(
             "Log messages and error texts are written in English, and Cyrillic text for people"
-            " lives only in the INTERFACE files of this script. These contain Cyrillic:"
+            " lives only in the INTERFACE files of this script; a text the panel shows has its"
+            " wording in the panel's Russian catalog. These contain Cyrillic:"
         )
         for problem in found:
             print(f"  {problem}")

@@ -56,7 +56,7 @@ pub(in crate::platform::windows) fn local(command: TestCommand) -> TestSnapshot 
             error: Some(format!("{error:#}")),
             ..Default::default()
         }),
-        TestCommand::Cancel => cancel("Отменено"),
+        TestCommand::Cancel => cancel("Cancelled"),
         TestCommand::Status => snapshot(),
     }
 }
@@ -106,14 +106,14 @@ fn start() -> Result<TestSnapshot> {
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .spawn()
-        .context("Не удалось запустить проверку кодирования")?;
+        .context("Could not start the encoder test")?;
     let stdout = child.stdout.take().context("Missing test stdout")?;
     let job = service_native::contain_capture_child(&child)
-        .context("Не удалось привязать проверку к хосту")?;
+        .context("Could not tie the encoder test to the host")?;
     let run = RUN.fetch_add(1, Ordering::AcqRel) + 1;
     with_job(|slot| {
         if let Some(previous) = slot.take().and_then(|j| j.running) {
-            stop(previous, "Новая проверка");
+            stop(previous, "a new test started");
         }
         *slot = Some(Job {
             snapshot: TestSnapshot {
@@ -147,7 +147,7 @@ fn start() -> Result<TestSnapshot> {
             let running = with_job(|job| {
                 let job = job.as_mut().filter(|j| j.snapshot.run == run)?;
                 job.snapshot.state = TestState::Failed;
-                job.snapshot.error = Some("Проверка зависла и была остановлена".into());
+                job.snapshot.error = Some("The test hung and was stopped".into());
                 job.snapshot.progress = None;
                 job.running.take()
             });
@@ -208,7 +208,7 @@ fn read_events(run: u64, mut input: impl io::Read) {
                     if s.state == TestState::Running {
                         s.state = TestState::Failed;
                         s.progress = None;
-                        s.error = Some(format!("Проверка прервалась: {error:#}"));
+                        s.error = Some(format!("The test was interrupted: {error:#}"));
                     }
                 });
                 break;

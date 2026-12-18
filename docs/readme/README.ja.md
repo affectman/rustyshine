@@ -8,6 +8,16 @@ Rustyshine は、Windows、macOS、Linux のコンピューターのデスクト
 
 **ドキュメント：[affectman.github.io/rustyshine](https://affectman.github.io/rustyshine/ja/)**（日本語、英語、ロシア語、中国語、スペイン語、ドイツ語）。日本語訳は AI を使って作られています。修正を歓迎します。
 
+## Rustyshine の特長
+
+- **リモート デスクトップの後やサインイン画面でも接続できます。** Windows サービスがサインイン画面を表示し、RDP の後にデスクトップをコンソールへ戻します。RDP は Moonlight が接続できないよくある原因です。
+- **クライアントのモードに合わせた仮想ディスプレイ。** たとえば MacBook なら 3024 × 1964、120 Hz。ストリームが終わると画面の配置は元に戻ります。
+- **独自のゲームパッド ドライバー。** Xbox Series と DualShock 4 に対応し、振動、モーション センサー、タッチパッド、ライトバーが使えます。ViGEmBus は不要です。
+- **最初からつながります。** Setup がファイアウォールの規則を追加し、パネルの **ホーム** が接続を妨げているものを表示します。
+- **ストリームがカクついた理由を示します。** パケット損失、遅延の急増、追いつかないエンコーダー、クライアントのデコーダーなどと、試すべきことを表示します。
+- **同じファミリーのクライアント。** Windows、macOS、Android、Android TV、LG テレビ向けの [Rustylight](https://github.com/affectman/rustylight) で、クリップボードの共有、ファイル転送、別のデバイスへのセッションの引き継ぎが使えます。
+- **Sunshine や Apollo から乗り換えますか？** **この PC のゲームを探す** でアプリとカバー画像を引き継げます: [移行の手順](https://affectman.github.io/rustyshine/ja/guides/next-to-sunshine/)。
+
 ## クイックスタート
 
 1. **ホストをインストールします。** [Releases](https://github.com/affectman/rustyshine/releases) から自分のシステム用のファイルを取得します：Windows は `Rustyshine-Setup.exe`、Apple Silicon の Mac は `Rustyshine-macos-arm64.zip`、GNOME Wayland の Ubuntu は `Rustyshine-linux-x64.tar.gz`。[システムごとの手順](https://affectman.github.io/rustyshine/ja/start/install/)
@@ -30,6 +40,7 @@ Rustyshine は、Windows、macOS、Linux のコンピューターのデスクト
 
 ## ドキュメント
 
+- [よくある質問](https://affectman.github.io/rustyshine/ja/start/faq/)：テレビで音が出ない、APK の選び間違い、SmartScreen、真っ黒な画面、カクつき。
 - [コントロールパネル](https://affectman.github.io/rustyshine/ja/panel/overview/)：Home、画質とプリセット、デバイスプロファイル、ゲームカタログ、リモートパネル。
 - [ガイド](https://affectman.github.io/rustyshine/ja/guides/virtual-display/)：仮想ディスプレイ、HDR10、くっきりした文字、ゲームパッド、音、Windows のサインイン、外出先からのストリーミング。
 - [リファレンス](https://affectman.github.io/rustyshine/ja/reference/settings/)：すべての設定、コマンドライン、ポート、ファイル。

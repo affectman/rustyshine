@@ -63,3 +63,13 @@ Check the public half of a separate Ed25519 key before adding it to `src/platfor
 `setup-ci-signing.ps1` does all of this once: it creates the CI key, stores it in the `release-signing` environment (only `v*` and `preview-*` tags may use it), sets `RUSTYSHINE_CI_SIGN_RELEASES=1` for `release.yml` and appends the public half to `release-keys.txt`. The first release that carries the new public key is still signed with the maintainer's key: installed brokers learn the CI key from it, and later releases built by `release.yml` update them without UAC.
 
 Allow only trusted release users to create `preview-*` tags. In the Actions environment `release-signing`, allow only `preview-*` tags from reviewed code and add the environment secret `RUSTYSHINE_CI_SIGNING_KEY` with the Ed25519 PKCS#8 DER key in hex. After adding the public key and the secret, set `RUSTYSHINE_CI_SIGN_PREVIEWS=1` in the repository variables. A separate runner signs with the system OpenSSL and `sign-windows.ps1`. The downloaded installer is handled as data, and the secret is available only to that step. Only a verified installer goes into the `preview-Windows` artifact. Local signing with DPAPI keeps working through `scripts/package.ps1`.
+
+## winget
+
+`winget.ps1` writes the three manifests of a published release to `target/winget/<version>/` and checks them with `winget validate`. The SHA-256 of `Rustyshine-Setup.exe` comes from the release's `SHA256SUMS`.
+
+```powershell
+pwsh -File scripts/release/winget.ps1 -Version <version>
+```
+
+winget installs with `Rustyshine-Setup.exe setup install`, which runs without a window when it has administrator rights, and removes the host with the `QuietUninstallString` that Setup writes in releases after 1.9.0: `setup uninstall`, which opens no window either and, without administrator rights, has Windows ask for them. Before the first pull request to `microsoft/winget-pkgs`, install and remove the package in the lab VM with `winget install --manifest target/winget/<version>` (this needs `winget settings --enable LocalManifestFiles` there). The pull request itself is the maintainer's to open.

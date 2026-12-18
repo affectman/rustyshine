@@ -132,7 +132,7 @@ impl Host {
             move || serve_panel(panel, local_panel, external_panel, dir, port, vpn, stop)
         });
         println!(
-            "Панель http://127.0.0.1:{port}/   Moonlight {}",
+            "Panel http://127.0.0.1:{port}/   Moonlight {}",
             SocketAddr::new(active.bind, active.base)
         );
         Ok(Self {
@@ -229,7 +229,7 @@ fn publish_owner_link(
 ) -> Result<Option<Guard>> {
     let url = crate::panel::owner::publish(dir, "panel-url", port, access_key)?;
     println!(
-        "Ссылка владельца панели в {}",
+        "The owner link of the panel is in {}",
         dir.join("panel-url").display()
     );
     Os::show_owner_link(&url, stop)

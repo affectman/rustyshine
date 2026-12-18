@@ -159,9 +159,9 @@ fn watch(port: u16, key: &str, owner: isize, queue: &Queue, closed: &AtomicBool)
     let mut last = None;
     while !closed.load(Ordering::Acquire) {
         if let Some(next) = notices::fetch(port, key) {
-            let news = last
-                .as_ref()
-                .map_or_else(Vec::new, |previous| notices::announcements(previous, &next));
+            let news = last.as_ref().map_or_else(Vec::new, |previous| {
+                notices::announcements(previous, &next, super::russian_interface())
+            });
             if !news.is_empty() {
                 queue.lock().unwrap().extend(news);
                 // SAFETY: Posting to a window of another thread; a closed window fails.

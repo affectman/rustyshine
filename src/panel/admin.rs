@@ -157,7 +157,7 @@ impl Admin {
         if !present {
             self.server = None;
             self.sessions.clear();
-            self.error = Some(format!("HTTPS: адрес {} недоступен", config.address));
+            self.error = Some(format!("HTTPS: address {} is unavailable", config.address));
         } else if self.server.is_none() {
             match bind(self, config) {
                 Ok(listener) => {

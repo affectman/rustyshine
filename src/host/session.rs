@@ -86,7 +86,8 @@ fn snapshot<T: Serialize, S: serde::Serializer>(
     value.as_ref().serialize(serializer)
 }
 
-/// A screen name with its current mode, such as `DISPLAY1 · 2560×1440 · 120 Гц`.
+/// A screen name with its current mode, such as `DISPLAY1 · 2560×1440 · 120 Hz`. The panel
+/// shows it in its own language (`host.session.display_mode_hz`).
 /// The refresh rate is left out when the system does not report one.
 pub(crate) fn mode_label(name: &str) -> Result<String> {
     Ok(label(name, Os::current_mode(name)?))
@@ -96,7 +97,7 @@ fn label(name: &str, (width, height, hz): (u32, u32, u32)) -> String {
     if hz == 0 {
         format!("{name} · {width}×{height}")
     } else {
-        format!("{name} · {width}×{height} · {hz} Гц")
+        format!("{name} · {width}×{height} · {hz} Hz")
     }
 }
 
@@ -133,7 +134,7 @@ mod tests {
     fn an_unknown_refresh_rate_is_left_out_of_the_label() {
         assert_eq!(
             label("DISPLAY1", (2560, 1440, 120)),
-            "DISPLAY1 · 2560×1440 · 120 Гц"
+            "DISPLAY1 · 2560×1440 · 120 Hz"
         );
         assert_eq!(label("portal", (1920, 1080, 0)), "portal · 1920×1080");
     }

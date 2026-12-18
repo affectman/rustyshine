@@ -37,6 +37,14 @@ Windows のサインイン画面、再起動の後、RDP を閉じた後に接�
 
 </Steps>
 
+<Aside type="caution" title="Windows によって PC が保護されました">
+リリースにはまだ Authenticode 署名がありません（[コード署名](/ja/about/code-signing/)を申請中です）。初回の起動時に SmartScreen が **Windows によって PC が保護されました** と表示することがあります。**詳細情報** をクリックし、**実行** を選んでください。公開されたファイルと同じか確かめるには、SHA-256 を同じリリースの `SHA256SUMS` ファイルと比べます。
+
+```powershell
+Get-FileHash .\Rustyshine-Setup.exe -Algorithm SHA256
+```
+</Aside>
+
 インストーラーが行うこと：
 
 - `RustyshineConsole` と `RustyshineNetwork` サービスを登録します。これらは Windows とともに起動し、障害の後にも再起動します。

@@ -92,3 +92,19 @@ Ist das [entfernte Panel](/de/panel/remote-panel/) eingeschaltet, zeigt Rustylig
 <Aside type="note">
 Die Funktionen von Rustylight funktionieren vorerst nur mit einem Windows-Host. Unter macOS und Linux kündigt der Host sie nicht an.
 </Aside>
+
+## Rustylight auf einem Fernseher installieren
+
+### Android TV und Google TV
+
+<Steps>
+
+1. Wähle den Build. Viele Fernseher laufen selbst mit einem 64-Bit-Prozessor unter einem 32-Bit-Android und brauchen `Rustylight-android-armeabi-v7a.apk`: Der Build `arm64-v8a` lässt sich nur auf einem 64-Bit-System installieren, sonst meldet Android **App nicht installiert**. Mit adb nennt `adb shell getprop ro.product.cpu.abilist` das System des Fernsehers: steht `arm64-v8a` vorn, ist es ein 64-Bit-System.
+2. Bring die Datei auf den Fernseher. Am einfachsten geht es mit der kostenlosen App **Downloader** aus Google Play auf dem Fernseher: Gib `https://github.com/affectman/rustylight/releases/latest/download/Rustylight-android-armeabi-v7a.apk` ein oder dieselbe Adresse mit der Endung `arm64-v8a.apk`. Ein USB-Stick mit einem Dateimanager oder `adb install` funktionieren auch.
+3. Wenn Android fragt, erlaube der App, aus der du installierst, unbekannte Apps zu installieren, und öffne Rustylight. Spätere Versionen kommen in Rustylight selbst über **Einstellungen → App aktualisieren**.
+
+</Steps>
+
+### LG-Fernseher
+
+Der LG-Client wird im Entwicklermodus installiert: Im LG Content Store ist er nicht. Schalte den Entwicklermodus ein, wie das [Rustylight-README](https://github.com/affectman/rustylight#lg-tvs) beschreibt. Ohne Kommandozeile fügst du den Fernseher in [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) mit IP-Adresse und Passphrase hinzu und installierst `Rustylight-lg-webos-arm.ipk` aus dem Release. Der Entwicklermodus gilt 1000 Stunden: Verlängere ihn in der App Developer Mode, sonst entfernt webOS die darin installierten Apps.

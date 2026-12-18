@@ -139,16 +139,16 @@ pub fn validity(stored: Option<Stored>, current: Option<&AdapterIdentity>) -> Va
         return Validity::Valid(stored);
     };
     if stored.version != BENCH_VERSION {
-        return Validity::Stale(stored, "Проверка Rustyshine обновилась".into());
+        return Validity::Stale(stored, "The Rustyshine test has changed".into());
     }
     if stored.fingerprint == current.fingerprint() {
         return Validity::Valid(stored);
     }
     let before = &stored.outcome.adapter;
     let reason = if before.name == current.name && before.device_id == current.device_id {
-        format!("Драйвер обновлён: {} → {}", before.driver, current.driver)
+        format!("Driver updated: {} → {}", before.driver, current.driver)
     } else {
-        format!("Видеокарта сменилась: {}", current.name)
+        format!("The GPU changed: {}", current.name)
     };
     Validity::Stale(stored, reason)
 }
@@ -206,7 +206,7 @@ mod tests {
             Validity::Valid(_)
         ));
         match store.validity(Some(&adapter("572.16"))) {
-            Validity::Stale(_, reason) => assert_eq!(reason, "Драйвер обновлён: 566.36 → 572.16"),
+            Validity::Stale(_, reason) => assert_eq!(reason, "Driver updated: 566.36 → 572.16"),
             other => panic!("{other:?}"),
         }
         let other_gpu = AdapterIdentity {

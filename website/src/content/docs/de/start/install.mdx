@@ -37,6 +37,14 @@ Das brauchst du, um dich mit dem Windows-Anmeldebildschirm zu verbinden, nach ei
 
 </Steps>
 
+<Aside type="caution" title="Der Computer wurde durch Windows geschützt">
+Die Releases haben noch keine Authenticode-Signatur: Der Antrag auf [Codesignatur](/de/about/code-signing/) läuft. Beim ersten Start zeigt SmartScreen womöglich **Der Computer wurde durch Windows geschützt**: Klicke auf **Weitere Informationen** und dann auf **Trotzdem ausführen**. Um sicherzugehen, dass die Datei die veröffentlichte ist, vergleiche ihre SHA-256-Prüfsumme mit der Datei `SHA256SUMS` desselben Releases:
+
+```powershell
+Get-FileHash .\Rustyshine-Setup.exe -Algorithm SHA256
+```
+</Aside>
+
 Das Installationsprogramm:
 
 - registriert die Dienste `RustyshineConsole` und `RustyshineNetwork`, die mit Windows und nach einem Fehler starten;

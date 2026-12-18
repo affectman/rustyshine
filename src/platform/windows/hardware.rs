@@ -14,7 +14,7 @@ pub(crate) fn read_hardware() -> HardwareReport {
             report.displays.clear();
             report
                 .diagnostics
-                .push("Экраны физической консоли сейчас недоступны".into());
+                .push("The displays of the physical console are unavailable right now".into());
             report
         });
         report.system = system();
@@ -62,8 +62,9 @@ fn firewall() -> Option<Firewall> {
         .ok()
 }
 
-/// Where Steam and the Epic Games Launcher keep their libraries. Both are read from the
-/// machine's part of the registry and from ProgramData, which the services can read too.
+/// Where Steam and the Epic Games Launcher keep their libraries, and where Sunshine and
+/// Apollo keep their apps. All are read from the machine's part of the registry, from
+/// ProgramData and from Program Files, which the services can read too.
 pub(crate) fn game_sources() -> crate::host::library::Sources {
     let steam = registry_string(r"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath")
         .or_else(|| registry_string(r"SOFTWARE\Valve\Steam", "InstallPath"))
@@ -72,7 +73,22 @@ pub(crate) fn game_sources() -> crate::host::library::Sources {
     let epic = std::env::var_os("ProgramData")
         .map(|data| std::path::PathBuf::from(data).join(r"Epic\EpicGamesLauncher\Data\Manifests"))
         .filter(|path| path.is_dir());
-    crate::host::library::Sources { steam, epic }
+    let gamestream = std::env::var_os("ProgramFiles")
+        .map(std::path::PathBuf::from)
+        .into_iter()
+        .flat_map(|programs| {
+            [
+                ("sunshine", programs.join("Sunshine")),
+                ("apollo", programs.join("Apollo")),
+            ]
+        })
+        .filter(|(_, folder)| folder.join("config").join("apps.json").is_file())
+        .collect();
+    crate::host::library::Sources {
+        steam,
+        epic,
+        gamestream,
+    }
 }
 
 fn registry_string(key: &str, value: &str) -> Option<String> {
@@ -137,7 +153,7 @@ fn weaker_gpu_notes(report: &HardwareReport) -> Vec<String> {
                 .any(|other| other.name == gpu && other.encoder.is_some());
             (encodes && gpu != preferred.name).then(|| {
                 format!(
-                    "Экран подключён не к основной видеокарте: {} работает на {gpu}, кодирование для него идёт на ней, а не на {}",
+                    "A display is connected to a GPU other than the main one: {} runs on {gpu} and is encoded there, not on {}",
                     display.name, preferred.name
                 )
             })

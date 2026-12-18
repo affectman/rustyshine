@@ -215,7 +215,7 @@ fn open_login_desktop(f: &mut File, setup: &mut Setup) -> Result<Opened<'static>
     require_login_desktop()?;
     let capture = video::Capture::login_desktop(&setup.video)?;
     let rect = capture.bounds();
-    let label = format!("Экран входа Windows · {}×{}", rect.right, rect.bottom);
+    let label = format!("Windows sign-in screen · {}×{}", rect.right, rect.bottom);
     Ok(Opened {
         capture,
         label,

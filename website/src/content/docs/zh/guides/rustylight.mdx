@@ -92,3 +92,19 @@ import Setting from '~/components/Setting.astro';
 <Aside type="note">
 目前 Rustylight 的功能只适用于 Windows 主机。在 macOS 和 Linux 上，主机不会公布这些功能。
 </Aside>
+
+## 在电视上安装 Rustylight
+
+### Android TV 和 Google TV
+
+<Steps>
+
+1. 选择版本。很多电视即使用 64 位处理器，运行的也是 32 位 Android，需要 `Rustylight-android-armeabi-v7a.apk`：`arm64-v8a` 版本只能装在 64 位系统上，否则 Android 会提示 **未安装应用**。有 adb 时，`adb shell getprop ro.product.cpu.abilist` 会列出电视的系统：排在第一位的是 `arm64-v8a` 就是 64 位系统。
+2. 把文件传到电视上。最简单的是电视上 Google Play 里的免费应用 **Downloader**：输入 `https://github.com/affectman/rustylight/releases/latest/download/Rustylight-android-armeabi-v7a.apk`，或结尾为 `arm64-v8a.apk` 的同一地址。也可以用 U 盘加文件管理器，或者 `adb install`。
+3. Android 询问时，允许你用来安装的应用安装未知应用，然后打开 Rustylight。之后的版本可以在 Rustylight 里通过 **设置 → 更新应用** 安装。
+
+</Steps>
+
+### LG 电视
+
+LG 客户端在开发者模式下安装：LG Content Store 中没有它。按照 [Rustylight 的 README](https://github.com/affectman/rustylight#lg-tvs) 打开开发者模式。不想用命令行时，在 [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) 中用 IP 地址和密码短语添加电视，然后安装发布版本中的 `Rustylight-lg-webos-arm.ipk`。开发者模式有效期为 1000 小时：请在 Developer Mode 应用中延长，否则 webOS 会删除在该模式下安装的应用。

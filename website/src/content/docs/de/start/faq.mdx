@@ -1,0 +1,82 @@
+---
+title: Fragen und Antworten
+description: Was neue Nutzer am häufigsten fragen – Installation, erste Verbindung, kein Ton auf dem Fernseher, Ruckeln, Gamepads, Sunshine und Moonlight.
+sidebar:
+  order: 6
+---
+
+Kurze Antworten mit Links zu den ausführlichen Seiten. Steht dein Symptom nicht hier, schau in die [Fehlerbehebung](/de/troubleshooting/).
+
+## Installation
+
+### Windows meldet „Der Computer wurde durch Windows geschützt“
+
+Die Releases haben noch keine Authenticode-Signatur. Klicke auf **Weitere Informationen** und dann auf **Trotzdem ausführen**, und vergleiche die SHA-256-Prüfsumme der Datei mit `SHA256SUMS` des Releases. Siehe [Installation](/de/start/install/).
+
+### Der Fernseher meldet „App nicht installiert“
+
+Der Fernseher hat sehr wahrscheinlich ein 32-Bit-System: Nimm `Rustylight-android-armeabi-v7a.apk` statt `arm64-v8a`. Siehe [Rustylight auf einem Fernseher installieren](/de/guides/rustylight/#rustylight-auf-einem-fernseher-installieren).
+
+### Läuft es unter Windows 10?
+
+Rustyshine wird unter Windows 11 gebaut und getestet, und die Treiber für den virtuellen Bildschirm und die Gamepads lassen sich nur dort installieren. Siehe [Kompatibilität](/de/start/requirements/).
+
+### Wie aktualisiere ich?
+
+Einmal am Tag nennt die Seite **Start** des Hosts ein neueres Release: Starte dessen `Rustyshine-Setup.exe`, Einstellungen und Kopplungen bleiben erhalten. Rustylight auf Android und Fernsehern aktualisiert sich über **Einstellungen → App aktualisieren**, unter Windows und macOS öffnet **Über** das Installationsprogramm. Siehe [Update und Deinstallation](/de/start/update-uninstall/).
+
+## Erste Verbindung
+
+### Der Client sieht den Computer nicht
+
+Beide müssen im selben Netzwerk oder im selben VPN sein; ein Gast-WLAN trennt Geräte oft voneinander. Füge den Computer von Hand mit der Adresse von der Seite **Start** des Panels hinzu, etwa `192.168.1.50`. **Start** zeigt auch, ob die Firewall Verbindungen durchlässt. Siehe [Fehlerbehebung](/de/troubleshooting/#moonlight-sieht-den-host-nicht).
+
+### Wo gebe ich die PIN ein?
+
+Der Client zeigt vier Ziffern. Auf dem Computer öffnet sich die Anfrage auf der Seite **Start** des Panels, und im Infobereich erscheint **Kopplungsanfrage**: Gib die Ziffern ein und klicke auf **PIN bestätigen**. Eine Anfrage, die zu lange gewartet hat, verfällt; verbinde dich erneut.
+
+### Nach dem Verbinden bleibt der Bildschirm schwarz
+
+Meist ist RDP noch offen, oder der Host läuft ohne Dienst, während Windows gesperrt ist. Siehe [Fehlerbehebung](/de/troubleshooting/#die-kopplung-hat-geklappt-aber-der-bildschirm-ist-schwarz).
+
+### Kann ich mich von unterwegs verbinden?
+
+Ja. Einfacher und sicherer geht es über ein VPN wie Tailscale oder WireGuard. Siehe [Unterwegs](/de/guides/outside-home/).
+
+## Ton
+
+### Auf dem Fernseher kommt kein Ton
+
+1. Prüfe die Lautstärke des Fernsehers selbst und ob das Spiel oder Video auf dem Computer überhaupt Ton abspielt.
+2. Im Panel muss **Einstellungen → Anzeige und Audio → Audioquelle** die Ausgabe sein, auf der die Anwendung spielt.
+3. Kommt das Bild, aber der Fernseher bleibt stumm, schalte in Rustylight **Einstellungen → Audio → System-Audioeffekte** ein und starte den Stream neu. Rustylight spielt dann über die normale Systemausgabe des Fernsehers statt über die mit niedriger Latenz, die manche Fernseher stumm lassen. Der Ton kommt etwas später.
+
+### Die Lautsprecher des Computers verstummen während des Streams
+
+Das ist die Voreinstellung: Der Ton geht nur zum Client. Um ihn auch am Computer zu hören, schalte in Rustylight **Einstellungen → Audio → Ton auch auf dem Host abspielen** ein oder entferne in Moonlight den Haken bei **Mute host PC speakers while streaming**. Siehe [Ton](/de/guides/audio/).
+
+## Während des Streams
+
+### Wie öffne ich das Menü oder beende den Stream?
+
+- **Windows und macOS:** Ctrl+Shift+Alt+O (Option auf dem Mac) öffnet das Stream-Menü, Ctrl+Alt+Shift+Q schließt den Stream.
+- **Android, Android TV und LG:** Die Taste **Zurück** öffnet das Sitzungsmenü.
+- **Ein Controller unter Windows, macOS oder Android:** Halte **Select** und **Start** eine Sekunde lang gemeinsam gedrückt.
+
+### Das Bild ruckelt
+
+Nach dem Stream nennt die **Sitzungszusammenfassung** im Panel die Ursache: verlorene Pakete, springende Latenz, ein Encoder, der nicht hinterherkommt, oder der Decoder des Clients. Am meisten hilft meist ein Kabel statt WLAN. Siehe [Fehlerbehebung](/de/troubleshooting/#das-bild-ruckelt).
+
+### Ein Spiel sieht das Gamepad nicht
+
+Der Host braucht seinen Gamepad-Treiber: Unter **Einstellungen → Diagnose** steht **Rustyshine Virtual Gamepads läuft**. Setup installiert den Treiber, das Archiv ohne Installation nicht. Siehe [Gamepads](/de/guides/gamepads/).
+
+## Sunshine und Moonlight
+
+### Kann ich Sunshine oder Apollo behalten?
+
+Ja, auf einem anderen Basisport. Für den Umzug übernimmt **Spiele auf diesem PC finden** auf dem Tab **Spiele** deren Apps und Titelbilder, und jedes Gerät wird noch einmal gekoppelt. Siehe [Neben Sunshine](/de/guides/next-to-sunshine/#umzug-von-sunshine-oder-apollo).
+
+### Brauche ich Rustylight, oder reicht Moonlight?
+
+Moonlight reicht für Desktop, Spiele, Ton und Gamepads. Rustylight bringt, was GameStream fehlt: eine gemeinsame Zwischenablage, Dateiübertragung, das Übergeben einer Sitzung an ein anderes Gerät, das Mikrofon und eine adaptive Bitrate. Siehe [Funktionen von Rustylight](/de/guides/rustylight/).

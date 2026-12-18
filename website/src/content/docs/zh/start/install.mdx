@@ -37,6 +37,14 @@ Windows 安装程序的窗口和托盘菜单，以及 macOS 菜单栏菜单，�
 
 </Steps>
 
+<Aside type="caution" title="Windows 已保护你的电脑">
+发布版本暂时没有 Authenticode 签名：[代码签名](/zh/about/code-signing/)的申请仍在进行。首次启动时 SmartScreen 可能显示 **Windows 已保护你的电脑**：点击 **更多信息**，然后点击 **仍要运行**。要确认文件就是发布的那一个，请把它的 SHA-256 与同一版本的 `SHA256SUMS` 文件比较：
+
+```powershell
+Get-FileHash .\Rustyshine-Setup.exe -Algorithm SHA256
+```
+</Aside>
+
 安装程序会：
 
 - 注册 `RustyshineConsole` 和 `RustyshineNetwork` 服务，它们随 Windows 启动，出错后也会自动重启；

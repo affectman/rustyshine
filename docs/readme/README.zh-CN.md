@@ -8,6 +8,16 @@ Rustyshine 把 Windows、macOS 或 Linux 电脑的桌面、游戏和系统声音
 
 **文档：[affectman.github.io/rustyshine](https://affectman.github.io/rustyshine/zh/)**——提供简体中文、英语、俄语、日语、西班牙语和德语版本。中文翻译借助 AI 完成，欢迎指正。
 
+## Rustyshine 有何不同
+
+- **远程桌面之后、登录界面上也能连接。** Windows 服务会显示登录界面，并在 RDP 之后把桌面送回控制台——这是 Moonlight 无法连接的常见原因。
+- **按客户端模式创建的虚拟显示器，** 例如 MacBook 的 3024 × 1964、120 Hz。串流结束后显示器布局会恢复。
+- **自有手柄驱动。** 支持 Xbox Series 和 DualShock 4，带振动、体感、触摸板和灯条，无需 ViGEmBus。
+- **第一次就能连上。** Setup 会添加防火墙规则，面板的 **主页** 会显示还有什么妨碍连接。
+- **说明串流为何卡顿：** 丢包、延迟突增、编码器跟不上或客户端解码器，并给出可以尝试的办法。
+- **同一家族的客户端。** 适用于 Windows、macOS、Android、Android TV 和 LG 电视的 [Rustylight](https://github.com/affectman/rustylight) 增加了共享剪贴板、文件传输和把会话转移到另一台设备。
+- **从 Sunshine 或 Apollo 迁移？** **查找此电脑上的游戏** 会带上它们的应用和封面：[迁移方法](https://affectman.github.io/rustyshine/zh/guides/next-to-sunshine/)。
+
 ## 快速开始
 
 1. **安装主机。** 从 [Releases](https://github.com/affectman/rustyshine/releases) 下载适合你系统的文件：Windows 用 `Rustyshine-Setup.exe`，Apple Silicon 的 Mac 用 `Rustyshine-macos-arm64.zip`，带 GNOME Wayland 的 Ubuntu 用 `Rustyshine-linux-x64.tar.gz`。[各系统的详细步骤](https://affectman.github.io/rustyshine/zh/start/install/)
@@ -30,6 +40,7 @@ Rustyshine 把 Windows、macOS 或 Linux 电脑的桌面、游戏和系统声音
 
 ## 文档
 
+- [常见问题](https://affectman.github.io/rustyshine/zh/start/faq/)：电视没有声音、APK 选错、SmartScreen、黑屏、卡顿。
 - [控制面板](https://affectman.github.io/rustyshine/zh/panel/overview/)：Home、画质和预设、设备配置、游戏目录、远程面板。
 - [指南](https://affectman.github.io/rustyshine/zh/guides/virtual-display/)：虚拟显示器、HDR10、清晰文字、手柄、声音、Windows 登录、在外串流。
 - [参考](https://affectman.github.io/rustyshine/zh/reference/settings/)：所有设置、命令行、端口和文件。

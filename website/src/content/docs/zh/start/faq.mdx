@@ -1,0 +1,82 @@
+---
+title: 常见问题
+description: 新用户最常问的问题——安装、首次连接、电视没有声音、卡顿、手柄、Sunshine 和 Moonlight。
+sidebar:
+  order: 6
+---
+
+简短的回答，附有详细页面的链接。如果这里没有你的症状，请查看[故障排查](/zh/troubleshooting/)。
+
+## 安装
+
+### Windows 提示“Windows 已保护你的电脑”
+
+发布版本暂时没有 Authenticode 签名。点击 **更多信息**，再点击 **仍要运行**，并把文件的 SHA-256 与该版本的 `SHA256SUMS` 比较。参见[安装](/zh/start/install/)。
+
+### 电视提示“未安装应用”
+
+电视很可能是 32 位系统：请用 `Rustylight-android-armeabi-v7a.apk`，而不是 `arm64-v8a`。参见[在电视上安装 Rustylight](/zh/guides/rustylight/#在电视上安装-rustylight)。
+
+### 能在 Windows 10 上运行吗？
+
+Rustyshine 在 Windows 11 上构建和测试，虚拟显示器和手柄驱动也只能安装在 Windows 11 上。参见[兼容性](/zh/start/requirements/)。
+
+### 如何更新？
+
+主机的 **主页** 每天提示一次新版本：运行它的 `Rustyshine-Setup.exe`，设置和配对都会保留。Android 和电视上的 Rustylight 通过 **设置 → 更新应用** 更新；在 Windows 和 macOS 上，**关于** 会打开安装程序。参见[更新与卸载](/zh/start/update-uninstall/)。
+
+## 首次连接
+
+### 客户端看不到电脑
+
+两者必须在同一网络或同一 VPN 中；访客 Wi-Fi 经常会隔离设备。请用面板 **主页** 上的地址（例如 `192.168.1.50`）手动添加电脑。**主页** 还会显示防火墙是否放行连接。参见[故障排查](/zh/troubleshooting/#moonlight-看不到主机)。
+
+### 在哪里输入 PIN？
+
+客户端会显示四位数字。在电脑上，请求会在面板的 **主页** 打开，托盘中会显示 **配对请求**：输入数字并点击 **确认 PIN**。等待太久的请求会过期，请重新连接。
+
+### 连接后黑屏
+
+多数情况下是 RDP 仍然开着，或者主机在没有服务的情况下运行而 Windows 已锁定。参见[故障排查](/zh/troubleshooting/#配对成功了但屏幕是黑的)。
+
+### 能在外面连接吗？
+
+可以。更简单也更安全的是用 Tailscale 或 WireGuard 等 VPN。参见[不在家时](/zh/guides/outside-home/)。
+
+## 声音
+
+### 电视没有声音
+
+1. 检查电视本身的音量，以及电脑上的游戏或视频到底有没有在播放声音。
+2. 在面板中，**设置 → 显示与音频 → 音频源** 必须是应用正在播放的输出。
+3. 如果有画面但电视没有声音，请在 Rustylight 中打开 **设置 → 音频 → 系统音效**，然后重新开始串流。这样 Rustylight 会通过电视的普通系统输出播放，而不是低延迟输出——有些电视的低延迟输出没有声音。声音会稍晚一点到达。
+
+### 串流时电脑的扬声器没有声音
+
+这是默认行为：声音只发送到客户端。若想在电脑上也听到，请在 Rustylight 中打开 **设置 → 音频 → 主机上也播放声音**，或在 Moonlight 中取消勾选 **Mute host PC speakers while streaming**。参见[声音](/zh/guides/audio/)。
+
+## 串流期间
+
+### 如何打开菜单或退出串流？
+
+- **Windows 和 macOS：** Ctrl+Shift+Alt+O（Mac 上为 Option）打开串流菜单，Ctrl+Alt+Shift+Q 关闭串流。
+- **Android、Android TV 和 LG：** **返回** 键打开会话菜单。
+- **Windows、macOS 或 Android 上的手柄：** 同时按住 **Select** 和 **Start** 一秒。
+
+### 画面卡顿
+
+串流结束后，面板中的 **会话总结** 会指出原因：丢包、延迟突增、编码器跟不上或客户端解码器。通常最有效的办法是用网线代替 Wi-Fi。参见[故障排查](/zh/troubleshooting/#画面卡顿)。
+
+### 游戏识别不到手柄
+
+主机需要自己的手柄驱动：**设置 → 诊断** 中会显示 **Rustyshine Virtual Gamepads 正在运行**。驱动由 Setup 安装，免安装的压缩包不包含它。参见[手柄](/zh/guides/gamepads/)。
+
+## Sunshine 和 Moonlight
+
+### 可以保留 Sunshine 或 Apollo 吗？
+
+可以，用另一个基础端口。迁移时，**游戏** 标签页中的 **查找此电脑上的游戏** 会带上它们的应用和封面，每台设备需要再配对一次。参见[与 Sunshine 共存](/zh/guides/next-to-sunshine/#从-sunshine-或-apollo-迁移)。
+
+### 需要 Rustylight 吗，还是 Moonlight 就够了？
+
+桌面、游戏、声音和手柄用 Moonlight 就够了。Rustylight 增加了 GameStream 没有的功能：共享剪贴板、文件传输、把会话转移到另一台设备、麦克风和自适应码率。参见[Rustylight 的功能](/zh/guides/rustylight/)。

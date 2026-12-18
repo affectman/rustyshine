@@ -310,7 +310,7 @@ impl NetworkState {
     pub fn view(&self) -> serde_json::Value {
         let warning = match *self.vpn_wait.lock().unwrap() {
             Some(vpn) => Some(format!(
-                "VPN-интерфейс {vpn} ещё не поднят. Клиенты VPN подключатся, когда он появится."
+                "The VPN interface {vpn} is not up yet. VPN clients connect once it appears."
             )),
             None => self
                 .warning
@@ -520,7 +520,7 @@ mod tests {
             .as_str()
             .context("missing warning")?
             .to_owned();
-        assert!(shown.contains("ещё не поднят"));
+        assert!(shown.contains("is not up yet"));
         Ok(())
     }
 

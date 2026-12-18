@@ -32,10 +32,10 @@ static CHANGED: Condvar = Condvar::new();
 pub(super) fn status() -> Option<String> {
     match &*STATE.lock().unwrap() {
         State::Opening => {
-            Some("Разрешите доступ к экрану, клавиатуре и мыши в диалоге GNOME.".into())
+            Some("Allow access to the screen, keyboard and mouse in the GNOME dialog.".into())
         }
         State::Ready(_) => {
-            Some("Экран выбран. Откройте Desktop в Moonlight в течение двух минут.".into())
+            Some("The display is chosen. Open Desktop in Moonlight within two minutes.".into())
         }
         State::Error(reason) => Some(reason.clone()),
         _ => None,
@@ -72,7 +72,7 @@ pub fn authorize_display() -> Result<()> {
         let mut state = STATE.lock().unwrap();
         *state = match selection {
             Ok(selection) => State::Ready(Box::new(selection)),
-            Err(reason) => State::Error(format!("Портал Linux: {reason:#}")),
+            Err(reason) => State::Error(format!("Linux portal: {reason:#}")),
         };
         CHANGED.notify_all();
         let State::Ready(grant) = &*state else { return };
@@ -83,9 +83,9 @@ pub fn authorize_display() -> Result<()> {
                 break;
             }
             let reason = if selected.bridge.exited() {
-                "Доступ к выбранному экрану отозван"
+                "Access to the chosen display was revoked"
             } else if Instant::now() >= deadline {
-                "Время ожидания подключения истекло. Выберите монитор ещё раз."
+                "No connection came in time. Choose the display again."
             } else {
                 state = CHANGED
                     .wait_timeout(state, Duration::from_millis(250))

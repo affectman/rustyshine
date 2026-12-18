@@ -101,7 +101,7 @@ pub(super) fn console_capabilities() -> crate::platform::Capabilities {
         query_console(ConsoleQuery::Capabilities).unwrap_or_else(|| {
             let mut caps = super::super::hardware_capabilities();
             caps.diagnostics
-                .push("Оборудование физической консоли сейчас недоступно".into());
+                .push("The hardware of the physical console is unavailable right now".into());
             caps
         })
     })

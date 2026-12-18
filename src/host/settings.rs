@@ -567,7 +567,7 @@ impl Settings {
             .remove("amf_av1")
             .map(serde_json::from_value)
             .transpose()
-            .map_err(|_| SettingFieldError::new("amf_av1", "Ожидалось «да» или «нет»"))?;
+            .map_err(|_| SettingFieldError::new("amf_av1", "Expected yes or no"))?;
         let stream = self.stream.updated(patch)?;
         self.stream = stream;
         if let Some(input) = input {
