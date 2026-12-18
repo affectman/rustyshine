@@ -1162,5 +1162,6 @@
   "windows.hardware.console_displays_unavailable": "Экраны физической консоли сейчас недоступны",
   "windows.service.console_hardware_unavailable": "Оборудование физической консоли сейчас недоступно",
   "windows.service.sign_in_screen_width_height": "Экран входа Windows · {width}×{height}",
-  "host.network.vpn_interface_is_not_up_yet": "VPN-интерфейс {vpn} ещё не поднят. Клиенты VPN подключатся, когда он появится."
+  "host.network.vpn_interface_is_not_up_yet": "VPN-интерфейс {vpn} ещё не поднят. Клиенты VPN подключатся, когда он появится.",
+  "session.client_decoder_puts_out_value_of_usual": "Декодер клиента выдаёт {value} из {usual} кадров в секунду, хотя сеть их не теряет и клиент их не выбрасывает. Запустите трансляцию заново; на телевизоре включите игровой режим и выключите сглаживание движения."
 }

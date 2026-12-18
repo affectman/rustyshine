@@ -47,6 +47,7 @@ Cómo leer el resultado:
 
 - **El host envía menos de lo pedido**: la codificación no da abasto. Prueba el preajuste Games o un preajuste de NVENC más rápido, y comprueba si el juego carga la GPU por completo.
 - **El host lo envía todo, pero el cliente muestra menos**: la red o el decodificador del cliente. Sube FEC, baja la tasa de bits o elige el preajuste Wi‑Fi.
+- **El decodificador del cliente entrega solo una parte de los fotogramas, aunque ni la red ni el cliente pierden ninguno**: el panel lo dice en el resumen de la sesión, con las dos tasas (15 de 60 en un televisor), y el archivo de diagnóstico nombra esas transmisiones en `MANIFEST.txt`. Los fotogramas se pierden dentro del dispositivo. Vuelve a iniciar la transmisión; en un televisor, activa el modo juego y desactiva el suavizado de movimiento.
 - **Una frecuencia baja con el escritorio quieto** es normal: la imagen no cambia.
 
 ## El sonido se corta o no suena

@@ -107,6 +107,30 @@ class StreamTimelineTests(unittest.IsolatedAsyncioTestCase):
         await expect(chart.locator("[data-verdict=rtt]")).to_contain_text("до 80 мс при обычных 4 мс")
         await expect(chart.locator("[data-verdict]")).to_have_count(2)
 
+    async def test_a_decoder_that_holds_frames_back_is_named(self):
+        # A television took every frame and put out a quarter of them for whole sessions:
+        # nothing lost, nothing discarded, and only the timeline knew.
+        def stream(decoded, drops=0, sent=120.0):
+            return [dict(t=float(second), send_fps=sent, update_fps=sent, video_mbps=8.0, p95_ms=9.0,
+                         present_lag_p95_ms=None, client=client(decoded, drops))
+                    for second in range(1, 121)]
+
+        page = await self.render(behind=False, active=False, points=stream(30))
+        chart = page.locator(".session-timeline")
+        await expect(chart.locator("[data-verdict=shown]")).to_contain_text(
+            "Декодер клиента выдаёт 30 из 120 кадров в секунду")
+        await expect(chart.locator("[data-verdict]")).to_have_count(1)
+        # Frames the client discards itself are the other finding.
+        page = await self.render(behind=False, active=False, points=stream(30, drops=90))
+        chart = page.locator(".session-timeline")
+        await expect(chart.locator("[data-verdict=decoder]")).to_have_count(1)
+        await expect(chart.locator("[data-verdict=shown]")).to_have_count(0)
+        # A still desktop is a few frames a second: a few of a few is no finding.
+        page = await self.render(behind=False, active=False, points=stream(2, sent=5.0))
+        chart = page.locator(".session-timeline")
+        await expect(chart.locator(".timeline-row").first).to_be_visible()
+        await expect(chart.locator("[data-verdict]")).to_have_count(0)
+
     async def test_a_client_that_keeps_up_gets_no_advice(self):
         page = await self.render(behind=False)
         chart = page.locator(".session-timeline")

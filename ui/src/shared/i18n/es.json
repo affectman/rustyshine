@@ -1162,5 +1162,6 @@
   "windows.hardware.console_displays_unavailable": "Las pantallas de la consola física no están disponibles ahora",
   "windows.service.console_hardware_unavailable": "El hardware de la consola física no está disponible ahora",
   "windows.service.sign_in_screen_width_height": "Pantalla de inicio de sesión de Windows · {width}×{height}",
-  "host.network.vpn_interface_is_not_up_yet": "La interfaz VPN {vpn} aún no está activa. Los clientes VPN se conectarán cuando aparezca."
+  "host.network.vpn_interface_is_not_up_yet": "La interfaz VPN {vpn} aún no está activa. Los clientes VPN se conectarán cuando aparezca.",
+  "session.client_decoder_puts_out_value_of_usual": "El decodificador del cliente entrega {value} de los {usual} fotogramas por segundo que recibe, aunque la red no pierde ninguno y el cliente no descarta ninguno. Vuelve a iniciar la transmisión; en un televisor, activa el modo juego y desactiva el suavizado de movimiento."
 }
