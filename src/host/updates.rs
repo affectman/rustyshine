@@ -18,6 +18,19 @@ const LIMIT: usize = 1024 * 1024;
 pub(crate) const EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 /// The first look waits until the host has started and the network is up.
 pub(crate) const FIRST: Duration = Duration::from_secs(90);
+/// After a failed look the next one comes sooner, doubling up to `EVERY`: a network that was
+/// not up 90 s after the start should not keep the notice away for a day.
+const RETRY: Duration = Duration::from_secs(15 * 60);
+
+/// How long to wait after `failures` failed looks in a row; none means the last one answered.
+fn next_look(failures: u32) -> Duration {
+    match failures {
+        0 => EVERY,
+        n => RETRY
+            .checked_mul(1 << (n - 1).min(16))
+            .map_or(EVERY, |wait| wait.min(EVERY)),
+    }
+}
 
 /// A release newer than this host.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -164,6 +177,7 @@ pub(crate) fn check(current: &str) -> Result<Option<Release>> {
 pub(crate) fn watch(enabled: impl Fn() -> bool + Send + 'static) {
     crate::platform::spawn_named("updates", move || {
         std::thread::sleep(FIRST);
+        let mut failures = 0;
         loop {
             if enabled() {
                 match check(CURRENT) {
@@ -172,13 +186,21 @@ pub(crate) fn watch(enabled: impl Fn() -> bool + Send + 'static) {
                             tracing::info!(version = %release.version, "A newer Rustyshine was released");
                         }
                         *LATEST.lock().unwrap() = found;
+                        failures = 0;
                     }
-                    Err(error) => tracing::debug!("Release check: {error:#}"),
+                    Err(error) => {
+                        failures += 1;
+                        tracing::debug!(
+                            "Release check failed, the next one in {:?}: {error:#}",
+                            next_look(failures)
+                        );
+                    }
                 }
             } else {
                 *LATEST.lock().unwrap() = None;
+                failures = 0;
             }
-            std::thread::sleep(EVERY);
+            std::thread::sleep(next_look(failures));
         }
     });
 }
@@ -186,6 +208,15 @@ pub(crate) fn watch(enabled: impl Fn() -> bool + Send + 'static) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_look_is_retried_sooner_and_less_often_each_time() {
+        let minutes = |failures| next_look(failures).as_secs() / 60;
+        assert_eq!(next_look(0), EVERY);
+        assert_eq!([1, 2, 3, 4, 5, 6].map(minutes), [15, 30, 60, 120, 240, 480]);
+        assert_eq!(next_look(8), EVERY);
+        assert_eq!(next_look(u32::MAX), EVERY);
+    }
 
     fn record(tag: &str, prerelease: bool) -> Vec<u8> {
         serde_json::json!({
