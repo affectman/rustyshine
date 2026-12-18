@@ -69,6 +69,22 @@ mod tests {
         self.assertEqual(list(check.problems(INTERFACE_FILE, source, used)), [])
         self.assertEqual(used, {INTERFACE_FILE})
 
+    def test_a_panel_text_needs_its_wording_in_the_catalog(self):
+        # The panel finds a host text by its Russian wording; one it does not know it shows
+        # as it came, in Russian, whatever the page's language.
+        source = 'fn f() -> String { format!("Экран {} готов", 1) }\nconst NEW: &str = "Новый текст";'
+        wordings = ["Экран {display} готов к трансляции"]
+        lines = [line.split(": ", 1)[1] for line in check.problems(INTERFACE_FILE, source, None, wordings)]
+        self.assertEqual(lines, [f"not in {check.CATALOG}: Новый текст"])
+        # Texts Windows shows are not the panel's.
+        self.assertEqual(list(check.problems("src/platform/windows/tray.rs", source, None, wordings)), [])
+
+    def test_the_encoder_test_is_code_not_a_test(self):
+        files = ["src/platform/encoder_test.rs", "src/platform/windows/capture/encoder_test.rs",
+                 "src/platform/windows/display/lease/tests.rs", "protocol/src/media/gamepad_tests.rs"]
+        kept = [f for f in files if f in check.NOT_TESTS or not check.TEST_FILE.search(f)]
+        self.assertEqual(kept, files[:2])
+
     def test_raw_and_continued_strings(self):
         source = 'fn f() { bail!(r#"Путь "C:\\\\" недоступен"#); warn!("first \\\n    вторая"); }'
         self.assertEqual(len(found(source)), 2)

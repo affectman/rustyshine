@@ -14,7 +14,7 @@ pub(crate) fn read_hardware() -> HardwareReport {
             report.displays.clear();
             report
                 .diagnostics
-                .push("Экраны физической консоли сейчас недоступны".into());
+                .push("The displays of the physical console are unavailable right now".into());
             report
         });
         report.system = system();
@@ -137,7 +137,7 @@ fn weaker_gpu_notes(report: &HardwareReport) -> Vec<String> {
                 .any(|other| other.name == gpu && other.encoder.is_some());
             (encodes && gpu != preferred.name).then(|| {
                 format!(
-                    "Экран подключён не к основной видеокарте: {} работает на {gpu}, кодирование для него идёт на ней, а не на {}",
+                    "A display is connected to a GPU other than the main one: {} runs on {gpu} and is encoded there, not on {}",
                     display.name, preferred.name
                 )
             })

@@ -103,18 +103,58 @@ export function searchText(key: string): string {
   return isMessageId(key) ? tr(key) + " " + ru[key] : key;
 }
 
+/** A catalog text with `{name}` slots, as a pattern that finds their values in a host text. */
+type Template = { id: MessageId; pattern: RegExp; names: string[] };
+
+const SLOT = /\{(\w+)\}/g;
+
+function templates(texts: Record<MessageId, string>): Template[] {
+  const found: { template: Template; fixed: number }[] = [];
+  for (const [id, text] of Object.entries(texts) as [MessageId, string][]) {
+    const names = [...text.matchAll(SLOT)].map((slot) => slot[1]);
+    const fixed = text.replace(SLOT, "").replace(/\s/g, "").length;
+    // With little of its own (`{value} %`, `driver {value}`) a template would match any text
+    // that starts or ends like it, such as a piece of an error. Three values or more are a
+    // label with a shape of its own, such as a display mode.
+    if (!names.length || (fixed < 12 && names.length < 3)) continue;
+    const source = text
+      .split(SLOT)
+      .map((part, at) => (at % 2 ? "(.+?)" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+      .join("");
+    found.push({ template: { id, pattern: new RegExp(`^${source}$`, "s"), names }, fixed });
+  }
+  // The most specific wording first.
+  return found.sort((a, b) => b.fixed - a.fixed).map(({ template }) => template);
+}
+
+const englishTemplates = templates(en);
+const russianTemplates = templates(ru);
+
+/** A text the host built from a catalog wording with values, such as a display's name. */
+function filled(text: string, from: Template[], to: (id: MessageId) => string): string | undefined {
+  for (const { id, pattern, names } of from) {
+    const values = pattern.exec(text);
+    if (!values) continue;
+    return names.reduce((out, name, at) => out.split(`{${name}}`).join(values[at + 1]), to(id));
+  }
+  return undefined;
+}
+
 /** A known whole text in this language, whether it came in Russian or as the host's English. */
 function known(text: string): string | undefined {
   if (language === "ru") {
     const id = byEnglish.get(text);
-    return id && ru[id];
+    return id ? ru[id] : filled(text, englishTemplates, (id) => ru[id]);
   }
   if (language === "en") {
     const id = byRussian.get(text);
-    return id && en[id];
+    return id ? en[id] : filled(text, russianTemplates, (id) => en[id]);
   }
   const id = byEnglish.get(text) ?? byRussian.get(text);
-  return id && (catalog[id] ?? en[id]);
+  const here = (id: MessageId) => catalog[id] ?? en[id];
+  return id
+    ? here(id)
+    : (filled(text, englishTemplates, here) ?? filled(text, russianTemplates, here));
 }
 
 /**

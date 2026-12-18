@@ -1,5 +1,5 @@
 import type { PageProps } from "../../entities/host/model";
-import { tr } from "../../shared/i18n";
+import { diagnostic, tr } from "../../shared/i18n";
 import { Field, Options } from "../../shared/ui/forms";
 import { confirmSheet } from "../../shared/ui/Sheet";
 
@@ -32,7 +32,7 @@ export function DisplaySettings({ state, post }: PageProps) {
         )}
         {state.screen && (
           <p className="hint">
-            {tr("display.session_display")} · {state.screen}
+            {tr("display.session_display")} · {diagnostic(state.screen)}
           </p>
         )}
         <Field title="common.audio_source">
