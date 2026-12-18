@@ -2,8 +2,8 @@
 //! archive was made, lists every file in it, and tells the person who sends it what
 //! is inside and what is not. It speaks the language of the windows: Russian on a
 //! Russian Windows, English everywhere else.
-use super::{archive::Stamp, sources::Item};
-use std::time::{SystemTime, UNIX_EPOCH};
+use super::{archive::Stamp, sources::Item, streams::Short};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use windows::Win32::{
     Foundation::SYSTEMTIME,
     System::SystemInformation::{GetLocalTime, GetSystemTime},
@@ -269,6 +269,55 @@ fn grouped(number: usize) -> String {
     text
 }
 
+/// The streams the notes name one by one; the rest are counted.
+const NAMED_STREAMS: usize = 5;
+
+/// Notes on the streams whose client's decoder put out a part of the frames it was sent
+/// (see `streams`), the newest first: whoever opens the archive reads it in the manifest
+/// instead of finding it in the timelines.
+pub(super) fn stream_notes(found: &[Short], russian: bool) -> Vec<String> {
+    let mut notes: Vec<String> = found
+        .iter()
+        .take(NAMED_STREAMS)
+        .map(|stream| {
+            let started = utc(UNIX_EPOCH + Duration::from_millis(stream.started_unix_ms));
+            let Short {
+                file,
+                device,
+                width,
+                height,
+                fps,
+                shown,
+                sent,
+                ..
+            } = stream;
+            if russian {
+                format!(
+                    "{started}, трансляция на {device} ({width}×{height}, {fps} к/с): декодер \
+                     клиента выдавал {shown:.0} из {sent:.0} кадров в секунду, хотя сеть их не \
+                     теряла и клиент их не выбрасывал. По секундам: {file}."
+                )
+            } else {
+                format!(
+                    "{started}, stream to {device} ({width}×{height}, {fps} FPS): the client's \
+                     decoder put out {shown:.0} of the {sent:.0} frames a second it was sent, \
+                     while the network lost none and the client discarded none. Second by \
+                     second: {file}."
+                )
+            }
+        })
+        .collect();
+    if found.len() > NAMED_STREAMS {
+        let more = found.len() - NAMED_STREAMS;
+        notes.push(if russian {
+            format!("Ещё таких трансляций в архиве: {more}.")
+        } else {
+            format!("More streams like these in the archive: {more}.")
+        });
+    }
+    notes
+}
+
 /// A heading of a section with its underline.
 fn heading(lines: &mut Vec<String>, title: &str) {
     lines.extend([
@@ -436,6 +485,40 @@ mod tests {
         // Without notes the section is left out.
         let quiet = super::text(&facts, &Clock::now(), &items, &[], true);
         assert!(!quiet.contains("Замечания"));
+    }
+
+    #[test]
+    fn a_decoder_that_holds_frames_back_is_told_in_the_notes() {
+        let stream = |at: u64| Short {
+            file: format!("timelines/owner/stream-0a1b2c3d4e5f-{at}.jsonl"),
+            started_unix_ms: 1_796_465_930_000 + at,
+            device: "0a1b2c3d4e5f".into(),
+            width: 1280,
+            height: 720,
+            fps: 60,
+            shown: 15.02,
+            sent: 60.4,
+        };
+        assert_eq!(
+            stream_notes(&[stream(0)], false),
+            [
+                "2026-12-05T10:18:50Z, stream to 0a1b2c3d4e5f (1280×720, 60 FPS): the client's \
+                 decoder put out 15 of the 60 frames a second it was sent, while the network \
+                 lost none and the client discarded none. Second by second: \
+                 timelines/owner/stream-0a1b2c3d4e5f-0.jsonl."
+            ]
+        );
+        let russian = stream_notes(&[stream(0)], true);
+        assert!(
+            russian[0].contains("декодер клиента выдавал 15 из 60 кадров в секунду"),
+            "{russian:?}"
+        );
+        // Nine such streams: five by name, the rest by their number.
+        let many: Vec<_> = (0..9).map(stream).collect();
+        let notes = stream_notes(&many, false);
+        assert_eq!(notes.len(), NAMED_STREAMS + 1);
+        assert_eq!(notes[5], "More streams like these in the archive: 4.");
+        assert!(stream_notes(&[], true).is_empty());
     }
 
     #[test]

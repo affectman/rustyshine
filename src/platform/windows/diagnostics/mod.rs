@@ -16,6 +16,7 @@ pub(in crate::platform::windows) mod archive;
 mod events;
 mod manifest;
 mod sources;
+mod streams;
 
 use super::{
     local_panel, pick, russian_interface, say,
@@ -313,6 +314,11 @@ fn produce(request: &Request) -> Result<Saved> {
         }
     }
     items.sort_by(|a, b| a.name.cmp(&b.name));
+    // What the timelines say at a glance, for whoever opens the archive.
+    notes.extend(manifest::stream_notes(
+        &streams::short_streams(&items),
+        russian_interface(),
+    ));
     let facts = manifest::Facts {
         version: setup::VERSION,
         executable: std::env::current_exe()
