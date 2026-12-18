@@ -14,6 +14,12 @@ pub(super) fn register_uninstall(layout: &Layout) -> Result<()> {
             "UninstallString",
             &format!("\"{}\" setup uninstall --gui", exe.display()),
         ),
+        // Without a window, for package managers such as winget; it needs the rights of
+        // an administrator, as the window asks for them.
+        (
+            "QuietUninstallString",
+            &format!("\"{}\" setup uninstall", exe.display()),
+        ),
     ] {
         win::set_machine_value(UNINSTALL_KEY, name, win::Value::String(value))?;
     }

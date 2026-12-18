@@ -296,6 +296,7 @@ fn finalize_installation(
             "InstallLocation",
             "DisplayIcon",
             "UninstallString",
+            "QuietUninstallString",
             "EstimatedSize",
             "NoModify",
             "NoRepair",
