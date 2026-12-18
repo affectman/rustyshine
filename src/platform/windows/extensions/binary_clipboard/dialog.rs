@@ -12,6 +12,8 @@ use windows::{
     core::{HSTRING, Interface},
 };
 
+use crate::platform::windows::{pick, say};
+
 type Active = Arc<dyn Fn() -> bool + Send + Sync>;
 
 thread_local! {
@@ -66,16 +68,23 @@ pub(super) fn choose(incoming_name: Option<&str>, active: Active) -> Result<Opti
         let ctx = CLSCTX_INPROC_SERVER;
         let dialog: IFileDialog = if let Some(name) = incoming_name {
             let save: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, ctx)?;
-            save.SetTitle(&HSTRING::from(format!(
-                "Rustyshine — принять файл «{name}»"
+            save.SetTitle(&HSTRING::from(say!(
+                "Rustyshine — принять файл «{name}»",
+                "Rustyshine — receive the file “{name}”"
             )))?;
             save.SetFileName(&HSTRING::from("Rustyshine-download"))?;
-            save.SetOkButtonLabel(&HSTRING::from("Принять и сохранить"))?;
+            save.SetOkButtonLabel(&HSTRING::from(pick(
+                "Принять и сохранить",
+                "Receive and save",
+            )))?;
             save.cast()?
         } else {
             let open: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, ctx)?;
-            open.SetTitle(&HSTRING::from("Rustyshine — отправить файл клиенту"))?;
-            open.SetOkButtonLabel(&HSTRING::from("Предложить файл"))?;
+            open.SetTitle(&HSTRING::from(pick(
+                "Rustyshine — отправить файл клиенту",
+                "Rustyshine — send a file to the client",
+            )))?;
+            open.SetOkButtonLabel(&HSTRING::from(pick("Предложить файл", "Offer the file")))?;
             open.cast()?
         };
         dialog.SetOptions(

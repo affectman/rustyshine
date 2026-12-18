@@ -27,6 +27,8 @@ use windows::{
     core::{HSTRING, w},
 };
 
+use crate::platform::windows::{pick, say};
+
 const CHORD: &str = "Ctrl+Alt+Shift+F";
 const KEYBOARD: windows::core::PCWSTR = w!("Rustyshine.ClipboardKeyboard");
 const CONFIRM: windows::core::PCWSTR = w!("Rustyshine.ClipboardConfirm");
@@ -242,15 +244,24 @@ pub(super) fn confirm(
             lpszClassName: CONFIRM,
             ..Default::default()
         });
-        let title = match (incoming, path) {
-            (Some(_), None) => w!("Rustyshine — предложен файл"),
-            (Some(_), Some(_)) => w!("Rustyshine — подтвердить приём"),
-            _ => w!("Rustyshine — подтвердить отправку"),
-        };
+        let title = HSTRING::from(match (incoming, path) {
+            (Some(_), None) => pick(
+                "Rustyshine — предложен файл",
+                "Rustyshine — a file is offered",
+            ),
+            (Some(_), Some(_)) => pick(
+                "Rustyshine — подтвердить приём",
+                "Rustyshine — confirm receiving",
+            ),
+            _ => pick(
+                "Rustyshine — подтвердить отправку",
+                "Rustyshine — confirm sending",
+            ),
+        });
         let hwnd = CreateWindowExW(
             WS_EX_DLGMODALFRAME,
             CONFIRM,
-            title,
+            &title,
             WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
@@ -263,15 +274,18 @@ pub(super) fn confirm(
         )?;
         let window = ConfirmationWindow(hwnd);
         let action = match (incoming, path) {
-            (Some(name), None) => format!(
-                "Клиент предлагает файл «{name}».\r\n\r\nЧтобы выбрать папку, активируйте это окно и нажмите {CHORD} на клавиатуре этой машины."
+            (Some(name), None) => say!(
+                "Клиент предлагает файл «{name}».\r\n\r\nЧтобы выбрать папку, активируйте это окно и нажмите {CHORD} на клавиатуре этой машины.",
+                "The client offers the file “{name}”.\r\n\r\nTo choose a folder, activate this window and press {CHORD} on the keyboard of this computer."
             ),
-            (Some(name), Some(path)) => format!(
+            (Some(name), Some(path)) => say!(
                 "Принять файл «{name}» и сохранить по пути:\r\n{}\r\n\r\nПодтвердите на этой машине клавишами {CHORD}.",
+                "Receive the file “{name}” and save it as:\r\n{}\r\n\r\nConfirm with {CHORD} on this computer.",
                 path.display()
             ),
-            (None, Some(path)) => format!(
+            (None, Some(path)) => say!(
                 "Предложить клиенту файл:\r\n{}\r\n\r\nПодтвердите на этой машине клавишами {CHORD}.",
+                "Offer this file to the client:\r\n{}\r\n\r\nConfirm with {CHORD} on this computer.",
                 path.display()
             ),
             (None, None) => return Ok(false),
@@ -296,7 +310,7 @@ pub(super) fn confirm(
         CreateWindowExW(
             WINDOW_EX_STYLE::default(),
             w!("BUTTON"),
-            w!("Отмена"),
+            &HSTRING::from(pick("Отмена", "Cancel")),
             WS_CHILD | WS_VISIBLE,
             548,
             191,
