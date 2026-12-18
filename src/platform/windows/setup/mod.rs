@@ -102,7 +102,7 @@ pub fn launched_as_installer(args: &[String]) -> Option<Result<()>> {
         if answer.button != ui::ACCEPT {
             return Ok(());
         }
-        elevate_then("setup install --gui")
+        elevate_then("setup install --gui", true)
     })
 }
 /// A signed package for the owner: the broker installs it without UAC, and this
@@ -173,7 +173,7 @@ fn update_through_broker(layout: &Layout, installed: &str) -> Result<()> {
     match result {
         Err(error) if error.is::<update::NoBroker>() => {
             if answer.button == ui::ACCEPT {
-                elevate_then("setup install --gui")
+                elevate_then("setup install --gui", true)
             } else {
                 Ok(())
             }
@@ -263,7 +263,9 @@ pub fn serve_updates(owner: &str) {
         Err(e) => tracing::warn!("Update pipe: {e:#}"),
     }
 }
-fn elevate_then(args: &str) -> Result<()> {
+/// Run `args` with administrator rights. A failure to get them is told in a message box
+/// when the run has a window of its own, and by the returned error alone when it has none.
+fn elevate_then(args: &str, windowed: bool) -> Result<()> {
     if current_user()?.1 {
         return run(&args
             .split(' ')
@@ -276,10 +278,25 @@ fn elevate_then(args: &str) -> Result<()> {
         Ok(OPEN_PANEL_EXIT) => startup::open_command(),
         Ok(code) => std::process::exit(code as i32),
         Err(e) => {
-            win::tell(title(), &format!("{e:#}"), true);
+            if windowed {
+                win::tell(title(), &format!("{e:#}"), true);
+            }
             Err(e)
         }
     }
+}
+/// The command of the elevated run of an uninstall. A run with a window carries the owner's
+/// answer; a run without one stays without one, so the exit code is all it says.
+fn elevated_uninstall(gui: bool, remove_profile: bool) -> String {
+    format!(
+        "setup uninstall{}{}",
+        if gui { " --gui --confirmed" } else { "" },
+        if remove_profile {
+            " --remove-profile"
+        } else {
+            ""
+        }
+    )
 }
 /// The driver files a release must carry, and the versions their INFs declare.
 /// The driver versions in a setup package, for `setup verify`. CI builds its package
@@ -350,7 +367,8 @@ fn uninstall_question() -> ui::Page {
     .button(ui::CANCEL, ui::cancel())
 }
 /// `setup uninstall [--gui] [--confirmed] [--remove-profile]`: with a window it asks
-/// first, unless the elevated run carries the answer.
+/// first, unless the elevated run carries the answer. Without `--gui` no window opens at
+/// all: that is how a package manager removes the program (`QuietUninstallString`).
 fn uninstall_command(args: &[String], gui: bool, caller: Option<u32>) -> Result<()> {
     let mut remove_profile = args.iter().any(|a| a == "--remove-profile");
     if gui && !args.iter().any(|a| a == "--confirmed") {
@@ -361,14 +379,15 @@ fn uninstall_command(args: &[String], gui: bool, caller: Option<u32>) -> Result<
         remove_profile = answer.checked;
     }
     if !current_user()?.1 {
-        return elevate_then(&format!(
-            "setup uninstall --gui --confirmed{}",
-            if remove_profile {
-                " --remove-profile"
-            } else {
-                ""
-            }
-        ));
+        elevate_then(&elevated_uninstall(gui, remove_profile), gui)?;
+        if !gui {
+            // The elevated run had no window and no console to say it in.
+            println!(
+                "{}",
+                ui::pick("Rustyshine удалён", "Rustyshine uninstalled")
+            );
+        }
+        return Ok(());
     }
     let initiator = win::Initiator::resolve(caller)?;
     if !gui {
@@ -402,7 +421,7 @@ pub fn run(args: &[String]) -> Result<()> {
             let options = Options::parse(&args[1..])?;
             if !current_user()?.1 {
                 ensure!(gui, "Run the setup as administrator");
-                return elevate_then(&format!("setup {}", args.join(" ")));
+                return elevate_then(&format!("setup {}", args.join(" ")), true);
             }
             let initiator = win::Initiator::resolve(caller)?;
             if !gui {
@@ -443,7 +462,7 @@ pub fn run(args: &[String]) -> Result<()> {
         Some("remove-sudovda") => {
             if !current_user()?.1 {
                 ensure!(gui, "Run the command as administrator");
-                return elevate_then("setup remove-sudovda --gui");
+                return elevate_then("setup remove-sudovda --gui", true);
             }
             driver::remove_sudovda()?;
             Ok(ui::pick(
@@ -793,6 +812,21 @@ mod tests {
         fs::remove_file(old)?;
         assert_eq!(fs::read(exe)?, b"new");
         Ok(())
+    }
+
+    #[test]
+    fn an_uninstall_asked_without_a_window_gets_none_after_elevation() {
+        // QuietUninstallString: a package manager must not be left waiting for a click.
+        assert_eq!(elevated_uninstall(false, false), "setup uninstall");
+        assert_eq!(
+            elevated_uninstall(false, true),
+            "setup uninstall --remove-profile"
+        );
+        // The window asked already; its elevated run carries the answer.
+        assert_eq!(
+            elevated_uninstall(true, true),
+            "setup uninstall --gui --confirmed --remove-profile"
+        );
     }
 
     #[test]
