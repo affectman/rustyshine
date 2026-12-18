@@ -47,6 +47,7 @@ So liest du das Ergebnis:
 
 - **Der Host sendet weniger als verlangt**: Die Kodierung kommt nicht hinterher. Versuch die Voreinstellung Games oder ein schnelleres NVENC-Preset und prüfe, ob das Spiel die GPU voll auslastet.
 - **Der Host sendet alles, aber der Client zeigt weniger**: das Netzwerk oder der Decoder des Clients. Erhöhe FEC, senke die Bitrate oder wähle die Voreinstellung Wi‑Fi.
+- **Der Decoder des Clients gibt nur einen Teil der Bilder aus, obwohl weder das Netzwerk noch der Client welche verliert**: Das Panel nennt das in der Sitzungszusammenfassung mit beiden Raten (15 von 60 bei einem Fernseher), und das Diagnosearchiv führt solche Streams in `MANIFEST.txt` auf. Die Bilder gehen im Gerät verloren. Starte den Stream neu; schalte am Fernseher den Spielemodus ein und die Bewegungsglättung aus.
 - **Eine niedrige Rate auf einem ruhigen Desktop** ist normal: Das Bild ändert sich nicht.
 
 ## Der Ton setzt aus oder bleibt stumm

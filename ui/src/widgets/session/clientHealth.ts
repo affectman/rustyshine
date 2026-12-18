@@ -80,8 +80,52 @@ export function verdicts(points: TimelinePoint[], fps: number, live: boolean): V
       id: "decoder",
       text: "session.client_cannot_decode_video_in_time",
     });
+  const short = shownShort(seconds);
+  if (short)
+    found.push({
+      id: "shown",
+      text: "session.client_decoder_puts_out_value_of_usual",
+      value: format.format(short.shown),
+      usual: format.format(short.sent),
+    });
   return found;
 }
+
+/** Whether the client's decoder puts out far fewer frames than the host sent it, while the
+    network lost next to none and the client discarded next to none: the frames went into
+    the decoder and did not come out. A television did this for whole sessions, 15 of 60 a
+    second, and nothing but the timeline said so. Gives the two rates, in frames a second. */
+export function shownShort(points: TimelinePoint[]): { shown: number; sent: number } | null {
+  let seconds = 0;
+  let time = 0;
+  let shown = 0;
+  let sent = 0;
+  let dropped = 0;
+  let expected = 0;
+  let lost = 0;
+  for (const point of points) {
+    const sample = point.client;
+    if (!sample || sample.decoded === null || sample.interval_ms <= 0) continue;
+    seconds += 1;
+    time += sample.interval_ms / 1000;
+    shown += sample.decoded;
+    sent += point.send_fps;
+    dropped += discarded(sample) ?? 0;
+    expected += sample.expected;
+    lost += sample.lost;
+  }
+  if (seconds < ENOUGH) return null;
+  const rates = { shown: shown / time, sent: sent / seconds };
+  const lossy = expected > 0 && lost / expected >= 0.01;
+  // A still desktop is a few frames a second, and a few of a few is no finding.
+  const short = rates.sent >= SENT_ENOUGH && rates.shown < SHOWN_SHORT * rates.sent;
+  return short && !lossy && dropped <= 0.05 * sent ? rates : null;
+}
+
+/** The decoder puts out too little below this share of the frames sent, and the rule waits
+    for a stream of at least this many frames a second. */
+const SHOWN_SHORT = 0.6;
+const SENT_ENOUGH = 20;
 
 /** The seconds the verdict looks at, and how many of them must carry decoder reports. */
 const WINDOW = 10;

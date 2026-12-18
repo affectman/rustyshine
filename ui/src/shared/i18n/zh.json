@@ -1162,5 +1162,6 @@
   "windows.hardware.console_displays_unavailable": "物理控制台的显示器当前不可用",
   "windows.service.console_hardware_unavailable": "物理控制台的硬件当前不可用",
   "windows.service.sign_in_screen_width_height": "Windows 登录屏幕 · {width}×{height}",
-  "host.network.vpn_interface_is_not_up_yet": "VPN 接口 {vpn} 尚未启动。它出现后，VPN 客户端即可连接。"
+  "host.network.vpn_interface_is_not_up_yet": "VPN 接口 {vpn} 尚未启动。它出现后，VPN 客户端即可连接。",
+  "session.client_decoder_puts_out_value_of_usual": "客户端的解码器每秒只输出 {usual} 帧中的 {value} 帧，而网络没有丢包，客户端也没有丢帧。请重新开始串流；在电视上请打开游戏模式并关闭运动补偿。"
 }

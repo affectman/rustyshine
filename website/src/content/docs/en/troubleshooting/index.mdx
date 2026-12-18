@@ -47,6 +47,7 @@ How to read the result:
 
 - **The host sends less than requested**: encoding cannot keep up. Try the Games preset or a faster NVENC preset, and check whether the game loads the GPU completely.
 - **The host sends everything, but the client shows less**: the network or the client's decoder. Raise FEC, lower the bitrate or choose the Wi‑Fi preset.
+- **The client's decoder puts out a part of the frames, and neither the network nor the client loses any**: the panel says so in the session summary, with the two rates (15 of 60 on one television), and the diagnostics archive names such streams in `MANIFEST.txt`. The frames are lost inside the device. Start the stream again; on a TV, turn on game mode and turn off motion smoothing.
 - **A low rate on a still desktop** is normal: the picture is not changing.
 
 ## Sound drops out or is silent

@@ -1162,5 +1162,6 @@
   "windows.hardware.console_displays_unavailable": "物理コンソールの画面は現在使用できません",
   "windows.service.console_hardware_unavailable": "物理コンソールのハードウェアは現在使用できません",
   "windows.service.sign_in_screen_width_height": "Windows のサインイン画面 · {width}×{height}",
-  "host.network.vpn_interface_is_not_up_yet": "VPN インターフェイス {vpn} はまだ起動していません。起動すると VPN のクライアントが接続できます。"
+  "host.network.vpn_interface_is_not_up_yet": "VPN インターフェイス {vpn} はまだ起動していません。起動すると VPN のクライアントが接続できます。",
+  "session.client_decoder_puts_out_value_of_usual": "クライアントのデコーダーは毎秒 {usual} フレームのうち {value} フレームしか出力していません。ネットワークでのロスもクライアントでの破棄もありません。ストリームを開始し直してください。テレビではゲームモードをオンにし、モーション補間をオフにしてください。"
 }
