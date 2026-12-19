@@ -79,7 +79,7 @@ windows = { version = "0.62", features = ["Win32_Foundation","Win32_Devices_Disp
 windows = { version = "0.62", features = ["Win32_UI_Input_XboxController"] }
 
 [build-dependencies]
-bindgen = { version = "0.72", default-features = false, features = ["runtime"] }
+bindgen = { version = "0.73", default-features = false, features = ["runtime"] }
 cc = "1"
 embed-resource = "3"
 
