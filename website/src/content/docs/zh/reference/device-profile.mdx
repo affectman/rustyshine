@@ -52,6 +52,12 @@ import Setting from '~/components/Setting.astro';
 桌面静止 250 毫秒后、目录中的游戏静止 3 秒后，主机会降到每秒约 5 帧。画面的任何变化、输入或关键帧请求都会恢复正常帧率。参见[睡眠、空闲与通知](/zh/guides/sleep-and-notifications/#空闲节省)。
 </Setting>
 
+### 此设备断开连接时锁定 Windows
+
+<Setting id="device.lock_after_stream">
+此设备的串流结束时，主机会恢复显示器并锁定 Windows，就像远程桌面那样：桌面不会留在你不在的房间的显示器上。设备断开连接、退出应用或连接中断时都会锁定。如果串流结束是因为同一设备立刻重新连接，或另一台设备接管了会话，则不会锁定。下次连接会从锁屏开始：请通过串流登录。只有安装为服务的主机提供此设置，因为只有它能串流锁屏。
+</Setting>
+
 ### 对 XInput 游戏始终模拟 Xbox
 
 <Setting id="device.force_xbox">

@@ -52,6 +52,12 @@ Cambia la pantalla física al modo que pidió el cliente. Tras la sesión, el mo
 Con el escritorio quieto tras 250 ms, y en un juego del catálogo tras 3 s, el host baja a unos 5 fotogramas por segundo. Cualquier cambio de la imagen, una entrada o una solicitud de fotograma clave devuelve la frecuencia normal. Consulta [Suspensión, reposo y notificaciones](/es/guides/sleep-and-notifications/#ahorro-en-reposo).
 </Setting>
 
+### Bloquear Windows cuando este dispositivo se desconecte
+
+<Setting id="device.lock_after_stream">
+Cuando termina la transmisión de este dispositivo, el host restaura las pantallas y bloquea Windows, como hace un escritorio remoto: el escritorio no queda abierto en los monitores de una habitación en la que no estás. Se bloquea cuando el dispositivo se desconecta, cierra la aplicación o pierde la conexión. No se bloquea cuando la transmisión termina porque el mismo dispositivo vuelve enseguida o porque otro dispositivo toma la sesión. La siguiente conexión se abre en la pantalla de bloqueo: inicia sesión a través de la transmisión. Solo lo ofrece un host instalado como servicio, porque solo él puede transmitir la pantalla de bloqueo.
+</Setting>
+
 ### Emular siempre Xbox para los juegos XInput
 
 <Setting id="device.force_xbox">

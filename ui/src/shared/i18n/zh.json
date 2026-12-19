@@ -1165,5 +1165,8 @@
   "host.network.vpn_interface_is_not_up_yet": "VPN 接口 {vpn} 尚未启动。它出现后，VPN 客户端即可连接。",
   "session.screen_refreshes_value_times_let_stream_set_rate": "主机屏幕每秒刷新 {value} 次，而串流为每秒 {usual} 帧。两者不能整除，因此画面运动不均匀。请在此设备的配置中打开“使用虚拟显示器”或“匹配 Moonlight 的分辨率和刷新率”：这样屏幕的刷新率由串流决定。",
   "session.screen_refreshes_value_times_choose_fitting_rate": "主机屏幕每秒刷新 {value} 次，而串流为每秒 {usual} 帧。两者不能整除，因此画面运动不均匀。请把屏幕设为串流帧率整数倍的刷新率，或在客户端选择这样的帧率。",
+  "device_profile.lock_windows_when_this_device_disconnects": "此设备断开连接时锁定 Windows",
+  "device_profile.pc_shows_lock_screen_when_stream_ends": "串流一结束，电脑就会显示锁屏，连接中断时也一样。下次连接会从锁屏开始：请通过串流登录。",
+  "panel.profiles.this_host_cannot_lock_computer_after_stream": "此主机无法在串流结束后锁定电脑",
   "session.client_decoder_puts_out_value_of_usual": "客户端的解码器每秒只输出 {usual} 帧中的 {value} 帧，而网络没有丢包，客户端也没有丢帧。请重新开始串流；在电视上请打开游戏模式并关闭运动补偿。"
 }

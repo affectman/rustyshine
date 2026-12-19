@@ -336,6 +336,10 @@ pub struct DeviceProfile {
     pub match_mode: bool,
     pub force_xbox: bool,
     pub desktop_idle: bool,
+    /// Lock the computer when this device's stream ends, as a remote desktop does: the
+    /// desktop is not left open on the monitors of a room the owner is not in. The next
+    /// stream opens on the lock screen.
+    pub lock_after_stream: bool,
     pub audio_output: Option<String>,
     pub keyboard: Option<bool>,
     pub mouse: Option<bool>,

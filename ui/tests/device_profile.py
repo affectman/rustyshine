@@ -149,6 +149,28 @@ class DeviceProfileTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("virtual_monitor_backend", posts[-1]["profile"])
                 self.assertTrue(posts[-1]["profile"]["exclusive"])
 
+                # Only a host that streams the lock screen offers to lock Windows behind a device.
+                lock = mac.get_by_role("checkbox", name="Блокировать Windows, когда это устройство отключается")
+                await expect(lock).to_have_count(0)
+                self.assertIs(posts[-1]["profile"]["lock_after_stream"], False)
+                capabilities["lock_after_stream"] = True
+                await page.reload()
+                await open_mac()
+                await lock.check()
+                await expect(mac.get_by_text("ПК покажет экран блокировки, как только трансляция закончится")).to_be_visible()
+                async with page.expect_response("**/profile"):
+                    await save.click()
+                self.assertIs(posts[-1]["profile"]["lock_after_stream"], True)
+                # A profile that asks for it keeps the checkbox on a host that cannot lock,
+                # so that it can be turned off there.
+                capabilities["lock_after_stream"] = False
+                await page.reload()
+                await open_mac()
+                await lock.uncheck()
+                async with page.expect_response("**/profile"):
+                    await save.click()
+                self.assertIs(posts[-1]["profile"]["lock_after_stream"], False)
+
                 capabilities["encoders"] = []
                 await page.reload()
                 await open_mac()

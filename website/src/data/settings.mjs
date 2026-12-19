@@ -313,6 +313,11 @@ export const settings = [
 		applies: 'next-connection', label: 'device_profile.save_bandwidth_and_gpu_power_when', code: 'src/host/settings.rs',
 	},
 	{
+		id: 'device.lock_after_stream', struct: 'DeviceProfile', field: 'lock_after_stream', file: 'devices.json',
+		path: '<id>.lock_after_stream', default: 'false', values: 'true | false', os: windows, mode: 'device',
+		applies: 'next-connection', label: 'device_profile.lock_windows_when_this_device_disconnects', code: 'src/host/controller.rs',
+	},
+	{
 		id: 'device.force_xbox', struct: 'DeviceProfile', field: 'force_xbox', file: 'devices.json',
 		path: '<id>.force_xbox', default: 'false', values: 'true | false', os: windows, mode: 'device',
 		applies: 'next-connection', label: 'device_profile.always_emulate_xbox_for_xinput_games', code: 'src/host/settings.rs',

@@ -45,6 +45,8 @@ pub(super) struct SessionController {
     launched: Option<Instant>,
     /// The start of the running stream, until its first frame has left.
     starting: Option<(super::session::Starting, Arc<MediaReady>)>,
+    /// The device of the running stream wants the computer locked when it leaves.
+    lock_when_gone: bool,
 }
 
 /// A stream the engine negotiated: the fields of `SessionEvent::StreamsStarted`.
@@ -79,6 +81,7 @@ impl SessionController {
             timelines: None,
             launched: None,
             starting: None,
+            lock_when_gone: false,
         }
     }
 
@@ -209,8 +212,11 @@ impl SessionController {
                 input,
             }),
             SessionEvent::OwnerChanged { generation, .. } => self.moving(generation),
-            SessionEvent::Interrupted { generation } => self.end(generation, false),
-            SessionEvent::Stopped { generation } => self.end(generation, true),
+            SessionEvent::Interrupted {
+                generation,
+                resuming,
+            } => self.end(generation, false, resuming),
+            SessionEvent::Stopped { generation } => self.end(generation, true, false),
         }
     }
 
@@ -268,6 +274,7 @@ impl SessionController {
         let cfg = self.shared.settings_for(&profile);
         let extensions = pipes.extensions.mask;
         let profile_overrides = profile.session_overrides();
+        let lock_when_gone = profile.lock_after_stream;
         let inherited_clipboard_generation = profile.clipboard.is_none().then_some(generation);
         self.shared
             .session
@@ -364,6 +371,7 @@ impl SessionController {
         self.note_captured();
         self.policy = cfg.stream.clone();
         self.running = Some(stream);
+        self.lock_when_gone = lock_when_gone;
         self.input = input;
         *self.shared.screen.lock().unwrap() = screen.clone();
         *self.shared.session.lock().unwrap() = SessionSummary {
@@ -405,8 +413,9 @@ impl SessionController {
     }
 
     /// The stream of this generation ended: for good (`stopped`) or until its
-    /// client reconnects.
-    fn end(&mut self, generation: u64, stopped: bool) {
+    /// client reconnects. `resuming`: it ended for a reservation that takes the session
+    /// on at once, so nobody left.
+    fn end(&mut self, generation: u64, stopped: bool, resuming: bool) {
         if self.reserved != Some(generation) {
             return;
         }
@@ -418,19 +427,29 @@ impl SessionController {
                 "The stream was interrupted: the session waits for its client"
             }
         );
+        // A device that left its stream leaves a desktop behind it, whether it said
+        // goodbye or its connection broke. A session that ends a minute after its
+        // stream did has no stream to lock behind: that was done when the stream went.
+        let lock = self.running.is_some() && self.lock_when_gone && !resuming;
         self.end_stream();
         if stopped {
             self.reserved = None;
             let result = self.backend.stop();
             self.shared.screen.lock().unwrap().clear();
             self.shared.status.lock().unwrap().stopped(result);
-            return;
+        } else {
+            match self.backend.interrupt() {
+                Ok(()) => *self.shared.status.lock().unwrap() = HostStatus::Reconnecting,
+                Err(error) => {
+                    tracing::warn!("Restoring displays: {error:#}");
+                    self.shared.status.lock().unwrap().stopped(Err(error));
+                }
+            }
         }
-        match self.backend.interrupt() {
-            Ok(()) => *self.shared.status.lock().unwrap() = HostStatus::Reconnecting,
-            Err(error) => {
-                tracing::warn!("Restoring displays: {error:#}");
-                self.shared.status.lock().unwrap().stopped(Err(error));
+        if lock {
+            match self.backend.lock_computer() {
+                Ok(()) => tracing::info!("The computer is locked behind the device that left"),
+                Err(error) => tracing::warn!("The computer was not locked: {error:#}"),
             }
         }
     }
@@ -459,6 +478,7 @@ impl SessionController {
             summary.inherited_clipboard_generation = None;
         }
         drop(self.running.take());
+        self.lock_when_gone = false;
     }
 
     fn fail_launch(&self, generation: u64, detail: String) {
@@ -751,6 +771,10 @@ mod session_tests {
         fn abandon(&mut self) {
             self.log.push("abandon");
         }
+        fn lock_computer(&mut self) -> Result<()> {
+            self.log.push("lock");
+            Ok(())
+        }
     }
 
     struct Fixture {
@@ -908,8 +932,10 @@ mod session_tests {
         let mut host = fixture(|_| {})?;
         host.reserve(1, None);
         host.negotiate(1);
-        host.controller
-            .handle(SessionEvent::Interrupted { generation: 1 });
+        host.controller.handle(SessionEvent::Interrupted {
+            generation: 1,
+            resuming: false,
+        });
         assert_eq!(
             host.log.take(),
             ["reserve fresh", "start", "stream dropped", "interrupt"]
@@ -939,8 +965,10 @@ mod session_tests {
         host.negotiate(5);
         host.controller
             .handle(SessionEvent::Stopped { generation: 9 });
-        host.controller
-            .handle(SessionEvent::Interrupted { generation: 9 });
+        host.controller.handle(SessionEvent::Interrupted {
+            generation: 9,
+            resuming: false,
+        });
         host.controller.handle(SessionEvent::OwnerChanged {
             generation: 9,
             from: DEVICE.into(),
@@ -1026,6 +1054,102 @@ mod session_tests {
             host.status().to_string(),
             "Ошибка запуска: Device profile device: FEC out of range"
         );
+        Ok(())
+    }
+
+    /// A host whose device asked for the computer to be locked when it leaves.
+    fn locking_host() -> Result<Fixture> {
+        let host = fixture(|_| {})?;
+        host.shared.profiles.lock().unwrap().insert(
+            DEVICE.into(),
+            DeviceProfile {
+                lock_after_stream: true,
+                ..Default::default()
+            },
+        )?;
+        Ok(host)
+    }
+
+    #[test]
+    fn the_computer_is_locked_behind_a_device_that_asked_for_it() -> Result<()> {
+        // The device disconnects, or its connection breaks: the displays first, then
+        // the lock, and nothing more when the session ends a minute later.
+        let mut host = locking_host()?;
+        host.reserve(1, None);
+        host.negotiate(1);
+        host.controller.handle(SessionEvent::Interrupted {
+            generation: 1,
+            resuming: false,
+        });
+        assert_eq!(
+            host.log.take(),
+            [
+                "reserve fresh",
+                "start",
+                "stream dropped",
+                "interrupt",
+                "lock"
+            ]
+        );
+        host.controller
+            .handle(SessionEvent::Stopped { generation: 1 });
+        assert_eq!(host.log.take(), ["stop"]);
+
+        // The device quits its application: the session ends with the stream.
+        host.reserve(2, None);
+        host.negotiate(2);
+        host.controller
+            .handle(SessionEvent::Stopped { generation: 2 });
+        assert_eq!(
+            host.log.take(),
+            ["reserve fresh", "start", "stream dropped", "stop", "lock"]
+        );
+
+        // Another device has no such wish.
+        let mut plain = fixture(|_| {})?;
+        plain.reserve(1, None);
+        plain.negotiate(1);
+        plain.controller.handle(SessionEvent::Interrupted {
+            generation: 1,
+            resuming: false,
+        });
+        assert_eq!(
+            plain.log.take(),
+            ["reserve fresh", "start", "stream dropped", "interrupt"]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_stream_that_ends_for_its_successor_locks_nothing() -> Result<()> {
+        // The device comes back before the host has noticed that it was gone, or another
+        // device takes the session over: the stream ends, and nobody left.
+        let mut host = locking_host()?;
+        host.reserve(1, None);
+        host.negotiate(1);
+        host.controller.handle(SessionEvent::Interrupted {
+            generation: 1,
+            resuming: true,
+        });
+        host.reserve(2, Some(1));
+        host.negotiate(2);
+        assert_eq!(
+            host.log.take(),
+            [
+                "reserve fresh",
+                "start",
+                "stream dropped",
+                "interrupt",
+                "reserve resumed",
+                "start"
+            ]
+        );
+        // The successor is the same device with the same wish: it locks when it leaves.
+        host.controller.handle(SessionEvent::Interrupted {
+            generation: 2,
+            resuming: false,
+        });
+        assert_eq!(host.log.take(), ["stream dropped", "interrupt", "lock"]);
         Ok(())
     }
 

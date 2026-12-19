@@ -52,6 +52,12 @@ Switch the physical display to the mode the client asked for. After the session 
 On a still desktop after 250 ms, in a catalog game after 3 s, the host drops to about 5 frames per second. Any change of the picture, input or a keyframe request brings the normal rate back. See [Sleep, idle and notifications](/en/guides/sleep-and-notifications/#idle-saving).
 </Setting>
 
+### Lock Windows when this device disconnects
+
+<Setting id="device.lock_after_stream">
+When this device's stream ends, the host puts the displays back and locks Windows, as a remote desktop does: the desktop is not left open on the monitors of a room you are not in. It locks when the device disconnects, quits the application or loses its connection. It does not lock when the stream ends because the same device comes back at once or another device takes the session over. The next connection opens on the lock screen: sign in through the stream. Only a host installed as a service offers this, because only it can stream the lock screen.
+</Setting>
+
 ### Always emulate Xbox for XInput games
 
 <Setting id="device.force_xbox">

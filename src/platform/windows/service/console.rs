@@ -35,6 +35,9 @@ enum ConsoleQuery {
         app: i32,
         command: String,
     },
+    /// Lock Windows once the capture session of this worker is over: a device that
+    /// asked for it in its profile has left.
+    Lock,
 }
 
 /// A worker stuck in a GPU driver must not hang /serverinfo for every client.
@@ -98,13 +101,73 @@ pub(super) fn console_capabilities() -> crate::platform::Capabilities {
     static CONSOLE: crate::platform::Cached<crate::platform::Capabilities> =
         crate::platform::Cached::new(Duration::from_secs(3));
     CONSOLE.get(|| {
-        query_console(ConsoleQuery::Capabilities).unwrap_or_else(|| {
+        let mut caps = query_console(ConsoleQuery::Capabilities).unwrap_or_else(|| {
             let mut caps = super::super::hardware_capabilities();
             caps.diagnostics
                 .push("The hardware of the physical console is unavailable right now".into());
             caps
-        })
+        });
+        // The service follows the console to the lock screen and streams it, so a device
+        // that locks the computer behind it can still sign in the next time.
+        caps.lock_after_stream = true;
+        caps
     })
+}
+
+/// Lock Windows behind a device that left. The owner's worker does it, once its capture
+/// session is over and the displays are back: it runs on the owner's desktop, which
+/// this process does not. A console that already shows the lock screen needs nothing.
+pub(super) fn lock_console() -> anyhow::Result<()> {
+    match source().1 {
+        Role::Locked => Ok(()),
+        Role::Owner => match query_console::<Result<(), String>>(ConsoleQuery::Lock) {
+            Some(Ok(())) => Ok(()),
+            Some(Err(error)) => anyhow::bail!(error),
+            None => anyhow::bail!("The capture process of the owner's desktop did not answer"),
+        },
+        role => anyhow::bail!("The owner's desktop is not on the console ({role:?})"),
+    }
+}
+
+/// Whether a capture session of this worker runs. The worker sets it around each one.
+pub(super) static CAPTURING: AtomicBool = AtomicBool::new(false);
+/// How long a lock waits for the session that just ended to give the displays back.
+const LOCK_AFTER_CAPTURE: Duration = Duration::from_secs(10);
+
+#[link(name = "user32")]
+unsafe extern "system" {
+    fn LockWorkStation() -> i32;
+}
+
+/// The worker's side of `lock_console`. The answer does not wait for the lock: the
+/// service asks right after it closed the stream, while this worker may still be putting
+/// the displays back, and a lock in the middle of that would leave the layout for the
+/// next sign-in to repair. So the lock waits for the session to end, on its own thread.
+fn lock_when_capture_ends() {
+    crate::platform::spawn_named("lock-after-stream", || {
+        let waited = Instant::now();
+        while CAPTURING.load(std::sync::atomic::Ordering::Acquire)
+            && waited.elapsed() < LOCK_AFTER_CAPTURE
+        {
+            thread::sleep(Duration::from_millis(50));
+        }
+        // SAFETY: takes no arguments; fails with an error code when the desktop is not
+        // the interactive one or is already locked.
+        if unsafe { LockWorkStation() } == 0 {
+            super::report(
+                tracing::Level::WARN,
+                &format!(
+                    "Windows was not locked after the stream: {}",
+                    std::io::Error::last_os_error()
+                ),
+            );
+        } else {
+            super::report(
+                tracing::Level::INFO,
+                "Windows is locked: the device that left asked for it in its profile",
+            );
+        }
+    });
 }
 
 /// The console's GPUs and monitors. An older worker that does not know the
@@ -192,6 +255,13 @@ pub(super) fn serve_queries(locked: bool) {
                     &mut file,
                     &(!locked && super::super::input::pointer::supported()),
                 );
+            }
+            Ok(ConsoleQuery::Lock) => {
+                // The lock screen's own worker has nothing left to lock.
+                if !locked {
+                    lock_when_capture_ends();
+                }
+                let _ = send(&mut file, &Ok::<(), String>(()));
             }
             Err(_) => {}
         }

@@ -343,7 +343,7 @@ fn binary_clipboard_http_is_certificate_and_generation_bound() -> Result<()> {
     let expired = request_upload(&host, &alice, 5)?;
     interrupt(&host);
     assert!(
-        matches!(host.events.recv_timeout(Duration::from_secs(3))?, SessionEvent::Interrupted { generation: id } if id == generation)
+        matches!(host.events.recv_timeout(Duration::from_secs(3))?, SessionEvent::Interrupted { generation: id, .. } if id == generation)
     );
     assert_eq!(request(&host, &alice, "GET", "offers")?.0, 403);
     assert!(

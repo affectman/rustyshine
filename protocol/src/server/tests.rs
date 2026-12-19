@@ -932,7 +932,7 @@ fn grace_is_owned_and_an_expired_generation_cannot_close_a_resumed_session() {
         drop(slot);
         assert!(
             matches!(host.events.recv_timeout(Duration::from_secs(4)).unwrap(),
-            SessionEvent::Interrupted{generation} if generation == id)
+            SessionEvent::Interrupted{generation, resuming: false} if generation == id)
         );
         id
     };
@@ -1120,12 +1120,20 @@ fn paired_device_takes_over_a_running_session_only_when_allowed() {
         "plain resume stays owned"
     );
     assert!(get(&host, &takeover, Some(&bob)).contains("<resume>1"));
+    // The stream of the device that loses the session ends for the one that takes it on:
+    // the host is told that nobody left.
+    let mut ended_for_takeover = None;
     let moved = std::iter::from_fn(|| host.events.recv_timeout(Duration::from_secs(4)).ok())
         .find_map(|event| match event {
+            SessionEvent::Interrupted { resuming, .. } => {
+                ended_for_takeover = Some(resuming);
+                None
+            }
             SessionEvent::OwnerChanged { from, to, .. } => Some((from, to)),
             _ => None,
         });
     assert_eq!(moved, Some((alice.clone(), bob.clone())));
+    assert_eq!(ended_for_takeover, Some(true));
     assert!(get(&host, "/serverinfo", Some(&alice)).contains("<RustyshineSessionElsewhere>1<"));
     assert!(get(&host, "/cancel", Some(&alice)).contains("599"));
     assert!(get(&host, "/cancel", Some(&bob)).contains("<cancel>1"));

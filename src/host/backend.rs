@@ -61,6 +61,12 @@ pub(crate) trait SessionBackend {
     fn stop(&mut self) -> Result<()>;
     /// Give up everything held without reporting. The caller restores the displays.
     fn abandon(&mut self);
+    /// Lock the computer behind a device that asked for it in its profile and left. Called
+    /// after `interrupt` or `stop`. Only a host that can show the lock screen to the next
+    /// stream locks: anywhere else the device would lock itself out.
+    fn lock_computer(&mut self) -> Result<()> {
+        anyhow::bail!("This host cannot lock the computer after a stream")
+    }
 }
 
 /// Capture in the host's own session: the host prepares the display, starts the
