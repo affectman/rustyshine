@@ -45,8 +45,6 @@ pub(super) struct SessionController {
     launched: Option<Instant>,
     /// The start of the running stream, until its first frame has left.
     starting: Option<(super::session::Starting, Arc<MediaReady>)>,
-    /// The device of the running stream wants the computer locked when it leaves.
-    lock_when_gone: bool,
 }
 
 /// A stream the engine negotiated: the fields of `SessionEvent::StreamsStarted`.
@@ -81,7 +79,6 @@ impl SessionController {
             timelines: None,
             launched: None,
             starting: None,
-            lock_when_gone: false,
         }
     }
 
@@ -274,7 +271,6 @@ impl SessionController {
         let cfg = self.shared.settings_for(&profile);
         let extensions = pipes.extensions.mask;
         let profile_overrides = profile.session_overrides();
-        let lock_when_gone = profile.lock_after_stream;
         let inherited_clipboard_generation = profile.clipboard.is_none().then_some(generation);
         self.shared
             .session
@@ -371,7 +367,6 @@ impl SessionController {
         self.note_captured();
         self.policy = cfg.stream.clone();
         self.running = Some(stream);
-        self.lock_when_gone = lock_when_gone;
         self.input = input;
         *self.shared.screen.lock().unwrap() = screen.clone();
         *self.shared.session.lock().unwrap() = SessionSummary {
@@ -430,7 +425,7 @@ impl SessionController {
         // A device that left its stream leaves a desktop behind it, whether it said
         // goodbye or its connection broke. A session that ends a minute after its
         // stream did has no stream to lock behind: that was done when the stream went.
-        let lock = self.running.is_some() && self.lock_when_gone && !resuming;
+        let lock = self.running.is_some() && !resuming && self.locks_behind();
         self.end_stream();
         if stopped {
             self.reserved = None;
@@ -478,7 +473,16 @@ impl SessionController {
             summary.inherited_clipboard_generation = None;
         }
         drop(self.running.take());
-        self.lock_when_gone = false;
+    }
+
+    /// Whether the device of the running stream asks for the computer to be locked when
+    /// it leaves. Its profile is read when it leaves and not when its stream started: the
+    /// owner at the other end may change their mind in the panel while the stream runs.
+    fn locks_behind(&self) -> bool {
+        let device = self.shared.session.lock().unwrap().client.clone();
+        self.shared
+            .session_profile(&device)
+            .is_ok_and(|profile| profile.lock_after_stream)
     }
 
     fn fail_launch(&self, generation: u64, detail: String) {
@@ -1103,6 +1107,24 @@ mod session_tests {
         assert_eq!(
             host.log.take(),
             ["reserve fresh", "start", "stream dropped", "stop", "lock"]
+        );
+
+        // The owner took the wish back while the stream ran: the profile is read when
+        // the device leaves.
+        host.reserve(3, None);
+        host.negotiate(3);
+        host.shared
+            .profiles
+            .lock()
+            .unwrap()
+            .insert(DEVICE.into(), DeviceProfile::default())?;
+        host.controller.handle(SessionEvent::Interrupted {
+            generation: 3,
+            resuming: false,
+        });
+        assert_eq!(
+            host.log.take(),
+            ["reserve fresh", "start", "stream dropped", "interrupt"]
         );
 
         // Another device has no such wish.

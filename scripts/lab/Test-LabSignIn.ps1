@@ -114,9 +114,10 @@ function Invoke-Pass([string]$Kind, [int]$Round) {
                 $before['the host locked Windows behind the device'] = [bool]($behind.events | Where-Object text -match 'Windows is locked')
                 $before['the lock screen is up'] = [int]$shown -ge 1
                 $before['the displays came back before the lock'] = -not $behind.journal -and $behind.monitors -eq 0
-                # The stream that signs in must leave the desktop open for the passes after it,
-                # and the checks below are about that stream alone.
-                Set-Profiles $true ([bool]$Exclusive) $false
+                # The checks below are about the stream that signs in. It has to leave the
+                # desktop open for whatever runs next, so the wish is taken back while it
+                # streams: the owner's panel answers only on an unlocked desktop.
+                $env:LABCLIENT_WATCH_SECONDS = '34'
                 $since = Invoke-LabGuest "(Get-Date).ToString('o')" | Select-Object -Last 1
             }
             'move' { Invoke-LabGuest 'tsdiscon.exe 1; Start-Sleep 6' | Out-Null }
@@ -133,6 +134,15 @@ function Invoke-Pass([string]$Kind, [int]$Round) {
             if ($Kind -eq 'lock-in-stream') {
                 Start-Sleep 5
                 Invoke-LabSession 'rundll32.exe user32.dll,LockWorkStation' | Out-Null
+            }
+            if ($Kind -eq 'lock-after') {
+                # The panel comes back with the desktop, once the password is in.
+                $takenBack = $false
+                $until = (Get-Date).AddSeconds(28)
+                while (-not $takenBack -and -not $run.HasExited -and (Get-Date) -lt $until) {
+                    try { Set-Profiles $true ([bool]$Exclusive) $false; $takenBack = $true } catch { Start-Sleep 2 }
+                }
+                $before['the wish was taken back during the stream'] = $takenBack
             }
             if (-not $run.WaitForExit(120000)) { throw 'labclient did not finish' }
         } finally {
@@ -155,6 +165,12 @@ function Invoke-Pass([string]$Kind, [int]$Round) {
         $checks['one monitor for the whole stream'] = $probe.leases -eq 1
         $checks['the monitor left with the stream'] = $probe.monitors -eq 0
         $checks['the display journal was applied'] = -not $probe.journal
+        if ($Kind -eq 'lock-after') {
+            # The profile is read when the device leaves: with the wish taken back, the
+            # desktop stays open behind the stream that signed in.
+            $shown = Invoke-LabGuest '@(Get-Process -Name LogonUI -ErrorAction SilentlyContinue).Count' | Select-Object -Last 1
+            $checks['the desktop stayed open once the wish was taken back'] = [int]$shown -eq 0
+        }
         if ($signIn.Count) {
             $checks["the sign-in screen came $(if ($crisp) { 'at the stream resolution' } else { 'as Windows shows it' })"] =
                 ($signIn[-1].mode -eq $stream) -eq $crisp
@@ -192,8 +208,10 @@ try {
 } finally {
     Remove-Item Env:LABCLIENT_PASSWORD, Env:LABCLIENT_WATCH_SECONDS, Env:LABCLIENT_WAIT_SECONDS -ErrorAction SilentlyContinue
     if ($WithoutGuestMonitor) { Set-GuestDisplay $true }
-    # A pass that failed half way may have left the user's session off the console.
-    Invoke-LabGuest "schtasks.exe /create /tn rs-console /tr 'tscon.exe 1 /dest:console' /sc once /st 00:00 /ru SYSTEM /f | Out-Null; if (-not (quser.exe 2>`$null | Select-String '\sconsole\s.*Active')) { schtasks.exe /run /tn rs-console | Out-Null; Start-Sleep 5 }; schtasks.exe /delete /tn rs-console /f | Out-Null" -PassThruExitCode | Out-Null
+    # A pass that failed half way may have left the user's session off the console, or on it
+    # behind the lock screen. SYSTEM attaches a session to the console without its password:
+    # a locked one is taken off first.
+    Invoke-LabGuest "schtasks.exe /create /tn rs-console /tr 'tscon.exe 1 /dest:console' /sc once /st 00:00 /ru SYSTEM /f | Out-Null; if (Get-Process -Name LogonUI -ErrorAction SilentlyContinue) { tsdiscon.exe 1; Start-Sleep 4 }; if (-not (quser.exe 2>`$null | Select-String '\sconsole\s.*Active')) { schtasks.exe /run /tn rs-console | Out-Null; Start-Sleep 5 }; schtasks.exe /delete /tn rs-console /f | Out-Null" -PassThruExitCode | Out-Null
     try {
         Invoke-Panel "Post '/settings/experiments' @{ sign_in_monitor = `$true }" | Out-Null
         Set-Profiles $false $false

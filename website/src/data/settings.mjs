@@ -315,7 +315,7 @@ export const settings = [
 	{
 		id: 'device.lock_after_stream', struct: 'DeviceProfile', field: 'lock_after_stream', file: 'devices.json',
 		path: '<id>.lock_after_stream', default: 'false', values: 'true | false', os: windows, mode: 'device',
-		applies: 'next-connection', label: 'device_profile.lock_windows_when_this_device_disconnects', code: 'src/host/controller.rs',
+		applies: 'instant', label: 'device_profile.lock_windows_when_this_device_disconnects', code: 'src/host/controller.rs',
 	},
 	{
 		id: 'device.force_xbox', struct: 'DeviceProfile', field: 'force_xbox', file: 'devices.json',
