@@ -10,6 +10,10 @@ pwsh -File scripts/lab/Test-Lab.ps1                                             
 pwsh -File scripts/lab/Test-Lab.ps1 -Setup target/preview-x/Rustyshine-Setup.exe # install on top and check
 pwsh -File scripts/lab/Test-Lab.ps1 -Checkpoint lab-clean -Setup …               # after a rollback to a snapshot
 
+# The update a release reaches its users by: the published release in the guest takes a signed
+# Setup from its owner's double-click, through the service and without administrator rights.
+pwsh -File scripts/lab/Test-LabUpdate.ps1 -Setup target/release-x/Rustyshine-Setup.exe
+
 # The portable host without the services (rustyshine --console-host from the archive), from lab-clean.
 pwsh -File scripts/lab/Test-LabPortable.ps1 -Zip target/package/Rustyshine-windows-x64.zip
 
@@ -33,6 +37,7 @@ VM snapshots:
 |---|---|
 | `lab-clean` | Windows, `rslab` with automatic sign-in, the lab tools. No Rustyshine at all: no profile, no certificate, no driver packages (`Clear-LabRustyshine`). A snapshot made before 1.9 also carries the lab's own firewall rule for the installed service: `Test-Lab.ps1 -Setup` takes it away, so that the scenarios reach the host only through the rule Setup adds. `-KeepLabFirewallRule` leaves it for a Setup that is older and adds none |
 | `lab-release-1.0.1` | The same plus the published Rustyshine 1.0.1 with display driver 0.5.0 and no gamepad driver |
+| `lab-release-1.9.0` | The same plus the published Rustyshine 1.9.0, installed by its owner and paired with the lab's clients. 1.9.0 is the first release whose service trusts the key of the release build in GitHub Actions, so `Test-LabUpdate.ps1` starts from it |
 
 Hyper-V does not take snapshots of a VM with a GPU-P adapter, even a stopped one. `Save-LabCheckpoint` and `Restore-LabCheckpoint` remove the adapter for the operation and give it back with the same video card. Its path is kept in `%LOCALAPPDATA%\RustyshineLab\gpu-partition.txt` in case the operation is interrupted. Snapshots are taken with the VM off.
 
@@ -55,6 +60,7 @@ The report goes to `target/lab/<time>/`: `summary.json`, the client's scenario r
 | `HandleProbe.ps1` | guest, administrator | What every `rustyshine.exe` holds: handles by object type from the kernel's handle table, threads and private memory. `Test-LabSoak.ps1` reads it after every round and judges each process on its trend (Theil-Sen slope per round after the warm-up), so one handle a stream fails the run however noisy the readings are; a restarted or vanished process fails it too, since it proves nothing. `-Detail <type> -Role <role>` lists the handles of one type with what they point at |
 | `IdleProbe.ps1` | guest, administrator | How often the installed host wakes up while nothing streams: wakeups a second and the share of a core for every `rustyshine.exe`, with the threads behind them by name. `Measure-LabIdle.ps1` runs it from the PC and, with `-MaxWakeups`, fails above a limit |
 | `DscpProbe.ps1` | guest, administrator | The DSCP class of the stream datagrams that pass the guest's network card: a `pktmon` capture of UDP ports 47998 and 48000, counted by class. `Test-LabPriority.ps1` runs it from the PC around a stream of the Rustylight player from the host installed in the guest, with the experiment turned on for that stream, and fails unless video left as DSCP 40 and audio as DSCP 56. The network service of that host may not ask qWAVE itself, so this is the check of the broker marking for it. With `-FromThisPc` the capture runs around the ignored test `marked_datagrams_leave_with_their_class`, which sends marked datagrams from this PC the way a portable host marks its own |
+| `UpdateProbe.ps1` | guest, standard token | The owner's double-click on a `Rustyshine-Setup.exe`: starts it, presses **Update** in its window through UI Automation, waits for the last page and closes it. It never presses **Install**, whose UAC prompt nobody would answer. `Test-LabUpdate.ps1` runs it after rolling the guest back to a release and fails unless Setup offered the update, Windows showed no UAC prompt and the installed version became the Setup's |
 | `InputProbe.ps1`, `FrameProbe.ps1` | guest, standard token | Full-screen probe windows: a record of what arrived from keyboard and mouse, and a pattern that changes on Space |
 | `frame_check.py` | PC | Decodes the recorded stream (PyAV), finds the pattern and measures the time from key press to frame |
 | `drivers/vgamepad/lab` (`pad.exe`) | guest | Driver checks (`xbox`, `ds4`) and the scenario probe (`probe xbox\|ds4`) |
@@ -75,7 +81,8 @@ A scenario is a handshake. The client repeats a marked controller state, the pro
 - **Sign-in through the Windows screen and locking under a stream** is a separate run, `Test-LabSignIn.ps1`, outside `Test-Lab.ps1`. Each pass opens Desktop with a virtual monitor, types the `rslab` password through the stream (`labclient scenario <address> login`) and checks the guest (`SessionProbe.ps1`):
   - `move`: the `rslab` session is disconnected (`tsdiscon 1`), the stream opens on the sign-in screen of a session without a user, and typing the password brings the session back to the console. That is what signing in after closing RDP looks like;
   - `lock`: the lock screen of the user's own session;
-  - `lock-in-stream`: the desktop locks while the stream runs; the same stream shows the lock screen and, after the password, the desktop again.
+  - `lock-in-stream`: the desktop locks while the stream runs; the same stream shows the lock screen and, after the password, the desktop again;
+  - `lock-after`: the lab's devices ask for Windows to be locked when they leave (`lock_after_stream` in their profiles). A stream opens the desktop and ends; the host must lock Windows behind it, with the displays back first. The next stream signs in through that lock screen and takes the wish back in the owner's panel while it runs, so the desktop stays open behind it: the panel answers only on an unlocked desktop, and the profile is read when the device leaves.
 
   A pass fails if the host closed the stream, `rslab` did not come back to the console, the desktop opened on a monitor other than the stream's, or the network service leased a monitor more than once (`Stream monitor leased` lines in its log). Switches: `-WithoutSignInMonitor` turns off "Stream monitor on the sign-in screen" (on by default), `-Exclusive` selects exclusive mode, `-WithoutGuestMonitor` disconnects the guest's Hyper-V display so that the console keeps a single 1024×768 fallback path, like a PC with its monitor switched off. The `rslab` password is random, so the run sets a temporary one and restores automatic sign-in at the end by running `Initialize-LabGuest.ps1` again. The `login` scenario does not inspect the picture and passes even with a wrong password: only the guest can tell that the sign-in happened. `LABCLIENT_WATCH_SECONDS` sets how many seconds after Enter the client counts frames, `LABCLIENT_WAIT_SECONDS` the pause before typing the password, during which the run locks the desktop.
 
