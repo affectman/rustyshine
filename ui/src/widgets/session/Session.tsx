@@ -9,7 +9,7 @@ import {
 } from "../../entities/host/encoding";
 import type { HostState } from "../../entities/host/model";
 import { Icon } from "../../shared/ui/Icon";
-import { discarded, lossPercent, perSecond, verdicts } from "./clientHealth";
+import { discarded, lossPercent, perSecond, screenRate, verdicts } from "./clientHealth";
 import { StreamTimeline, useTimeline } from "./StreamTimeline";
 const number = new Intl.NumberFormat(language, { maximumFractionDigits: 1 });
 // Negotiated Rustylight extension bits from protocol/src/extensions.rs.
@@ -162,6 +162,12 @@ export function Session({ state }: { state: HostState }) {
         number.format(s.audio_metrics.silence_frames / 48) + tr("session.ms"),
       ],
     );
+  // A device profile of this host can make a stream set the screen's rate when the host
+  // switches modes of physical displays or has the virtual display driver.
+  const screen = {
+    hz: screenRate(s.screen ?? ""),
+    adjustable: state.capabilities.match_mode || state.capabilities.virtual_display === true,
+  };
   const groups: [MessageId, [MessageId, string][]][] = [
     ["session.video_and_encoder", rows],
     ["session.host_latency", latency],
@@ -195,7 +201,7 @@ export function Session({ state }: { state: HostState }) {
         <div className="session-timeline">
           <h3>{tr("session.last_10_minutes")}</h3>
           {!s.active && <h4 className="verdict-title">{tr("session.session_summary")}</h4>}
-          {verdicts(points, s.fps, s.active).map((verdict) => (
+          {verdicts(points, s.fps, s.active, screen).map((verdict) => (
             <p key={verdict.id} className="notice" data-verdict={verdict.id}>
               <Icon name="gauge" size={18} />
               {tr(verdict.text).replace("{value}", verdict.value ?? "").replace("{usual}", verdict.usual ?? "")}

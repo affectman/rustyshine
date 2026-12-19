@@ -1163,5 +1163,7 @@
   "windows.service.console_hardware_unavailable": "Die Hardware der physischen Konsole ist gerade nicht verfügbar",
   "windows.service.sign_in_screen_width_height": "Windows-Anmeldebildschirm · {width}×{height}",
   "host.network.vpn_interface_is_not_up_yet": "Die VPN-Schnittstelle {vpn} ist noch nicht aktiv. VPN-Clients verbinden sich, sobald sie erscheint.",
+  "session.screen_refreshes_value_times_let_stream_set_rate": "Der Bildschirm des Hosts aktualisiert sich {value}-mal pro Sekunde, der Stream läuft mit {usual} Bildern pro Sekunde. Das eine teilt das andere nicht, deshalb ist die Bewegung ungleichmäßig. Schalte im Profil dieses Geräts „Virtuellen Bildschirm verwenden“ oder „Auflösung und Bildwiederholrate von Moonlight übernehmen“ ein: Dann bestimmt der Stream die Bildwiederholrate des Bildschirms.",
+  "session.screen_refreshes_value_times_choose_fitting_rate": "Der Bildschirm des Hosts aktualisiert sich {value}-mal pro Sekunde, der Stream läuft mit {usual} Bildern pro Sekunde. Das eine teilt das andere nicht, deshalb ist die Bewegung ungleichmäßig. Stelle den Bildschirm auf eine Rate, die zur Bildrate des Streams passt, oder wähle im Client eine passende Bildrate.",
   "session.client_decoder_puts_out_value_of_usual": "Der Decoder des Clients gibt {value} von {usual} Bildern pro Sekunde aus, obwohl das Netzwerk keine verliert und der Client keine verwirft. Starte den Stream neu; schalte am Fernseher den Spielemodus ein und die Bewegungsglättung aus."
 }

@@ -2,7 +2,11 @@
 //! archive was made, lists every file in it, and tells the person who sends it what
 //! is inside and what is not. It speaks the language of the windows: Russian on a
 //! Russian Windows, English everywhere else.
-use super::{archive::Stamp, sources::Item, streams::Short};
+use super::{
+    archive::Stamp,
+    sources::Item,
+    streams::{Short, Uneven},
+};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use windows::Win32::{
     Foundation::SYSTEMTIME,
@@ -307,14 +311,58 @@ pub(super) fn stream_notes(found: &[Short], russian: bool) -> Vec<String> {
             }
         })
         .collect();
-    if found.len() > NAMED_STREAMS {
-        let more = found.len() - NAMED_STREAMS;
-        notes.push(if russian {
-            format!("Ещё таких трансляций в архиве: {more}.")
-        } else {
-            format!("More streams like these in the archive: {more}.")
-        });
-    }
+    notes.extend(more_streams(found.len(), russian));
+    notes
+}
+
+/// The line that counts the streams of a kind the notes did not name.
+fn more_streams(found: usize, russian: bool) -> Option<String> {
+    let more = found.checked_sub(NAMED_STREAMS).filter(|more| *more > 0)?;
+    Some(if russian {
+        format!("Ещё таких трансляций в архиве: {more}.")
+    } else {
+        format!("More streams like these in the archive: {more}.")
+    })
+}
+
+/// Notes on the streams whose picture moved on a screen that refreshed at a rate the
+/// stream's frame rate does not divide (see `streams`), the newest first. The names of the
+/// two settings are the panel's.
+pub(super) fn uneven_notes(found: &[Uneven], russian: bool) -> Vec<String> {
+    let mut notes: Vec<String> = found
+        .iter()
+        .take(NAMED_STREAMS)
+        .map(|stream| {
+            let started = utc(UNIX_EPOCH + Duration::from_millis(stream.started_unix_ms));
+            let Uneven {
+                file,
+                device,
+                width,
+                height,
+                fps,
+                screen_hz,
+                ..
+            } = stream;
+            if russian {
+                format!(
+                    "{started}, трансляция на {device} ({width}×{height}, {fps} к/с): экран \
+                     обновлялся {screen_hz} раз в секунду, а на {fps} кадров в секунду это не \
+                     делится, поэтому движение шло неровно. В профиле устройства включите \
+                     «Использовать виртуальный монитор» или «Применять разрешение и частоту \
+                     Moonlight»: тогда частоту экрана задаёт трансляция. По секундам: {file}."
+                )
+            } else {
+                format!(
+                    "{started}, stream to {device} ({width}×{height}, {fps} FPS): the screen \
+                     refreshed {screen_hz} times a second, which {fps} frames a second do not \
+                     divide, so motion was uneven. In the device's profile, turn on \"Use a \
+                     virtual display\" or \"Match Moonlight resolution and refresh rate\": the \
+                     stream then sets the screen's rate. Second by second: {file}."
+                )
+            }
+        })
+        .collect();
+    notes.extend(more_streams(found.len(), russian));
     notes
 }
 
@@ -519,6 +567,40 @@ mod tests {
         assert_eq!(notes.len(), NAMED_STREAMS + 1);
         assert_eq!(notes[5], "More streams like these in the archive: 4.");
         assert!(stream_notes(&[], true).is_empty());
+    }
+
+    #[test]
+    fn a_screen_whose_rate_the_stream_does_not_divide_is_told_in_the_notes() {
+        let stream = |at: u64| Uneven {
+            file: format!("timelines/owner/stream-0a1b2c3d4e5f-{at}.jsonl"),
+            started_unix_ms: 1_796_465_930_000 + at,
+            device: "0a1b2c3d4e5f".into(),
+            width: 1920,
+            height: 1080,
+            fps: 60,
+            screen_hz: 75,
+        };
+        assert_eq!(
+            uneven_notes(&[stream(0)], false),
+            [
+                "2026-12-05T10:18:50Z, stream to 0a1b2c3d4e5f (1920×1080, 60 FPS): the screen \
+                 refreshed 75 times a second, which 60 frames a second do not divide, so \
+                 motion was uneven. In the device's profile, turn on \"Use a virtual display\" \
+                 or \"Match Moonlight resolution and refresh rate\": the stream then sets the \
+                 screen's rate. Second by second: timelines/owner/stream-0a1b2c3d4e5f-0.jsonl."
+            ]
+        );
+        let russian = uneven_notes(&[stream(0)], true);
+        assert!(
+            russian[0].contains("экран обновлялся 75 раз в секунду, а на 60 кадров в секунду"),
+            "{russian:?}"
+        );
+        let many: Vec<_> = (0..7).map(stream).collect();
+        assert_eq!(
+            uneven_notes(&many, false).last().map(String::as_str),
+            Some("More streams like these in the archive: 2.")
+        );
+        assert!(uneven_notes(&[], true).is_empty());
     }
 
     #[test]

@@ -1163,5 +1163,7 @@
   "windows.service.console_hardware_unavailable": "物理コンソールのハードウェアは現在使用できません",
   "windows.service.sign_in_screen_width_height": "Windows のサインイン画面 · {width}×{height}",
   "host.network.vpn_interface_is_not_up_yet": "VPN インターフェイス {vpn} はまだ起動していません。起動すると VPN のクライアントが接続できます。",
+  "session.screen_refreshes_value_times_let_stream_set_rate": "ホストの画面は毎秒 {value} 回更新され、ストリームは毎秒 {usual} フレームで動いています。一方がもう一方を割り切れないため、動きが不均一になります。このデバイスのプロファイルで「仮想ディスプレイを使う」または「Moonlight の解像度とリフレッシュレートに合わせる」をオンにしてください。ストリームが画面のリフレッシュレートを決めるようになります。",
+  "session.screen_refreshes_value_times_choose_fitting_rate": "ホストの画面は毎秒 {value} 回更新され、ストリームは毎秒 {usual} フレームで動いています。一方がもう一方を割り切れないため、動きが不均一になります。画面をストリームのフレームレートで割り切れるリフレッシュレートにするか、クライアントでそのようなフレームレートを選んでください。",
   "session.client_decoder_puts_out_value_of_usual": "クライアントのデコーダーは毎秒 {usual} フレームのうち {value} フレームしか出力していません。ネットワークでのロスもクライアントでの破棄もありません。ストリームを開始し直してください。テレビではゲームモードをオンにし、モーション補間をオフにしてください。"
 }

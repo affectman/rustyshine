@@ -1,7 +1,8 @@
 //! What the timelines of an archive say before anyone opens them. A television once took
 //! every frame of its streams and put a quarter of them on the screen; the host knew it from
 //! the client's reports, and the answer lay in `timelines/` second by second, for whoever
-//! thought to look. The manifest now names such streams in its notes.
+//! thought to look. The manifest now names such streams in its notes, and the streams of a
+//! screen whose refresh rate the stream's frame rate does not divide.
 use super::sources::Item;
 use serde::Deserialize;
 
@@ -16,6 +17,13 @@ const SENT_ENOUGH: f64 = 20.;
 /// The decoder puts out too little below this share of the frames sent.
 const SHOWN_SHORT: f64 = 0.6;
 
+// The rule of `unevenRate` in the same file of the panel. Keep the two in step.
+/// How far the ratio of two rates may be from a whole number: a 59.94 Hz mode that Windows
+/// reports as 59 still fits 60 frames a second.
+const RATE_SLACK: f64 = 0.03;
+/// The share of the smaller rate in screen updates that counts as a moving picture.
+const MOVING: f64 = 0.8;
+
 /// The first line of a timeline (see `host::stream_timeline`).
 #[derive(Deserialize)]
 struct Header {
@@ -24,12 +32,17 @@ struct Header {
     width: u32,
     height: u32,
     fps: u32,
+    /// The screen with its mode, as `host::session::mode_label` writes it.
+    #[serde(default)]
+    screen: String,
 }
 
 #[derive(Deserialize)]
 struct Second {
     t: f64,
     send_fps: f64,
+    #[serde(default)]
+    update_fps: f64,
     client: Option<Client>,
 }
 
@@ -107,6 +120,78 @@ fn short(file: &str, timeline: &[u8]) -> Option<Short> {
         fps: header.fps,
         shown: shown_rate,
         sent: sent_rate,
+    })
+}
+
+/// A stream whose picture moved on a screen that refreshed at a rate the stream's frame
+/// rate does not divide. A 75 Hz monitor in a 60 FPS stream loses one refresh in five:
+/// motion stutters with nothing lost on the way and nothing late, and no counter shows it.
+#[derive(Debug, PartialEq)]
+pub(super) struct Uneven {
+    /// The timeline's name in the archive.
+    pub file: String,
+    pub started_unix_ms: u64,
+    pub device: String,
+    pub width: u32,
+    pub height: u32,
+    pub fps: u32,
+    /// How many times a second the screen refreshed.
+    pub screen_hz: u32,
+}
+
+/// Such streams among the timelines of an archive, the newest first.
+pub(super) fn uneven_streams(items: &[Item]) -> Vec<Uneven> {
+    let mut found: Vec<Uneven> = items
+        .iter()
+        .filter(|item| item.name.starts_with("timelines/"))
+        .filter_map(|item| uneven(&item.name, &item.data))
+        .collect();
+    found.sort_by_key(|stream| std::cmp::Reverse(stream.started_unix_ms));
+    found
+}
+
+/// The refresh rate at the end of a screen's label, `DISPLAY1 · 2560×1440 · 120 Hz`. The
+/// label has none when the system reports none; hosts before 1.9 wrote the unit in Russian.
+fn screen_rate(label: &str) -> Option<u32> {
+    let mode = label.rsplit(" · ").next()?;
+    // "Гц", spelled by code point: the sources hold no Russian outside the catalogs.
+    let rate = mode
+        .strip_suffix(" Hz")
+        .or_else(|| mode.strip_suffix(" \u{413}\u{446}"))?;
+    rate.parse().ok().filter(|hz| *hz > 0)
+}
+
+/// Whether one rate divides the other.
+fn rates_fit(hz: u32, fps: u32) -> bool {
+    let ratio = f64::from(hz.max(fps)) / f64::from(hz.min(fps));
+    (ratio - ratio.round()).abs() <= RATE_SLACK
+}
+
+fn uneven(file: &str, timeline: &[u8]) -> Option<Uneven> {
+    let mut lines = std::str::from_utf8(timeline).ok()?.lines();
+    let header: Header = serde_json::from_str(lines.next()?).ok()?;
+    let screen_hz = screen_rate(&header.screen)?;
+    if header.fps == 0 || rates_fit(screen_hz, header.fps) {
+        return None;
+    }
+    // A still desktop or a film at 24 frames a second has no motion to stutter: the rule
+    // wants most of the stream's rate in screen updates for a third of the seconds.
+    let moving_from = MOVING * f64::from(header.fps.min(screen_hz));
+    let (mut seconds, mut moving) = (0u32, 0u32);
+    for second in lines.filter_map(|line| serde_json::from_str::<Second>(line).ok()) {
+        if second.t > SETTLING {
+            seconds += 1;
+            moving += u32::from(second.update_fps >= moving_from);
+        }
+    }
+    (seconds >= ENOUGH && moving * 10 > seconds * 3).then(|| Uneven {
+        file: file.to_owned(),
+        started_unix_ms: header.started_unix_ms,
+        device: header.device,
+        width: header.width,
+        height: header.height,
+        fps: header.fps,
+        screen_hz,
     })
 }
 
@@ -194,6 +279,77 @@ mod tests {
         // The start of a stream is not judged, and a few seconds prove nothing.
         assert_eq!(short("x", &timeline(1, 14, 15, 0, 0, 60.)), None);
         assert_eq!(short("x", b"not a timeline"), None);
+    }
+
+    /// A timeline of a 60 FPS stream from a screen with this label, whose picture changed
+    /// `updates` times a second.
+    fn from_screen(screen: &str, seconds: u32, updates: f64) -> Vec<u8> {
+        let summary = SessionSummary {
+            client: "0A1B2C3D4E5F6789".into(),
+            application: "Desktop".into(),
+            screen: screen.into(),
+            width: 1920,
+            height: 1080,
+            fps: 60,
+            ..Default::default()
+        };
+        let points: Vec<TimelinePoint> = (1..=seconds)
+            .map(|t| TimelinePoint {
+                t: f64::from(t),
+                send_fps: 60.,
+                update_fps: updates,
+                video_mbps: 3.5,
+                p95_ms: Some(9.),
+                present_lag_p95_ms: None,
+                client: None,
+            })
+            .collect();
+        stream_timeline::render(&summary, &points, UNIX_EPOCH + Duration::from_millis(7_000))
+            .unwrap()
+    }
+
+    #[test]
+    fn a_screen_whose_rate_the_stream_does_not_divide_is_found_in_its_timeline() {
+        // The monitors of the report: 75 Hz under a stream of 60 frames a second.
+        let found = uneven(
+            "timelines/owner/stream-a-7.jsonl",
+            &from_screen(r"\\.\DISPLAY1 · 1920×1080 · 75 Hz", 120, 60.),
+        )
+        .expect("75 Hz under 60 frames a second is a finding");
+        assert_eq!((found.screen_hz, found.fps), (75, 60));
+        assert_eq!(
+            (found.device.as_str(), found.width, found.height),
+            ("0a1b2c3d4e5f", 1920, 1080)
+        );
+        // Hosts before 1.9 wrote the unit in Russian, and their timelines are still read.
+        let older = from_screen("DISPLAY1 · 1920×1080 · 75 \u{413}\u{446}", 120, 60.);
+        assert!(uneven("x", &older).is_some());
+        // 120 Hz holds two refreshes for every frame of 60, 59 Hz is 59.94, and a label
+        // without a rate says nothing.
+        for fitting in [
+            "DISPLAY1 · 1920×1080 · 120 Hz",
+            "DISPLAY1 · 1920×1080 · 60 Hz",
+            "DISPLAY1 · 1920×1080 · 59 Hz",
+            "DISPLAY1 · 1920×1080 · 30 Hz",
+            "portal · 1920×1080",
+        ] {
+            assert_eq!(
+                uneven("x", &from_screen(fitting, 120, 60.)),
+                None,
+                "{fitting}"
+            );
+        }
+        for odd in [
+            "DISPLAY1 · 2560×1440 · 144 Hz",
+            "DISPLAY1 · 2560×1440 · 165 Hz",
+        ] {
+            assert!(uneven("x", &from_screen(odd, 120, 60.)).is_some(), "{odd}");
+        }
+        // A still desktop has no motion to stutter, and a few seconds prove nothing.
+        let label = "DISPLAY1 · 1920×1080 · 75 Hz";
+        assert_eq!(uneven("x", &from_screen(label, 120, 3.)), None);
+        assert_eq!(uneven("x", &from_screen(label, 14, 60.)), None);
+        assert_eq!(uneven("x", b"not a timeline"), None);
     }
 
     #[test]

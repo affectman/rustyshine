@@ -1163,5 +1163,7 @@
   "windows.service.console_hardware_unavailable": "The hardware of the physical console is unavailable right now",
   "windows.service.sign_in_screen_width_height": "Windows sign-in screen · {width}×{height}",
   "host.network.vpn_interface_is_not_up_yet": "The VPN interface {vpn} is not up yet. VPN clients connect once it appears.",
+  "session.screen_refreshes_value_times_let_stream_set_rate": "The host's screen refreshes {value} times a second and the stream runs at {usual} frames a second. One does not divide the other, so motion is uneven. In this device's profile, turn on “Use a virtual display” or “Match Moonlight resolution and refresh rate”: the stream then sets the screen's rate.",
+  "session.screen_refreshes_value_times_choose_fitting_rate": "The host's screen refreshes {value} times a second and the stream runs at {usual} frames a second. One does not divide the other, so motion is uneven. Set the screen to a rate the stream's frame rate divides, or choose such a frame rate in the client.",
   "session.client_decoder_puts_out_value_of_usual": "The client's decoder puts out {value} of the {usual} frames a second it is sent, though the network loses none and the client discards none. Start the stream again; on a TV, turn on game mode and turn off motion smoothing."
 }

@@ -319,6 +319,10 @@ fn produce(request: &Request) -> Result<Saved> {
         &streams::short_streams(&items),
         russian_interface(),
     ));
+    notes.extend(manifest::uneven_notes(
+        &streams::uneven_streams(&items),
+        russian_interface(),
+    ));
     let facts = manifest::Facts {
         version: setup::VERSION,
         executable: std::env::current_exe()
