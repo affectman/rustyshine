@@ -28,7 +28,9 @@ pub(super) fn disconnect(client: &UdpSocket) -> Result<()> {
 }
 
 pub(super) fn receive(client: &UdpSocket, kind: u8) -> Result<Vec<u8>> {
-    let deadline = Instant::now() + Duration::from_secs(2);
+    // As long as the socket waits for one datagram: a loaded CI runner answers late, and
+    // two seconds were not always enough for it.
+    let deadline = Instant::now() + Duration::from_secs(10);
     let mut buf = [0; 1024];
     while Instant::now() < deadline {
         let size = client.recv(&mut buf)?;

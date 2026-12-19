@@ -42,10 +42,12 @@ def session(sample):
 
 
 class StreamTimelineTests(unittest.IsolatedAsyncioTestCase):
-    async def render(self, behind, active=True, points=None):
+    async def render(self, behind, active=True, points=None, capabilities=None, **stream):
         live = session(client(90, 30, p95=12.0) if behind else client(120, 0, p95=6.5))
         live["active"] = active
+        live.update(stream)
         current = state(status="Streaming" if active else "Ready", session=live)
+        current["capabilities"].update(capabilities or {})
         serve = handler(lambda: current, [])
         points = points or timeline(behind)
 
@@ -130,6 +132,38 @@ class StreamTimelineTests(unittest.IsolatedAsyncioTestCase):
         chart = page.locator(".session-timeline")
         await expect(chart.locator(".timeline-row").first).to_be_visible()
         await expect(chart.locator("[data-verdict]")).to_have_count(0)
+
+    async def test_a_screen_whose_rate_the_stream_does_not_divide_is_named(self):
+        # A 75 Hz monitor in a 60 FPS stream: nothing lost and nothing late, and motion
+        # stutters all the same. The label is the host's, which the panel translates.
+        def stream(updates):
+            return [dict(t=float(second), send_fps=60.0, update_fps=updates, video_mbps=8.0, p95_ms=9.0,
+                         present_lag_p95_ms=None, client=client(60, 0))
+                    for second in range(1, 121)]
+
+        monitor = dict(fps=60, screen="DISPLAY1 · 1920×1080 · 75 Hz")
+        page = await self.render(behind=False, active=False, points=stream(60.0), **monitor)
+        chart = page.locator(".session-timeline")
+        await expect(chart.locator("[data-verdict=rate]")).to_contain_text(
+            "Экран хоста обновляется 75 раз в секунду, а трансляция идёт на 60 кадрах в секунду")
+        await expect(chart.locator("[data-verdict=rate]")).to_contain_text("«Применять разрешение и частоту Moonlight»")
+        await expect(chart.locator("[data-verdict]")).to_have_count(1)
+        # A host that cannot change the mode of a screen is told what is left to do.
+        page = await self.render(behind=False, active=False, points=stream(60.0), **monitor,
+                                 capabilities=dict(match_mode=False, virtual_display=None))
+        chart = page.locator(".session-timeline")
+        await expect(chart.locator("[data-verdict=rate]")).to_contain_text("выберите такую частоту кадров в клиенте")
+        # A still desktop shows no motion to stutter.
+        page = await self.render(behind=False, active=False, points=stream(3.0), **monitor)
+        chart = page.locator(".session-timeline")
+        await expect(chart.locator(".timeline-row").first).to_be_visible()
+        await expect(chart.locator("[data-verdict]")).to_have_count(0)
+        # 120 Hz holds two refreshes for every frame of 60, and 59 Hz is 59.94.
+        for fitting in ("DISPLAY1 · 1920×1080 · 120 Hz", "DISPLAY1 · 1920×1080 · 59 Hz", "portal · 1920×1080"):
+            page = await self.render(behind=False, active=False, points=stream(60.0), fps=60, screen=fitting)
+            chart = page.locator(".session-timeline")
+            await expect(chart.locator(".timeline-row").first).to_be_visible()
+            await expect(chart.locator("[data-verdict]")).to_have_count(0)
 
     async def test_a_client_that_keeps_up_gets_no_advice(self):
         page = await self.render(behind=False)

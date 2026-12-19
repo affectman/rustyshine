@@ -50,3 +50,4 @@ This program will not transfer any information to other networked systems unless
 - 显示器和手柄驱动使用项目自己的证书 `CN=Rustyshine Driver Publisher` 签名，安装程序会把它添加到 Root 和 TrustedPublisher 存储中。参见[安全](/zh/about/security/#更新与驱动)。
 - Rustylight 的 Android 软件包使用项目的固定密钥签名；Mac 应用采用临时（ad hoc）签名。
 - 每个发布版本都公布其文件的 SHA-256 校验和。
+- 1.9.0 之后的版本由 GitHub Actions 构建，并带有构建证明（attestation）：一条由 GitHub 签名的记录，说明该文件是由项目的发布工作流从某个提交构建的。使用 [GitHub CLI](https://cli.github.com) 的 `gh attestation verify Rustyshine-Setup.exe --repo affectman/rustyshine` 可以检查下载的文件；Rustylight 的仓库是 `affectman/rustylight`。

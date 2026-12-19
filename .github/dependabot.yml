@@ -7,15 +7,25 @@ updates:
   # crates inherit the root's lints, and Dependabot does not fetch the root manifest for them,
   # so every update there fails. Their lockfiles follow the root's by hand.
   - package-ecosystem: cargo
-    directories:
-      - /
-      - /drivers/vdisplay
+    directory: /
     schedule:
       interval: weekly
     groups:
       cargo:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+  # The display driver apart from the host. A release built in Actions ships the signed drivers of
+  # the release before it, and scripts/release/reuse-drivers.ps1 stops that build when anything
+  # under drivers/ changed, a lockfile included. So one of these is merged only together with
+  # drivers rebuilt and signed on the owner's machine (scripts/build-drivers.ps1); in one pull
+  # request with the host's updates it held those back too.
+  - package-ecosystem: cargo
+    directory: /drivers/vdisplay
+    schedule:
+      interval: monthly
+    groups:
+      drivers:
+        patterns: ["*"]
   - package-ecosystem: npm
     directories:
       - /ui

@@ -27,9 +27,20 @@ export type Verdict = { id: string; text: MessageId; value?: string; usual?: str
 const SETTLING = 10;
 const format = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
 
+/** The screen a stream captures: its refresh rate, when the host knows it, and whether a
+    device profile of this host can make the stream set that rate. */
+export type Screen = { hz: number | null; adjustable: boolean };
+
+/** The refresh rate in a screen's label, `DISPLAY1 · 2560×1440 · 120 Hz`. The host leaves
+    it out when the system reports none; hosts before 1.9 wrote the unit in Russian. */
+export function screenRate(label: string): number | null {
+  const found = / · (\d+) (?:Hz|Гц)$/.exec(label);
+  return found ? Number(found[1]) : null;
+}
+
 /** The verdicts of a stream: over its last ten seconds while it runs, over all of it
     (without its start) once it has ended. Each rule says nothing without enough seconds. */
-export function verdicts(points: TimelinePoint[], fps: number, live: boolean): Verdict[] {
+export function verdicts(points: TimelinePoint[], fps: number, live: boolean, screen?: Screen): Verdict[] {
   const seconds = live ? points.slice(-WINDOW) : points.filter((point) => point.t > SETTLING);
   if (seconds.length < ENOUGH) return [];
   const found: Verdict[] = [];
@@ -73,6 +84,15 @@ export function verdicts(points: TimelinePoint[], fps: number, live: boolean): V
         text: "session.frame_takes_long_from_capture_to",
       });
   }
+  if (screen?.hz && unevenRate(seconds, fps, screen.hz))
+    found.push({
+      id: "rate",
+      text: screen.adjustable
+        ? "session.screen_refreshes_value_times_let_stream_set_rate"
+        : "session.screen_refreshes_value_times_choose_fitting_rate",
+      value: String(screen.hz),
+      usual: String(fps),
+    });
 
   // The client.
   if (decoderBehind(seconds, fps))
@@ -121,6 +141,30 @@ export function shownShort(points: TimelinePoint[]): { shown: number; sent: numb
   const short = rates.sent >= SENT_ENOUGH && rates.shown < SHOWN_SHORT * rates.sent;
   return short && !lossy && dropped <= 0.05 * sent ? rates : null;
 }
+
+/** Whether one rate divides the other. A 59.94 Hz mode that Windows reports as 59 still fits
+    60 frames a second. */
+export function ratesFit(hz: number, fps: number): boolean {
+  const ratio = Math.max(hz, fps) / Math.min(hz, fps);
+  return Math.abs(ratio - Math.round(ratio)) <= RATE_SLACK;
+}
+
+/** Whether the picture moved on a screen whose refresh rate the stream's frame rate does not
+    divide. A 75 Hz monitor in a 60 FPS stream loses one refresh in five, so motion stutters
+    with nothing lost on the way and nothing late. A still desktop or a film at 24 frames a
+    second does not show it, so the rule wants most of the stream's rate in screen updates
+    for a third of the seconds. The diagnostics archive has the same rule (`uneven` in
+    src/platform/windows/diagnostics/streams.rs): keep the two in step. */
+export function unevenRate(points: TimelinePoint[], fps: number, hz: number): boolean {
+  if (fps <= 0 || hz <= 0 || ratesFit(hz, fps)) return false;
+  const moving = points.filter((point) => point.update_fps >= MOVING * Math.min(fps, hz));
+  return points.length >= ENOUGH && moving.length * 10 > points.length * 3;
+}
+
+/** How far a ratio of two rates may be from a whole number, and the share of the smaller
+    rate in screen updates that counts as a moving picture. */
+const RATE_SLACK = 0.03;
+const MOVING = 0.8;
 
 /** The decoder puts out too little below this share of the frames sent, and the rule waits
     for a stream of at least this many frames a second. */
