@@ -8,11 +8,12 @@ The path a release takes to the people who have the one before it: the owner dou
 the new Rustyshine-Setup.exe, it offers "Update", and the SYSTEM broker of the installed host
 checks its signature and build number and installs it. No UAC prompt appears.
 
-  pwsh -File scripts/lab/Test-LabUpdate.ps1 -Setup target/release-1.10.0/Rustyshine-Setup.exe
+  pwsh -File scripts/lab/Test-LabUpdate.ps1 -Setup target/release-1.11.0/Rustyshine-Setup.exe
   pwsh -File scripts/lab/Test-LabUpdate.ps1 -Setup ... -Checkpoint lab-release-1.9.0
 
-The guest is rolled back to the checkpoint, which holds a published release (README.md here
-says how such a checkpoint is made), and the Setup is started there with the lab user's
+The guest is rolled back to a checkpoint that holds a published release: the one named, or
+the newest lab-release-<version> the lab keeps (README.md here says how such a checkpoint
+is made). The Setup is started there with the lab user's
 filtered token, as a double-click starts it. The run fails when Setup offers "Install"
 instead (the broker would not take the package: an unknown key, or a build that is not
 newer), when Windows shows its UAC prompt, or when the version installed afterwards is not
@@ -23,7 +24,7 @@ The guest is left with the build installed, ready for Test-Lab.ps1 without -Setu
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Setup,
-    [string]$Checkpoint = 'lab-release-1.9.0',
+    [string]$Checkpoint,
     # The guest already holds the release to update from: do not roll it back first.
     [switch]$KeepGuest,
     [string]$Output = (Join-Path $PSScriptRoot "../../target/lab/update-$(Get-Date -Format 'yyyyMMdd-HHmmss')")
@@ -39,7 +40,16 @@ $expected = Get-Version (& $build setup version 2>$null)
 $verified = "$(& $build setup verify 2>$null | Select-Object -Last 1)".Trim()
 if (-not $expected) { throw "$build did not tell its version" }
 
-if (-not $KeepGuest) { Restore-LabCheckpoint -Name $Checkpoint }
+if (-not $KeepGuest) {
+    if (-not $Checkpoint) {
+        $Checkpoint = Get-VMSnapshot -VMName (Get-LabVm).Name |
+            Where-Object Name -match '^lab-release-\d+\.\d+\.\d+$' |
+            Sort-Object { [version]($_.Name -replace '^lab-release-') } |
+            Select-Object -Last 1 -ExpandProperty Name
+        if (-not $Checkpoint) { throw 'The lab keeps no checkpoint of a release (lab-release-<version>).' }
+    }
+    Restore-LabCheckpoint -Name $Checkpoint
+}
 Wait-LabGuest -Desktop -TimeoutSeconds 300 | Out-Null
 Install-LabTools
 $before = Get-Version (Invoke-LabGuest "& `"`$env:ProgramFiles\Rustyshine\rustyshine.exe`" setup version")

@@ -37,7 +37,7 @@ VM snapshots:
 |---|---|
 | `lab-clean` | Windows, `rslab` with automatic sign-in, the lab tools. No Rustyshine at all: no profile, no certificate, no driver packages (`Clear-LabRustyshine`). A snapshot made before 1.9 also carries the lab's own firewall rule for the installed service: `Test-Lab.ps1 -Setup` takes it away, so that the scenarios reach the host only through the rule Setup adds. `-KeepLabFirewallRule` leaves it for a Setup that is older and adds none |
 | `lab-release-1.0.1` | The same plus the published Rustyshine 1.0.1 with display driver 0.5.0 and no gamepad driver |
-| `lab-release-1.9.0` | The same plus the published Rustyshine 1.9.0, installed by its owner and paired with the lab's clients. 1.9.0 is the first release whose service trusts the key of the release build in GitHub Actions, so `Test-LabUpdate.ps1` starts from it |
+| `lab-release-<version>` | `lab-clean` plus a later published release, installed by the lab user and paired with the lab's clients. `Test-LabUpdate.ps1` starts from the newest of them unless `-Checkpoint` names another. The release before the one being made is enough: 1.9.0 was the first whose service trusts the key of the release build in GitHub Actions |
 
 Hyper-V does not take snapshots of a VM with a GPU-P adapter, even a stopped one. `Save-LabCheckpoint` and `Restore-LabCheckpoint` remove the adapter for the operation and give it back with the same video card. Its path is kept in `%LOCALAPPDATA%\RustyshineLab\gpu-partition.txt` in case the operation is interrupted. Snapshots are taken with the VM off.
 
@@ -111,7 +111,7 @@ The probes run with a standard user token, as a game does. Windows (UIPI) does n
 6. **VM snapshots** (`Save-/Restore-LabCheckpoint`, `Test-Lab.ps1 -Checkpoint`) work only for a member of the Hyper-V Administrators group (S-1-5-32-578), and only after signing in to Windows again: the group enters the token at sign-in.
 7. **Rebuilding the base snapshots:**
    1. `Restore-LabCheckpoint lab-clean`, `Clear-LabRustyshine` if needed, then `Save-LabCheckpoint lab-clean`;
-   2. install a release from `gh release download vX -p Rustyshine-Setup.exe` through `Invoke-LabSession`, then `Save-LabCheckpoint lab-release-X`.
+   2. install a release from `gh release download vX -p Rustyshine-Setup.exe` through `Invoke-LabSession`, then `Save-LabCheckpoint lab-release-X`. After a release is published, `Test-Lab.ps1 -Checkpoint lab-clean -Setup <its Setup>` does the same and pairs the lab's clients; save the checkpoint and remove the one of the release before it (`Remove-VMSnapshot`): a checkpoint taken from a guest that ran for days holds every change since `lab-clean`, twenty gigabytes once.
 
 ## Limits
 
