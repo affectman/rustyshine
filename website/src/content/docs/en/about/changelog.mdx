@@ -9,6 +9,31 @@ tableOfContents:
 
 Release files are on [GitHub Releases](https://github.com/affectman/rustyshine/releases). The matching client is [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.10.0
+
+Moving from Sunshine or Apollo takes a few clicks, the session summary names two more causes of a stream that stutters, a pause of the link no longer costs a quarter of the bitrate, and a downloaded release can be checked against the build it came from. The matching client is Rustylight 1.10.0.
+
+### New
+
+- **Apps from Sunshine and Apollo.** **Find games on this PC** also lists the apps set up in Sunshine and Apollo, with their commands, working folders and covers. See [Moving from Sunshine or Apollo](/en/guides/next-to-sunshine/#moving-from-sunshine-or-apollo).
+- **A screen whose rate the stream does not divide.** A 75 Hz monitor under a stream of 60 frames a second loses one refresh in five, and motion stutters with nothing lost. The session summary now says so when the picture was moving, and names the two device settings that let the stream set the screen's rate. The same goes into `MANIFEST.txt` of the diagnostics archive.
+- **A decoder that holds frames back.** The session summary and `MANIFEST.txt` name a client whose decoder puts out only a part of the frames it is sent — 15 of 60 on one television — while neither the network nor the client loses any.
+- **Build attestation.** Release files are built in GitHub Actions, and each has an attestation: `gh attestation verify Rustyshine-Setup.exe --repo affectman/rustyshine` checks a downloaded file against the build it came from. See [Code signing policy](/en/about/code-signing/#signatures-today).
+- **`rustyshine --version`** prints the version on every system.
+- **Questions and answers.** A new page of this site, [Questions and answers](/en/start/faq/): installing, the first connection, sound, moving from Sunshine.
+
+### Changed
+
+- **A pause of the link no longer cuts the bitrate.** A Wi-Fi radio that leaves its channel to scan holds the stream for a tenth of a second: the client's latency jumps once and falls back, and nothing is lost. Adaptive bitrate took that for a growing queue and cut a quarter of the bitrate each time. A latency that is falling now cuts nothing; one that holds or grows cuts as before. On the recorded stream of a television that paused once a minute, the time under the requested bitrate went from 33 % to 2 %.
+- **The language of Windows.** The tray notices (a pairing request, a connected device) and the windows that ask about a file transfer follow the language of Windows: Russian on a Russian system, English elsewhere. Texts that reach the panel from the host are translated into all six languages, with their names and numbers.
+- **A failed update check** is retried in 15, 30, 60 minutes and so on, instead of a day later.
+- **Find games on this PC** keeps its list when one of the games fails to save: what was saved leaves the list, the rest stays ticked.
+- **Removing without a window.** `setup uninstall` without `--gui` opens no window at all, and Setup records it as the quiet uninstall command that package managers such as winget need.
+
+### Before you update
+
+Rustyshine 1.10.0 installs over 1.9.0 as a normal update and keeps the settings and paired devices. It is the first release built and signed in GitHub Actions: an installed 1.9.0 already trusts that key and updates without asking for administrator rights, and an older version asks once. Update Rustylight to 1.10.0 as well: on Android it asks for the right to install only when there is an update, and its session report names the decoder.
+
 ## 1.9.0
 
 A newly installed host accepts devices on the first try, the panel speaks six languages and says when a newer release is out, and the console worker no longer leaks with every stream. The matching client is Rustylight 1.9.0.

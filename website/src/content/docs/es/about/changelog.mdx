@@ -9,6 +9,31 @@ tableOfContents:
 
 Los archivos de las versiones están en [GitHub Releases](https://github.com/affectman/rustyshine/releases). El cliente correspondiente es [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.10.0
+
+Mudarse desde Sunshine o Apollo lleva unos clics, el resumen de la sesión nombra dos causas más de un stream a tirones, una pausa del enlace ya no cuesta una cuarta parte del bitrate, y una versión descargada se puede comprobar contra la compilación de la que salió. El cliente correspondiente es Rustylight 1.10.0.
+
+### Nuevo
+
+- **Aplicaciones de Sunshine y Apollo.** **Buscar juegos en este PC** lista también las aplicaciones configuradas en Sunshine y Apollo, con su comando, su carpeta de trabajo y su portada. Consulta [Mudarse desde Sunshine o Apollo](/es/guides/next-to-sunshine/#pasar-de-sunshine-o-apollo).
+- **Una pantalla cuya frecuencia el stream no divide.** Un monitor de 75 Hz con un stream a 60 fotogramas por segundo pierde una actualización de cada cinco, y el movimiento va a tirones aunque no se pierde nada. El resumen de la sesión lo dice ahora si la imagen se movía, y nombra los dos ajustes del dispositivo con los que el stream fija la frecuencia de la pantalla. Lo mismo va al `MANIFEST.txt` del archivo de diagnóstico.
+- **Un decodificador que retiene fotogramas.** El resumen de la sesión y `MANIFEST.txt` nombran al cliente cuyo decodificador entrega solo una parte de los fotogramas que recibe —15 de 60 en un televisor—, aunque ni la red ni el cliente pierden ninguno.
+- **Atestación de compilación.** Los archivos de cada versión se compilan en GitHub Actions y cada uno tiene una atestación: `gh attestation verify Rustyshine-Setup.exe --repo affectman/rustyshine` comprueba un archivo descargado contra la compilación de la que salió. Consulta la [Política de firma de código](/es/about/code-signing/#firmas-actuales).
+- **`rustyshine --version`** muestra la versión en cualquier sistema.
+- **Preguntas y respuestas.** Una página nueva de este sitio, [Preguntas y respuestas](/es/start/faq/): instalación, la primera conexión, sonido, mudanza desde Sunshine.
+
+### Cambiado
+
+- **Una pausa del enlace ya no recorta el bitrate.** Una radio Wi-Fi que deja su canal para escanear retiene el stream una décima de segundo: la latencia del cliente salta una vez y vuelve a bajar, y no se pierde nada. El bitrate adaptativo lo tomaba por una cola que crecía y recortaba cada vez una cuarta parte del bitrate. Una latencia que baja ya no recorta nada; una que se mantiene o crece recorta como antes. En el stream grabado de un televisor con una pausa por minuto, el tiempo por debajo del bitrate pedido pasó del 33 % al 2 %.
+- **El idioma de Windows.** Los avisos de la bandeja (una solicitud de emparejamiento, un dispositivo conectado) y las ventanas que preguntan por una transferencia de archivos siguen el idioma de Windows: ruso en un sistema en ruso, inglés en los demás. Los textos que llegan al panel desde el host se traducen a los seis idiomas, con sus nombres y cifras.
+- **Una comprobación de actualizaciones fallida** se repite a los 15, 30, 60 minutos y así sucesivamente, en lugar de un día después.
+- **Buscar juegos en este PC** conserva la lista cuando uno de los juegos no se puede guardar: lo guardado sale de la lista y el resto sigue marcado.
+- **Quitar sin ventana.** `setup uninstall` sin `--gui` no abre ninguna ventana, y Setup lo registra como el comando de desinstalación silenciosa que necesitan gestores de paquetes como winget.
+
+### Antes de actualizar
+
+Rustyshine 1.10.0 se instala sobre 1.9.0 como una actualización normal y conserva los ajustes y los dispositivos emparejados. Es la primera versión compilada y firmada en GitHub Actions: un 1.9.0 instalado ya confía en esa clave y se actualiza sin pedir derechos de administrador, y una versión anterior los pide una vez. Actualiza también Rustylight a 1.10.0: en Android pide el permiso de instalación solo cuando hay una actualización, y su informe de sesión nombra el decodificador.
+
 ## 1.9.0
 
 Un host recién instalado acepta los dispositivos al primer intento, el panel habla seis idiomas y avisa de las nuevas versiones, y el proceso de la consola ya no pierde identificadores con cada stream. El cliente correspondiente es Rustylight 1.9.0.
