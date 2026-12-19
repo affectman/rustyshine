@@ -42,6 +42,7 @@ El ajuste [«Stream display on the sign-in screen»](/es/reference/experiments/)
 - En modo exclusivo, las pantallas físicas siguen apagadas también en la pantalla de bloqueo, hasta que termina la transmisión.
 - Una transmisión HDR no muestra la pantalla de bloqueo: Windows no permite capturarla en HDR. Desbloquea el equipo o vuelve a conectarte.
 - Iniciar sesión en **otra** cuenta termina la transmisión antes de que Windows muestre el escritorio de esa cuenta.
+- Para dejar el equipo bloqueado al irte, activa en el perfil del dispositivo **Bloquear Windows cuando este dispositivo se desconecte**: cuando termina su transmisión, el host restaura las pantallas y bloquea Windows, y la siguiente conexión se abre en la pantalla de bloqueo. Consulta el [perfil del dispositivo](/es/reference/device-profile/#bloquear-windows-cuando-este-dispositivo-se-desconecte).
 
 <Aside type="note" title="Dónde está el perfil del servicio">
 En modo servicio, los ajustes y emparejamientos están en `%ProgramFiles%\Rustyshine\profile`, no en `%LOCALAPPDATA%`. Los registros del servicio están en `%ProgramData%\Rustyshine\service-logs`. Consulta [Registros](/es/troubleshooting/logs/).

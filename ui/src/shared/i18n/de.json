@@ -1165,5 +1165,8 @@
   "host.network.vpn_interface_is_not_up_yet": "Die VPN-Schnittstelle {vpn} ist noch nicht aktiv. VPN-Clients verbinden sich, sobald sie erscheint.",
   "session.screen_refreshes_value_times_let_stream_set_rate": "Der Bildschirm des Hosts aktualisiert sich {value}-mal pro Sekunde, der Stream läuft mit {usual} Bildern pro Sekunde. Das eine teilt das andere nicht, deshalb ist die Bewegung ungleichmäßig. Schalte im Profil dieses Geräts „Virtuellen Bildschirm verwenden“ oder „Auflösung und Bildwiederholrate von Moonlight übernehmen“ ein: Dann bestimmt der Stream die Bildwiederholrate des Bildschirms.",
   "session.screen_refreshes_value_times_choose_fitting_rate": "Der Bildschirm des Hosts aktualisiert sich {value}-mal pro Sekunde, der Stream läuft mit {usual} Bildern pro Sekunde. Das eine teilt das andere nicht, deshalb ist die Bewegung ungleichmäßig. Stelle den Bildschirm auf eine Rate, die zur Bildrate des Streams passt, oder wähle im Client eine passende Bildrate.",
+  "device_profile.lock_windows_when_this_device_disconnects": "Windows sperren, wenn dieses Gerät die Verbindung trennt",
+  "device_profile.pc_shows_lock_screen_when_stream_ends": "Der PC zeigt den Sperrbildschirm, sobald der Stream endet, auch wenn die Verbindung abreißt. Die nächste Verbindung öffnet diesen Bildschirm: Melde dich über den Stream an.",
+  "panel.profiles.this_host_cannot_lock_computer_after_stream": "Dieser Host kann den Computer nach einem Stream nicht sperren",
   "session.client_decoder_puts_out_value_of_usual": "Der Decoder des Clients gibt {value} von {usual} Bildern pro Sekunde aus, obwohl das Netzwerk keine verliert und der Client keine verwirft. Starte den Stream neu; schalte am Fernseher den Spielemodus ein und die Bewegungsglättung aus."
 }

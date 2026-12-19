@@ -57,6 +57,9 @@ function ProfileFields({ state, post, id, draft, bare }: PageProps & { id: strin
   const [failure, setFailure] = useState<{ field: string; message: string }>();
   const encoding = useRef<HTMLDetailsElement>(null);
   const extensions = useRef<HTMLDetailsElement>(null);
+  // A host that streams the lock screen may lock behind a device. A profile that already
+  // asks for it keeps the checkbox, so that it can be turned off anywhere.
+  const lockable = !!(caps.lock_after_stream || p.lock_after_stream);
   const peers = state.clients.filter((peer) => peer !== id && !state.profile_errors?.[peer]);
   const canCopy = peers.includes(source);
   const fieldError = (field: string) => failure?.field === field ? failure.message : undefined;
@@ -86,6 +89,7 @@ function ProfileFields({ state, post, id, draft, bare }: PageProps & { id: strin
         match_mode: data.has("match"),
         force_xbox: data.has("xbox"),
         desktop_idle: caps.os === "Windows" ? data.has("desktop_idle") : p.desktop_idle,
+        lock_after_stream: lockable ? data.has("lock_after_stream") : false,
         display: str(data, "display"),
         nvenc: nvenc && { ...nvenc, vbv_increase: Number(nvenc.vbv_increase) },
         bitrate_limit_mbps: optional(overrides.bitrate_limit_mbps),
@@ -181,6 +185,16 @@ function ProfileFields({ state, post, id, draft, bare }: PageProps & { id: strin
                 label="device_profile.save_bandwidth_and_gpu_power_when"
                 defaultChecked={p.desktop_idle}
               />
+            )}
+            {lockable && (
+              <>
+                <Check
+                  name="lock_after_stream"
+                  label="device_profile.lock_windows_when_this_device_disconnects"
+                  defaultChecked={p.lock_after_stream}
+                />
+                <small>{tr("device_profile.pc_shows_lock_screen_when_stream_ends")}</small>
+              </>
             )}
             {(caps.gamepad !== null || p.force_xbox) && (
               <Check

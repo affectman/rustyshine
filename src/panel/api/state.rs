@@ -290,6 +290,7 @@ mod tests {
                 "encoders",
                 "gamepad",
                 "games",
+                "lock_after_stream",
                 "match_mode",
                 "nvenc_bgra",
                 "os",

@@ -61,6 +61,8 @@ export type Profile = {
   match_mode: boolean;
   force_xbox: boolean;
   desktop_idle: boolean;
+  /** Lock the computer when this device's stream ends. An older host does not send it. */
+  lock_after_stream?: boolean;
   keyboard: boolean | null;
   mouse: boolean | null;
   gamepad: boolean | null;
@@ -197,6 +199,8 @@ export type HostState = {
     os: string;
     games: boolean;
     match_mode: boolean;
+    /** The host can lock the computer behind a device and stream the lock screen. */
+    lock_after_stream?: boolean;
     gamepad: boolean | null;
     virtual_display: boolean | null;
     encoders: string[];

@@ -74,4 +74,16 @@ Allow only trusted release users to create `preview-*` tags. In the Actions envi
 pwsh -File scripts/release/winget.ps1 -Version <version>
 ```
 
-winget installs with `Rustyshine-Setup.exe setup install`, which runs without a window when it has administrator rights, and removes the host with the `QuietUninstallString` that Setup writes in releases after 1.9.0: `setup uninstall`, which opens no window either and, without administrator rights, has Windows ask for them. Before the first pull request to `microsoft/winget-pkgs`, install and remove the package in the lab VM with `winget install --manifest target/winget/<version>` (this needs `winget settings --enable LocalManifestFiles` there). The pull request itself is the maintainer's to open.
+winget installs with `Rustyshine-Setup.exe setup install`, which runs without a window when it has administrator rights, and removes the host with the `QuietUninstallString` that Setup writes in releases after 1.9.0: `setup uninstall`, which opens no window either and, without administrator rights, has Windows ask for them. An installed host registers itself as `<version>+<commit>`, so the manifest names that string as the `DisplayVersion` of the package version; the commit comes from the release's `manifest.json`.
+
+`winget install --manifest target/winget/<version>` in the lab VM does not finish unattended, and that says nothing about the installer. winget treats a local manifest as an untrusted source and leaves the downloaded file marked as coming from the internet. An installer without an Authenticode signature then stops at SmartScreen ("Windows protected your PC") or, with SmartScreen off, at the "Open File – Security Warning" of Windows, and winget waits for an answer (1.10.0 in the lab). By winget's release notes, an installer whose hash matched a manifest of a trusted source, such as the community repository, is marked as trusted instead; a local manifest cannot show that.
+
+What the lab does check is each half by itself, from a guest rolled back to `lab-clean`:
+
+```powershell
+& 'C:\lab\builds\current\Rustyshine-Setup.exe' setup install     # the command of the manifest, elevated
+winget list --name Rustyshine                                     # Rustyshine  ARP\Machine\X64\Rustyshine  1.10.0+699b822
+winget uninstall --name Rustyshine --silent --disable-interactivity
+```
+
+For 1.10.0 the installation ended with code 0, and the removal through winget took 4 s and left no services, no program files, no entry in the list of programs and no firewall rule of Setup; the profile stays, as it does without winget. The pull request to `microsoft/winget-pkgs` is the maintainer's to open.

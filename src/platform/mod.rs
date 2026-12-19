@@ -277,6 +277,10 @@ pub struct Capabilities {
     pub gamepad: Option<bool>,
     pub games: bool,
     pub match_mode: bool,
+    /// The host can lock the computer behind a device that left and show the lock screen
+    /// to the next stream, so a device profile may ask for it.
+    #[serde(default)]
+    pub lock_after_stream: bool,
     pub diagnostics: Vec<String>,
     /// The cable that carries a client's microphone to applications. `None` where the
     /// host cannot install one.

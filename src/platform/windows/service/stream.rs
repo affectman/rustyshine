@@ -150,6 +150,10 @@ impl SessionBackend for ServiceBackend {
     }
 
     fn abandon(&mut self) {}
+
+    fn lock_computer(&mut self) -> Result<()> {
+        super::console::lock_console()
+    }
 }
 
 fn start(
