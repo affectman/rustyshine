@@ -503,6 +503,12 @@ pub(crate) struct Adjustment {
 /// bitrate comes back and loss alone stops cutting for a while (`LOSS_HOLD`, doubling
 /// up to `LOSS_HOLD_MAX`). Raised FEC stays: it is what recovers such loss. Growing
 /// queueing delay and severe loss still cut at once.
+///
+/// Delay alone is not always a queue either. A Wi-Fi radio that leaves the channel to scan
+/// holds every packet for a tenth of a second and then delivers them all: the smoothed round
+/// trip jumps once and falls back report by report, with nothing lost. A queue the bitrate
+/// fills holds its delay or grows. So a delay that is falling is the tail of such a pause:
+/// it neither counts toward a cut nor clears what was counted (`RTT_FALLING`).
 pub(crate) struct BitrateController {
     ceiling: u32,
     current: u32,
@@ -512,6 +518,8 @@ pub(crate) struct BitrateController {
     clean_ms: u32,
     last_change: Option<Instant>,
     rtt_base: Option<u32>,
+    /// The round trip of the previous report, to tell a delay that falls from one that holds.
+    last_rtt: u32,
     /// The loss of the previous report, to average the two a cut is made on.
     last_loss: f64,
     probe: Option<LossProbe>,
@@ -540,6 +548,9 @@ const PROBE_REPORTS: u8 = 3;
 const FOLLOWED: f64 = 0.8;
 const LOSS_HOLD: Duration = Duration::from_secs(30);
 const LOSS_HOLD_MAX: Duration = Duration::from_secs(300);
+/// A round trip below this share of the previous report's is falling, in percent. After one
+/// pause of a television's Wi-Fi the reports half a second apart read 118, 53, 24, 11 ms.
+const RTT_FALLING: u64 = 90;
 
 impl BitrateController {
     pub(crate) fn new(ceiling_kbps: u32, base_fec: u8) -> Self {
@@ -552,6 +563,7 @@ impl BitrateController {
             clean_ms: 0,
             last_change: None,
             rtt_base: None,
+            last_rtt: 0,
             last_loss: 0.0,
             probe: None,
             loss_hold_until: None,
@@ -593,6 +605,11 @@ impl BitrateController {
                 rtt > base.saturating_add(base / 2) && rtt - base > 10_000
             }
         };
+        // The tail of one pause: high, but well under the report before it.
+        let rtt_falling =
+            rtt_high && u64::from(report.rtt_us) * 100 < u64::from(self.last_rtt) * RTT_FALLING;
+        self.last_rtt = report.rtt_us;
+        let queueing = rtt_high && !rtt_falling;
         let lossy = loss > 0.02 || report.dropped > 0;
         let severe = loss > 0.10;
         if self.judge_probe(report, rtt_high, now, &mut out) {
@@ -608,12 +625,12 @@ impl BitrateController {
         } else {
             self.clean_ms = self.clean_ms.saturating_add(u32::from(report.interval_ms));
         }
-        let congested = rtt_high || severe || (lossy && !held);
+        let congested = queueing || severe || (lossy && !held);
         if congested {
             self.bad_reports = self.bad_reports.saturating_add(1);
             // A cut for loss waits for the verdict on the previous one. A growing queue
             // and severe loss are congestion without a test.
-            let certain = rtt_high || severe;
+            let certain = queueing || severe;
             if (self.bad_reports >= 2 || severe)
                 && (self.probe.is_none() || certain)
                 && self.since_change(now) >= Duration::from_secs(1)
@@ -636,7 +653,7 @@ impl BitrateController {
                     drops: 0,
                 });
             }
-        } else {
+        } else if !rtt_falling {
             self.bad_reports = 0;
             if self.clean_ms >= 5000
                 && self.current < self.ceiling
@@ -1059,6 +1076,56 @@ mod tests {
         let adj = d.report(&rtt(30_000), now + Duration::from_secs(1));
         assert_eq!(adj.bitrate_kbps, Some(15_000));
         assert_eq!(BitrateController::new(2000, 0).floor(), 2000);
+    }
+
+    #[test]
+    fn the_tail_of_one_pause_is_not_a_queue() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let rtt = |rtt_us| NetworkReport {
+            interval_ms: 500,
+            expected: 400,
+            rtt_us,
+            ..Default::default()
+        };
+        let quiet = |c: &mut BitrateController, from: u64| {
+            for step in 0..4 {
+                c.report(&rtt(1100), at(from + step * 500));
+            }
+        };
+        // A television whose Wi-Fi left the channel once a minute: nothing lost, the round
+        // trip up once and down again report by report. Every such pause used to take a
+        // quarter of the bitrate, and a stream spent a third of its time under what it asked.
+        let mut c = BitrateController::new(8000, 20);
+        quiet(&mut c, 0);
+        let mut t = 2000;
+        for us in [118_000, 53_000, 24_000, 11_500, 5_000, 3_100, 1_400, 1_100] {
+            assert_eq!(c.report(&rtt(us), at(t)), Adjustment::default(), "{us}");
+            t += 500;
+        }
+        assert_eq!(c.current(), 8000);
+
+        // A queue holds its delay: the second report that does not fall cuts.
+        let mut held = BitrateController::new(8000, 20);
+        quiet(&mut held, 0);
+        assert_eq!(held.report(&rtt(30_000), at(2000)), Adjustment::default());
+        let cut = held.report(&rtt(31_000), at(2500));
+        assert_eq!((cut.bitrate_kbps, cut.fec_percent), (Some(6000), Some(40)));
+
+        // So does a delay that wavers: the dip between two high reports clears nothing.
+        let mut wavering = BitrateController::new(8000, 20);
+        quiet(&mut wavering, 0);
+        assert_eq!(wavering.report(&rtt(30_000), at(2000)).bitrate_kbps, None);
+        assert_eq!(wavering.report(&rtt(25_000), at(2500)).bitrate_kbps, None);
+        assert_eq!(
+            wavering.report(&rtt(29_000), at(3000)).bitrate_kbps,
+            Some(6000)
+        );
+        // The cut drains the queue: while the delay falls, nothing more is taken.
+        for (us, ms) in [(20_000, 4500), (14_000, 5000), (12_000, 5500)] {
+            assert_eq!(wavering.report(&rtt(us), at(ms)).bitrate_kbps, None, "{us}");
+        }
+        assert_eq!(wavering.current(), 6000);
     }
 
     #[test]
