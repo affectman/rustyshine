@@ -9,6 +9,23 @@ tableOfContents:
 
 Die Dateien der Versionen liegen unter [GitHub Releases](https://github.com/affectman/rustyshine/releases). Der passende Client ist [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.11.0
+
+Ein Gerät kann den Computer hinter sich gesperrt zurücklassen. Der passende Client ist weiterhin Rustylight 1.10.0.
+
+### Neu
+
+- **Windows sperren, wenn ein Gerät die Verbindung trennt.** Eine neue Einstellung im Profil eines Geräts, standardmäßig aus. Wenn der Stream dieses Geräts endet — es hat die Verbindung getrennt, die Anwendung beendet oder die Verbindung verloren —, stellt der Host die Bildschirme wieder her und sperrt Windows, wie es ein Remotedesktop tut: Der Desktop bleibt nicht offen auf den Monitoren eines Raums, in dem du nicht bist. Die nächste Verbindung öffnet den Sperrbildschirm, und du meldest dich über den Stream an. Nicht gesperrt wird, wenn der Stream endet, weil dasselbe Gerät sofort zurückkommt oder ein anderes Gerät die Sitzung übernimmt. Das Profil wird gelesen, wenn das Gerät geht; die Einstellung lässt sich also auch während seines Streams ändern. Nur ein als Dienst installierter Host bietet das an. Siehe [Windows-Anmeldung und RDP](/de/guides/windows-login/#sperren-und-ein-anderes-konto).
+
+### Geändert
+
+- **winget.** Das Manifest, das `scripts/release/winget.ps1` schreibt, nennt die Version, unter der sich ein installierter Host in Windows einträgt, etwa `1.11.0+3f2a9c1`: So erkennt winget den installierten Host als genau dieses Release.
+- **Für Entwickler.** Das Labor probt das Update, mit dem ein Release seine Nutzer erreicht: `Test-LabUpdate.ps1` startet ein signiertes Setup auf einem Gast mit dem vorherigen Release, wie es der Doppelklick des Besitzers tut, und schlägt fehl, wenn der Dienst es nicht ohne UAC-Abfrage installiert. `Test-LabSignIn.ps1` hat einen Durchlauf für die Sperre hinter einem Gerät.
+
+### Vor dem Update
+
+Rustyshine 1.11.0 installiert sich über 1.10.0 und 1.9.0 als normales Update, ohne nach Administratorrechten zu fragen, und behält die Einstellungen und gekoppelten Geräte. Rustylight bleibt bei 1.10.0.
+
 ## 1.10.0
 
 Der Umzug von Sunshine oder Apollo dauert ein paar Klicks, die Sitzungszusammenfassung nennt zwei weitere Ursachen für einen ruckelnden Stream, eine Pause der Verbindung kostet kein Viertel der Bitrate mehr, und ein heruntergeladenes Release lässt sich gegen den Build prüfen, aus dem es stammt. Der passende Client ist Rustylight 1.10.0.

@@ -9,6 +9,23 @@ tableOfContents:
 
 Los archivos de las versiones están en [GitHub Releases](https://github.com/affectman/rustyshine/releases). El cliente correspondiente es [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.11.0
+
+Un dispositivo puede dejar el equipo bloqueado al irse. El cliente correspondiente sigue siendo Rustylight 1.10.0.
+
+### Nuevo
+
+- **Bloquear Windows cuando un dispositivo se desconecta.** Un ajuste nuevo del perfil de un dispositivo, desactivado por defecto. Cuando termina la transmisión de ese dispositivo —se desconectó, cerró la aplicación o perdió la conexión—, el host restaura las pantallas y bloquea Windows, como hace un escritorio remoto: el escritorio no queda abierto en los monitores de una habitación en la que no estás. La siguiente conexión se abre en la pantalla de bloqueo y se inicia sesión a través de la transmisión. No se bloquea cuando la transmisión termina porque el mismo dispositivo vuelve enseguida o porque otro dispositivo toma la sesión. El perfil se lee cuando el dispositivo se va, así que el ajuste se puede cambiar mientras dura su transmisión. Solo lo ofrece un host instalado como servicio. Consulta [Inicio de sesión de Windows y RDP](/es/guides/windows-login/#bloqueo-y-otra-cuenta).
+
+### Cambiado
+
+- **winget.** El manifiesto que escribe `scripts/release/winget.ps1` nombra la versión con la que un host instalado se registra en Windows, por ejemplo `1.11.0+3f2a9c1`: así winget reconoce el host instalado como esa versión.
+- **Para desarrolladores.** El laboratorio ensaya la actualización con la que una versión llega a sus usuarios: `Test-LabUpdate.ps1` inicia un Setup firmado en un invitado con la versión anterior, como lo hace el doble clic de su propietario, y falla si el servicio no lo instala sin aviso de UAC. `Test-LabSignIn.ps1` tiene una pasada para el bloqueo tras un dispositivo.
+
+### Antes de actualizar
+
+Rustyshine 1.11.0 se instala sobre 1.10.0 y 1.9.0 como una actualización normal, sin pedir derechos de administrador, y conserva los ajustes y los dispositivos emparejados. Rustylight sigue en 1.10.0.
+
 ## 1.10.0
 
 Mudarse desde Sunshine o Apollo lleva unos clics, el resumen de la sesión nombra dos causas más de un stream a tirones, una pausa del enlace ya no cuesta una cuarta parte del bitrate, y una versión descargada se puede comprobar contra la compilación de la que salió. El cliente correspondiente es Rustylight 1.10.0.
