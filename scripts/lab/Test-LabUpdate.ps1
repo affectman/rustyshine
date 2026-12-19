@@ -1,0 +1,73 @@
+#!/usr/bin/env pwsh
+<#
+.SYNOPSIS
+Update an installed release to a signed Setup without administrator rights, in the lab guest.
+
+.DESCRIPTION
+The path a release takes to the people who have the one before it: the owner double-clicks
+the new Rustyshine-Setup.exe, it offers "Update", and the SYSTEM broker of the installed host
+checks its signature and build number and installs it. No UAC prompt appears.
+
+  pwsh -File scripts/lab/Test-LabUpdate.ps1 -Setup target/release-1.10.0/Rustyshine-Setup.exe
+  pwsh -File scripts/lab/Test-LabUpdate.ps1 -Setup ... -Checkpoint lab-release-1.9.0
+
+The guest is rolled back to the checkpoint, which holds a published release (README.md here
+says how such a checkpoint is made), and the Setup is started there with the lab user's
+filtered token, as a double-click starts it. The run fails when Setup offers "Install"
+instead (the broker would not take the package: an unknown key, or a build that is not
+newer), when Windows shows its UAC prompt, or when the version installed afterwards is not
+the Setup's.
+
+The guest is left with the build installed, ready for Test-Lab.ps1 without -Setup.
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$Setup,
+    [string]$Checkpoint = 'lab-release-1.9.0',
+    [string]$Output = (Join-Path $PSScriptRoot "../../target/lab/update-$(Get-Date -Format 'yyyyMMdd-HHmmss')")
+)
+$ErrorActionPreference = 'Stop'
+Import-Module (Join-Path $PSScriptRoot 'LabHost.psm1') -Force
+$out = (New-Item -ItemType Directory -Force -Path $Output).FullName
+$build = (Resolve-Path -LiteralPath $Setup).Path
+# What the package says about itself: `1.10.0+699b822` as its last line, and whether it is signed.
+$expected = (& $build setup version | Select-Object -Last 1).Trim()
+$verified = (& $build setup verify | Select-Object -Last 1).Trim()
+
+Restore-LabCheckpoint -Name $Checkpoint
+Wait-LabGuest -Desktop -TimeoutSeconds 300 | Out-Null
+Install-LabTools
+$before = (Invoke-LabGuest "& `"`$env:ProgramFiles\Rustyshine\rustyshine.exe`" setup version" | Select-Object -Last 1).Trim()
+Copy-ToLabGuest -Path $build -Destination 'C:\lab\builds\update'
+$name = Split-Path -Leaf $build
+$run = Invoke-LabSession "& 'C:\lab\tools\UpdateProbe.ps1' -Setup 'C:\lab\builds\update\$name'" -Limited -Visible -TimeoutSeconds 420 -PassThruExitCode
+$probe = $run.Output | Where-Object { $_ -like '{*' } | Select-Object -Last 1 | ConvertFrom-Json
+if (-not $probe) { throw "The probe gave no result:`n$($run.Output -join "`n")" }
+$services = Invoke-LabGuest "(Get-Service RustyshineConsole, RustyshineNetwork -ErrorAction SilentlyContinue | ForEach-Object { `$_.Name + '=' + `$_.Status }) -join ' '" | Select-Object -Last 1
+
+$checks = [ordered]@{
+    # `setup verify` answers in Russian whatever the language of Windows.
+    'the package is signed with a release key' = $verified -match 'подписан ключом выпуска'
+    'Setup offered Update, not Install' = $probe.pressed.Count -ge 1 -and $probe.pressed[0] -eq 'Update'
+    'no UAC prompt' = -not $probe.uac
+    'Setup ended without an error' = $probe.exit -eq 0
+    "the installed version is $expected" = $probe.installed -eq $expected
+    'both services run' = $services -match 'RustyshineConsole=Running' -and $services -match 'RustyshineNetwork=Running'
+}
+$summary = [pscustomobject]@{
+    started = (Split-Path -Leaf $out)
+    checkpoint = $Checkpoint
+    before = $before
+    setup = $build
+    package = $verified
+    probe = $probe
+    services = $services
+    passed = -not ($checks.Values -contains $false)
+    checks = $checks
+}
+$summary | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $out 'summary.json') -Encoding utf8
+"from $before to $expected"
+$checks.Keys | ForEach-Object { "$(if ($checks[$_]) { 'ok  ' } else { 'FAIL' }) $_" }
+"pages: $($probe.pages -join ' || ')"
+Write-Host "Report: $out"
+if (-not $summary.passed) { exit 1 }
