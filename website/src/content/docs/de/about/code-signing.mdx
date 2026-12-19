@@ -50,3 +50,4 @@ In der Praxis:
 - Die Treiber für Monitor und Gamepads sind mit dem eigenen Zertifikat des Projekts, `CN=Rustyshine Driver Publisher`, signiert, das das Installationsprogramm in die Speicher Root und TrustedPublisher aufnimmt. Siehe [Sicherheit](/de/about/security/#updates-und-treiber).
 - Die Android-Pakete von Rustylight sind mit dem festen Schlüssel des Projekts signiert; die Mac-Apps haben eine Ad-hoc-Signatur.
 - Jede Version veröffentlicht die SHA-256-Prüfsummen ihrer Dateien.
+- Releases nach 1.9.0 werden von GitHub Actions gebaut und tragen eine Build-Attestierung: einen von GitHub signierten Nachweis, dass die Datei vom Release-Workflow des Projekts aus einem bestimmten Commit gebaut wurde. Mit der [GitHub CLI](https://cli.github.com) prüft `gh attestation verify Rustyshine-Setup.exe --repo affectman/rustyshine` eine heruntergeladene Datei; für Rustylight heißt das Repository `affectman/rustylight`.

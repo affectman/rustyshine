@@ -50,3 +50,4 @@ This program will not transfer any information to other networked systems unless
 - Драйверы монитора и геймпадов подписаны собственным сертификатом проекта `CN=Rustyshine Driver Publisher`; установщик добавляет его в хранилища Root и TrustedPublisher. См. [Безопасность](/ru/about/security/#обновления-и-драйверы).
 - Пакеты Rustylight для Android подписаны постоянным ключом проекта; приложения для Mac подписаны ad hoc.
 - У каждого выпуска опубликованы контрольные суммы SHA-256 его файлов.
+- Выпуски после 1.9.0 собирает GitHub Actions, и у каждого файла есть аттестация сборки: подписанная GitHub запись о том, что файл собран сценарием выпуска проекта из определённого коммита. Скачанный файл проверяет [GitHub CLI](https://cli.github.com): `gh attestation verify Rustyshine-Setup.exe --repo affectman/rustyshine`; для Rustylight репозиторий — `affectman/rustylight`.

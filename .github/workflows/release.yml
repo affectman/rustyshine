@@ -1,7 +1,8 @@
 name: Release
 # The four release packages, manifest.json and SHA256SUMS of a commit, built on GitHub's
 # runners instead of the owner's machine: a dry run that publishes nothing. The result is one
-# artifact, `release-<version>`, laid out like a release folder.
+# artifact, `release-<version>`, laid out like a release folder. Its packages are attested (the
+# last job), so the files of a published release can be checked against the build they came from.
 #
 # - A `v*` tag builds its release candidate; the owner checks it and publishes it by hand.
 # - A pull request that changes this workflow or scripts/release/ builds one too, so a change
@@ -170,6 +171,11 @@ jobs:
     if: ${{ !cancelled() && needs.windows.result == 'success' && needs.macos.result == 'success' && needs.linux.result == 'success' && needs.windows-signing.result != 'failure' }}
     runs-on: windows-2025
     timeout-minutes: 15
+    permissions:
+      contents: read
+      # For the attestation: a signing certificate for this run, and the right to store it.
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -204,6 +210,15 @@ jobs:
           Get-ChildItem release -Recurse -File | Copy-Item -Destination candidate
           "version=$version" >> $env:GITHUB_OUTPUT
           Get-ChildItem candidate | Select-Object Name, Length | Format-Table -AutoSize
+      # A record, signed by GitHub, that these exact files were built by this workflow from this
+      # commit. Whoever downloads a release checks it without trusting the uploader:
+      #   gh attestation verify Rustyshine-Setup.exe --repo affectman/rustyshine
+      # A pull request from a fork gets no token for it.
+      - name: Attest where the packages were built
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: candidate/Rustyshine-*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ steps.manifest.outputs.version }}

@@ -50,3 +50,4 @@ En la práctica:
 - Los controladores de pantalla y de mandos están firmados con el certificado propio del proyecto, `CN=Rustyshine Driver Publisher`, que el instalador añade a los almacenes Root y TrustedPublisher. Consulta [Seguridad](/es/about/security/#actualizaciones-y-controladores).
 - Los paquetes de Android de Rustylight están firmados con la clave estable del proyecto; las aplicaciones para Mac tienen una firma ad hoc.
 - Cada versión publica las sumas SHA-256 de sus archivos.
+- Las versiones posteriores a la 1.9.0 las compila GitHub Actions y llevan una atestación de compilación: un registro, firmado por GitHub, de que el archivo lo compiló el flujo de publicación del proyecto a partir de un commit concreto. Con la [GitHub CLI](https://cli.github.com), `gh attestation verify Rustyshine-Setup.exe --repo affectman/rustyshine` comprueba un archivo descargado; para Rustylight el repositorio es `affectman/rustylight`.

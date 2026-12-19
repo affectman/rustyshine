@@ -54,6 +54,8 @@ The drivers are not built there. `reuse-drivers.ps1` takes the signed packages o
 pwsh -File scripts/release/manifest.ps1 -Release target/release-1.9.0 -Tag v1.9.0 -Commit (git rev-parse HEAD)
 ```
 
+The last job attests the candidate's packages: GitHub signs a record that these exact files were built by this workflow from this commit, and keeps it with the repository. The files of a published release are the candidate's, byte for byte, so anyone who downloads one checks it with `gh attestation verify Rustyshine-Setup.exe --repo affectman/rustyshine`. A pull request from a fork gets no attestation.
+
 Without the variable `RUSTYSHINE_CI_SIGN_RELEASES` set to 1 and the release key in the `release-signing` environment (next section), `Rustyshine-Setup.exe` is unsigned: an installed host then updates to it only with administrator rights.
 
 ## Windows signing in CI

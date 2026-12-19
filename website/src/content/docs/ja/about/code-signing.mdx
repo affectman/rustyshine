@@ -50,3 +50,4 @@ This program will not transfer any information to other networked systems unless
 - ディスプレイとゲームパッドのドライバーは、プロジェクト自身の証明書 `CN=Rustyshine Driver Publisher` で署名されており、インストーラーがそれを Root と TrustedPublisher のストアに追加します。[セキュリティ](/ja/about/security/#更新とドライバー)をご覧ください。
 - Rustylight の Android パッケージはプロジェクトの固定の鍵で署名され、Mac アプリはアドホック署名です。
 - 各リリースには、ファイルの SHA-256 チェックサムが公開されています。
+- 1.9.0 より後のリリースは GitHub Actions でビルドされ、ビルドの証明（attestation）が付きます。これは、そのファイルがプロジェクトのリリース用ワークフローによって特定のコミットからビルドされたことを GitHub が署名した記録です。[GitHub CLI](https://cli.github.com) の `gh attestation verify Rustyshine-Setup.exe --repo affectman/rustyshine` で、ダウンロードしたファイルを確認できます。Rustylight のリポジトリは `affectman/rustylight` です。
