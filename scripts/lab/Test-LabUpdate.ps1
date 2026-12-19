@@ -24,20 +24,25 @@ The guest is left with the build installed, ready for Test-Lab.ps1 without -Setu
 param(
     [Parameter(Mandatory)][string]$Setup,
     [string]$Checkpoint = 'lab-release-1.9.0',
+    # The guest already holds the release to update from: do not roll it back first.
+    [switch]$KeepGuest,
     [string]$Output = (Join-Path $PSScriptRoot "../../target/lab/update-$(Get-Date -Format 'yyyyMMdd-HHmmss')")
 )
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'LabHost.psm1') -Force
 $out = (New-Item -ItemType Directory -Force -Path $Output).FullName
 $build = (Resolve-Path -LiteralPath $Setup).Path
-# What the package says about itself: `1.10.0+699b822` as its last line, and whether it is signed.
-$expected = (& $build setup version | Select-Object -Last 1).Trim()
-$verified = (& $build setup verify | Select-Object -Last 1).Trim()
+# What the package says about itself: its version as `1.10.0+699b822`, and whether it is
+# signed. Every run of the executable also writes the first lines of its log to stderr.
+function Get-Version($Lines) { "$($Lines | Where-Object { "$_" -match '^\d+\.\d+\.\d+\+\S+$' } | Select-Object -Last 1)".Trim() }
+$expected = Get-Version (& $build setup version 2>$null)
+$verified = "$(& $build setup verify 2>$null | Select-Object -Last 1)".Trim()
+if (-not $expected) { throw "$build did not tell its version" }
 
-Restore-LabCheckpoint -Name $Checkpoint
+if (-not $KeepGuest) { Restore-LabCheckpoint -Name $Checkpoint }
 Wait-LabGuest -Desktop -TimeoutSeconds 300 | Out-Null
 Install-LabTools
-$before = (Invoke-LabGuest "& `"`$env:ProgramFiles\Rustyshine\rustyshine.exe`" setup version" | Select-Object -Last 1).Trim()
+$before = Get-Version (Invoke-LabGuest "& `"`$env:ProgramFiles\Rustyshine\rustyshine.exe`" setup version")
 Copy-ToLabGuest -Path $build -Destination 'C:\lab\builds\update'
 $name = Split-Path -Leaf $build
 $run = Invoke-LabSession "& 'C:\lab\tools\UpdateProbe.ps1' -Setup 'C:\lab\builds\update\$name'" -Limited -Visible -TimeoutSeconds 420 -PassThruExitCode
@@ -48,8 +53,9 @@ $services = Invoke-LabGuest "(Get-Service RustyshineConsole, RustyshineNetwork -
 $checks = [ordered]@{
     # `setup verify` answers in Russian whatever the language of Windows.
     'the package is signed with a release key' = $verified -match 'подписан ключом выпуска'
-    'Setup offered Update, not Install' = $probe.pressed.Count -ge 1 -and $probe.pressed[0] -eq 'Update'
+    'Setup offered Update, not Install' = @($probe.pressed).Count -ge 1 -and @($probe.pressed)[0] -eq 'Update'
     'no UAC prompt' = -not $probe.uac
+    'the last page of Setup offered the panel, as after a successful installation' = [bool]$probe.offered_panel
     'Setup ended without an error' = $probe.exit -eq 0
     "the installed version is $expected" = $probe.installed -eq $expected
     'both services run' = $services -match 'RustyshineConsole=Running' -and $services -match 'RustyshineNetwork=Running'
@@ -68,6 +74,7 @@ $summary = [pscustomobject]@{
 $summary | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $out 'summary.json') -Encoding utf8
 "from $before to $expected"
 $checks.Keys | ForEach-Object { "$(if ($checks[$_]) { 'ok  ' } else { 'FAIL' }) $_" }
-"pages: $($probe.pages -join ' || ')"
+"Setup asked: $($probe.question)"
+"pressed: $(@($probe.pressed) -join ', ')"
 Write-Host "Report: $out"
 if (-not $summary.passed) { exit 1 }
