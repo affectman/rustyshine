@@ -565,6 +565,8 @@ pub fn worker(args: &[String]) -> Result<()> {
             }
         };
         deadline.arm();
+        // A lock asked for behind this session waits until its displays are back.
+        console::CAPTURING.store(true, Ordering::Release);
         let result = worker_session(
             &mut file,
             locked,
@@ -573,6 +575,7 @@ pub fn worker(args: &[String]) -> Result<()> {
             &mut parked_screen,
             &deadline,
         );
+        console::CAPTURING.store(false, Ordering::Release);
         if let Err(e) = result
             && !native::capture_retired()
         {

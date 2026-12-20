@@ -10,12 +10,18 @@ The script reads the SHA-256 of the installer from the release's SHA256SUMS (or 
 `winget validate` when winget is there. It publishes nothing: the pull request to
 microsoft/winget-pkgs is the maintainer's to open.
 
+An installed host registers itself in Windows as `<version>+<commit>` (1.10.0+699b822), which
+is what `winget list` shows. The manifest names that string as the DisplayVersion of the
+package version, so winget knows the installed host for the release it is. The commit comes
+from the release's manifest.json (or from -Commit).
+
 .EXAMPLE
 pwsh -File scripts/release/winget.ps1 -Version 1.9.0
 #>
 param(
     [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
     [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$Sha256,
+    [ValidatePattern('^[0-9a-fA-F]{7,40}$')][string]$Commit,
     [string]$ReleaseDate,
     [string]$OutDir
 )
@@ -34,6 +40,14 @@ if (-not $Sha256) {
     if (-not $line) { throw "SHA256SUMS of $tag does not name Rustyshine-Setup.exe" }
     $Sha256 = ($line -replace '^\s*([0-9a-fA-F]{64}).*$', '$1')
 }
+if (-not $Commit) {
+    $manifest = (Invoke-WebRequest -Uri "$release/manifest.json" -UseBasicParsing).Content
+    if ($manifest -is [byte[]]) { $manifest = [Text.Encoding]::UTF8.GetString($manifest) }
+    $Commit = ($manifest | ConvertFrom-Json).commit
+    if ($Commit -notmatch '^[0-9a-fA-F]{7,40}$') { throw "manifest.json of $tag names no commit" }
+}
+# build.rs labels a build with `git rev-parse --short=7`.
+$display = "$Version+$($Commit.Substring(0, 7).ToLowerInvariant())"
 if (-not $ReleaseDate) {
     $ReleaseDate = (Get-Date).ToString('yyyy-MM-dd')
 }
@@ -68,6 +82,7 @@ ReleaseDate: $ReleaseDate
 AppsAndFeaturesEntries:
   - DisplayName: Rustyshine
     Publisher: Rustyshine
+    DisplayVersion: $display
     ProductCode: Rustyshine
 Installers:
   - Architecture: x64

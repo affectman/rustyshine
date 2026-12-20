@@ -42,6 +42,7 @@ Die Einstellung [„Stream display on the sign-in screen“](/de/reference/exper
 - Im exklusiven Modus bleiben die physischen Monitore auch auf dem Sperrbildschirm dunkel, bis der Stream endet.
 - Ein HDR-Stream zeigt den Sperrbildschirm nicht: Windows lässt ihn nicht in HDR aufnehmen. Entsperre den Computer oder verbinde dich erneut.
 - Die Anmeldung an einem **anderen** Konto beendet den Stream, bevor Windows den Desktop dieses Kontos zeigt.
+- Damit der Computer hinter dir gesperrt bleibt, schalte im Profil des Geräts **Windows sperren, wenn dieses Gerät die Verbindung trennt** ein: Wenn sein Stream endet, stellt der Host die Bildschirme wieder her und sperrt Windows, und die nächste Verbindung öffnet den Sperrbildschirm. Siehe [Geräteprofil](/de/reference/device-profile/#windows-sperren-wenn-dieses-gerät-die-verbindung-trennt).
 
 <Aside type="note" title="Wo das Profil des Dienstes liegt">
 Im Dienstmodus liegen Einstellungen und Kopplungen in `%ProgramFiles%\Rustyshine\profile`, nicht in `%LOCALAPPDATA%`. Die Dienstprotokolle liegen in `%ProgramData%\Rustyshine\service-logs`. Siehe [Protokolle](/de/troubleshooting/logs/).

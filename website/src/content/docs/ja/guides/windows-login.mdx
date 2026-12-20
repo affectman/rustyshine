@@ -42,6 +42,7 @@ import Platforms from '~/components/Platforms.astro';
 - 排他モードでは、ストリームが終わるまでロック画面でも物理ディスプレイは暗いままです。
 - HDR のストリームではロック画面は表示されません。Windows が HDR でのキャプチャを許可しないためです。コンピューターのロックを解除するか、接続し直してください。
 - **別の**アカウントにサインインすると、Windows がそのアカウントのデスクトップを表示する前にストリームは終了します。
+- 離れるときにコンピューターをロックしておくには、デバイスのプロファイルで **このデバイスが切断したら Windows をロックする** をオンにします。そのデバイスのストリームが終わると、ホストはディスプレイを元に戻して Windows をロックし、次の接続はロック画面から始まります。[デバイスプロファイル](/ja/reference/device-profile/#このデバイスが切断したら-windows-をロックする)を参照してください。
 
 <Aside type="note" title="サービスのプロファイルの場所">
 サービスモードでは、設定とペアリングは `%LOCALAPPDATA%` ではなく `%ProgramFiles%\Rustyshine\profile` にあります。サービスのログは `%ProgramData%\Rustyshine\service-logs` にあります。[ログ](/ja/troubleshooting/logs/)をご覧ください。

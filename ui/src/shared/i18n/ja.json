@@ -1165,5 +1165,8 @@
   "host.network.vpn_interface_is_not_up_yet": "VPN インターフェイス {vpn} はまだ起動していません。起動すると VPN のクライアントが接続できます。",
   "session.screen_refreshes_value_times_let_stream_set_rate": "ホストの画面は毎秒 {value} 回更新され、ストリームは毎秒 {usual} フレームで動いています。一方がもう一方を割り切れないため、動きが不均一になります。このデバイスのプロファイルで「仮想ディスプレイを使う」または「Moonlight の解像度とリフレッシュレートに合わせる」をオンにしてください。ストリームが画面のリフレッシュレートを決めるようになります。",
   "session.screen_refreshes_value_times_choose_fitting_rate": "ホストの画面は毎秒 {value} 回更新され、ストリームは毎秒 {usual} フレームで動いています。一方がもう一方を割り切れないため、動きが不均一になります。画面をストリームのフレームレートで割り切れるリフレッシュレートにするか、クライアントでそのようなフレームレートを選んでください。",
+  "device_profile.lock_windows_when_this_device_disconnects": "このデバイスが切断したら Windows をロックする",
+  "device_profile.pc_shows_lock_screen_when_stream_ends": "ストリームが終わるとすぐに、接続が切れた場合も含めて、PC はロック画面を表示します。次の接続はその画面から始まるので、ストリーム経由でサインインしてください。",
+  "panel.profiles.this_host_cannot_lock_computer_after_stream": "このホストはストリームの後にコンピューターをロックできません",
   "session.client_decoder_puts_out_value_of_usual": "クライアントのデコーダーは毎秒 {usual} フレームのうち {value} フレームしか出力していません。ネットワークでのロスもクライアントでの破棄もありません。ストリームを開始し直してください。テレビではゲームモードをオンにし、モーション補間をオフにしてください。"
 }

@@ -42,6 +42,7 @@ The setting ["Stream display on the sign-in screen"](/en/reference/experiments/)
 - In exclusive mode the physical displays stay dark on the lock screen too, until the stream ends.
 - An HDR stream does not show the lock screen: Windows does not let it be captured in HDR. Unlock the computer or connect again.
 - Signing in to **another** account ends the stream before Windows shows that account's desktop.
+- To leave the computer locked behind you, turn on **Lock Windows when this device disconnects** in the device's profile: when its stream ends, the host puts the displays back and locks Windows, and the next connection opens on the lock screen. See the [device profile](/en/reference/device-profile/#lock-windows-when-this-device-disconnects).
 
 <Aside type="note" title="Where the service profile lives">
 In service mode, settings and pairings are in `%ProgramFiles%\Rustyshine\profile`, not in `%LOCALAPPDATA%`. Service logs are in `%ProgramData%\Rustyshine\service-logs`. See [Logs](/en/troubleshooting/logs/).

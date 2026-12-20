@@ -406,7 +406,10 @@ impl State {
                 self.remove_session(&mut slot);
             } else {
                 session.suspended_until = Some(Instant::now() + Duration::from_secs(60));
-                let _ = self.events.send(SessionEvent::Interrupted { generation });
+                let _ = self.events.send(SessionEvent::Interrupted {
+                    generation,
+                    resuming: session.resuming,
+                });
                 self.changed.notify_all();
             }
         }

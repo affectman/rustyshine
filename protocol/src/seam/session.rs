@@ -19,8 +19,12 @@ pub enum SessionEvent {
         pipes: MediaInput,
         input: Receiver<ReceivedInput>,
     },
+    /// The stream ended and the session waits a minute for its client.
     Interrupted {
         generation: u64,
+        /// The stream was ended for a reservation that takes the session on at once: the
+        /// same device coming back, or another one taking it over. Nobody left.
+        resuming: bool,
     },
     /// Another paired device took over the reserved session; the game continues.
     OwnerChanged {

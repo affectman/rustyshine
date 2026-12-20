@@ -52,6 +52,12 @@ Schaltet den physischen Monitor in den Modus, den der Client verlangt hat. Nach 
 Auf einem ruhigen Desktop nach 250 ms, in einem Katalogspiel nach 3 s geht der Host auf etwa 5 Bilder pro Sekunde herunter. Jede Bildänderung, Eingabe oder Keyframe-Anforderung bringt die normale Rate zurück. Siehe [Ruhezustand, Leerlauf und Benachrichtigungen](/de/guides/sleep-and-notifications/#sparen-im-leerlauf).
 </Setting>
 
+### Windows sperren, wenn dieses Gerät die Verbindung trennt
+
+<Setting id="device.lock_after_stream">
+Wenn der Stream dieses Geräts endet, stellt der Host die Bildschirme wieder her und sperrt Windows, wie es ein Remotedesktop tut: Der Desktop bleibt nicht offen auf den Monitoren eines Raums, in dem du nicht bist. Gesperrt wird, wenn das Gerät die Verbindung trennt, die Anwendung beendet oder die Verbindung verliert. Nicht gesperrt wird, wenn der Stream endet, weil dasselbe Gerät sofort zurückkommt oder ein anderes Gerät die Sitzung übernimmt. Die nächste Verbindung öffnet den Sperrbildschirm: Melde dich über den Stream an. Nur ein als Dienst installierter Host bietet das an, weil nur er den Sperrbildschirm streamen kann. Das Profil wird gelesen, wenn das Gerät geht; die Einstellung lässt sich also auch während seines Streams ändern.
+</Setting>
+
 ### Für XInput-Spiele immer Xbox emulieren
 
 <Setting id="device.force_xbox">

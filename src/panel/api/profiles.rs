@@ -93,6 +93,14 @@ impl Panel {
                 !profile.match_mode || old.match_mode || capabilities.match_mode,
                 "This host cannot change the display mode"
             );
+            // Only a host that streams the lock screen may lock behind a device: on any
+            // other the device would lock itself out of the computer.
+            ensure!(
+                !profile.lock_after_stream
+                    || old.lock_after_stream
+                    || capabilities.lock_after_stream,
+                "This host cannot lock the computer after a stream"
+            );
             Ok(profile)
         })
     }
