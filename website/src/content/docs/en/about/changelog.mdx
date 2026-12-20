@@ -9,6 +9,23 @@ tableOfContents:
 
 Release files are on [GitHub Releases](https://github.com/affectman/rustyshine/releases). The matching client is [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.11.0
+
+A device can leave the computer locked behind it. The matching client is still Rustylight 1.10.0.
+
+### New
+
+- **Lock Windows when a device disconnects.** A new setting of a device's profile, off by default. When the stream of that device ends — it disconnected, quit its application or lost its connection — the host puts the displays back and locks Windows, as a remote desktop does: the desktop is not left open on the monitors of a room you are not in. The next connection opens on the lock screen, and you sign in through the stream. The lock does not follow a stream that ends because the same device comes back at once or another device takes the session over. The profile is read when the device leaves, so the setting can be changed while its stream runs. Only a host installed as a service offers it. See [Windows sign-in and RDP](/en/guides/windows-login/#lock-and-another-account).
+
+### Changed
+
+- **winget.** The manifest that `scripts/release/winget.ps1` writes names the version an installed host registers in Windows, such as `1.11.0+3f2a9c1`, so winget knows the installed host for the release it is.
+- **For developers.** The lab rehearses the update a release reaches its users by: `Test-LabUpdate.ps1` starts a signed Setup on a guest that holds the release before it, as its owner's double-click does, and fails unless the service installs it without a UAC prompt. `Test-LabSignIn.ps1` has a pass for the lock behind a device.
+
+### Before you update
+
+Rustyshine 1.11.0 installs over 1.10.0 and 1.9.0 as a normal update, without asking for administrator rights, and keeps the settings and paired devices. Rustylight stays at 1.10.0.
+
 ## 1.10.0
 
 Moving from Sunshine or Apollo takes a few clicks, the session summary names two more causes of a stream that stutters, a pause of the link no longer costs a quarter of the bitrate, and a downloaded release can be checked against the build it came from. The matching client is Rustylight 1.10.0.

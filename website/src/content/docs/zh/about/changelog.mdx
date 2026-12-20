@@ -9,6 +9,23 @@ tableOfContents:
 
 发布文件在 [GitHub Releases](https://github.com/affectman/rustyshine/releases) 上。配套的客户端是 [Rustylight](https://github.com/affectman/rustylight/releases)。
 
+## 1.11.0
+
+设备离开后，可以让电脑保持锁定。对应的客户端仍是 Rustylight 1.10.0。
+
+### 新增
+
+- **设备断开连接时锁定 Windows。** 设备配置中的一项新设置，默认关闭。该设备的串流结束时——它断开了连接、退出了应用或连接中断——主机会恢复显示器并锁定 Windows，就像远程桌面那样：桌面不会留在你不在的房间的显示器上。下次连接会从锁屏开始，通过串流登录。如果串流结束是因为同一设备立刻重新连接，或另一台设备接管了会话，则不会锁定。配置是在设备离开时读取的，因此在它串流期间也可以更改此设置。只有安装为服务的主机提供此设置。参见 [Windows 登录与 RDP](/zh/guides/windows-login/#锁定与其他账户)。
+
+### 变更
+
+- **winget。** `scripts/release/winget.ps1` 生成的清单现在写明已安装主机在 Windows 中登记的版本（例如 `1.11.0+3f2a9c1`），这样 winget 能把已安装的主机识别为对应的发布版本。
+- **面向开发者。** 实验环境会演练发布版本到达用户时所经的更新：`Test-LabUpdate.ps1` 在装有上一个发布版本的来宾系统中，像所有者双击那样启动已签名的 Setup，如果服务没有在不弹出 UAC 的情况下完成安装，测试就失败。`Test-LabSignIn.ps1` 增加了检查设备离开后锁定的一轮测试。
+
+### 更新之前
+
+Rustyshine 1.11.0 作为普通更新安装在 1.10.0 和 1.9.0 之上，不会要求管理员权限，并保留设置和已配对的设备。Rustylight 仍为 1.10.0。
+
 ## 1.10.0
 
 从 Sunshine 或 Apollo 迁移只需点几下，会话总结多指出两种卡顿的原因，链路的一次停顿不再让码率掉四分之一，下载的发布文件也可以与构建它的那次构建核对。对应的客户端是 Rustylight 1.10.0。
