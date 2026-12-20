@@ -43,6 +43,8 @@ Hyper-V does not take snapshots of a VM with a GPU-P adapter, even a stopped one
 
 After the PC reboots, the Default Switch hands out a new subnet. `Start-LabVm` gets the guest's new address from Hyper-V and writes it into the SSH configuration. In the guest SSH accepts private addresses rather than one old address of the PC: the `LocalSubnet` firewall rule and `from=` in `C:\ProgramData\ssh\rustyshine-lab_authorized_keys` are set up that way.
 
+A VPN on the PC can claim the subnet the switch took. Everything the lab sends to its guest then leaves through the VPN, to whatever has that address there, and the only sign is a guest that "was not ready". `Start-LabVm` and `Wait-LabGuest` therefore check the route first (`Assert-LabRoute`) and refuse when this PC would reach the guest's address through any interface but the VM's switch. If the route is right and a guest that shows its desktop still answers on no port, the PC's own network stack is in the way, a VPN client's filter for one: the next boot of the PC gives the switch another subnet.
+
 The report goes to `target/lab/<time>/`: `summary.json`, the client's scenario reports, `input-probe.json`, `frame-h264/` and `frame-hevc/` with `frame-check.json` and the `frame-pattern.png` and `frame-pressed.png` frames from the stream, and a screenshot of the guest desktop. The player steps write `viewer-input/`, `viewer-frame-h264/` and `viewer-frame-hevc/`: the same plus the input script (`input-script.txt`), the player's per-second statistics (`viewer-stats.txt`) and its session log (`viewer-session.jsonl`). The exit code is 0 only when every step is green.
 
 `-SkipViewer` skips the player steps, `-VisibleViewer` shows its window (by default it is hidden and does not touch the PC's cursor and keyboard).
