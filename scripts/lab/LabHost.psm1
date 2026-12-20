@@ -99,6 +99,7 @@ function Wait-LabGuest {
         [switch]$Desktop,
         [string]$User = 'rslab'
     )
+    Assert-LabRoute ((Get-LabAddress) -replace ':\d+$')
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     $probe = if ($Desktop) {
         "if (Get-CimInstance Win32_Process -Filter `"Name = 'explorer.exe'`" | Where-Object { (Invoke-CimMethod -InputObject `$_ -MethodName GetOwner).User -eq '$User' }) { exit 0 } else { exit 3 }"
@@ -483,6 +484,26 @@ function Get-LabVm { Get-VM -Name $script:VmName -ErrorAction Stop }
 
 <#
 .SYNOPSIS
+Refuse to talk to the guest when this PC would not reach its address through the VM's switch.
+
+.DESCRIPTION
+The Default Switch takes a new subnet at every boot of the PC, and a VPN can claim the same
+one. It happened: with a VPN connected, everything the lab sent to its guest left through
+the VPN, to whatever has that address there, and the guest only looked slow to start.
+Nothing is sent to an address that is not routed through the switch of the VM.
+#>
+function Assert-LabRoute {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Address)
+    $switch = (Get-VMNetworkAdapter -VMName $script:VmName | Select-Object -First 1).SwitchName
+    $through = (Find-NetRoute -RemoteIPAddress $Address -ErrorAction Stop | Where-Object InterfaceAlias | Select-Object -First 1).InterfaceAlias
+    if ($through -ne "vEthernet ($switch)") {
+        throw "This PC reaches the guest's address $Address through '$through', not through the VM's switch 'vEthernet ($switch)': another network, most likely a VPN, claims that subnet. Disconnect it, or add a host route to the guest on the switch's interface, and run the lab again."
+    }
+}
+
+<#
+.SYNOPSIS
 Start the guest, follow its address into the SSH configuration and wait for the lab desktop.
 The Default Switch hands out a new subnet after a host reboot.
 #>
@@ -504,6 +525,7 @@ function Start-LabVm {
         $address = (Get-VMNetworkAdapter -VMName $script:VmName).IPAddresses |
             Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+$' -and $_ -notlike '169.254.*' } | Select-Object -First 1
     }
+    Assert-LabRoute $address
     $config = Get-Content -LiteralPath $script:SshConfig
     $updated = $config -replace '^(\s*HostName\s+)\S+\s*$', "`${1}$address"
     if (($updated -join "`n") -ne ($config -join "`n")) {
