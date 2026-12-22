@@ -769,6 +769,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "if-addrs"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "66e27d2dfde140aa27f47efd755d684f7149e8144084b1ccca0c09870b1fca05"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "igd-next"
 version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -930,7 +940,7 @@ checksum = "86dbb9f00c8c367f75ed3a775d3eb31d0375a72f58275ef64a1bc53c255a2ce2"
 dependencies = [
  "fastrand",
  "flume",
- "if-addrs",
+ "if-addrs 0.15.0",
  "log",
  "mio",
  "socket-pktinfo",
@@ -1481,7 +1491,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
- "if-addrs",
+ "if-addrs 0.16.0",
  "igd-next",
  "image",
  "libc",
@@ -1522,7 +1532,7 @@ dependencies = [
  "aws-lc-rs",
  "crossbeam-channel",
  "hex",
- "if-addrs",
+ "if-addrs 0.16.0",
  "libc",
  "mac_address",
  "mdns-sd",
