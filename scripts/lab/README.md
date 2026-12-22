@@ -29,6 +29,9 @@ pwsh -File scripts/lab/Measure-LabIdle.ps1 -Seconds 60 -MaxWakeups 120
 # The priority class the datagrams of a stream leave the installed host with, read on the guest's
 # network card. -FromThisPc: the class a host that marks by itself gives them, with this PC as that host.
 pwsh -File scripts/lab/Test-LabPriority.ps1
+
+# The commands an owner attached to a game: their order, their rights and when they run.
+pwsh -File scripts/lab/Test-LabCommands.ps1 -Checkpoint lab-release-X -Setup target/preview-x/Rustyshine-Setup.exe
 ```
 
 VM snapshots:
@@ -56,7 +59,7 @@ The report goes to `target/lab/<time>/`: `summary.json`, the client's scenario r
 | `Initialize-LabGuest.ps1` | guest, administrator | The `rslab` user with automatic sign-in: a random password, stored only as an LSA secret. No first sign-in wizard and no idle lock. `-Remove` undoes all of it |
 | `Invoke-InSession.ps1` | guest | A command on the `rslab` desktop through a one-off Task Scheduler task, with the full token and no UAC. `-Limited` runs it with the filtered token |
 | `LabHost.psm1` | PC | SSH and copying, desktop tasks, screenshots, VM snapshots. Client pairing and scenarios |
-| `client/` (`labclient`) | PC | A headless Moonlight client on Rustylight's core: `pair`, `check`, `launch <title>` (open a catalog entry and wait for its picture, or print the host's refusal) and `scenario xbox\|ds4\|dualsense\|input\|frame\|login` |
+| `client/` (`labclient`) | PC | A headless Moonlight client on Rustylight's core: `pair`, `check`, `launch <title>... [leave]` (open a catalog entry and wait for its picture, or print the host's refusal; quit it and open the next at once; `leave` drops the last connection instead of quitting its session) and `scenario xbox\|ds4\|dualsense\|input\|frame\|login` |
 | `rustylight.exe` from the Rustylight checkout next to this one (`../rustylight`) | PC | The real Rustylight player (`target/release`, or the path in `RUSTYLIGHT_VIEWER`). Profile, pairing and logs live in `%LOCALAPPDATA%\RustyshineLab\viewer` |
 | `SessionProbe.ps1` | guest, administrator | What a `Test-LabSignIn.ps1` pass left behind: who is on the console, Rustyshine events, how many times the service leased a monitor, whether the monitor and the layout journal remain |
 | `HandleProbe.ps1` | guest, administrator | What every `rustyshine.exe` holds: handles by object type from the kernel's handle table, threads and private memory. `Test-LabSoak.ps1` reads it after every round and judges each process on its trend (Theil-Sen slope per round after the warm-up), so one handle a stream fails the run however noisy the readings are; a restarted or vanished process fails it too, since it proves nothing. `-Detail <type> -Role <role>` lists the handles of one type with what they point at |
@@ -88,6 +91,15 @@ A scenario is a handshake. The client repeats a marked controller state, the pro
   - `lock-after`: the lab's devices ask for Windows to be locked when they leave (`lock_after_stream` in their profiles). A stream opens the desktop and ends; the host must lock Windows behind it, with the displays back first. The next stream signs in through that lock screen and takes the wish back in the owner's panel while it runs, so the desktop stays open behind it: the panel answers only on an unlocked desktop, and the profile is read when the device leaves.
 
   A pass fails if the host closed the stream, `rslab` did not come back to the console, the desktop opened on a monitor other than the stream's, or the network service leased a monitor more than once (`Stream monitor leased` lines in its log). Switches: `-WithoutSignInMonitor` turns off "Stream monitor on the sign-in screen" (on by default), `-Exclusive` selects exclusive mode, `-WithoutGuestMonitor` disconnects the guest's Hyper-V display so that the console keeps a single 1024×768 fallback path, like a PC with its monitor switched off. The `rslab` password is random, so the run sets a temporary one and restores automatic sign-in at the end by running `Initialize-LabGuest.ps1` again. The `login` scenario does not inspect the picture and passes even with a wrong password: only the guest can tell that the sign-in happened. `LABCLIENT_WATCH_SECONDS` sets how many seconds after Enter the client counts frames, `LABCLIENT_WAIT_SECONDS` the pause before typing the password, during which the run locks the desktop.
+
+- **Commands before and after a game** are a separate run too, `Test-LabCommands.ps1`. It adds four games to the guest's catalog, approves them in the owner's panel and opens them with `labclient launch`. Every command and every game writes a line with its rights and the size of the screen it sees, so the order comes from the guest and not from the host's log:
+  - `ordinary`: commands, game, commands; the first see the stream's monitor, the last the guest's own screen;
+  - `again`: the game of the pass before still runs, and only its commands run once more;
+  - `next`: the device quits that game and starts another at once, and the commands after the first come before those of the second;
+  - `elevated`: the game runs as administrator and the commands around it do not. Windows answers the UAC prompt itself for the run (`ConsentPromptBehaviorAdmin`, put back at the end);
+  - `slow`: a command that does not end holds the game for 5 seconds and no longer;
+  - `lock`: the device asks for Windows to be locked when it leaves, and the commands run before the lock;
+  - `locked`: the connection breaks and Windows is locked at once. A minute later the session is over, and the commands wait until the desktop is unlocked (`Restore-LabConsole`).
 
 **The real Rustylight player.** `labclient` checks the protocol but bypasses everything a user has: the keyboard layout, pointer modes, the decoder, presentation, audio and the session log. So after the `labclient` scenarios, `rustylight stream <guest> Desktop` goes through the same probes:
 - **Pairing:** `rustylight pair <guest> --pin NNNN`; the same `Approve-LabPairing` enters the PIN in the owner's panel. The "still paired" check is `rustylight list <guest>`.

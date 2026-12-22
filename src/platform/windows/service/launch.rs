@@ -101,6 +101,12 @@ impl GameDispatch {
         self.request(pid, owner_desktop)
     }
 
+    /// Whether a worker was asked to launch the game: the commands before it may have run,
+    /// whatever became of the game.
+    pub(super) fn requested(&self) -> bool {
+        !matches!(self.state, LaunchState::Waiting)
+    }
+
     pub(super) fn confirmed(&mut self, pid: u32) {
         if matches!(self.state, LaunchState::Sent(worker) if worker == pid) {
             self.state = LaunchState::Done;
@@ -173,7 +179,10 @@ mod tests {
     fn a_locked_worker_cannot_receive_a_new_game_launch() -> Result<()> {
         let mut dispatch = GameDispatch::default();
         assert!(dispatch.request(21, false).is_err());
+        // Nothing ran, so there is nothing to run after the session either.
+        assert!(!dispatch.requested());
         assert!(dispatch.request(42, true)?.is_some());
+        assert!(dispatch.requested());
         Ok(())
     }
 

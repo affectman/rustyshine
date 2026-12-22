@@ -210,6 +210,43 @@ throw 'No pairing request reached the panel'
 
 <#
 .SYNOPSIS
+Run a script against the owner's panel in the guest, on the lab user's desktop, where the panel's
+access key lives. The script has the panel's $state and posts with Post '/path' @{ ... }. The panel
+answers only while that desktop is not locked.
+#>
+function Invoke-LabPanel {
+    [CmdletBinding()]
+    param([Parameter(Mandatory, Position = 0)][string]$Body)
+    Invoke-LabSession @"
+`$link = Get-Content -Raw -LiteralPath "`$env:LOCALAPPDATA\Rustyshine\service-panel-url"
+if (`$link -notmatch '^http://127\.0\.0\.1:(\d+)/#access=(\S+)') { throw 'Unexpected owner panel link' }
+`$base = "http://127.0.0.1:`$(`$Matches[1])"
+`$access = @{ 'X-Rustyshine-Access' = `$Matches[2] }
+`$state = Invoke-RestMethod -Uri "`$base/state" -Headers `$access
+`$headers = `$access + @{ 'X-Rustyshine-Token' = `$state.token }
+function Post(`$path, `$body) {
+    Invoke-RestMethod -Method Post -Uri "`$base`$path" -Headers `$headers -ContentType 'application/json' -Body (`$body | ConvertTo-Json -Depth 5) | Out-Null
+}
+$Body
+"@
+}
+
+<#
+.SYNOPSIS
+Put the lab user's session back on the console with its desktop open. SYSTEM attaches a session to
+the console without its password; a locked one is taken off first.
+#>
+function Restore-LabConsole {
+    Invoke-LabGuest @'
+schtasks.exe /create /tn rs-console /tr 'tscon.exe 1 /dest:console' /sc once /st 00:00 /ru SYSTEM /f | Out-Null
+if (Get-Process -Name LogonUI -ErrorAction SilentlyContinue) { tsdiscon.exe 1; Start-Sleep 4 }
+if (-not (quser.exe 2>$null | Select-String '\sconsole\s.*Active')) { schtasks.exe /run /tn rs-console | Out-Null; Start-Sleep 5 }
+schtasks.exe /delete /tn rs-console /f | Out-Null
+'@ -PassThruExitCode | Out-Null
+}
+
+<#
+.SYNOPSIS
 Pair labclient with the host in the guest. The identity stays in
 %LOCALAPPDATA%\RustyshineLab\labclient.json for later scenarios.
 #>
@@ -302,13 +339,15 @@ function Invoke-LabScenario {
 <#
 .SYNOPSIS
 Open a catalog entry of the host in the guest with labclient, wait for 30 frames of it and quit
-it: a stream with no input at all.
+it: a stream with no input at all. Of several entries each opens the moment the one before it is
+quit. With -Leave the last connection only drops, and the host keeps the session for a minute.
 #>
 function Invoke-LabLaunch {
     [CmdletBinding()]
-    param([string]$Title = 'Desktop')
+    param([string[]]$Title = 'Desktop', [switch]$Leave)
     $log = Join-Path ([IO.Path]::GetTempPath()) "labclient-launch-$PID.txt"
-    $client = Start-Process -FilePath $script:LabClient -ArgumentList 'launch', (Get-LabAddress), $Title `
+    $arguments = @('launch', (Get-LabAddress)) + $Title + @(if ($Leave) { 'leave' })
+    $client = Start-Process -FilePath $script:LabClient -ArgumentList $arguments `
         -NoNewWindow -PassThru -RedirectStandardOutput $log
     try {
         if (-not $client.WaitForExit(90000)) { throw 'labclient did not finish' }
@@ -888,7 +927,7 @@ function Invoke-LabViewerFrameScenario {
 }
 
 Export-ModuleMember -Function Invoke-LabGuest, Copy-ToLabGuest, Install-LabTools, Invoke-LabSession,
-    Wait-LabGuest, Restart-LabGuest, Save-LabScreenshot, Get-LabAddress, Approve-LabPairing,
+    Wait-LabGuest, Restart-LabGuest, Save-LabScreenshot, Get-LabAddress, Approve-LabPairing, Invoke-LabPanel, Restore-LabConsole,
     Register-LabClient, Test-LabClientPaired, Update-LabClient, Clear-LabRustyshine, Invoke-LabScenario, Invoke-LabLaunch, Invoke-LabInputScenario, Invoke-LabFrameScenario, Get-LabVm, Start-LabVm, Stop-LabVm, Save-LabCheckpoint,
     Restore-LabCheckpoint, Get-LabViewer, Invoke-LabViewer, Register-LabViewer, Test-LabViewerPaired,
     Invoke-LabViewerInputScenario, Invoke-LabViewerMenuScenario, Invoke-LabViewerFrameScenario, Format-LabViewerSession

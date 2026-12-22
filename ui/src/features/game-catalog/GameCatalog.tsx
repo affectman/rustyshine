@@ -7,6 +7,11 @@ import { Sheet, confirmSheet } from "../../shared/ui/Sheet";
 import { coverIndex, initial } from "../../shared/ui/Tile";
 import { FoundGames } from "./FoundGames";
 
+/** The commands of a text field, one per line; empty lines are none. */
+function commands(data: FormData, field: string) {
+  return str(data, field).split("\n").map((line) => line.trim()).filter(Boolean);
+}
+
 function Cover({ name }: { name: string }) {
   return (
     <span className={`game-cover tile-cover c${coverIndex(name)}`} aria-hidden="true">
@@ -63,6 +68,8 @@ export function GameCatalog({ state, post }: PageProps) {
               ["games.game_executable", review.executable],
               ["games.launch_arguments", review.args],
               ["games.working_directory", review.working_directory],
+              ...(review.before?.length ? [["games.before_game_starts", review.before] as const] : []),
+              ...(review.after?.length ? [["games.after_stream", review.after] as const] : []),
             ] as const).map(([label, value]) => (
               <div key={label}>
                 <dt>{tr(label)}</dt>
@@ -159,6 +166,8 @@ export function GameCatalog({ state, post }: PageProps) {
                   args: args ? args.split("\n") : [],
                   working_directory: str(d, "dir").trim() || null,
                   elevated: windows && d.get("elevated") === "on",
+                  before: commands(d, "before"),
+                  after: commands(d, "after"),
                 },
               }, reject);
               if (ok) setEditing(undefined);
@@ -192,6 +201,18 @@ export function GameCatalog({ state, post }: PageProps) {
                 hint="games.for_game_that_windows_does_not"
                 defaultChecked={editing?.elevated ?? false}
               />
+            )}
+            {windows && (
+              <details className="game-commands" open={Boolean(editing?.before?.length || editing?.after?.length)}>
+                <summary>{tr("games.commands_before_and_after")}</summary>
+                <p className="hint">{tr("games.commands_run_in_background")}</p>
+                <Field title="games.before_game_starts" hint="games.game_waits_for_them">
+                  <textarea name="before" defaultValue={editing?.before?.join("\n")} />
+                </Field>
+                <Field title="games.after_stream" hint="games.they_run_once_device_has_left">
+                  <textarea name="after" defaultValue={editing?.after?.join("\n")} />
+                </Field>
+              </details>
             )}
             {editing && coverId(editing.name) !== undefined && (
               <p className="hint">

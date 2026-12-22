@@ -1169,5 +1169,14 @@
   "device_profile.lock_windows_when_this_device_disconnects": "Windows sperren, wenn dieses Gerät die Verbindung trennt",
   "device_profile.pc_shows_lock_screen_when_stream_ends": "Der PC zeigt den Sperrbildschirm, sobald der Stream endet, auch wenn die Verbindung abreißt. Die nächste Verbindung öffnet diesen Bildschirm: Melde dich über den Stream an.",
   "panel.profiles.this_host_cannot_lock_computer_after_stream": "Dieser Host kann den Computer nach einem Stream nicht sperren",
-  "session.client_decoder_puts_out_value_of_usual": "Der Decoder des Clients gibt {value} von {usual} Bildern pro Sekunde aus, obwohl das Netzwerk keine verliert und der Client keine verwirft. Starte den Stream neu; schalte am Fernseher den Spielemodus ein und die Bewegungsglättung aus."
+  "session.client_decoder_puts_out_value_of_usual": "Der Decoder des Clients gibt {value} von {usual} Bildern pro Sekunde aus, obwohl das Netzwerk keine verliert und der Client keine verwirft. Starte den Stream neu; schalte am Fernseher den Spielemodus ein und die Bewegungsglättung aus.",
+  "games.commands_before_and_after": "Befehle davor und danach",
+  "games.commands_run_in_background": "Ein Befehl pro Zeile: ein Programm mit vollständigem Pfad oder eines von Windows mit seinem Namen, etwa powershell oder taskkill. Die Befehle laufen ohne Fenster und mit den normalen Rechten des Computerbesitzers, auch bei einem Spiel, das als Administrator läuft.",
+  "games.before_game_starts": "Vor dem Start des Spiels",
+  "games.game_waits_for_them": "Sie laufen nacheinander. Das Spiel wartet auf sie, höchstens 5 Sekunden.",
+  "games.after_stream": "Nach dem Stream",
+  "games.they_run_once_device_has_left": "Sie laufen, sobald die Sitzung vorbei ist und die Bildschirme wiederhergestellt sind. Ist der PC gesperrt, warten sie, bis du dich anmeldest.",
+  "host.settings.command_does_not_start_with_program": "Der Befehl beginnt nicht mit einem Programm dieses PCs",
+  "host.settings.up_to_10_commands_can_run": "Vor und nach einem Spiel sind jeweils höchstens 10 Befehle möglich",
+  "host.settings.command_is_too_long_or_has": "Der Befehl ist zu lang oder enthält einen Zeilenumbruch"
 }

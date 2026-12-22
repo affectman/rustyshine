@@ -6,7 +6,7 @@
 //!
 //! The apps an owner set up in Sunshine or Apollo are found the same way, from their
 //! `apps.json`, so a host that moves to Rustyshine keeps its list and its covers.
-use super::settings::Game;
+use super::{commands, settings::Game};
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -306,10 +306,7 @@ fn gamestream_app(
             .iter()
             .find_map(|c| c.as_str().map(str::trim).filter(|c| !c.is_empty()))
     })?;
-    let steam_link = command
-        .get(..8)
-        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("steam://"));
-    let (executable, args) = if steam_link {
+    let (executable, args) = if is_steam_link(command) {
         (steam?.join("steam.exe"), vec![command.to_owned()])
     } else {
         split_command(command)?
@@ -340,7 +337,14 @@ fn gamestream_app(
             executable,
             args,
             working_directory,
-            elevated: false,
+            before: gamestream_commands(app, "do", steam),
+            // Sunshine takes back in the reverse order what the first commands did.
+            after: {
+                let mut commands = gamestream_commands(app, "undo", steam);
+                commands.reverse();
+                commands
+            },
+            ..Default::default()
         },
         store,
         cover: cover.is_some(),
@@ -348,25 +352,43 @@ fn gamestream_app(
     Some((found, cover))
 }
 
-/// A Windows command line as a program and its arguments. The program is quoted, or is the
-/// shortest start of the line that names an existing .exe, as `C:\Program Files\x.exe -a`.
+fn is_steam_link(command: &str) -> bool {
+    command
+        .get(..8)
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("steam://"))
+}
+
+/// The commands of `prep-cmd` that this host can run: `do` before the app, `undo` after it.
+/// One that runs as administrator, reads a variable of Sunshine or Apollo or does not start
+/// with a program is left out.
+fn gamestream_commands(app: &serde_json::Value, side: &str, steam: Option<&Path>) -> Vec<String> {
+    app["prep-cmd"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|step| {
+            !(step["elevated"].as_bool() == Some(true) || step["elevated"].as_str() == Some("true"))
+        })
+        .filter_map(|step| step[side].as_str().map(str::trim))
+        .filter_map(|command| {
+            if is_steam_link(command) {
+                let steam = steam?.join("steam.exe");
+                return Some(format!("\"{}\" {command}", steam.display()));
+            }
+            Some(command.to_owned())
+        })
+        .filter(|command| {
+            let upper = command.to_ascii_uppercase();
+            !["%SUNSHINE_", "%APOLLO_"].iter().any(|v| upper.contains(v))
+                && commands::split(command).is_some()
+        })
+        .collect()
+}
+
+/// The command line of an app as its program and arguments.
 fn split_command(command: &str) -> Option<(PathBuf, Vec<String>)> {
-    let command = command.trim();
-    let (program, rest) = if let Some(quoted) = command.strip_prefix('"') {
-        let end = quoted.find('"')?;
-        (quoted[..end].to_owned(), &quoted[end + 1..])
-    } else {
-        let ends = command
-            .char_indices()
-            .filter(|(_, c)| c.is_whitespace())
-            .map(|(at, _)| at)
-            .chain([command.len()]);
-        ends.map(|end| (command[..end].to_owned(), &command[end..]))
-            .find(|(program, _)| {
-                program.to_ascii_lowercase().ends_with(".exe") && Path::new(program).is_file()
-            })?
-    };
-    Some((PathBuf::from(program), split_arguments(rest)))
+    let (program, rest) = commands::file_and_rest(command)?;
+    Some((program, split_arguments(rest)))
 }
 
 /// Arguments split at spaces outside double quotes, the quotes removed.
@@ -574,28 +596,6 @@ mod tests {
         assert!(epic_game(r#"{"DisplayName":"Engine"}"#).is_none());
     }
 
-    #[test]
-    fn a_command_line_is_split_into_its_program_and_arguments() -> Result<()> {
-        let dir = tempfile::tempdir()?;
-        let folder = dir.path().join("My Games");
-        std::fs::create_dir_all(&folder)?;
-        let exe = folder.join("game.exe");
-        std::fs::write(&exe, b"MZ")?;
-        let line = format!("{} -windowed --name \"two words\"", exe.display());
-        assert_eq!(
-            split_command(&line),
-            Some((
-                exe.clone(),
-                vec!["-windowed".into(), "--name".into(), "two words".into()]
-            ))
-        );
-        let quoted = format!("\"{}\" \"\" -x", exe.display());
-        assert_eq!(
-            split_command(&quoted),
-            Some((exe.clone(), vec![String::new(), "-x".into()]))
-        );
-        assert_eq!(split_command("cmd /c start x"), None);
-        assert_eq!(
     /// As Battle.net leaves it: entries of a game and a version that are gone, one that
     /// spells its .exe in another case, and none for a version that is there.
     #[test]
@@ -662,6 +662,28 @@ mod tests {
         Ok(())
     }
 
+    #[test]
+    fn a_command_line_is_split_into_its_program_and_arguments() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let folder = dir.path().join("My Games");
+        std::fs::create_dir_all(&folder)?;
+        let exe = folder.join("game.exe");
+        std::fs::write(&exe, b"MZ")?;
+        let line = format!("{} -windowed --name \"two words\"", exe.display());
+        assert_eq!(
+            split_command(&line),
+            Some((
+                exe.clone(),
+                vec!["-windowed".into(), "--name".into(), "two words".into()]
+            ))
+        );
+        let quoted = format!("\"{}\" \"\" -x", exe.display());
+        assert_eq!(
+            split_command(&quoted),
+            Some((exe.clone(), vec![String::new(), "-x".into()]))
+        );
+        assert_eq!(split_command("cmd /c start x"), None);
+        assert_eq!(
             split_command(&format!("{} -a", folder.join("none.exe").display())),
             None
         );
@@ -696,7 +718,14 @@ mod tests {
                  "prep-cmd": [{"do": "", "undo": "steam://close/bigpicture"}],
                  "auto-detach": true, "wait-all": true, "image-path": "steam.png"},
                 {"name": "Cyberpunk 2077™", "cmd": format!("\"{}\" --launcher-skip", game.display()),
-                 "working-dir": game.parent().unwrap(), "elevated": false},
+                 "working-dir": game.parent().unwrap(), "elevated": false,
+                 "prep-cmd": [
+                     {"do": "cmd /c exit 0", "undo": "cmd /c exit 2", "elevated": "false"},
+                     {"do": "cmd /c QRes.exe /x:%SUNSHINE_CLIENT_WIDTH%", "undo": ""},
+                     {"do": "QRes.exe /x:1920", "undo": "QRes.exe /x:2560"},
+                     {"do": "cmd /c exit 9", "undo": "cmd /c exit 9", "elevated": true},
+                     {"do": " cmd /c exit 1", "undo": "cmd /c exit 3"}
+                 ]},
                 {"name": "Script", "cmd": "cmd /c run.bat"},
                 {"name": "Gone", "cmd": dir.path().join("gone.exe")},
             ]
@@ -719,6 +748,18 @@ mod tests {
         assert_eq!(big_picture.game.executable, steam.join("steam.exe"));
         assert_eq!(big_picture.game.args, ["steam://open/bigpicture"]);
         assert!(big_picture.cover);
+        assert!(big_picture.game.before.is_empty());
+        assert_eq!(
+            big_picture.game.after,
+            [format!(
+                "\"{}\" steam://close/bigpicture",
+                steam.join("steam.exe").display()
+            )]
+        );
+        // `cmd` of Windows comes along; a program that is not here, a variable and a step
+        // that runs as administrator do not. What was done last is taken back first.
+        assert_eq!(cyberpunk.game.before, ["cmd /c exit 0", "cmd /c exit 1"]);
+        assert_eq!(cyberpunk.game.after, ["cmd /c exit 3", "cmd /c exit 2"]);
         assert_eq!(
             cover_for(&big_picture.game, &sources),
             Some(assets.join("steam.png"))

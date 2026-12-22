@@ -1169,5 +1169,14 @@
   "device_profile.lock_windows_when_this_device_disconnects": "Lock Windows when this device disconnects",
   "device_profile.pc_shows_lock_screen_when_stream_ends": "The PC shows the lock screen as soon as the stream ends, also when the connection breaks. The next connection opens on that screen: sign in through the stream.",
   "panel.profiles.this_host_cannot_lock_computer_after_stream": "This host cannot lock the computer after a stream",
-  "session.client_decoder_puts_out_value_of_usual": "The client's decoder puts out {value} of the {usual} frames a second it is sent, though the network loses none and the client discards none. Start the stream again; on a TV, turn on game mode and turn off motion smoothing."
+  "session.client_decoder_puts_out_value_of_usual": "The client's decoder puts out {value} of the {usual} frames a second it is sent, though the network loses none and the client discards none. Start the stream again; on a TV, turn on game mode and turn off motion smoothing.",
+  "games.commands_before_and_after": "Commands before and after",
+  "games.commands_run_in_background": "One command per line: a program by its full path, or one of Windows by its name, such as powershell or taskkill. They run without a window and with the computer owner's regular rights, also for a game that runs as administrator.",
+  "games.before_game_starts": "Before the game starts",
+  "games.game_waits_for_them": "They run one after another. The game waits for them, 5 seconds at most.",
+  "games.after_stream": "After the stream",
+  "games.they_run_once_device_has_left": "They run once the session is over and the displays are back. If the PC is locked, they wait until you sign in.",
+  "host.settings.command_does_not_start_with_program": "The command does not start with a program of this PC",
+  "host.settings.up_to_10_commands_can_run": "Up to 10 commands can run before a game and up to 10 after it",
+  "host.settings.command_is_too_long_or_has": "The command is too long or has a line break in it"
 }

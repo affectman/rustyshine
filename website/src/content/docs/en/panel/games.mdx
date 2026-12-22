@@ -30,7 +30,7 @@ Now the game can be opened from Moonlight. The catalog holds up to 100 games; a 
 
 ## Finding games on this PC
 
-**Find games on this PC** on the **Games** tab lists what is installed and not in the catalog yet: Steam, Epic Games Launcher and Battle.net games, and the apps set up in Sunshine or Apollo on this computer. The ticked ones join the catalog with **Add to catalog**. A Steam game starts through Steam and takes its cover from Steam; a Battle.net game starts from its own EXE and may ask you to sign in or open Battle.net first, and each version of World of Warcraft is a game of its own; a Sunshine or Apollo app keeps its command, working folder and cover. An app with no program to start (Desktop, a shell command, a command with variables) is not offered. Each game is still approved on this PC, as one added by hand.
+**Find games on this PC** on the **Games** tab lists what is installed and not in the catalog yet: Steam, Epic Games Launcher and Battle.net games, and the apps set up in Sunshine or Apollo on this computer. The ticked ones join the catalog with **Add to catalog**. A Steam game starts through Steam and takes its cover from Steam; a Battle.net game starts from its own EXE and may ask you to sign in or open Battle.net first, and each version of World of Warcraft is a game of its own; a Sunshine or Apollo app keeps its command, working folder, cover and [the commands around it](#commands-before-and-after-a-game), except those that run as administrator or use variables of Sunshine. An app with no program to start (Desktop, a shell command, a command with variables) is not offered. Each game is still approved on this PC, as one added by hand.
 
 ## Why approval
 
@@ -53,6 +53,23 @@ The approval is kept in the computer's registry, not in the owner's profile, so 
 <Aside type="caution">
 A game with administrator rights can do anything an administrator can. Mark only games you trust, and do not let ordinary programs change the files in such a game's folder.
 </Aside>
+
+## Commands before and after a game
+
+**Commands before and after** in the game's form runs programs around it: mutes a messenger, switches the sound device, closes a launcher. One command per line: a program or a script (EXE, BAT, CMD) by its full path, or a program of Windows by its name.
+
+```text
+C:\Tools\mute.exe on
+powershell -ExecutionPolicy Bypass -File D:\Scripts\quiet.ps1
+taskkill /im Launcher.exe
+```
+
+- **Before the game starts.** The commands run one after another, and the game waits for them for up to 5 seconds. If one still runs by then, the host leaves it running, skips the rest and starts the game. Start a program that stays open like this: `cmd /c start "" C:\Tools\app.exe`.
+- **After the stream.** The commands run once the session is over and the displays are back: the client ended it, or did not return within 60 seconds after a break. The game itself may still be running. If the PC is locked, they wait until you sign in. If the PC locks itself after the stream, it does so when they are done, 10 seconds later at most.
+
+Up to 10 commands fit on each side. They run without a window and with the computer owner's normal rights, also for a game that runs as administrator. Resuming the session does not run them again. A command that fails does not stop the game: the host writes the failure to its log. If Rustyshine itself stops during the stream, the commands after it do not run.
+
+The commands are part of the entry you approve on this PC, so changing them needs a new approval.
 
 ## A short drop in the connection
 

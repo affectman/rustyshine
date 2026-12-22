@@ -3,10 +3,11 @@ use super::{
     PipeKind, Role, accept_pipe, capture_pipe, connect_retry, native, read_blob, receive, send,
     source, video,
 };
+use crate::host::commands;
 use rustyshine_protocol::seam::VideoFormat;
 use serde::{Deserialize, Serialize};
 use std::{
-    sync::atomic::AtomicBool,
+    sync::atomic::{AtomicBool, AtomicU64, Ordering},
     thread,
     time::{Duration, Instant},
 };
@@ -32,6 +33,12 @@ enum ConsoleQuery {
     /// file there, and no administrator rights asked for. Answered by the owner's
     /// worker, which launches games and sees the owner's approvals and settings.
     LaunchCheck {
+        app: i32,
+        command: String,
+    },
+    /// Run the commands that come after this catalog game, once the capture session of this
+    /// worker is over. Taken from the owner's approvals, as the game itself.
+    AfterGame {
         app: i32,
         command: String,
     },
@@ -129,28 +136,83 @@ pub(super) fn lock_console() -> anyhow::Result<()> {
     }
 }
 
-/// Whether a capture session of this worker runs. The worker sets it around each one.
-pub(super) static CAPTURING: AtomicBool = AtomicBool::new(false);
-/// How long a lock waits for the session that just ended to give the displays back.
+/// How often the commands after a session look for the owner's desktop.
+const OWNER_CHECK: Duration = Duration::from_secs(2);
+/// How many times the owner's worker may leave them without an answer.
+const UNANSWERED: u32 = 5;
+
+/// Run the commands that come after a game whose session is over. The owner's worker does
+/// it. Behind a lock screen there is none, and the commands wait for the owner to sign in.
+pub(super) fn run_after_game(app: i32, command: String) {
+    // Before the caller asks for a lock, which ends the worker.
+    if after_game_handed_over(app, &command) {
+        return;
+    }
+    crate::platform::spawn_named("after-game", move || {
+        let mut unanswered = 0;
+        while unanswered < UNANSWERED {
+            thread::sleep(OWNER_CHECK);
+            if after_game_handed_over(app, &command) {
+                return;
+            }
+            unanswered += u32::from(source().1 == Role::Owner);
+        }
+        tracing::warn!("The commands after the session did not run: the owner's worker is silent");
+    });
+}
+
+/// Whether nothing is left to ask of the owner's worker: it took the commands or refused.
+fn after_game_handed_over(app: i32, command: &str) -> bool {
+    if source().1 != Role::Owner {
+        return false;
+    }
+    let query = ConsoleQuery::AfterGame {
+        app,
+        command: command.to_owned(),
+    };
+    let answer = query_console::<Result<(), String>>(query);
+    if let Some(Err(error)) = &answer {
+        tracing::warn!("The commands after the session did not run: {error}");
+    }
+    answer.is_some()
+}
+
+/// Counts the capture sessions of this worker, one for each beginning and one for each end:
+/// odd while a session runs.
+pub(super) static CAPTURES: AtomicU64 = AtomicU64::new(0);
+/// How long what follows a session waits for it to give the displays back.
 const LOCK_AFTER_CAPTURE: Duration = Duration::from_secs(10);
+
+/// The session that runs now.
+fn running_capture() -> Option<u64> {
+    let count = CAPTURES.load(Ordering::Acquire);
+    (count % 2 == 1).then_some(count)
+}
+
+/// The service asks for what follows a session right after it closed the stream, while this
+/// worker may still be putting the displays back. The next session can begin the moment that
+/// is done, so this waits for the end of one session and not for a time without any.
+fn wait_for_capture_to_end(capture: Option<u64>, until: Instant) {
+    while capture.is_some() && running_capture() == capture && Instant::now() < until {
+        thread::sleep(Duration::from_millis(50));
+    }
+}
 
 #[link(name = "user32")]
 unsafe extern "system" {
     fn LockWorkStation() -> i32;
 }
 
-/// The worker's side of `lock_console`. The answer does not wait for the lock: the
-/// service asks right after it closed the stream, while this worker may still be putting
-/// the displays back, and a lock in the middle of that would leave the layout for the
-/// next sign-in to repair. So the lock waits for the session to end, on its own thread.
+/// The worker's side of `lock_console`. The answer does not wait for the lock: a lock while
+/// the displays are being put back would leave the layout for the next sign-in to repair.
+/// So the lock waits for the session to end, on its own thread. It waits for the commands
+/// after the session as well: the lock ends this worker, and with it those not started yet.
 fn lock_when_capture_ends() {
-    crate::platform::spawn_named("lock-after-stream", || {
-        let waited = Instant::now();
-        while CAPTURING.load(std::sync::atomic::Ordering::Acquire)
-            && waited.elapsed() < LOCK_AFTER_CAPTURE
-        {
-            thread::sleep(Duration::from_millis(50));
-        }
+    let capture = running_capture();
+    crate::platform::spawn_named("lock-after-stream", move || {
+        let until = Instant::now() + LOCK_AFTER_CAPTURE;
+        wait_for_capture_to_end(capture, until);
+        commands::finished(until);
         // SAFETY: takes no arguments; fails with an error code when the desktop is not
         // the interactive one or is already locked.
         if unsafe { LockWorkStation() } == 0 {
@@ -250,6 +312,22 @@ pub(super) fn serve_queries(locked: bool) {
                 };
                 let _ = send(&mut file, &verdict);
             }
+            // Windows was locked while the service asked. It gets no answer and asks again
+            // once the owner is back.
+            Ok(ConsoleQuery::AfterGame { .. }) if locked => {}
+            Ok(ConsoleQuery::AfterGame { app, command }) => {
+                let answer = super::approved::launch(app, Some(command.as_str()), |game| {
+                    Ok(game.after.clone())
+                })
+                .map(|lines| {
+                    let capture = running_capture();
+                    commands::after(lines, move || {
+                        wait_for_capture_to_end(capture, Instant::now() + LOCK_AFTER_CAPTURE);
+                    });
+                })
+                .map_err(|error| format!("{error:#}"));
+                let _ = send(&mut file, &answer);
+            }
             Ok(ConsoleQuery::NativePointers) => {
                 let _ = send(
                     &mut file,
@@ -265,5 +343,37 @@ pub(super) fn serve_queries(locked: bool) {
             }
             Err(_) => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A client that quits one game and starts another at once: the next session is there
+    /// before anybody could notice that the last one had ended.
+    #[test]
+    fn what_follows_a_session_does_not_wait_for_the_next_one() {
+        let step = || CAPTURES.fetch_add(1, Ordering::Release);
+        let wait = |capture| {
+            let started = Instant::now();
+            wait_for_capture_to_end(capture, started + Duration::from_secs(10));
+            started.elapsed() < Duration::from_secs(5)
+        };
+        assert!(wait(running_capture()));
+        step();
+        let first = running_capture();
+        assert!(first.is_some());
+        thread::scope(|scope| {
+            let waiting = scope.spawn(|| wait(first));
+            thread::sleep(Duration::from_millis(100));
+            assert!(!waiting.is_finished());
+            step();
+            step();
+            assert!(waiting.join().unwrap());
+        });
+        assert!(running_capture().is_some_and(|next| Some(next) != first));
+        step();
+        assert_eq!(running_capture(), None);
     }
 }

@@ -1169,5 +1169,14 @@
   "device_profile.lock_windows_when_this_device_disconnects": "此设备断开连接时锁定 Windows",
   "device_profile.pc_shows_lock_screen_when_stream_ends": "串流一结束，电脑就会显示锁屏，连接中断时也一样。下次连接会从锁屏开始：请通过串流登录。",
   "panel.profiles.this_host_cannot_lock_computer_after_stream": "此主机无法在串流结束后锁定电脑",
-  "session.client_decoder_puts_out_value_of_usual": "客户端的解码器每秒只输出 {usual} 帧中的 {value} 帧，而网络没有丢包，客户端也没有丢帧。请重新开始串流；在电视上请打开游戏模式并关闭运动补偿。"
+  "session.client_decoder_puts_out_value_of_usual": "客户端的解码器每秒只输出 {usual} 帧中的 {value} 帧，而网络没有丢包，客户端也没有丢帧。请重新开始串流；在电视上请打开游戏模式并关闭运动补偿。",
+  "games.commands_before_and_after": "前后运行的命令",
+  "games.commands_run_in_background": "每行一条命令：写程序的完整路径，Windows 自带的程序（如 powershell 或 taskkill）可以只写名称。命令在后台运行，不显示窗口，并使用电脑所有者的普通权限，即使游戏以管理员身份运行也是如此。",
+  "games.before_game_starts": "游戏启动前",
+  "games.game_waits_for_them": "按顺序运行。游戏会等待它们，最多 5 秒。",
+  "games.after_stream": "串流结束后",
+  "games.they_run_once_device_has_left": "会话结束且显示器恢复后运行。如果电脑已锁定，则等到你登录后再运行。",
+  "host.settings.command_does_not_start_with_program": "命令不是以这台电脑上的程序开头",
+  "host.settings.up_to_10_commands_can_run": "游戏前后最多各可设置 10 条命令",
+  "host.settings.command_is_too_long_or_has": "命令过长或包含换行符"
 }

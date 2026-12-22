@@ -8,11 +8,13 @@ pub(crate) mod backend;
 pub mod benchmark;
 mod cli;
 pub(crate) mod client_reports;
+// Only Windows runs a game catalog.
+#[cfg(windows)]
+pub(crate) mod commands;
 mod controller;
 mod engine;
 pub(crate) mod games;
 mod lenient;
-// Only Windows runs a game catalog.
 #[cfg(windows)]
 pub(crate) mod library;
 pub mod network;

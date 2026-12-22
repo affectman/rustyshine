@@ -208,13 +208,17 @@ mod tests {
         })?;
         assert_eq!(state["game_approvals"], json!([true]));
         // The flag is part of the command: the same game without it is another one. A
-        // game without it keeps the record, and the approval, it had before the flag.
+        // game without it, and without commands around it, keeps the record, and the
+        // approval, it had before those existed.
         let ordinary = Game {
             elevated: false,
             ..game.clone()
         };
         assert_ne!(fingerprint(&ordinary)?, command);
-        assert!(!serde_json::to_string(&ordinary)?.contains("elevated"));
+        let record = serde_json::to_string(&ordinary)?;
+        for later in ["elevated", "before", "after"] {
+            assert!(!record.contains(later), "{record}");
+        }
         Ok(())
     }
 
@@ -269,6 +273,14 @@ mod tests {
             },
             Game {
                 working_directory: None,
+                ..game.clone()
+            },
+            Game {
+                before: vec!["cmd /c exit 0".into()],
+                ..game.clone()
+            },
+            Game {
+                after: vec!["cmd /c exit 0".into()],
                 ..game.clone()
             },
         ] {

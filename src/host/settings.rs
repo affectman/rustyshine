@@ -531,7 +531,18 @@ pub struct Game {
     /// this record, and approvals made before the field existed stay valid.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub elevated: bool,
+    /// Command lines run before the game starts. Windows only. Left out when there are
+    /// none, for the same reason as `elevated`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub before: Vec<String>,
+    /// Command lines run after the device that played the game has left.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub after: Vec<String>,
 }
+
+/// How many commands a game may have on each side, and how long each may be.
+const GAME_COMMANDS: usize = 10;
+const GAME_COMMAND_LENGTH: usize = 2048;
 
 impl Game {
     pub(crate) fn validate_changes(&self, previous: Option<&Self>) -> Result<()> {
@@ -561,6 +572,34 @@ impl Game {
         ensure!(
             !self.elevated || cfg!(windows),
             "Running a game as administrator is available on Windows only"
+        );
+        let unchanged: Vec<&String> = previous
+            .map(|old| old.before.iter().chain(&old.after).collect())
+            .unwrap_or_default();
+        for commands in [&self.before, &self.after] {
+            ensure!(
+                commands.len() <= GAME_COMMANDS,
+                "Up to {GAME_COMMANDS} commands can run before a game and up to {GAME_COMMANDS} after it"
+            );
+            for line in commands.iter().filter(|line| !unchanged.contains(line)) {
+                Self::validate_command(line)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_command(line: &str) -> Result<()> {
+        ensure!(
+            line.len() <= GAME_COMMAND_LENGTH && !line.contains(['\0', '\r', '\n']),
+            "The command is too long or has a line break in it"
+        );
+        #[cfg(windows)]
+        let starts_a_program = super::commands::split(line).is_some();
+        #[cfg(not(windows))]
+        let starts_a_program = false;
+        ensure!(
+            starts_a_program,
+            "The command does not start with a program of this PC: {line}"
         );
         Ok(())
     }
@@ -1337,6 +1376,46 @@ mod tests {
         assert!(settings.edit_game(None, game.clone()).is_err());
         fs::write(&game.executable, [])?;
         assert!(settings.edit_game(None, game).is_err());
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn a_new_command_around_a_game_starts_a_program_that_is_there() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let tool = dir.path().join("tool.exe");
+        let game = Game {
+            name: "Game".into(),
+            executable: dir.path().join("game.exe"),
+            ..Default::default()
+        };
+        for file in [&tool, &game.executable] {
+            fs::write(file, [])?;
+        }
+        let with = |before: &[String], after: &[String]| Game {
+            before: before.to_vec(),
+            after: after.to_vec(),
+            ..game.clone()
+        };
+        let line = format!("{} on", tool.display());
+        let mut settings = Settings::default();
+        for refused in ["tool.exe on", "nothing-of-this-name", "cmd /c a\nb"] {
+            let refused = [refused.to_owned()];
+            assert!(settings.edit_game(None, with(&refused, &[])).is_err());
+            assert!(settings.edit_game(None, with(&[], &refused)).is_err());
+        }
+        let many = vec!["cmd /c exit 0".to_owned(); GAME_COMMANDS + 1];
+        assert!(settings.edit_game(None, with(&many, &[])).is_err());
+        assert!(settings.edit_game(None, with(&[], &many[1..])).is_ok());
+        settings.games.clear();
+        let saved = with(std::slice::from_ref(&line), &many[..1]);
+        settings.edit_game(None, saved.clone())?;
+        // A tool that went away does not get in the way of other changes to the game.
+        fs::remove_file(&tool)?;
+        let mut renamed = saved.clone();
+        renamed.name = "Renamed".into();
+        settings.edit_game(Some(&saved), renamed)?;
+        assert!(settings.edit_game(None, saved).is_err());
         Ok(())
     }
 }
