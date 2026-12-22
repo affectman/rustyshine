@@ -7,10 +7,10 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-This policy covers Rustyshine and the client [Rustylight](https://github.com/affectman/rustylight). Their Windows releases are moving to code signing through the SignPath Foundation program for open source projects.
+This policy covers Rustyshine and the client [Rustylight](https://github.com/affectman/rustylight). Their Windows releases are to move to code signing through the SignPath Foundation program for open source projects.
 
 <Aside type="note" title="Status">
-The application to SignPath Foundation is in progress. Releases up to and including 1.11.0 have no Authenticode signature, so Windows SmartScreen may warn before the first start. How those releases are signed is described under [Signatures today](#signatures-today).
+The application to SignPath Foundation has not been sent yet. Releases up to and including 1.12.0 have no Authenticode signature, so Windows SmartScreen may warn before the first start. How those releases are signed is described under [Signatures today](#signatures-today).
 </Aside>
 
 ## Code signing
@@ -37,7 +37,7 @@ In practice:
 - Rustyshine sends the picture, sound and input only to devices the owner paired with a PIN. The remote panel works only after the owner turns it on.
 - Automatic port forwarding (UPnP) is off by default.
 - The virtual microphone driver is downloaded from VB-Audio only when the owner clicks the button for it in the panel.
-- Neither program sends telemetry. Once a day each asks GitHub which of its releases is the latest — the request a browser makes for the releases page, with nothing about the computer or the device — and shows a newer version; nothing is installed without the user. The check can be turned off: Rustyshine under **Settings → Startup and updates**, Rustylight in its settings. Rustylight's Discord status is off by default and goes only to the Discord app on the same device.
+- Neither program sends telemetry. Once a day each asks GitHub which of its releases is the latest — the request a browser makes for the releases page, with nothing about the computer or the device — and shows a newer version; nothing is installed without the user. The check can be turned off: Rustyshine under **Settings → Startup and updates**, Rustylight in its settings.
 - Diagnostics archives and session reports stay on the computer until the user sends them to someone.
 
 ## Signatures today
@@ -46,4 +46,4 @@ In practice:
 - The display and gamepad drivers are signed with the project's own certificate `CN=Rustyshine Driver Publisher`, which the installer adds to the Root and TrustedPublisher stores. See [Security](/en/about/security/#updates-and-drivers).
 - The Rustylight Android packages are signed with the project's stable key; the Mac apps have an ad hoc signature.
 - Every release lists the SHA-256 checksums of its files.
-- Releases after 1.9.0 are built by GitHub Actions and carry a build attestation: a record, signed by GitHub, that the file was built by the project's release workflow from a given commit. With the [GitHub CLI](https://cli.github.com), `gh attestation verify Rustyshine-Setup.exe --repo affectman/rustyshine` checks a downloaded file; for Rustylight the repository is `affectman/rustylight`.
+- Releases after 1.9.0 are built by GitHub Actions and carry a build attestation: a record, signed by GitHub, that the file was built by the project's release workflow from a given commit. With the [GitHub CLI](https://cli.github.com), `gh attestation verify Rustyshine-Setup.exe --repo affectman/rustyshine` checks a downloaded file; for Rustylight the repository is `affectman/rustylight`. Rustyshine 1.12.0 is the exception: its gamepad driver changed, drivers are signed only on the maintainer's computer, and the release was built there.

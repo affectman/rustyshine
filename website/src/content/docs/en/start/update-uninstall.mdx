@@ -23,7 +23,7 @@ Run the new `Rustyshine-Setup.exe` and it updates the install in place.
 The service accepts only strictly newer build numbers. To install the same version again, Setup asks for administrator rights.
 
 <Aside type="caution" title="From 1.8.0 or an older release">
-Releases since 1.10.0 are signed with a key that the service learned in 1.9.0, so an older service refuses such an installer. Nothing is changed, and Setup of 1.10.0 and 1.11.0 ends there with an error; later ones offer to go on with administrator rights. Run `.\Rustyshine-Setup.exe setup install --gui` from the owner's session and approve UAC. Pairings and settings stay, and later updates go the normal way.
+The service of 1.8.0 and older refuses the installers of 1.10.0 and 1.11.0: they are signed with a key it does not know. Install 1.12.0 instead: it is signed with the key every service knows. If a later release is refused again, its window says why and offers to go on with administrator rights. Pairings and settings stay.
 </Aside>
 
 ### Without installing

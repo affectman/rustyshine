@@ -9,6 +9,30 @@ tableOfContents:
 
 Die Dateien der Versionen liegen unter [GitHub Releases](https://github.com/affectman/rustyshine/releases). Der passende Client ist [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.12.0
+
+Spiele sehen einen DualSense mit seinen adaptiven Triggern, ein Spiel kann Befehle davor und danach haben, ein Stream startet früher, und ein Verlust kostet kein Schlüsselbild mehr. Der passende Client ist Rustylight 1.12.0.
+
+### Neu
+
+- **DualSense.** Der Gamepad-Treiber schließt neben dem Xbox-Gamepad und dem DualShock 4 auch einen DualSense an. Spiele zeigen seine Symbole, bekommen die Mikrofontaste und steuern die adaptiven Trigger des Controllers in deinen Händen. **Auto** wählt ihn für einen DualSense in Rustylight 1.12.0 unter Windows und macOS und in Moonlight auf einem Computer, das die Trigger ab Version 6.2.0 weitergibt. Die neue Einstellung **Gamepad, das Spiele sehen** im Geräteprofil ersetzt das Xbox-Häkchen und behält die dort getroffene Wahl. Vibration, die ein Spiel als Ton sendet, wird nicht weitergegeben. Siehe [Gamepads](/de/guides/gamepads/#gamepad-das-spiele-sehen).
+- **Befehle vor und nach einem Spiel.** Einen Messenger stummschalten, das Audiogerät wechseln, einen Launcher schließen: bis zu zehn Befehle auf jeder Seite eines Spiels, freigegeben zusammen mit ihm. In Sunshine und Apollo gefundene Apps bringen ihre mit. Siehe [Spiele](/de/panel/games/#befehle-vor-und-nach-einem-spiel).
+- **Spiele von Battle.net** stehen in der Liste von **Spiele auf diesem PC finden**, jede Version von World of Warcraft als eigenes Spiel.
+
+### Geändert
+
+- **Ein Stream startet früher.** Der Host wartet nicht mehr auf eine Bildschirmanordnung, die schon zur Ruhe gekommen ist. Im Labor sank der Median der Zeit bis zum ersten Bild von 795 auf 325 ms.
+- **Ein neuer Monitor bremst den Stream nicht mehr.** Windows nimmt die Bildschirmaufnahme weg, wenn sich die Anordnung ändert, und ein Stream konnte bis zum Ende auf dem langsameren Ersatz bleiben. Der Host fordert die schnelle Aufnahme jetzt im laufenden Stream wieder an, mit demselben Encoder.
+- **Verluste ohne Schlüsselbild.** Nach einem Verlust, den die Fehlerkorrektur nicht behebt, macht der Encoder von NVIDIA bei einem Bild weiter, das das Gerät noch hat. Standardmäßig an für H.264 und HEVC, wenn der Decoder des Geräts das unterstützt; abschaltbar unter **Experimente**.
+- **Der gewählte Bildschirm** wird als der Monitor selbst gespeichert und nicht als die Nummer, die Windows ihm gibt.
+- **Geräte und Adressen.** Das Panel nennt ein Gerät so, wie es sich selbst nennt, und zeigt die Adresse des Heimnetzes vor der eines VPN.
+- **Ein Update direkt nach der Anmeldung** bei Windows wird nicht mehr zurückgenommen. Lehnt der installierte Dienst ein Installationsprogramm ab, nennt dessen Fenster den Grund und bietet an, mit Administratorrechten fortzufahren.
+- **Die Hosts für macOS und Linux** heißen jetzt Vorschau, denn das sind sie: der Desktop mit Ton, Tastatur und Maus in H.264.
+
+### Vor dem Update
+
+Rustyshine 1.12.0 installiert sich als normales Update über frühere Versionen und behält die Einstellungen und gekoppelten Geräte. Der Gamepad-Treiber hat sich geändert, deshalb wurde diese Version auf dem Computer des Maintainers gebaut und signiert und nicht in GitHub Actions: Sie hat keine Build-Attestierung, einen Download prüfst du gegen `SHA256SUMS`. Aktualisiere auch Rustylight auf 1.12.0: Es gibt die Trigger weiter.
+
 ## 1.11.0
 
 Ein Gerät kann den Computer hinter sich gesperrt zurücklassen. Der passende Client ist weiterhin Rustylight 1.10.0.

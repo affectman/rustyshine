@@ -7,10 +7,10 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Esta política cubre Rustyshine y el cliente [Rustylight](https://github.com/affectman/rustylight). Sus versiones para Windows están pasando a la firma de código mediante el programa de SignPath Foundation para proyectos de código abierto.
+Esta política cubre Rustyshine y el cliente [Rustylight](https://github.com/affectman/rustylight). Está previsto que sus versiones para Windows pasen a la firma de código mediante el programa de SignPath Foundation para proyectos de código abierto.
 
 <Aside type="note" title="Estado">
-La solicitud a SignPath Foundation está en curso. Las versiones hasta la 1.11.0 incluida no tienen firma Authenticode, así que Windows SmartScreen puede avisar antes del primer inicio. Cómo están firmadas esas versiones se explica en [Firmas actuales](#firmas-actuales).
+La solicitud a SignPath Foundation aún no se ha enviado. Las versiones hasta la 1.12.0 incluida no tienen firma Authenticode, así que Windows SmartScreen puede avisar antes del primer inicio. Cómo están firmadas esas versiones se explica en [Firmas actuales](#firmas-actuales).
 </Aside>
 
 ## Firma de código
@@ -41,7 +41,7 @@ En la práctica:
 - Rustyshine envía la imagen, el sonido y la entrada solo a los dispositivos que el propietario emparejó con un PIN. El panel remoto solo funciona después de que el propietario lo active.
 - La redirección automática de puertos (UPnP) está desactivada por defecto.
 - El controlador del micrófono virtual se descarga de VB-Audio solo cuando el propietario pulsa el botón correspondiente en el panel.
-- Ninguno de los dos programas envía telemetría. Una vez al día cada uno pregunta a GitHub cuál de sus versiones es la última —la misma petición que hace un navegador en la página de versiones, sin datos del equipo ni del dispositivo— y muestra una versión nueva; nada se instala sin el usuario. La comprobación se puede desactivar: en Rustyshine en **Settings → Startup and updates**, en Rustylight en sus ajustes. El estado de Discord de Rustylight está desactivado por defecto y solo va a la aplicación de Discord del mismo dispositivo.
+- Ninguno de los dos programas envía telemetría. Una vez al día cada uno pregunta a GitHub cuál de sus versiones es la última —la misma petición que hace un navegador en la página de versiones, sin datos del equipo ni del dispositivo— y muestra una versión nueva; nada se instala sin el usuario. La comprobación se puede desactivar: en Rustyshine en **Settings → Startup and updates**, en Rustylight en sus ajustes.
 - Los archivos de diagnóstico y los informes de sesión se quedan en el equipo hasta que el usuario se los envíe a alguien.
 
 ## Firmas actuales
@@ -50,4 +50,4 @@ En la práctica:
 - Los controladores de pantalla y de mandos están firmados con el certificado propio del proyecto, `CN=Rustyshine Driver Publisher`, que el instalador añade a los almacenes Root y TrustedPublisher. Consulta [Seguridad](/es/about/security/#actualizaciones-y-controladores).
 - Los paquetes de Android de Rustylight están firmados con la clave estable del proyecto; las aplicaciones para Mac tienen una firma ad hoc.
 - Cada versión publica las sumas SHA-256 de sus archivos.
-- Las versiones posteriores a la 1.9.0 las compila GitHub Actions y llevan una atestación de compilación: un registro, firmado por GitHub, de que el archivo lo compiló el flujo de publicación del proyecto a partir de un commit concreto. Con la [GitHub CLI](https://cli.github.com), `gh attestation verify Rustyshine-Setup.exe --repo affectman/rustyshine` comprueba un archivo descargado; para Rustylight el repositorio es `affectman/rustylight`.
+- Las versiones posteriores a la 1.9.0 las compila GitHub Actions y llevan una atestación de compilación: un registro, firmado por GitHub, de que el archivo lo compiló el flujo de publicación del proyecto a partir de un commit concreto. Con la [GitHub CLI](https://cli.github.com), `gh attestation verify Rustyshine-Setup.exe --repo affectman/rustyshine` comprueba un archivo descargado; para Rustylight el repositorio es `affectman/rustylight`. La excepción es Rustyshine 1.12.0: su controlador de mandos ha cambiado, los controladores solo se firman en el ordenador del responsable del proyecto y la versión se compiló allí.
