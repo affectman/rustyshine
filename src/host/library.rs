@@ -299,10 +299,16 @@ fn gog_game(id: &str, folder: &Path) -> Option<Found> {
     let text = |key: &str| play[key].as_str().map(str::trim).filter(|v| !v.is_empty());
     // A path of the file stays inside the game's folder.
     let inside = |path: &str| {
-        let path = PathBuf::from(path.replace('\\', "/"));
-        path.components()
-            .all(|part| matches!(part, Component::Normal(_) | Component::CurDir))
-            .then(|| folder.join(&path))
+        path.split(['\\', '/'])
+            .filter(|part| !part.is_empty() && *part != ".")
+            .try_fold(folder.to_owned(), |inside, part| {
+                let mut parts = Path::new(part).components();
+                matches!(
+                    (parts.next(), parts.next()),
+                    (Some(Component::Normal(_)), None)
+                )
+                .then(|| inside.join(part))
+            })
     };
     let executable = inside(text("path")?)?;
     let is_exe = executable
@@ -799,6 +805,9 @@ mod tests {
         assert!(found.iter().all(|f| f.store == "gog" && !f.cover));
         assert_eq!(found[0].game.name, "Deep");
         assert_eq!(found[0].game.executable, deep_folder.join("deep.exe"));
+        // Paths are equal whatever their slashes; the panel shows this one as it is.
+        let shown = found[0].game.executable.display().to_string();
+        assert_eq!(shown, deep_folder.join("deep.exe").display().to_string());
         assert_eq!(found[0].game.args, ["-config", "my file.ini", "-skip"]);
         assert_eq!(found[0].game.working_directory, Some(deep_folder));
         assert_eq!(found[1].game.name, "The Suffering: Ties That Bind");
