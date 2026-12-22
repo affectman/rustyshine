@@ -2,7 +2,7 @@
 
 [English](../../README.md) · **Русский** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Español](README.es.md) · [Deutsch](README.de.md)
 
-Rustyshine передаёт рабочий стол, игры и системный звук компьютера на Windows, macOS или Linux в [Moonlight](https://moonlight-stream.org/) и [Rustylight](https://github.com/affectman/rustylight). Установите хост на компьютер, где запущены приложения, а клиент — на устройство, с которого будете ими управлять.
+Rustyshine передаёт рабочий стол, игры и системный звук компьютера на Windows, macOS или Linux в [Moonlight](https://moonlight-stream.org/) и [Rustylight](https://github.com/affectman/rustylight). Установите хост на компьютер, где запущены приложения, а клиент — на устройство, с которого будете ими управлять. Основная платформа — Windows. Хосты для macOS и Linux — предварительные: рабочий стол, звук, клавиатура и мышь в H.264, без каталога игр, геймпадов и виртуального монитора.
 
 ![Rustyshine: главная панели во время трансляции на телевизор](../images/hero.png)
 
@@ -27,7 +27,7 @@ Rustyshine передаёт рабочий стол, игры и системн�
 
 ## Что поддерживается
 
-| | Windows 11 x64 | macOS 13+ на Apple Silicon | Ubuntu 24.04, GNOME Wayland |
+| | Windows 11 x64 | macOS 13+ на Apple Silicon (предварительно) | Ubuntu 24.04, GNOME Wayland (предварительно) |
 |---|---|---|---|
 | Рабочий стол, звук, клавиатура и мышь | Да | Да | Да |
 | Кодирование | NVIDIA NVENC, AMD AMF, Intel Quick Sync | VideoToolbox | VA-API, NVENC или OpenH264 |

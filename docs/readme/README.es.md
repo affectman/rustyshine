@@ -2,7 +2,7 @@
 
 [English](../../README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · **Español** · [Deutsch](README.de.md)
 
-Rustyshine transmite el escritorio, los juegos y el sonido del sistema de un equipo con Windows, macOS o Linux a [Moonlight](https://moonlight-stream.org/) y [Rustylight](https://github.com/affectman/rustylight). Instala el host en el equipo donde se ejecutan tus aplicaciones y el cliente en el dispositivo desde el que las controlas.
+Rustyshine transmite el escritorio, los juegos y el sonido del sistema de un equipo con Windows, macOS o Linux a [Moonlight](https://moonlight-stream.org/) y [Rustylight](https://github.com/affectman/rustylight). Instala el host en el equipo donde se ejecutan tus aplicaciones y el cliente en el dispositivo desde el que las controlas. La plataforma principal es Windows. Los hosts para macOS y Linux son versiones preliminares: escritorio, sonido, teclado y ratón en H.264, sin catálogo de juegos, mandos ni pantalla virtual.
 
 ![Rustyshine: la página Home del panel durante una transmisión a un televisor](../images/hero.png)
 
@@ -29,7 +29,7 @@ Por ahora el panel solo está en inglés y ruso, así que los nombres de los bot
 
 ## Qué se admite
 
-| | Windows 11 x64 | macOS 13+ en Apple Silicon | Ubuntu 24.04, GNOME Wayland |
+| | Windows 11 x64 | macOS 13+ en Apple Silicon (preliminar) | Ubuntu 24.04, GNOME Wayland (preliminar) |
 |---|---|---|---|
 | Escritorio, sonido, teclado y ratón | Sí | Sí | Sí |
 | Codificación | NVIDIA NVENC, AMD AMF, Intel Quick Sync | VideoToolbox | VA-API, NVENC u OpenH264 |
