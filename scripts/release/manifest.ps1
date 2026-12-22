@@ -109,5 +109,6 @@ $manifest = [ordered]@{
 }
 $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM (Join-Path $Release 'manifest.json')
 $sums = foreach ($name in $files.Keys) { "{0}  {1}" -f $sha[$name], $name }
-$sums | Set-Content -Encoding ascii (Join-Path $Release 'SHA256SUMS')
+# `sha256sum -c` takes a carriage return for a part of the file's name.
+[IO.File]::WriteAllText((Join-Path $Release 'SHA256SUMS'), ($sums -join "`n") + "`n")
 Get-Content (Join-Path $Release 'manifest.json')
