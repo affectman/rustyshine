@@ -19,6 +19,9 @@ instead (the broker would not take the package: an unknown key, or a build that 
 newer), when Windows shows its UAC prompt, or when the version installed afterwards is not
 the Setup's.
 
+-StartupEntry runs the startup entry of the installed host in the middle of the update, as Windows
+does when the update starts right after signing in, and has it hold its executable (UpdateProbe.ps1).
+
 The guest is left with the build installed, ready for Test-Lab.ps1 without -Setup.
 #>
 [CmdletBinding()]
@@ -27,6 +30,7 @@ param(
     [string]$Checkpoint,
     # The guest already holds the release to update from: do not roll it back first.
     [switch]$KeepGuest,
+    [switch]$StartupEntry,
     [string]$Output = (Join-Path $PSScriptRoot "../../target/lab/update-$(Get-Date -Format 'yyyyMMdd-HHmmss')")
 )
 $ErrorActionPreference = 'Stop'
@@ -55,7 +59,7 @@ Install-LabTools
 $before = Get-Version (Invoke-LabGuest "& `"`$env:ProgramFiles\Rustyshine\rustyshine.exe`" setup version")
 Copy-ToLabGuest -Path $build -Destination 'C:\lab\builds\update'
 $name = Split-Path -Leaf $build
-$run = Invoke-LabSession "& 'C:\lab\tools\UpdateProbe.ps1' -Setup 'C:\lab\builds\update\$name'" -Limited -Visible -TimeoutSeconds 420 -PassThruExitCode
+$run = Invoke-LabSession "& 'C:\lab\tools\UpdateProbe.ps1' -Setup 'C:\lab\builds\update\$name' $(if ($StartupEntry) { ' -StartupEntry' })" -Limited -Visible -TimeoutSeconds 420 -PassThruExitCode
 $probe = $run.Output | Where-Object { $_ -like '{*' } | Select-Object -Last 1 | ConvertFrom-Json
 if (-not $probe) { throw "The probe gave no result:`n$($run.Output -join "`n")" }
 $services = Invoke-LabGuest "(Get-Service RustyshineConsole, RustyshineNetwork -ErrorAction SilentlyContinue | ForEach-Object { `$_.Name + '=' + `$_.Status }) -join ' '" | Select-Object -Last 1
@@ -86,5 +90,6 @@ $summary | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $out 's
 $checks.Keys | ForEach-Object { "$(if ($checks[$_]) { 'ok  ' } else { 'FAIL' }) $_" }
 "Setup asked: $($probe.question)"
 "pressed: $(@($probe.pressed) -join ', ')"
+if ($StartupEntry) { "startup entry: $($probe.startup_entry)" }
 Write-Host "Report: $out"
 if (-not $summary.passed) { exit 1 }

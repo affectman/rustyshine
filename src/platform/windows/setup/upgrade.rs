@@ -27,6 +27,28 @@ pub(super) fn stop_services() -> Result<()> {
         }
     }
 }
+/// What an update does about a file of the old version that is in use. The startup entry waits
+/// half a minute for the services this update keeps stopped, and holds its own executable
+/// meanwhile. The processes of the services put the displays back before they end, so all of
+/// them get a few seconds to leave by themselves.
+fn release_files(layout: &Layout) -> impl Fn() -> Result<()> {
+    const LEAVE: Duration = Duration::from_secs(4);
+    let start = Instant::now();
+    let exe = layout.exe();
+    move || {
+        stop_services()?;
+        if start.elapsed() >= LEAVE {
+            let ended = win::end_processes(&exe);
+            if ended > 0 {
+                log(&format!(
+                    "Ended {ended} running copies of {}",
+                    exe.display()
+                ));
+            }
+        }
+        Ok(())
+    }
+}
 pub(super) fn start_services() -> Result<()> {
     for name in [CONSOLE, NETWORK] {
         win::start_service(name, Duration::from_secs(25))?;
@@ -182,7 +204,13 @@ pub(super) fn update_in_place(
             let (_, replaced) =
                 restart_state.insert((profile::RestartState::read(&layout.store)?, Vec::new()));
             log("Replacing files");
-            write_files(layout, entries, replaced, REPLACE_TIMEOUT, stop_services)?;
+            write_files(
+                layout,
+                entries,
+                replaced,
+                REPLACE_TIMEOUT,
+                release_files(layout),
+            )?;
             configure(layout, owner)?;
             log("Starting services");
             start_services()?;
@@ -205,7 +233,14 @@ pub(super) fn update_in_place(
             if let Some((snapshot, replaced)) = restart_state {
                 match stop_services() {
                     Ok(()) => {
-                        if let Err(error) = restore_files(layout, backup, &replaced, &saved) {
+                        if let Err(error) = restore_files(
+                            layout,
+                            backup,
+                            &replaced,
+                            &saved,
+                            REPLACE_TIMEOUT,
+                            release_files(layout),
+                        ) {
                             errors.push(format!("Rollback files: {error:#}"));
                         }
                         if let Err(error) = snapshot.restore(&layout.store) {

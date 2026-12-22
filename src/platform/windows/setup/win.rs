@@ -8,11 +8,13 @@
     )
 )]
 mod initiator;
+mod processes;
 mod registry;
 mod security;
 mod services;
 mod shell;
 use anyhow::{Context, Result, bail, ensure};
+pub(in crate::platform::windows::setup) use processes::*;
 pub(in crate::platform::windows::setup) use registry::*;
 pub(in crate::platform::windows::setup) use security::*;
 pub(in crate::platform::windows::setup) use services::*;

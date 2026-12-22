@@ -14,11 +14,18 @@ The result is one JSON line: what the first page said, the buttons pressed, whet
 page offered the panel (Setup shows that button only after a successful installation),
 whether the UAC prompt of Windows was seen, the exit code of Setup and the version installed
 afterwards.
+
+With -StartupEntry the startup entry of the installed host runs in the middle of the update, as
+Windows runs it for an update started right after signing in. Some of those entries wait half a
+minute for a service that the update has stopped again, and hold the executable it has to
+replace. Which ones is a matter of milliseconds, so this entry is suspended as it starts: it
+holds the file until the update ends it, or for a minute. The result says how it ended.
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Setup,
-    [int]$TimeoutSeconds = 300
+    [int]$TimeoutSeconds = 300,
+    [switch]$StartupEntry
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
@@ -29,6 +36,25 @@ $update = 'Update'
 $close = 'Close'
 $cancel = 'Cancel'
 $panel = 'Open the Rustyshine panel'
+$entry = Join-Path $env:TEMP 'rustyshine-startup-entry.txt'
+Remove-Item -LiteralPath $entry -ErrorAction SilentlyContinue
+if ($StartupEntry) {
+    $watch = @"
+Add-Type -Namespace Lab -Name Process -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(System.IntPtr process);'
+`$service = Get-Service RustyshineConsole
+while (`$service.Status -eq 'Running') { Start-Sleep -Milliseconds 10; `$service.Refresh() }
+while (`$service.Status -ne 'Stopped') { Start-Sleep -Milliseconds 5; `$service.Refresh() }
+`$timer = [Diagnostics.Stopwatch]::StartNew()
+`$run = Start-Process -FilePath "`$env:ProgramFiles\Rustyshine\rustyshine.exe" -ArgumentList '--autostart' -WindowStyle Hidden -PassThru
+[void][Lab.Process]::NtSuspendProcess(`$run.Handle)
+if (-not `$run.WaitForExit(60000)) { `$run.Kill(); `$run.WaitForExit() }
+Set-Content -LiteralPath '$entry' -Value "exit `$(`$run.ExitCode) after `$([int]`$timer.Elapsed.TotalMilliseconds) ms"
+"@
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($watch))
+    Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile', '-EncodedCommand', $encoded
+    # The service must be seen running before the update stops it.
+    Start-Sleep -Seconds 3
+}
 $process = Start-Process -FilePath $Setup -PassThru
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
 $question = ''
@@ -103,4 +129,5 @@ $version = & "$env:ProgramFiles\Rustyshine\rustyshine.exe" setup version 2>&1 |
     offered_panel = $installed
     uac = $uac
     installed = "$version"
+    startup_entry = if ($StartupEntry) { "$(Get-Content -LiteralPath $entry -ErrorAction SilentlyContinue)" }
 } | ConvertTo-Json -Compress

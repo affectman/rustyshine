@@ -656,7 +656,15 @@ mod tests {
                 |saved| {
                     assert_eq!(saved.is_none(), before_writes);
                     if let Some((saved, replaced)) = saved {
-                        restore_files(&layout, &backup, &replaced, &["rustyshine.exe".into()])?;
+                        let saved_files = ["rustyshine.exe".into()];
+                        restore_files(
+                            &layout,
+                            &backup,
+                            &replaced,
+                            &saved_files,
+                            Duration::ZERO,
+                            || Ok(()),
+                        )?;
                         saved.restore(&layout.store)?;
                     }
                     active.set([true, true]);
@@ -706,6 +714,8 @@ mod tests {
             &backup,
             &replaced,
             &["rustyshine.exe".into(), "locked.txt".into()],
+            Duration::ZERO,
+            keep,
         )?;
         assert_eq!(fs::read(layout.exe())?, b"old");
         assert_eq!(fs::read(layout.install.join("locked.txt"))?, b"old");
@@ -717,6 +727,52 @@ mod tests {
         };
         write_files(&layout, &entries, &mut Vec::new(), REPLACE_TIMEOUT, release)?;
         assert_eq!(fs::read(layout.install.join("locked.txt"))?, b"new");
+        Ok(())
+    }
+
+    #[test]
+    fn a_running_copy_of_the_replaced_program_is_ended() -> Result<()> {
+        use std::process::{Command, Stdio};
+
+        let temp = tempfile::tempdir()?;
+        let layout = test_layout(temp.path());
+        let shell = Path::new(&std::env::var_os("SystemRoot").context("SystemRoot")?)
+            .join("System32")
+            .join("cmd.exe");
+        let run = |program: &Path| {
+            fs::copy(&shell, program)?;
+            // It reads commands until its input closes, which it does not here.
+            Command::new(program)
+                .args(["/q", "/k"])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+        };
+        let mut old = run(&layout.exe())?;
+        fs::create_dir(temp.path().join("other"))?;
+        let mut namesake = run(&temp.path().join("other").join("rustyshine.exe"))?;
+        let entries = [payload::Entry {
+            path: "rustyshine.exe".into(),
+            data: b"new".to_vec(),
+            sha256: payload::sha256(b"new"),
+        }];
+        let mut replaced = Vec::new();
+        let keep = || Ok(());
+        assert!(write_files(&layout, &entries, &mut replaced, Duration::ZERO, keep).is_err());
+        assert!(old.try_wait()?.is_none());
+
+        let release = || {
+            win::end_processes(&layout.exe());
+            Ok(())
+        };
+        write_files(&layout, &entries, &mut replaced, REPLACE_TIMEOUT, release)?;
+        assert_eq!(fs::read(layout.exe())?, b"new");
+        assert!(old.wait()?.code().is_some());
+        // A program of the same name elsewhere is not ours to end.
+        assert!(namesake.try_wait()?.is_none());
+        namesake.kill()?;
+        namesake.wait()?;
         Ok(())
     }
 
