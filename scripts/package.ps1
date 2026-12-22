@@ -23,9 +23,27 @@ function Add-ReleaseFile($archive, $path, $entry) {
     ) | Out-Null
 }
 
+# Panic messages and debug records name source files. By their full paths they would carry the
+# account name of whoever builds: the cache of Cargo and the toolchain lie in the user's folder.
+# The path of the checkout is part of the flags, so a target folder shared by several worktrees
+# never hands this build a crate compiled in another one.
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+$sysroot = (rustc --print sysroot).Trim()
+if ($LASTEXITCODE) { throw 'rustc is not available' }
+$remap = @{ [IO.Path]::GetFullPath($cargoHome) = 'cargo'; $sysroot = 'rust'; $root = 'rustyshine' }
+# Added to the flags of .cargo/config.toml. RUSTFLAGS would take their place, and with them the
+# static C runtime.
+$flags = "target.x86_64-pc-windows-msvc.rustflags=[$(($remap.GetEnumerator() | ForEach-Object { "'--remap-path-prefix=$($_.Key)=$($_.Value)'" }) -join ', ')]"
+# The same for the C and C++ code of the crates: `cl` takes options from this variable. aws-lc is
+# compiled by the short names of its folders.
+$cl = $env:CL
+$short = (New-Object -ComObject Scripting.FileSystemObject).GetFolder([IO.Path]::GetFullPath($cargoHome)).ShortPath
+$trim = @([IO.Path]::GetFullPath($cargoHome), $short) | Select-Object -Unique | ForEach-Object { "/d1trimfile:`"$_\\`"" }
+
 Push-Location $root
 try {
-    $executables = @(cargo build --locked --release --package rustyshine --bin rustyshine --message-format=json-render-diagnostics | ForEach-Object {
+    $env:CL = (@($cl) + $trim | Where-Object { $_ }) -join ' '
+    $executables = @(cargo build --config $flags --locked --release --package rustyshine --bin rustyshine --message-format=json-render-diagnostics | ForEach-Object {
         $message = ConvertFrom-Json -InputObject $_
         if ($message.reason -eq 'compiler-artifact' -and $message.target.name -ceq 'rustyshine' -and
             $message.target.kind -contains 'bin' -and $message.executable) {
@@ -35,6 +53,15 @@ try {
     if ($LASTEXITCODE) { throw 'Release build failed' }
     if ($executables.Count -ne 1) { throw 'Expected one rustyshine executable from Cargo' }
     $executable = $executables[0]
+    $text = [Text.Encoding]::Latin1.GetString([IO.File]::ReadAllBytes($executable))
+    foreach ($folder in @($env:USERPROFILE, $env:USERPROFILE.Replace('\', '/'))) {
+        if ($text.Contains($folder, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "The executable names the folder of this account ($folder)"
+        }
+    }
+    if ($text.Contains('VCRUNTIME140.dll', [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'The executable needs the Visual C++ runtime: .cargo/config.toml was not applied'
+    }
     $builtHash = (Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash
     $metadata = cargo metadata --locked --format-version 1 --filter-platform x86_64-pc-windows-msvc | ConvertFrom-Json
     if ($LASTEXITCODE) { throw 'Dependency inventory failed' }
@@ -133,6 +160,7 @@ try {
     if ($LASTEXITCODE) { throw 'The setup executable failed to read its own package' }
     Get-Item $zip, $setup | Select-Object FullName, Length
 } finally {
+    $env:CL = $cl
     if ($candidate -and (Test-Path -LiteralPath $candidate)) { Remove-Item -LiteralPath $candidate }
     Pop-Location
 }
