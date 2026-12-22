@@ -42,7 +42,7 @@ def state(**changes):
                           audio_outputs=[], default_audio="", displays=[]),
         session=dict(active=False),
         network=dict(active=network, saved=network, pending=False, cli={},
-                     interfaces=[dict(address="192.168.1.120", name="Ethernet")],
+                     interfaces=[dict(address="192.168.0.20", name="Ethernet")],
                      tcp=[47984, 47989, 48010], udp=[47998, 47999, 48000], panel_port=47990, warning=None),
         admin=dict(remote=False, address=None, fingerprint=None, error=None),
         hardware=dict(revision="r1"), onboarding=dict(done=True),
@@ -70,7 +70,7 @@ HARDWARE = dict(revision="r1", generated_at_ms=0, report=dict(
                    hdr=False, virtual_display=False)],
     virtual_displays=dict(installed=True, hdr=False, version="0.5.0.0", problem=0),
     network=[dict(name="Ethernet", description="Fixture NIC", kind="ethernet", up=True, link_mbps=2500,
-                  addresses=["192.168.1.120"], default_route=True, carries_bind=True)],
+                  addresses=["192.168.0.20"], default_route=True, carries_bind=True)],
     diagnostics=[]),
     test=dict(state="none", stale_reason=None, completed_at_ms=None, rows=[]))
 

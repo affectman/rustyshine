@@ -399,7 +399,7 @@ mod tests {
         let host = Some(("host", Account::Owner));
         assert_eq!(role_of(&[]), host);
         assert_eq!(role_of(&["--port", "48989"]), host);
-        assert_eq!(role_of(&["--bind", "192.168.1.120"]), host);
+        assert_eq!(role_of(&["--bind", "192.168.0.20"]), host);
         assert_eq!(role_of(&["--console-host"]), host);
         assert_eq!(
             role_of(&["--portable-capture"]),
