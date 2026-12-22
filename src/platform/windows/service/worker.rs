@@ -104,6 +104,7 @@ fn recover_displays(deadline: &WorkDeadline) {
         // The log keeps every change of the console's displays: the stream's monitor
         // coming and going, and whether a display is left after it.
         if display::local_console() {
+            display::watch_layout();
             let now = display::describe_displays();
             if now != displays {
                 tracing::info!("Console displays: {now}");

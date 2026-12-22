@@ -23,6 +23,7 @@ mod stream_encoder;
 mod wgc;
 pub use adapters::*;
 use codec_probe::*;
+pub(in crate::platform::windows) use frames::access_lost;
 pub use outputs::*;
 use stream_encoder::FreshFrameWindow;
 use stream_encoder::StreamEncoder;
@@ -52,8 +53,12 @@ pub(in crate::platform::windows) struct EncoderOptions {
 use super::ports::Encoder;
 enum FrameSource {
     Duplication {
+        output: IDXGIOutput1,
         dxgi: Option<IDXGIOutputDuplication>,
+        /// GDI shows the desktop until DXGI has a frame.
         startup_surface: Option<super::gdi::DesktopFrames>,
+        /// Windows took the duplication away: when to ask for a new one.
+        retry: Option<frames::DuplicationRetry>,
     },
     Gdi(super::gdi::DesktopFrames),
     WindowsGraphics(wgc::MonitorCapture),

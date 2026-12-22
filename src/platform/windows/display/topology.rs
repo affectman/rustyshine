@@ -31,6 +31,26 @@ pub(super) struct Topology {
     pub(super) paths: Vec<u64>,
     pub(super) modes: Vec<u64>,
 }
+/// How long the layout must stay the same before a stream changes it.
+const AT_REST: Duration = Duration::from_millis(750);
+
+/// The layout `watch_layout` last saw and since when it has been the same.
+static WATCHED: Mutex<Option<(Topology, Instant)>> = Mutex::new(None);
+
+/// Look at the layout, every few seconds while the host runs. A stream that starts on
+/// displays at rest then knows that they are and does not watch them for `AT_REST` itself.
+pub(in crate::platform::windows) fn watch_layout() {
+    let now = super::super::check_session().and_then(|()| Topology::read());
+    let mut watched = WATCHED.lock().unwrap_or_else(PoisonError::into_inner);
+    *watched = now.ok().map(|now| unchanged(watched.take(), now));
+}
+
+/// The layout as it is now, and since when it has been that.
+pub(super) fn unchanged(seen: Option<(Topology, Instant)>, now: Topology) -> (Topology, Instant) {
+    seen.filter(|(layout, _)| *layout == now)
+        .unwrap_or_else(|| (now, Instant::now()))
+}
+
 pub(super) fn words<T>(count: usize) -> usize {
     (count * size_of::<T>()).div_ceil(8)
 }
@@ -54,22 +74,17 @@ impl Topology {
         }
     }
     pub(super) fn wait_until_stable() -> Result<()> {
-        let mut previous = None;
-        let mut since = Instant::now();
+        // Good for one wait only: whoever waits is about to change the layout.
+        let mut seen = WATCHED
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
         retry(|| {
-            let snapshot = super::super::check_session().and_then(|()| Self::read());
-            if snapshot.is_err() {
-                previous = None;
-            }
-            let snapshot = snapshot?;
-            if previous.as_ref() != Some(&snapshot) {
-                previous = Some(snapshot);
-                since = Instant::now();
-            }
-            ensure!(
-                since.elapsed() >= Duration::from_millis(750),
-                "Windows is switching displays"
-            );
+            let before = seen.take();
+            let now = super::super::check_session().and_then(|()| Self::read())?;
+            let (layout, since) = unchanged(before, now);
+            seen = Some((layout, since));
+            ensure!(since.elapsed() >= AT_REST, "Windows is switching displays");
             Ok(())
         })
     }

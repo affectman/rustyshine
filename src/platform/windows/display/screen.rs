@@ -342,24 +342,16 @@ impl CaptureTarget {
     pub fn open_capture(&self, s: &VideoStreamContext) -> Result<video::Capture> {
         // DXGI may briefly deny duplication after Windows has published a new mode.
         let deadline = Instant::now() + Duration::from_secs(5);
-        let mut previous_loss = false;
         loop {
             let error = match self.try_capture(s, false) {
                 Ok(capture) => return Ok(capture),
                 Err(error) => error,
             };
-            let lost = error
-                .downcast_ref::<windows::core::Error>()
-                .is_some_and(|e| {
-                    e.code() == windows::Win32::Graphics::Dxgi::DXGI_ERROR_ACCESS_LOST
-                });
-            if lost
-                && previous_loss
+            if video::access_lost(&error)
                 && s.video_format != rustyshine_protocol::seam::VideoFormat::HevcMain10
             {
+                // GDI stands in for a lost duplication, but not while Windows is locked.
                 require_user_desktop()?;
-                tracing::warn!("Repeated DXGI access loss, using GDI on the user desktop");
-                return self.try_capture(s, true).context("GDI desktop capture");
             }
             if Instant::now() >= deadline {
                 if self.virtual_wgc_fallback
@@ -373,7 +365,6 @@ impl CaptureTarget {
                 }
                 return Err(error);
             }
-            previous_loss = lost;
             thread::sleep(Duration::from_millis(120));
         }
     }
