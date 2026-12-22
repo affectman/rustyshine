@@ -165,6 +165,12 @@ export const settings = [
 		code: 'src/host/settings.rs',
 	},
 	{
+		id: 'extensions.remote_sleep', struct: 'ExtensionSettings', field: 'remote_sleep', file: 'settings.json',
+		path: 'extensions.remote_sleep', default: 'true', values: 'true | false', os: windows, mode: 'manual',
+		applies: 'instant', section: 'common.rustylight_features', label: 'common.sleep_pc_from_client',
+		code: 'src/host/settings.rs',
+	},
+	{
 		id: 'extensions.microphone_output', struct: 'ExtensionSettings', field: 'microphone_output', file: 'settings.json',
 		path: 'extensions.microphone_output', default: '""', os: windows, mode: 'manual',
 		applies: 'next-connection', section: 'common.rustylight_features', label: 'common.client_microphone',

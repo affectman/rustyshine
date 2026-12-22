@@ -28,7 +28,10 @@ pub const CLIENT_CURSOR: u32 = 1 << 8;
 /// and the host keeps it next to its logs. Like the restart it is not a stream feature: the
 /// device sends its reports from the launcher, after the stream.
 pub const CLIENT_REPORTS: u32 = 1 << 9;
-pub const KNOWN: u32 = 0x3ff;
+/// A paired device may put the host computer to sleep with `/sleep`, and wake it later with
+/// Wake-on-LAN. Like the restart it is not a stream feature.
+pub const REMOTE_SLEEP: u32 = 1 << 10;
+pub const KNOWN: u32 = 0x7ff;
 
 pub(crate) const NETWORK_REPORT: u16 = 0x5601;
 pub(crate) const BITRATE_CHANGED: u16 = 0x5602;

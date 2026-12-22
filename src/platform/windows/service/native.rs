@@ -44,7 +44,7 @@ pub(in crate::platform::windows) use elevated_game::{
     request_elevated_launch, write_elevated_game,
 };
 pub(in crate::platform::windows) use ipc::{PipeKind, accept_pipe, connect_pipe, panel_client};
-pub(in crate::platform::windows) use power::{request_restart, restart_now};
+pub(in crate::platform::windows) use power::{PowerAction, can_sleep, power_now, request_power};
 pub(in crate::platform::windows) use priority::request_mark;
 type WinResult<T> = Result<T, u32>;
 const REGISTRY: PCWSTR = w!("SOFTWARE\\Rustyshine\\Console");

@@ -87,6 +87,8 @@ pub trait Platform {
     const EXTENSIONS: bool = false;
     /// The host can restart its computer for a paired device.
     const REMOTE_RESTART: bool = false;
+    /// The host can put its computer to sleep for a paired device, where the computer sleeps.
+    const REMOTE_SLEEP: bool = false;
     /// The capture reports the pointer's shape apart from the picture, so a client can
     /// draw it as its own cursor.
     const CLIENT_CURSOR: bool = false;
@@ -181,6 +183,14 @@ pub trait Platform {
     /// Restart the computer for the paired device with this certificate fingerprint.
     fn restart_computer(_device: &str) -> Result<()> {
         anyhow::bail!("This host cannot restart its computer")
+    }
+    /// Whether this computer has a sleep that a program can ask for.
+    fn can_sleep() -> bool {
+        false
+    }
+    /// Put the computer to sleep for the paired device with this certificate fingerprint.
+    fn sleep_computer(_device: &str) -> Result<()> {
+        anyhow::bail!("This host cannot put its computer to sleep")
     }
     /// Whether a launch or a resume of this application can start now. `game` is the
     /// catalog entry of a game; the desktop has none.

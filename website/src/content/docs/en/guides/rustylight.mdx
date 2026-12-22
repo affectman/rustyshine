@@ -51,6 +51,12 @@ The client switches capture between the host's active displays right during the 
 A paired device restarts the PC with a command from Rustylight. It is the way out when the desktop cannot be reached and RDP does not connect: the Rustyshine services usually still run then. Windows closes programs by force, and unsaved data is lost. If Windows has not restarted in two minutes, the service restarts it without ending the sessions. The device gets no new rights: the sign-in screen offers a restart to anyone who sees it.
 </Setting>
 
+### Put the PC to sleep from the client
+
+<Setting id="extensions.remote_sleep">
+A paired device puts the PC to sleep with a command from Rustylight. Its own stream ends first and the displays are put back; while another device is streaming, the command is refused. Open programs stay as they are. To wake the PC from the device, set up [Wake-on-LAN](/en/guides/outside-home/#wake-on-lan) beforehand. A PC with Modern Standby sleeps only by itself, so it does not offer the command.
+</Setting>
+
 ### Client microphone
 
 <Setting id="extensions.microphone_output">

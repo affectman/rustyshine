@@ -104,6 +104,7 @@ export type Extensions = {
   session_takeover: boolean;
   display_select: boolean;
   remote_restart: boolean;
+  remote_sleep: boolean;
   microphone_output: string;
 };
 export const defaultExtensions: Extensions = {
@@ -113,6 +114,7 @@ export const defaultExtensions: Extensions = {
   session_takeover: true,
   display_select: true,
   remote_restart: true,
+  remote_sleep: true,
   microphone_output: "",
 };
 export type Experiments = {

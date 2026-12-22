@@ -157,6 +157,7 @@ struct State {
     takeover: AtomicBool,
     /// Restarts the host computer for the paired device that asks, where the host can.
     restart: RwLock<Option<Arc<RestartHandler>>>,
+    sleep: RwLock<Option<Arc<RestartHandler>>>,
     /// Keeps the session report a paired device sends, where the host can.
     report: RwLock<Option<Arc<report::ReportHandler>>>,
     /// HTTPS authority of the remote panel, offered to unpaired LAN/VPN clients for QR pairing.
@@ -268,6 +269,7 @@ impl ProtocolServer {
             extension_policy: RwLock::new(Arc::new(|_| 0)),
             takeover: AtomicBool::new(true),
             restart: RwLock::new(None),
+            sleep: RwLock::new(None),
             report: RwLock::new(None),
             panel: RwLock::new(None),
             check_session: Box::new(check_session),
@@ -355,6 +357,12 @@ impl ProtocolServer {
         restart: impl Fn(&str) -> Result<()> + Send + Sync + 'static,
     ) {
         *self.state.restart.write().unwrap() = Some(Arc::new(restart));
+    }
+    /// How the host puts its computer to sleep for a paired device, named by certificate
+    /// fingerprint. Only devices that are offered `extensions::REMOTE_SLEEP` reach it, and
+    /// their own session has ended by then.
+    pub fn set_sleep_handler(&self, sleep: impl Fn(&str) -> Result<()> + Send + Sync + 'static) {
+        *self.state.sleep.write().unwrap() = Some(Arc::new(sleep));
     }
     /// Where the host keeps a paired device's session report, named by certificate
     /// fingerprint. The report reaches it validated, from devices that are offered

@@ -51,6 +51,12 @@ Der Client schaltet die Aufnahme mitten im Stream zwischen den aktiven Monitoren
 Ein gekoppeltes Gerät startet den PC mit einem Befehl aus Rustylight neu. Das ist der Ausweg, wenn der Desktop nicht erreichbar ist und RDP keine Verbindung bekommt: Die Rustyshine-Dienste laufen dann meist noch. Windows schließt Programme erzwungen, ungespeicherte Daten gehen verloren. Hat Windows nach zwei Minuten nicht neu gestartet, startet der Dienst es neu, ohne die Sitzungen zu beenden. Das Gerät bekommt keine neuen Rechte: Der Anmeldebildschirm bietet jedem, der ihn sieht, einen Neustart an.
 </Setting>
 
+### PC vom Client aus in den Energiesparmodus versetzen
+
+<Setting id="extensions.remote_sleep">
+Ein gekoppeltes Gerät versetzt den PC mit einem Befehl aus Rustylight in den Energiesparmodus. Zuerst endet sein eigener Stream, und die Bildschirme werden wiederhergestellt; solange ein anderes Gerät streamt, wird der Befehl abgelehnt. Offene Programme bleiben, wie sie sind. Um den PC vom Gerät aus aufzuwecken, richte vorher [Wake-on-LAN](/de/guides/outside-home/#wake-on-lan) ein. Ein PC mit Modern Standby schläft nur von selbst ein und bietet den Befehl daher nicht an.
+</Setting>
+
 ### Client-Mikrofon
 
 <Setting id="extensions.microphone_output">

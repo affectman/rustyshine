@@ -22,6 +22,7 @@ const extensions = [
   [1 << 5, "common.client_microphone", "microphone_output"],
   [1 << 6, "session.file_transfer", "clipboard"],
   [1 << 7, "common.restart_pc_from_client", "remote_restart"],
+  [1 << 10, "common.sleep_pc_from_client", "remote_sleep"],
 ] as const;
 export function Session({ state }: { state: HostState }) {
   const s = state.session;

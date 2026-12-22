@@ -10,9 +10,10 @@
     "latency_probe": 2,
     "microphone": 5,
     "remote_restart": 7,
+    "remote_sleep": 10,
     "session_takeover": 3
   },
-  "known_capabilities": "0x3ff",
+  "known_capabilities": "0x7ff",
   "limits": {
     "chunk_bytes": 1200,
     "clipboard_bytes": 262144,

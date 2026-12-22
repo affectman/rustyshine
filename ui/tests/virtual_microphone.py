@@ -10,7 +10,7 @@ OUTPUT = "{0.0.0.00000000}.{cable-input}"
 OUTPUT_NAME = "Rustyshine Microphone Input (VB-Audio Virtual Cable)"
 INPUT_NAME = "Rustyshine Microphone (VB-Audio Virtual Cable)"
 EXTENSIONS = dict(adaptive_bitrate=True, clipboard=False, latency_probe=True, session_takeover=True,
-                  display_select=True, remote_restart=True, microphone_output="")
+                  display_select=True, remote_restart=True, remote_sleep=True, microphone_output="")
 
 
 def host(cable=None, **changes):

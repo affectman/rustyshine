@@ -40,6 +40,7 @@ impl State {
                     "/pair" => Some("/pair"),
                     "/applist" => Some("/applist"),
                     "/restart" => Some("/restart"),
+                    "/sleep" => Some("/sleep"),
                     _ => None,
                 };
                 match route.map(|route| (route, self.refusals.admit(peer, route, Instant::now()))) {
@@ -191,6 +192,19 @@ impl State {
                         let restart = self.restart.read().unwrap().clone();
                         restart.context("this host cannot restart its computer")?(owner)?;
                         Ok("<restart>1</restart>".into())
+                    }
+                    "/sleep" => {
+                        ensure!(
+                            self.offered_extensions(owner) & crate::extensions::REMOTE_SLEEP != 0,
+                            "this host does not let paired devices put it to sleep"
+                        );
+                        let sleep = self.sleep.read().unwrap().clone();
+                        let sleep = sleep.context("this host cannot put its computer to sleep")?;
+                        // A stream of another device goes on: it is refused as `/cancel` is. The
+                        // session of this one ends first, so that its displays are put back.
+                        self.end_owned_session(owner)?;
+                        sleep(owner)?;
+                        Ok("<sleep>1</sleep>".into())
                     }
                     _ => bail!("unknown GameStream route"),
                 }

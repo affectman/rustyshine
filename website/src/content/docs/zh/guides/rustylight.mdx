@@ -51,6 +51,12 @@ import Setting from '~/components/Setting.astro';
 已配对的设备可以通过 Rustylight 的命令重启电脑。当无法进入桌面、RDP 也连接不上时，这就是出路：这种情况下 Rustyshine 服务通常仍在运行。Windows 会强制关闭程序，未保存的数据会丢失。如果 Windows 两分钟内没有重启，服务会在不结束会话的情况下重启它。设备不会获得新的权限：登录界面本来就向任何能看到它的人提供重启选项。
 </Setting>
 
+### 从客户端让电脑睡眠
+
+<Setting id="extensions.remote_sleep">
+已配对的设备通过 Rustylight 中的命令让电脑睡眠。先结束该设备自己的串流并恢复显示器；如果另一台设备正在串流，命令会被拒绝。打开的程序保持原样。要从设备唤醒电脑，请事先设置 [Wake-on-LAN](/zh/guides/outside-home/#网络唤醒)。采用 Modern Standby 的电脑只会自行睡眠，因此不提供此命令。
+</Setting>
+
 ### 客户端麦克风
 
 <Setting id="extensions.microphone_output">

@@ -312,6 +312,8 @@
   "rustylight.client_switches_capture_between_hosts_active": "Клиент переключает захват между активными мониторами хоста во время трансляции.",
   "common.restart_pc_from_client": "Перезагрузка ПК из клиента",
   "rustylight.paired_device_can_restart_this_pc": "Сопряжённое устройство может перезагрузить этот ПК, когда рабочий стол недоступен. Открытые программы закрываются без сохранения.",
+  "common.sleep_pc_from_client": "Сон ПК из клиента",
+  "rustylight.paired_device_can_put_this_pc": "Сопряжённое устройство может усыпить этот ПК. Открытые программы остаются как есть. Разбудить его устройство сможет, если настроен Wake-on-LAN. ПК с Modern Standby этого не предлагает.",
   "common.client_microphone": "Микрофон клиента",
   "rustylight.clients_voice_plays_on_selected_output": "Голос клиента звучит на выбранном устройстве вывода. Чтобы программы видели его как микрофон, выберите вход виртуального кабеля.",
   "rustylight.for_programs_on_this_pc_such": "Чтобы программы на этом ПК, например Discord, слышали голос клиента как микрофон, нужен виртуальный кабель. Rustyshine скачает с vb-audio.com и установит VB-CABLE — драйвер VB-Audio. Он распространяется как donationware: если пригодится, поддержите автора на vb-cable.com.",

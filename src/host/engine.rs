@@ -61,6 +61,7 @@ pub(super) fn start(dir: &Path, active: Network, shared: &Shared) -> Result<Prot
         }
     });
     engine.set_restart_handler(Os::restart_computer);
+    engine.set_sleep_handler(Os::sleep_computer);
     engine.set_report_handler({
         let folder = client_reports::directory(dir);
         move |owner, report| {

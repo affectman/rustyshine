@@ -485,6 +485,64 @@ fn only_a_paired_device_that_is_offered_the_restart_reaches_the_host() -> Result
 }
 
 #[test]
+fn a_device_puts_the_host_to_sleep_only_when_offered_and_not_under_another_stream() -> Result<()> {
+    use crate::extensions::{REMOTE_RESTART, REMOTE_SLEEP};
+
+    let dir = tempfile::tempdir()?;
+    let app = ApplicationConfig {
+        title: "Desktop".into(),
+    };
+    let host = test_host(dir.path(), &app);
+    let (alice, bob, carol) = ("a".repeat(64), "b".repeat(64), "c".repeat(64));
+    for owner in [&alice, &bob, &carol] {
+        host.state.identity.trust(owner, true)?;
+    }
+    let carol_id = carol.clone();
+    host.set_extension_policy(move |owner| {
+        if owner == carol_id {
+            REMOTE_RESTART
+        } else {
+            REMOTE_SLEEP
+        }
+    });
+    assert!(get(&host, "/sleep", Some(&alice)).contains("cannot put its computer to sleep"));
+
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let record = asked.clone();
+    host.set_sleep_handler(move |owner| {
+        record.lock().unwrap().push(owner.to_owned());
+        Ok(())
+    });
+    assert!(get(&host, "/sleep", Some(&carol)).contains("status_code=\"400\""));
+    assert!(get(&host, "/sleep", None).contains("status_code=\"401\""));
+
+    // Alice left her session a moment ago: it is still hers, and Bob may not end it.
+    let launch = format!(
+        "/launch?appid={}&rikey=11111111111111111111111111111111&rikeyid=1",
+        app.id()
+    );
+    assert!(get(&host, &launch, Some(&alice)).contains("<gamesession>1"));
+    host.state
+        .session
+        .lock()
+        .unwrap()
+        .as_mut()
+        .unwrap()
+        .suspended_until = Some(Instant::now() + Duration::from_secs(60));
+    assert!(get(&host, "/sleep", Some(&bob)).contains("status_code=\"599\""));
+    assert!(asked.lock().unwrap().is_empty());
+    assert!(get(&host, "/sleep", Some(&alice)).contains("<sleep>1</sleep>"));
+    assert_eq!(*asked.lock().unwrap(), [alice.as_str()]);
+    assert!(host.state.session.lock().unwrap().is_none());
+
+    // Without a session anybody who is offered it may ask.
+    assert!(get(&host, "/sleep", Some(&bob)).contains("<sleep>1</sleep>"));
+    host.set_sleep_handler(|_| anyhow::bail!("Windows did not go to sleep"));
+    assert!(get(&host, "/sleep", Some(&bob)).contains("Windows did not go to sleep"));
+    Ok(())
+}
+
+#[test]
 fn serverinfo_offers_extensions_per_client() -> Result<()> {
     use crate::extensions::{ADAPTIVE_BITRATE, BINARY_CLIPBOARD, CLIPBOARD};
 

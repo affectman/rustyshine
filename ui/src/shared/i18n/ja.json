@@ -312,6 +312,8 @@
   "rustylight.client_switches_capture_between_hosts_active": "ストリーム中にクライアントがホストのアクティブなモニター間でキャプチャを切り替えます。",
   "common.restart_pc_from_client": "クライアントから PC を再起動",
   "rustylight.paired_device_can_restart_this_pc": "デスクトップに届かないとき、ペアリング済みのデバイスからこの PC を再起動できます。開いているプログラムは保存されずに閉じます。",
+  "common.sleep_pc_from_client": "クライアントから PC をスリープ",
+  "rustylight.paired_device_can_put_this_pc": "ペアリング済みのデバイスから、この PC をスリープさせることができます。開いているプログラムはそのまま残ります。Wake-on-LAN を設定してあれば、デバイスから再び起動できます。Modern Standby の PC ではこの機能は表示されません。",
   "common.client_microphone": "クライアントのマイク",
   "rustylight.clients_voice_plays_on_selected_output": "クライアントの声は選択した出力デバイスで再生されます。プログラムにマイクとして認識させるには、仮想ケーブルの入力を選んでください。",
   "rustylight.for_programs_on_this_pc_such": "この PC の Discord などのプログラムでクライアントの声をマイクとして聞くには、仮想ケーブルが必要です。Rustyshine が VB-Audio のドライバー VB-CABLE を vb-audio.com からダウンロードしてインストールします。VB-CABLE はドネーションウェアです。役に立ったら vb-cable.com で作者を支援してください。",
