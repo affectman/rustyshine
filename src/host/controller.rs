@@ -644,9 +644,7 @@ mod tests {
             games: vec![Game {
                 name: "Game".into(),
                 executable: executable.clone(),
-                args: Vec::new(),
-                working_directory: None,
-                elevated: false,
+                ..Default::default()
             }],
             ..Default::default()
         };

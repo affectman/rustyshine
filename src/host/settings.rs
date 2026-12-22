@@ -518,7 +518,7 @@ pub fn load_profiles(path: &Path) -> Result<Profiles> {
     Ok(profiles)
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Game {
     pub name: String,
     pub executable: PathBuf,
@@ -1063,7 +1063,7 @@ mod tests {
             executable: dir.path().join("New.exe"),
             args: vec!["one argument with spaces".into()],
             working_directory: Some(dir.path().into()),
-            elevated: false,
+            ..Default::default()
         };
         fs::write(&game.executable, [])?;
         settings.edit_game(None, game.clone())?;
@@ -1330,9 +1330,8 @@ mod tests {
         let game = Game {
             name: "Game".into(),
             executable: dir.path().join("game.exe"),
-            args: Vec::new(),
             working_directory: Some(dir.path().join("missing")),
-            elevated: false,
+            ..Default::default()
         };
         let mut settings = Settings::default();
         assert!(settings.edit_game(None, game.clone()).is_err());

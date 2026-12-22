@@ -1,5 +1,6 @@
-//! Games installed on this computer, found in the libraries of Steam and the Epic Games
-//! Launcher, so that the catalog is filled with a click instead of paths typed by hand.
+//! Games installed on this computer, found in the libraries of Steam, the Epic Games
+//! Launcher and Battle.net, so that the catalog is filled with a click instead of paths
+//! typed by hand.
 //! A game of Steam starts through Steam (`steam.exe -applaunch <id>`), which keeps its
 //! updates, its overlay and its DRM; its cover comes from Steam's own cache.
 //!
@@ -17,9 +18,19 @@ pub(crate) struct Sources {
     pub steam: Option<PathBuf>,
     /// The folder of the Epic Games Launcher's `*.item` manifests.
     pub epic: Option<PathBuf>,
+    /// What Battle.net put into Windows' list of installed programs.
+    pub battle_net: Vec<Installed>,
     /// The installation folders of Sunshine and Apollo ("sunshine", "apollo") that hold a
     /// `config/apps.json`.
     pub gamestream: Vec<(&'static str, PathBuf)>,
+}
+
+/// An entry of Windows' list of installed programs.
+#[derive(Clone, Debug)]
+pub(crate) struct Installed {
+    pub name: String,
+    pub folder: PathBuf,
+    pub executable: PathBuf,
 }
 
 /// A game found in a library, as the catalog would hold it.
@@ -27,7 +38,7 @@ pub(crate) struct Sources {
 pub(crate) struct Found {
     #[serde(flatten)]
     pub game: Game,
-    /// "steam", "epic", "sunshine" or "apollo".
+    /// "steam", "epic", "battlenet", "sunshine" or "apollo".
     pub store: &'static str,
     /// The launcher has a cover for it.
     pub cover: bool,
@@ -50,6 +61,7 @@ pub(crate) fn discover(sources: &Sources) -> Vec<Found> {
     if let Some(epic) = &sources.epic {
         found.extend(epic_games(epic));
     }
+    found.extend(battle_net_games(&sources.battle_net));
     for (store, folder) in &sources.gamestream {
         found.extend(
             gamestream_apps(store, folder, sources.steam.as_deref())
@@ -57,8 +69,8 @@ pub(crate) fn discover(sources: &Sources) -> Vec<Found> {
                 .map(|(found, _)| found),
         );
     }
-    // A stable sort: of two entries with one name, Steam's and the Epic Games Launcher's
-    // come before the same game set up by hand in Sunshine.
+    // A stable sort: of two entries with one name, a launcher's comes before the same game
+    // set up by hand in Sunshine.
     found.sort_by_key(|game| game.game.name.to_lowercase());
     found.dedup_by(|a, b| a.game.name.eq_ignore_ascii_case(&b.game.name));
     found
@@ -94,8 +106,7 @@ fn steam_games(steam: &Path) -> Vec<Found> {
                     name: app.name,
                     executable: exe.clone(),
                     args: vec!["-applaunch".into(), app.id],
-                    working_directory: None,
-                    elevated: false,
+                    ..Default::default()
                 },
                 store: "steam",
             });
@@ -183,11 +194,78 @@ fn epic_game(item: &str) -> Option<Found> {
             executable,
             args,
             working_directory: Some(location),
-            elevated: false,
+            ..Default::default()
         },
         store: "epic",
         cover: false,
     })
+}
+
+/// The games of Battle.net. An entry stays in Windows' list after its game is gone, and
+/// some versions of World of Warcraft get none, so an entry counts while its .exe exists,
+/// and the versions are read from the folder they share.
+fn battle_net_games(installed: &[Installed]) -> Vec<Found> {
+    let listed = installed
+        .iter()
+        .filter(|entry| entry.executable.is_file())
+        .map(|entry| (clean_name(&entry.name), entry.executable.clone()));
+    let versions = installed
+        .iter()
+        .flat_map(|entry| warcraft_versions(&entry.folder));
+    let mut found: Vec<Found> = Vec::new();
+    for (name, executable) in listed.chain(versions) {
+        if found.iter().any(|known| {
+            known
+                .game
+                .executable
+                .as_os_str()
+                .eq_ignore_ascii_case(&executable)
+        }) {
+            continue;
+        }
+        found.push(Found {
+            game: Game {
+                name,
+                executable,
+                ..Default::default()
+            },
+            store: "battlenet",
+            cover: false,
+        });
+    }
+    found
+}
+
+/// The versions of World of Warcraft in its folder, each in one of its own: `_retail_`,
+/// `_classic_era_`. Test realms have an .exe with another name and are left out.
+fn warcraft_versions(folder: &Path) -> Vec<(String, PathBuf)> {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let version = name.strip_prefix('_')?.strip_suffix('_')?;
+            let executable = ["Wow.exe", "WowClassic.exe"]
+                .map(|exe| entry.path().join(exe))
+                .into_iter()
+                .find(|exe| exe.is_file())?;
+            Some((warcraft_name(version), executable))
+        })
+        .collect()
+}
+
+/// "retail" is World of Warcraft itself, "classic_era" World of Warcraft Classic Era.
+fn warcraft_name(version: &str) -> String {
+    let mut name = "World of Warcraft".to_owned();
+    for word in version.split('_').filter(|word| *word != "retail") {
+        name.push(' ');
+        let mut letters = word.chars();
+        name.extend(letters.next().map(|first| first.to_ascii_uppercase()));
+        name.push_str(letters.as_str());
+    }
+    name
 }
 
 /// The apps of a Sunshine or Apollo installation, with the file of each one's cover. An app
@@ -518,6 +596,72 @@ mod tests {
         );
         assert_eq!(split_command("cmd /c start x"), None);
         assert_eq!(
+    /// As Battle.net leaves it: entries of a game and a version that are gone, one that
+    /// spells its .exe in another case, and none for a version that is there.
+    #[test]
+    fn battle_net_games_are_those_whose_exe_exists() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let program = |path: &str| -> Result<PathBuf> {
+            let path = dir.path().join(path);
+            std::fs::create_dir_all(path.parent().unwrap())?;
+            std::fs::write(&path, b"MZ")?;
+            Ok(path)
+        };
+        let hearthstone = program(r"Hearthstone\Hearthstone.exe")?;
+        let retail = program(r"World of Warcraft\_retail_\Wow.exe")?;
+        program(r"World of Warcraft\_classic_era_\WowClassic.exe")?;
+        program(r"World of Warcraft\_ptr_\WowT.exe")?;
+        program(r"World of Warcraft\Data\Wow.exe")?;
+        let entry = |name: &str, folder: &str, executable: &str| Installed {
+            name: name.into(),
+            folder: dir.path().join(folder),
+            executable: dir.path().join(executable),
+        };
+        let sources = Sources {
+            battle_net: vec![
+                entry(
+                    "Overwatch",
+                    "Overwatch",
+                    r"Overwatch\_retail_\Overwatch.exe",
+                ),
+                entry(
+                    "Cataclysm Classic",
+                    "World of Warcraft",
+                    r"World of Warcraft\_classic_\WoWClassic.exe",
+                ),
+                entry(
+                    "WoW Classic Era®",
+                    "World of Warcraft",
+                    r"World of Warcraft\_classic_era_\WoWClassic.exe",
+                ),
+                entry("Hearthstone", "Hearthstone", r"Hearthstone\Hearthstone.exe"),
+            ],
+            ..Default::default()
+        };
+        let found = discover(&sources);
+        assert!(found.iter().all(|f| f.store == "battlenet" && !f.cover));
+        let games: Vec<_> = found
+            .iter()
+            .map(|f| (f.game.name.as_str(), f.game.executable.clone()))
+            .collect();
+        let era = dir
+            .path()
+            .join(r"World of Warcraft\_classic_era_\WoWClassic.exe");
+        assert_eq!(
+            games,
+            [
+                ("Hearthstone", hearthstone),
+                ("World of Warcraft", retail),
+                ("WoW Classic Era", era),
+            ]
+        );
+        assert_eq!(
+            warcraft_name("classic_era"),
+            "World of Warcraft Classic Era"
+        );
+        Ok(())
+    }
+
             split_command(&format!("{} -a", folder.join("none.exe").display())),
             None
         );

@@ -226,7 +226,7 @@ mod tests {
             executable,
             args: vec!["--window".into()],
             working_directory: Some(dir.into()),
-            elevated: false,
+            ..Default::default()
         })
     }
 
