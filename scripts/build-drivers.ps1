@@ -10,6 +10,9 @@ the DLL and the catalog with the publisher certificate (see driver-certificate.p
 and an RFC 3161 timestamp, and leaves the four files Setup needs per driver in
 target/vdisplay/package and target/vgamepad/package, which package.ps1 reads.
 
+-Only builds one of them. A driver that did not change keeps the signed package of the
+last release, byte for byte: Windows then has nothing to install again.
+
 -Lab signs with a throwaway two-day certificate instead, for a test machine that
 trusts it by hand. Such a package must never be released.
 #>
@@ -17,6 +20,7 @@ trusts it by hand. Such a package must never be released.
 param(
     [string]$Cache = (Join-Path $env:LOCALAPPDATA 'Rustyshine-build'),
     [string]$TimestampUrl = 'http://timestamp.digicert.com',
+    [ValidateSet('vdisplay', 'vgamepad')][string[]]$Only = @('vdisplay', 'vgamepad'),
     [switch]$Lab
 )
 $ErrorActionPreference = 'Stop'
@@ -27,7 +31,7 @@ $wdkSha256 = 'C393D03DFB640B5C92F546B32F6770EF68CD3AAF691956E7D66D8E2C28A1B55E'
 $drivers = @(
     @{ Name = 'vdisplay'; Files = 'RustyshineVDisplay.inf', 'RustyshineVDisplay.cat', 'rustyshine_vdisplay.dll' },
     @{ Name = 'vgamepad'; Files = 'RustyshineGamepad.inf', 'RustyshineGamepad.cat', 'rustyshine_vgamepad.dll' }
-)
+) | Where-Object { $_.Name -in $Only }
 
 function Get-Wdk {
     $wdk = Join-Path $Cache "wdk/$wdkVersion"
