@@ -61,7 +61,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg"]
 rustyshine-protocol = { path = "protocol", features = ["nvenc-rfi"] }
 opus = "0.4"
 wasapi = "0.25"
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation", "Win32_Globalization", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_Storage_FileSystem",
     "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock",
     "Win32_System_Com", "Win32_System_Environment", "Win32_System_EventLog",
