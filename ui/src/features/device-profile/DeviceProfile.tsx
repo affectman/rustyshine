@@ -9,6 +9,7 @@ import {
   type PageProps,
   type Profile,
 } from "../../entities/host/model";
+import { deviceName } from "../../entities/host/network";
 import {
   EncodingOverrides,
   ExtensionOverrides,
@@ -66,7 +67,7 @@ function ProfileFields({ state, post, id, draft, bare }: PageProps & { id: strin
   function edit(changes: Partial<typeof overrides>) {
     setOverrides((current) => ({ ...current, ...changes }));
   }
-  const name = p.name || "Moonlight · " + id.slice(0, 8);
+  const name = deviceName(state, id);
   const description = virtual
     ? p.exclusive
       ? "common.virtual_display_only"
@@ -285,7 +286,7 @@ function ProfileFields({ state, post, id, draft, bare }: PageProps & { id: strin
                     <option value="">{tr("device_profile.choose_device")}</option>
                     {peers.map((peer) => (
                       <option value={peer} key={peer}>
-                        {state.profiles[peer]?.name || "Moonlight · " + peer.slice(0, 8)}
+                        {deviceName(state, peer)}
                       </option>
                     ))}
                   </select>

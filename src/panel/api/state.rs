@@ -187,6 +187,7 @@ impl Panel {
             "pending": pending,
             "pending_label": pending_label,
             "clients": clients,
+            "client_names": self.engine.client_names(),
             "status": status.to_string(),
             "host_status": status,
             "displays": capabilities.displays.iter().map(|d| &d.id).collect::<Vec<_>>(),
@@ -225,6 +226,7 @@ mod tests {
             [
                 "app_ids",
                 "capabilities",
+                "client_names",
                 "clients",
                 "displays",
                 "driver",

@@ -445,6 +445,10 @@ impl ProtocolServer {
     pub fn clients(&self) -> Vec<String> {
         self.state.identity.clients()
     }
+    /// The names paired devices gave themselves, by fingerprint.
+    pub fn client_names(&self) -> std::collections::BTreeMap<String, String> {
+        self.state.identity.client_names()
+    }
     pub fn host_id(&self) -> String {
         self.state.identity.uuid()
     }

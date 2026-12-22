@@ -174,6 +174,8 @@ export type HostState = {
   host_status?: HostStatus;
   screen: string;
   clients: string[];
+  /** What paired devices call themselves; absent from hosts before 1.12. */
+  client_names?: Record<string, string>;
   profiles: Record<string, Profile>;
   profile_errors?: Record<string, string>;
   token: string;

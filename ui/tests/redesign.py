@@ -57,6 +57,25 @@ class RedesignTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.posts[-1], ("/settings/preset", {"id": "games", "previous": BALANCE}))
         await expect(self.page.locator(".preset-why")).to_contain_text("DELL работает на 165 Гц")
 
+    async def test_home_shows_the_address_of_the_home_network_before_a_vpn(self):
+        current = state()
+        current["network"]["interfaces"] = [
+            dict(address="10.8.0.2", name="Tunnel"), dict(address="192.168.56.1", name="vEthernet"),
+            dict(address="192.168.1.120", name="Ethernet")]
+        hardware = copy.deepcopy(HARDWARE)
+        # A tunnel that takes all traffic holds the default route as well.
+        hardware["report"]["network"] = [
+            dict(name="Tunnel", description="WireGuard Tunnel", kind="vpn", up=True, link_mbps=None,
+                 addresses=["10.8.0.2"], default_route=True, carries_bind=True),
+            dict(name="vEthernet", description="Hyper-V", kind="virtual", up=True, link_mbps=10000,
+                 addresses=["192.168.56.1"], default_route=False, carries_bind=False),
+            dict(name="Ethernet", description="Fixture NIC", kind="ethernet", up=True, link_mbps=2500,
+                 addresses=["192.168.1.120"], default_route=False, carries_bind=False)]
+        await self.open(lambda: current, hardware=hardware)
+        await expect(self.page.locator(".plate-address")).to_have_text(["192.168.1.120", "10.8.0.2"])
+        await self.page.get_by_role("button", name="Подключить устройство").first.click()
+        await expect(self.page.locator(".guide-address:visible")).to_have_text("192.168.1.120")
+
     async def test_custom_settings_show_a_custom_card_that_leads_to_the_encoder(self):
         custom = state()
         custom["tuning"]["host"]["current"] = None

@@ -12,7 +12,7 @@ use rustls::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeSet, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     io::Write,
     net::{IpAddr, Ipv6Addr},
     path::{Path, PathBuf},
@@ -122,6 +122,9 @@ impl ClientCertVerifier for ClientProof {
 struct Trust {
     unique_id: String,
     paired_certs: BTreeSet<String>,
+    /// What a device called itself when it paired, by its certificate fingerprint.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    names: BTreeMap<String, String>,
 }
 pub struct Identity {
     _profile_lock: std::fs::File,
@@ -168,12 +171,26 @@ fn allow_attempt(attempts: &mut HashMap<IpAddr, (u32, Instant)>, ip: IpAddr) -> 
     true
 }
 
-fn request_label(ip: IpAddr, cert: &[u8]) -> String {
+fn request_label(name: Option<&str>, ip: IpAddr, cert: &[u8]) -> String {
     let fp = fingerprint(cert);
-    format!("{ip} · {}", &fp[..fp.len().min(16)])
+    let from = format!("{ip} · {}", &fp[..fp.len().min(16)]);
+    name.map_or_else(|| from.clone(), |name| format!("{name} · {from}"))
+}
+
+/// What a device calls itself, cut to what fits a list. Every Moonlight sends `roth`, the
+/// code name of the first SHIELD, which tells its owner nothing.
+fn device_name(params: &Params) -> Option<String> {
+    let name: String = params
+        .get("devicename")?
+        .chars()
+        .filter(|c| c.is_alphanumeric() || " ·-_.()".contains(*c))
+        .take(40)
+        .collect();
+    Some(name.trim().to_owned()).filter(|name| !name.is_empty() && name != "roth")
 }
 struct Pair {
     id: String,
+    name: Option<String>,
     ip: std::net::IpAddr,
     since: Instant,
     cert: Vec<u8>,
@@ -267,6 +284,7 @@ impl Identity {
                 let state = Trust {
                     unique_id: uuid::Uuid::new_v4().to_string(),
                     paired_certs: BTreeSet::new(),
+                    names: BTreeMap::new(),
                 };
                 atomic(&path, toml::to_string(&state)?.as_bytes())?;
                 state
@@ -293,7 +311,8 @@ impl Identity {
         let pair = slot
             .as_ref()
             .filter(|p| p.pin.is_some() && p.since.elapsed() < PAIR_TTL)?;
-        Some((pair.id.clone(), request_label(pair.ip, &pair.cert)))
+        let label = request_label(pair.name.as_deref(), pair.ip, &pair.cert);
+        Some((pair.id.clone(), label))
     }
     pub fn reject_pending(&self, id: &str) -> Result<()> {
         let mut slot = self.pending.lock().unwrap();
@@ -325,14 +344,25 @@ impl Identity {
             .cloned()
             .collect()
     }
+    /// The names paired devices gave themselves, by fingerprint.
+    pub fn client_names(&self) -> BTreeMap<String, String> {
+        self.state.lock().unwrap().names.clone()
+    }
     pub fn trust(&self, fp: &str, add: bool) -> Result<bool> {
+        self.edit_trust(|trust| {
+            if add {
+                trust.paired_certs.insert(fp.into())
+            } else {
+                trust.names.remove(fp);
+                trust.paired_certs.remove(fp)
+            }
+        })
+    }
+    /// Change the trust file with `edit`, which tells whether there is something to save.
+    fn edit_trust(&self, edit: impl FnOnce(&mut Trust) -> bool) -> Result<bool> {
         let mut state = self.state.lock().unwrap();
         let mut next = state.clone();
-        let changed = if add {
-            next.paired_certs.insert(fp.into())
-        } else {
-            next.paired_certs.remove(fp)
-        };
+        let changed = edit(&mut next);
         if changed {
             atomic(&self.path, toml::to_string(&next)?.as_bytes())?;
             *state = next;
@@ -380,6 +410,7 @@ impl Identity {
                 ensure!(!held_by_other, "pairing busy");
                 *slot = Some(Pair {
                     id: attempt_id.clone(),
+                    name: device_name(params),
                     ip,
                     since: Instant::now(),
                     cert,
@@ -469,7 +500,14 @@ impl Identity {
             )
             .verify(&proof[..16], &proof[16..])
             .map_err(|_| anyhow!("invalid client proof"))?;
-            self.trust(&fingerprint(&p.cert), true)?;
+            self.edit_trust(|trust| {
+                let fp = fingerprint(&p.cert);
+                let renamed = match p.name {
+                    Some(name) => trust.names.insert(fp.clone(), name.clone()) != Some(name),
+                    None => trust.names.remove(&fp).is_some(),
+                };
+                trust.paired_certs.insert(fp) || renamed
+            })?;
             return Ok(String::new());
         }
         bail!("unknown pairing step")
@@ -706,6 +744,41 @@ mod tests {
     }
 
     #[test]
+    fn a_paired_device_keeps_the_name_it_gave_until_it_is_revoked() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let client = issued_cert()?;
+        let device = fingerprint(&client.der);
+        let salt = [1u8; 16];
+        let ip: IpAddr = "203.0.113.20".parse().unwrap();
+        let host = Arc::new(Identity::open(dir.path())?);
+        let pair = |name: &str| -> Result<String> {
+            let mut request = request(&client.pem_hex, &hex::encode(salt));
+            request.insert("devicename".into(), name.into());
+            let (worker, id) = ask(&host, ip, request)?;
+            let label = host.pending_request().context("pending request")?.1;
+            host.pin(&id, "1234")?;
+            worker.join().unwrap()?;
+            finish(&host, ip, &client, &aes_key(&salt, "1234"), [3u8; 16])?;
+            Ok(label)
+        };
+
+        let label = pair("Rustylight · Mac\n\u{202e}<b>")?;
+        assert!(label.starts_with("Rustylight · Macb · 203.0.113.20 · "));
+        assert_eq!(host.client_names()[&device], "Rustylight · Macb");
+        // Every Moonlight calls itself this.
+        assert!(pair("roth")?.starts_with("203.0.113.20 · "));
+        assert!(host.client_names().is_empty());
+
+        pair("Rustylight · Mac")?;
+        drop(host);
+        let host = Identity::open(dir.path())?;
+        assert_eq!(host.client_names()[&device], "Rustylight · Mac");
+        assert!(host.trust(&device, false)?);
+        assert!(host.client_names().is_empty());
+        Ok(())
+    }
+
+    #[test]
     fn fixed_salt_and_pin_complete_pairing_and_the_other_paths_fail() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let host = Arc::new(Identity::open(dir.path())?);
@@ -765,9 +838,16 @@ mod tests {
         client: &Issued,
         salt: &[u8; 16],
     ) -> Result<(JoinHandle<Result<String>>, String)> {
+        ask(host, ip, request(&client.pem_hex, &hex::encode(salt)))
+    }
+
+    fn ask(
+        host: &Arc<Identity>,
+        ip: IpAddr,
+        request: HashMap<String, String>,
+    ) -> Result<(JoinHandle<Result<String>>, String)> {
         let (tx, rx) = std::sync::mpsc::channel();
         let pending = host.clone();
-        let request = request(&client.pem_hex, &hex::encode(salt));
         let worker = std::thread::spawn(move || {
             pending.pair(ip, &request, &|id| {
                 let _ = tx.send(id);
