@@ -4,13 +4,14 @@
 //! unplugs its pads. Input reports reach Windows one at a time: VHF says when
 //! the HID class can take the next one, and until then the pad keeps every
 //! button or touch transition in order and merges analog-only snapshots once
-//! a backlog builds. A DS4 also repeats its latest state every 4 ms with a
-//! fresh clock, as the USB pad does, so motion readers see a steady stream.
+//! a backlog builds. The PlayStation pads also repeat their latest state every
+//! 4 ms with a fresh clock, as the USB pads do, so motion readers see a steady
+//! stream.
 
 #[cfg(test)]
 mod tests;
 
-use rustyshine_gamepad_wire::{self as wire, Feedback, Invalid, Plug, Profile, ds4};
+use rustyshine_gamepad_wire::{self as wire, Feedback, Invalid, Plug, Profile, playstation};
 use std::{
     collections::{HashMap, VecDeque},
     ffi::c_void,
@@ -31,7 +32,8 @@ pub const STATUS_NOT_FOUND: i32 = 0xc000_0225_u32 as i32;
 const BACKLOG: usize = 256;
 /// From this depth an analog-only report replaces the last queued one.
 const MERGE_DEPTH: usize = 32;
-/// Output reports waiting for one owner. Each pad keeps one per report ID.
+/// Output reports waiting for one owner. Each pad keeps one per set of parts
+/// its reports set.
 const FEEDBACK_DEPTH: usize = 64;
 /// An Xbox pad repeats its state this long after plugging in: `xinputhid`
 /// opens the device a moment after it appears and would miss what came first.
@@ -58,7 +60,8 @@ pub trait Vhf: Send + Sync {
 /// The identity of a pad as Windows sees it.
 pub struct Spec {
     pub profile: Profile,
-    /// Names the device: instance and container IDs, DS4 Bluetooth address.
+    /// Names the device: instance and container IDs, and the Bluetooth address
+    /// of the PlayStation pads.
     pub address: [u8; 6],
     /// Hardware IDs for the HID device, empty for VHF's own.
     pub hardware_ids: Vec<String>,
@@ -116,7 +119,8 @@ struct State {
     latest: Vec<u8>,
     /// Taken for VHF while this thread was still inside the previous submit.
     deferred: Option<Vec<u8>>,
-    counter: u8,
+    /// Reports handed to VHF.
+    count: u32,
     sent: Option<Instant>,
 }
 
@@ -236,8 +240,8 @@ impl Pads {
         lock(&self.inner.table).feedback.get_mut(&file)?.pop_front()
     }
 
-    /// Repeat each idle DS4's state when its 4 ms are up, and a new Xbox
-    /// pad's until XInput has it. Returns how long the timer may sleep,
+    /// Repeat the state of each idle PlayStation pad when its 4 ms are up, and a
+    /// new Xbox pad's until XInput has it. Returns how long the timer may sleep,
     /// `None` while no pad needs it.
     pub fn tick(&self) -> Option<Duration> {
         let pads: Vec<_> = lock(&self.inner.table)
@@ -258,6 +262,7 @@ impl Pads {
             protocol: wire::PROTOCOL,
             max_pads: wire::MAX_PADS as u8,
             free: if table.attached { free as u8 } else { 0 },
+            profiles: wire::Capabilities::all_profiles(),
             driver: self.inner.version,
         }
     }
@@ -395,22 +400,19 @@ impl Inner {
             }
             let queue = table.feedback.entry(pad.owner).or_default();
             let report = report[..report.len().min(wire::MAX_REPORT)].to_vec();
-            // A motor change supersedes the one still waiting.
-            match queue
-                .iter_mut()
-                .find(|waiting| waiting.pad == pad.id && waiting.report.first() == report.first())
-            {
-                Some(waiting) => waiting.report = report,
-                None => {
-                    if queue.len() == FEEDBACK_DEPTH {
-                        queue.pop_front();
-                    }
-                    queue.push_back(Feedback {
-                        pad: pad.id,
-                        report,
-                    });
-                }
+            // A motor change supersedes the one still waiting. A report that sets
+            // something else stays, and the newest comes last.
+            let parts = pad.profile.output_parts(&report);
+            queue.retain(|waiting| {
+                waiting.pad != pad.id || pad.profile.output_parts(&waiting.report) != parts
+            });
+            if queue.len() == FEEDBACK_DEPTH {
+                queue.pop_front();
             }
+            queue.push_back(Feedback {
+                pad: pad.id,
+                report,
+            });
         }
         (self.wake)(pad.owner);
     }
@@ -434,7 +436,7 @@ impl Pad {
                 queue: VecDeque::new(),
                 latest: plug.profile.neutral(),
                 deferred: None,
-                counter: 0,
+                count: 0,
                 sent: None,
             }),
         }
@@ -494,7 +496,9 @@ impl Pad {
     /// Send the latest state again if its time has come. Returns when to look next.
     fn repeat(&self, now: Instant) -> Option<Instant> {
         let interval = match self.profile {
-            Profile::Ds4 => Duration::from_micros(ds4::REPORT_INTERVAL_US),
+            Profile::Ds4 | Profile::DualSense => {
+                Duration::from_micros(playstation::REPORT_INTERVAL_US)
+            }
             // Afterwards it reports changes only, as the pad does: a steady stream
             // would look like activity to games that watch XInput's packet number.
             Profile::Xbox if now - self.started < XBOX_STARTUP => XBOX_STARTUP_INTERVAL,
@@ -529,14 +533,9 @@ impl Pad {
         state.ready = false;
         let now = Instant::now();
         state.sent = Some(now);
-        if self.profile == Profile::Ds4 {
-            let elapsed = now.duration_since(self.started).as_micros() as u64;
-            let mut stamped = ds4::Input([0; ds4::INPUT_LEN]);
-            stamped.0.copy_from_slice(&report);
-            stamped.stamp(state.counter, ds4::ticks(elapsed));
-            state.counter = (state.counter + 1) & 0x3f;
-            report = stamped.0.to_vec();
-        }
+        let elapsed = now.duration_since(self.started).as_micros() as u64;
+        self.profile.stamp(&mut report, state.count, elapsed);
+        state.count = state.count.wrapping_add(1);
         report
     }
 
@@ -578,10 +577,7 @@ impl Pad {
 
     /// The feature report `id`, or `None` when this pad has none.
     pub fn feature(&self, id: u8) -> Option<Vec<u8>> {
-        match self.profile {
-            Profile::Ds4 => ds4::feature(id, self.address),
-            Profile::Xbox => None,
-        }
+        self.profile.feature(id, self.address)
     }
 
     /// The state a game reads with `HidD_GetInputReport`.

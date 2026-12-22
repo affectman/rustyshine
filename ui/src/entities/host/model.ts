@@ -52,6 +52,8 @@ export type Stream = InputPolicy & {
   windows_encoder: string;
   nvenc: NvencOptions;
 };
+/** Which gamepad games see: the one closest to the device's controller, or a fixed one. */
+export type VirtualGamepad = "auto" | "xbox" | "ds4" | "dualsense";
 export type Profile = {
   name: string;
   display: string;
@@ -59,7 +61,7 @@ export type Profile = {
   virtual_monitor: boolean;
   exclusive: boolean;
   match_mode: boolean;
-  force_xbox: boolean;
+  virtual_gamepad: VirtualGamepad;
   desktop_idle: boolean;
   /** Lock the computer when this device's stream ends. An older host does not send it. */
   lock_after_stream?: boolean;

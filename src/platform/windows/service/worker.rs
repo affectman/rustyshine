@@ -349,7 +349,7 @@ impl<'a> Session<'a> {
             setup.desktop_id,
             input_bounds.clone(),
             feedback.sink(),
-            setup.profile.force_xbox,
+            setup.profile.virtual_gamepad,
         );
         if let Some((_owner, app)) = &setup.game {
             games

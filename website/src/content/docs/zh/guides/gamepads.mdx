@@ -1,6 +1,6 @@
 ---
 title: 手柄
-description: 通过 Rustyshine 自己的驱动在 Windows 主机上使用 Xbox Series 和 DualShock 4——振动、体感、触摸板和灯条。
+description: 通过 Rustyshine 自己的驱动在 Windows 主机上使用 Xbox Series、DualShock 4 和 DualSense——振动、体感、触摸板、灯条和自适应扳机。
 sidebar:
   order: 4
 ---
@@ -19,10 +19,13 @@ import Setting from '~/components/Setting.astro';
 
 | 客户端上的手柄 | Windows 如何识别 | 可用功能 |
 |---|---|---|
-| PlayStation 手柄，或任何带体感传感器或触摸板的手柄 | 有线 **DualShock 4** | 按键和摇杆、倾斜、触摸板触摸、客户端的电量、振动；灯条颜色会回传到客户端的手柄 |
+| Windows 和 macOS 版 Rustylight 或电脑版 Moonlight 上的 DualSense | 有线 **DualSense** | DualShock 4 的全部功能，外加麦克风按键和自适应扳机：客户端的手柄会得到游戏设定的阻力 |
+| 其他 PlayStation 手柄，或任何带体感传感器或触摸板的手柄 | 有线 **DualShock 4** | 按键和摇杆、倾斜、触摸板触摸、客户端的电量、振动；灯条颜色会回传到客户端的手柄 |
 | 其他所有手柄 | **Xbox Wireless Controller**（Xbox Series） | XInput、Windows.Gaming.Input、GameInput 和 DirectInput；握把振动，以及在客户端支持时的扳机振动 |
 
-Xbox 手柄由 Windows 内置的 `xinputhid` 驱动提供支持，因此游戏可以通过所有游戏 API 识别它。DualShock 4 像真手柄一样以 250 Hz 运行，Steam、SDL 和支持 DS4 的游戏都能识别它。
+Xbox 手柄由 Windows 内置的 `xinputhid` 驱动提供支持，因此游戏可以通过所有游戏 API 识别它。PlayStation 手柄像真手柄一样以 250 Hz 运行，Steam、SDL 和支持它们的游戏都能识别。
+
+自适应扳机需要客户端使用 DualSense，并且游戏支持有线连接的 DualSense。电脑版 Moonlight 从 6.2.0 版开始传递它。Android 和 LG 电视上的 Rustylight 还不能区分 DualSense 与其他 PlayStation 手柄，因此游戏在那里看到的是 DualShock 4。
 
 玩家编号由 Windows 分配。同一个客户端手柄在系统中会得到相同的名称，因此 Steam 和游戏能在会话之间记住它的设置。最多同时 16 个手柄。
 
@@ -34,15 +37,16 @@ Xbox 手柄由 Windows 内置的 `xinputhid` 驱动提供支持，因此游戏�
 允许已配对设备的手柄。如果不希望客户端的手柄控制主机，请关闭它。只有安装了手柄驱动时才会显示这个开关。设备配置可以为单个设备覆盖它。
 </Setting>
 
-### 对 XInput 游戏始终模拟 Xbox
+### 游戏看到的手柄
 
-<Setting id="device.force_xbox">
-有些游戏只认 XInput，看不到 DualShock 4。对于这些游戏，请在设备配置中开启此项并重新连接：该客户端的任何手柄都会变成 Xbox 手柄。
+<Setting id="device.virtual_gamepad">
+**自动**会像上表那样选择与设备手柄最接近的手柄。如果游戏需要另一种，请在设备配置中选择并重新连接：只认 XInput 的游戏选 **Xbox Series**，不认识 DualSense 或用它时不振动的游戏选 **DualShock 4**。
 </Setting>
 
 ## 与真实手柄的区别
 
-- 当前的配置不支持 DualSense 自适应扳机。
+- 真正的有线 DualSense 同时也是一块声卡，它最细腻的振动就是声音。虚拟手柄没有声卡：普通振动和自适应扳机可以使用，但只通过声音振动的游戏不会振动。对这类游戏请选择 DualShock 4 或 Xbox。
+- DualSense 的玩家指示灯和麦克风指示灯不会传给客户端的手柄。
 - 对于 Xbox 手柄，`XInputGetBatteryInformation` 会回答“没有电池”：蓝牙版 Xbox Series 的描述符中没有电池报告。
 - DS4 出现时，Windows GameInput 服务本身会停止马达并关闭灯条。真实手柄也会这样。
 - 内核级反作弊会看到虚拟设备，就像它们看到 ViGEmBus 一样。

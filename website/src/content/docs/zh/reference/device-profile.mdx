@@ -58,10 +58,10 @@ import Setting from '~/components/Setting.astro';
 此设备的串流结束时，主机会恢复显示器并锁定 Windows，就像远程桌面那样：桌面不会留在你不在的房间的显示器上。设备断开连接、退出应用或连接中断时都会锁定。如果串流结束是因为同一设备立刻重新连接，或另一台设备接管了会话，则不会锁定。下次连接会从锁屏开始：请通过串流登录。只有安装为服务的主机提供此设置，因为只有它能串流锁屏。配置是在设备离开时读取的，因此在它串流期间也可以更改此设置。
 </Setting>
 
-### 对 XInput 游戏始终模拟 Xbox
+### 游戏看到的手柄
 
-<Setting id="device.force_xbox">
-客户端的任何手柄都会变成 Xbox Wireless Controller，而不是 DualShock 4。适用于只认 XInput 的游戏。参见[手柄](/zh/guides/gamepads/)。
+<Setting id="device.virtual_gamepad">
+游戏把这台设备的手柄看作哪种手柄。`auto` 选择最接近的一种，`xbox`、`ds4` 和 `dualsense` 则固定为一种。只认 XInput 的游戏需要 `xbox`。旧版本配置中的 `force_xbox: true` 会读取为 `xbox`。参见[手柄](/zh/guides/gamepads/)。
 </Setting>
 
 ## 设备的音频、输入和网络

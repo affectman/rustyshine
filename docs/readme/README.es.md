@@ -12,7 +12,7 @@ Rustyshine transmite el escritorio, los juegos y el sonido del sistema de un equ
 
 - **Conecta después del Escritorio remoto y en la pantalla de inicio de sesión.** El servicio de Windows muestra la pantalla de inicio de sesión y devuelve el escritorio a la consola después de RDP, un motivo habitual por el que Moonlight no conecta.
 - **Una pantalla virtual en el modo del cliente,** por ejemplo 3024 × 1964 a 120 Hz para un MacBook. Después del stream vuelve la disposición de pantallas.
-- **Su propio controlador de mandos.** Xbox Series y DualShock 4 con vibración, sensores de movimiento, panel táctil y barra de luz, sin ViGEmBus.
+- **Su propio controlador de mandos.** Xbox Series, DualShock 4 y DualSense con vibración, sensores de movimiento, panel táctil, barra de luz y gatillos adaptativos, sin ViGEmBus.
 - **Funciona a la primera.** Setup añade la regla del firewall, y el **Inicio** del panel muestra lo que todavía impide la conexión.
 - **Explica por qué el stream fue a tirones:** paquetes perdidos, latencia que salta, un codificador que se queda atrás o el decodificador del cliente, y qué probar.
 - **Un cliente de la misma familia.** [Rustylight](https://github.com/affectman/rustylight) para Windows, macOS, Android, Android TV y televisores LG añade portapapeles compartido, transferencia de archivos y el paso de una sesión a otro dispositivo.
@@ -77,4 +77,5 @@ Rustyshine es un proyecto independiente. No está afiliado a NVIDIA, al proyecto
 - [Moonlight](https://moonlight-stream.org/), cuyos clientes y código del protocolo hicieron posible un host compatible.
 - [Sunshine](https://github.com/LizardByte/Sunshine) y [Moonshine](https://github.com/hgaiser/moonshine), los hosts de referencia.
 - [ViGEmBus](https://github.com/nefarius/ViGEmBus), por la disposición de los informes del DualShock 4.
+- [inputtino](https://github.com/games-on-whales/inputtino), por la disposición de los informes del DualSense.
 - [ar1stotel](https://github.com/ar1stotel), por su trabajo en el protocolo, el panel y el servicio de Windows.

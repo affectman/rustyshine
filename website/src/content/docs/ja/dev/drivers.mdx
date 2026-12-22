@@ -30,7 +30,7 @@ Rustyshine には Windows 11 x64 用の独自のドライバーが 2 つあり�
 
 ## 仮想ゲームパッド
 
-`drivers/vgamepad` は、Windows 内蔵の Virtual HID Framework（VHF）の上の UMDF ドライバーです。両方のゲームパッドの制御プロトコルと HID レポートは、ホストも使う共有のクレート `drivers/gamepad-wire` にあります。
+`drivers/vgamepad` は、Windows 内蔵の Virtual HID Framework（VHF）の上の UMDF ドライバーです。制御プロトコルとすべてのゲームパッドの HID レポートは、ホストも使う共有のクレート `drivers/gamepad-wire` にあります。
 
 **なぜユーザーモードか。** Secure Boot のもとでは、カーネルドライバーは Microsoft の署名がなければ読み込まれません。そのためドライバーはユーザーモードで動き、`vhf.sys`、`hidclass`、`xinputhid` は Windows 自身のドライバーです。本物の Xbox 360 パッドはこの方法では作れません。それは USB の上の `xusb22.sys` が扱い、VHF は HID デバイスしか作れないためです。
 
@@ -38,16 +38,17 @@ Rustyshine には Windows 11 x64 用の独自のドライバーが 2 つあり�
 
 - **Xbox**：本物のコントローラーのディスクリプターを持つ、Bluetooth の Xbox Wireless Controller の HID デバイス（045E:0B13）。内蔵の `xinputhid.sys` が引き受けます。最初の 1.5 秒間、ドライバーは 10 ms ごとに状態を繰り返し、接続の瞬間に押されていたボタンを `xinputhid` が取りこぼさないようにします。
 - **DS4**：有線の DualShock 4（054C:05C4）：467 バイトのディスクリプター、43 個すべてのフィーチャーレポートへの応答、独自の時計による 4 ms ごとの状態の繰り返し。
+- **DualSense**：有線の DualSense（054C:0CE6）：273 バイトのディスクリプター、キャリブレーション、アドレス、ファームウェアのレポート、独自の時計による 4 ms ごとの状態の繰り返し。ゲームのトリガー効果は出力レポート 0x02 で戻ります。
 
 **制御プロトコル。** インターフェース `{1d5d2e82-e546-47b6-aec9-45f94d135c9d}`。ゲームパッドはインターフェースを開いたハンドルのものです。ハンドルを閉じるかプロセスがクラッシュすると削除されます。
 
 | コマンド | コード | 働き |
 |---|---|---|
 | QUERY | `0x22e440` | バージョン、スロット、プロファイル |
-| PLUG | `0x22e444` | パッドのアドレスを付けて Xbox か DS4 のパッドを接続します |
+| PLUG | `0x22e444` | パッドのアドレスを付けて Xbox、DS4、DualSense のパッドを接続します |
 | UNPLUG | `0x22e448` | 取り外します |
 | REPORT | `0x22e44c` | 入力レポート |
-| FEEDBACK | `0x22e450` | ゲームの出力レポートを待ちます：振動、色 |
+| FEEDBACK | `0x22e450` | ゲームの出力レポートを待ちます：振動、色、トリガー効果 |
 
 パッドのアドレスはシステム上での名前を決めるので、ゲームや Steam はセッションをまたいでその設定を覚えます。レポートのキューはボタンの変化を順序どおりに保ち、最大 256 個のレポートを持ちます。
 
@@ -66,7 +67,7 @@ cargo clippy --locked --features driver --all-targets -- -D warnings
 
 ## ラボ用の署名
 
-仮想マシンでテストするときは、パッケージに一時的な自己署名証明書で署名し、ゲストの **Root** と **TrustedPublisher** のストアに取り込みます。そのあと `Lab.ps1` がデバイスをインストールしてチェックを実行します：ディスプレイには `Lab.ps1 Smoke`、ゲームパッドには `pad.exe xbox` と `pad.exe ds4`。手順は `drivers/vdisplay/README.md` と `drivers/vgamepad/README.md` にあります。
+仮想マシンでテストするときは、パッケージに一時的な自己署名証明書で署名し、ゲストの **Root** と **TrustedPublisher** のストアに取り込みます。そのあと `Lab.ps1` がデバイスをインストールしてチェックを実行します：ディスプレイには `Lab.ps1 Smoke`、ゲームパッドには `pad.exe xbox`、`pad.exe ds4`、`pad.exe dualsense`。手順は `drivers/vdisplay/README.md` と `drivers/vgamepad/README.md` にあります。
 
 <Aside type="note" title="診断">
 どちらのドライバーも、WDF・IddCx・VHF の状態、選ばれたプロファイル、エラーの原因を、それぞれの ETW プロバイダーに書きます。フレームごと、レポートごとのイベントはありません。

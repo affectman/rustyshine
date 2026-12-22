@@ -318,9 +318,9 @@ export const settings = [
 		applies: 'instant', label: 'device_profile.lock_windows_when_this_device_disconnects', code: 'src/host/controller.rs',
 	},
 	{
-		id: 'device.force_xbox', struct: 'DeviceProfile', field: 'force_xbox', file: 'devices.json',
-		path: '<id>.force_xbox', default: 'false', values: 'true | false', os: windows, mode: 'device',
-		applies: 'next-connection', label: 'device_profile.always_emulate_xbox_for_xinput_games', code: 'src/host/settings.rs',
+		id: 'device.virtual_gamepad', struct: 'DeviceProfile', field: 'virtual_gamepad', file: 'devices.json',
+		path: '<id>.virtual_gamepad', default: '"auto"', values: '"auto" | "xbox" | "ds4" | "dualsense"', os: windows,
+		mode: 'device', applies: 'next-connection', label: 'device_profile.gamepad_that_games_see', code: 'src/host/settings.rs',
 	},
 	{
 		id: 'device.audio_output', struct: 'DeviceProfile', field: 'audio_output', file: 'devices.json',

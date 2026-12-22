@@ -30,7 +30,7 @@ Una reserva caduca a los 10 segundos sin renovarse, y cerrar el identificador la
 
 ## Mandos virtuales
 
-`drivers/vgamepad` es un controlador UMDF sobre el Virtual HID Framework (VHF) integrado en Windows. El protocolo de control y los informes HID de ambos mandos están en el crate compartido `drivers/gamepad-wire`, que también usa el host.
+`drivers/vgamepad` es un controlador UMDF sobre el Virtual HID Framework (VHF) integrado en Windows. El protocolo de control y los informes HID de todos los mandos están en el crate compartido `drivers/gamepad-wire`, que también usa el host.
 
 **Por qué en modo de usuario.** Con Secure Boot, un controlador de kernel solo se carga con la firma de Microsoft. Por eso el controlador funciona en modo de usuario, y `vhf.sys`, `hidclass` y `xinputhid` son controladores del propio Windows. Un mando Xbox 360 real no se puede hacer así: lo atiende `xusb22.sys` sobre USB, y VHF solo crea dispositivos HID.
 
@@ -38,16 +38,17 @@ Una reserva caduca a los 10 segundos sin renovarse, y cerrar el identificador la
 
 - **Xbox**: un dispositivo HID Xbox Wireless Controller por Bluetooth (045E:0B13) con el descriptor de un mando real. Lo toma el `xinputhid.sys` integrado. Durante los primeros 1,5 s el controlador repite el estado cada 10 ms para que `xinputhid` no pierda un botón pulsado en el momento de la conexión.
 - **DS4**: un DualShock 4 con cable (054C:05C4): un descriptor de 467 bytes, respuestas a los 43 informes de características y el estado repetido cada 4 ms con su propio reloj.
+- **DualSense**: un DualSense con cable (054C:0CE6): un descriptor de 273 bytes, sus informes de calibración, dirección y firmware y el estado repetido cada 4 ms con su propio reloj. Los efectos de los gatillos que pide el juego vuelven en el informe de salida 0x02.
 
 **Protocolo de control.** La interfaz `{1d5d2e82-e546-47b6-aec9-45f94d135c9d}`. Los mandos pertenecen al identificador que abrió la interfaz: cerrarlo o que el proceso falle los elimina.
 
 | Comando | Código | Qué hace |
 |---|---|---|
 | QUERY | `0x22e440` | Versión, ranuras, perfiles |
-| PLUG | `0x22e444` | Conecta un mando Xbox o DS4 con una dirección de mando |
+| PLUG | `0x22e444` | Conecta un mando Xbox, DS4 o DualSense con una dirección de mando |
 | UNPLUG | `0x22e448` | Desconecta |
 | REPORT | `0x22e44c` | Un informe de entrada |
-| FEEDBACK | `0x22e450` | Espera el informe de salida del juego: vibración, color |
+| FEEDBACK | `0x22e450` | Espera el informe de salida del juego: vibración, color, efectos de los gatillos |
 
 La dirección del mando fija su nombre en el sistema, así que los juegos y Steam recuerdan sus ajustes entre sesiones. La cola de informes conserva en orden los cambios de los botones y guarda como mucho 256 informes.
 
@@ -66,7 +67,7 @@ El `Build.ps1` de la carpeta de cada controlador compila la DLL, fija `DriverVer
 
 ## Firma de laboratorio
 
-Para probar en una máquina virtual, el paquete se firma con un certificado autofirmado temporal, importado en los almacenes **Root** y **TrustedPublisher** del invitado. Después `Lab.ps1` instala el dispositivo y ejecuta las comprobaciones: `Lab.ps1 Smoke` para la pantalla, `pad.exe xbox` y `pad.exe ds4` para los mandos. Paso a paso en `drivers/vdisplay/README.md` y `drivers/vgamepad/README.md`.
+Para probar en una máquina virtual, el paquete se firma con un certificado autofirmado temporal, importado en los almacenes **Root** y **TrustedPublisher** del invitado. Después `Lab.ps1` instala el dispositivo y ejecuta las comprobaciones: `Lab.ps1 Smoke` para la pantalla, `pad.exe xbox`, `pad.exe ds4` y `pad.exe dualsense` para los mandos. Paso a paso en `drivers/vdisplay/README.md` y `drivers/vgamepad/README.md`.
 
 <Aside type="note" title="Diagnóstico">
 Ambos controladores escriben los estados de WDF, IddCx y VHF, los perfiles elegidos y las causas de error en sus propios proveedores de ETW. No hay eventos por fotograma ni por informe.

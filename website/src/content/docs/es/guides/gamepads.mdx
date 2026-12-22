@@ -1,6 +1,6 @@
 ---
 title: Mandos
-description: "Xbox Series y DualShock 4 en un host Windows con el controlador propio de Rustyshine: vibración, sensores de movimiento, panel táctil y barra de luz."
+description: "Xbox Series, DualShock 4 y DualSense en un host Windows con el controlador propio de Rustyshine: vibración, sensores de movimiento, panel táctil, barra de luz y gatillos adaptativos."
 sidebar:
   order: 4
 ---
@@ -19,10 +19,13 @@ Conecta un mando al dispositivo que ejecuta Moonlight o Rustylight e inicia una 
 
 | Mando en el cliente | Cómo lo ve Windows | Qué funciona |
 |---|---|---|
-| PlayStation, o cualquier mando con sensores de movimiento o panel táctil | **DualShock 4** con cable | Botones y palancas, inclinación, toques en el panel táctil, el nivel de batería del cliente, vibración; el color de la barra de luz vuelve al mando del cliente |
+| DualSense en Rustylight para Windows y macOS o en Moonlight para ordenadores | **DualSense** con cable | Todo lo del DualShock 4, el botón del micrófono y los gatillos adaptativos: el mando del cliente recibe la resistencia que pide el juego |
+| Otro mando de PlayStation, o cualquier mando con sensores de movimiento o panel táctil | **DualShock 4** con cable | Botones y palancas, inclinación, toques en el panel táctil, el nivel de batería del cliente, vibración; el color de la barra de luz vuelve al mando del cliente |
 | Todo lo demás | **Xbox Wireless Controller** (Xbox Series) | XInput, Windows.Gaming.Input, GameInput y DirectInput; vibración de las empuñaduras y, si el cliente lo admite, de los gatillos |
 
-El mando Xbox lo atiende el controlador `xinputhid` integrado en Windows, así que el juego lo ve a través de todas las API de juegos. El DualShock 4 funciona a 250 Hz como uno real, y Steam, SDL y los juegos compatibles con DS4 lo entienden.
+El mando Xbox lo atiende el controlador `xinputhid` integrado en Windows, así que el juego lo ve a través de todas las API de juegos. Los mandos de PlayStation funcionan a 250 Hz como los reales, y Steam, SDL y los juegos compatibles con ellos los entienden.
+
+Los gatillos adaptativos necesitan un DualSense en el cliente y un juego que lo admita por cable. Moonlight para ordenadores los transmite desde la versión 6.2.0. Rustylight en Android y en televisores LG todavía no distingue un DualSense de otros mandos de PlayStation, así que allí los juegos ven un DualShock 4.
 
 Windows asigna el número de jugador. El mismo mando del cliente recibe el mismo nombre en el sistema, así que Steam y los juegos recuerdan sus ajustes entre sesiones. Hasta 16 mandos a la vez.
 
@@ -34,15 +37,16 @@ Windows asigna el número de jugador. El mismo mando del cliente recibe el mismo
 Permite los mandos de los dispositivos emparejados. Desactívalo si el mando de un cliente no debe controlar el host. El interruptor solo aparece cuando el controlador de mandos está instalado. Un perfil de dispositivo puede cambiarlo para un dispositivo concreto.
 </Setting>
 
-### Emular siempre Xbox para los juegos XInput
+### Mando que ven los juegos
 
-<Setting id="device.force_xbox">
-Algunos juegos solo entienden XInput y no ven un DualShock 4. Para ellos, activa esto en el perfil del dispositivo y vuelve a conectarte: cualquier mando de ese cliente se convierte en un mando Xbox.
+<Setting id="device.virtual_gamepad">
+**Auto** elige el mando más parecido al del dispositivo, como en la tabla de arriba. Si un juego necesita otro, elígelo en el perfil del dispositivo y vuelve a conectarte: **Xbox Series** para los juegos que solo entienden XInput, **DualShock 4** para los que no conocen el DualSense o no vibran con él.
 </Setting>
 
 ## Diferencias con los mandos reales
 
-- Los perfiles actuales no tienen los gatillos adaptativos del DualSense.
+- Un DualSense real con cable es también una tarjeta de sonido, y su vibración más fina es sonido. El virtual no la tiene: la vibración normal y los gatillos adaptativos funcionan, pero un juego que solo vibra mediante sonido se queda quieto. Para él, elige DualShock 4 o Xbox.
+- Las luces de jugador y la luz del micrófono del DualSense no se transmiten al mando del cliente.
 - `XInputGetBatteryInformation` responde «sin batería» para el mando Xbox: el descriptor Bluetooth del Xbox Series no tiene informe de batería.
 - Cuando aparece un DS4, el propio servicio GameInput de Windows detiene los motores y apaga la barra de luz. Lo mismo pasa con un mando real.
 - Los antitrampas a nivel de kernel ven los dispositivos virtuales, igual que veían ViGEmBus.

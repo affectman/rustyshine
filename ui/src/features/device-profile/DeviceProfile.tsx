@@ -8,6 +8,7 @@ import {
   inputLabels,
   type PageProps,
   type Profile,
+  type VirtualGamepad,
 } from "../../entities/host/model";
 import { deviceName } from "../../entities/host/network";
 import {
@@ -88,7 +89,7 @@ function ProfileFields({ state, post, id, draft, bare }: PageProps & { id: strin
         virtual_monitor: virtual,
         exclusive: data.has("exclusive"),
         match_mode: data.has("match"),
-        force_xbox: data.has("xbox"),
+        virtual_gamepad: (str(data, "virtual_gamepad") || p.virtual_gamepad) as VirtualGamepad,
         desktop_idle: caps.os === "Windows" ? data.has("desktop_idle") : p.desktop_idle,
         lock_after_stream: lockable ? data.has("lock_after_stream") : false,
         display: str(data, "display"),
@@ -197,12 +198,15 @@ function ProfileFields({ state, post, id, draft, bare }: PageProps & { id: strin
                 <small>{tr("device_profile.pc_shows_lock_screen_when_stream_ends")}</small>
               </>
             )}
-            {(caps.gamepad !== null || p.force_xbox) && (
-              <Check
-                name="xbox"
-                label="device_profile.always_emulate_xbox_for_xinput_games"
-                defaultChecked={p.force_xbox}
-              />
+            {(caps.gamepad !== null || (p.virtual_gamepad ?? "auto") !== "auto") && (
+              <Field title="device_profile.gamepad_that_games_see" hint="device_profile.auto_picks_closest_gamepad">
+                <select name="virtual_gamepad" defaultValue={p.virtual_gamepad}>
+                  <option value="auto">{tr("common.auto")}</option>
+                  <option value="xbox">Xbox Series</option>
+                  <option value="ds4">DualShock 4</option>
+                  <option value="dualsense">DualSense</option>
+                </select>
+              </Field>
             )}
             <details>
               <summary>{tr("device_profile.device_audio_input_and_network")}</summary>

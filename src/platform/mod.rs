@@ -413,7 +413,7 @@ pub struct StreamIo {
     pub linux_encoder: String,
     pub audio_metrics: Arc<AudioMetrics>,
     pub feedback: GamepadFeedbackSink,
-    pub force_xbox: bool,
+    pub virtual_gamepad: crate::settings::VirtualGamepad,
     pub video: Sender<EncodedFrame>,
     pub audio: Sender<PcmFrame>,
     pub recovery: Receiver<EncoderControl>,

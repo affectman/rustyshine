@@ -12,7 +12,7 @@ Rustyshine streamt Desktop, Spiele und Systemton eines Computers mit Windows, ma
 
 - **Verbindet nach Remotedesktop und am Anmeldebildschirm.** Der Windows-Dienst zeigt den Anmeldebildschirm und holt den Desktop nach RDP auf die Konsole zurück – ein häufiger Grund, warum Moonlight keine Verbindung bekommt.
 - **Ein virtueller Bildschirm im Modus des Clients,** etwa 3024 × 1964 bei 120 Hz für ein MacBook. Nach dem Stream kehrt die Bildschirmanordnung zurück.
-- **Ein eigener Gamepad-Treiber.** Xbox Series und DualShock 4 mit Vibration, Bewegungssensoren, Touchpad und Lightbar, ohne ViGEmBus.
+- **Ein eigener Gamepad-Treiber.** Xbox Series, DualShock 4 und DualSense mit Vibration, Bewegungssensoren, Touchpad, Lightbar und adaptiven Triggern, ohne ViGEmBus.
 - **Klappt beim ersten Versuch.** Setup legt die Firewall-Regel an, und die Seite **Start** des Panels zeigt, was einer Verbindung noch im Weg steht.
 - **Sagt, warum ein Stream geruckelt hat:** verlorene Pakete, springende Latenz, ein Encoder, der nicht hinterherkommt, oder der Decoder des Clients – und was zu tun ist.
 - **Ein Client aus derselben Familie.** [Rustylight](https://github.com/affectman/rustylight) für Windows, macOS, Android, Android TV und LG-Fernseher bringt eine gemeinsame Zwischenablage, Dateiübertragung und das Übergeben einer Sitzung an ein anderes Gerät.
@@ -77,4 +77,5 @@ Rustyshine ist ein unabhängiges Projekt. Es steht in keiner Verbindung zu NVIDI
 - [Moonlight](https://moonlight-stream.org/), dessen Clients und Protokollcode einen kompatiblen Host möglich gemacht haben.
 - [Sunshine](https://github.com/LizardByte/Sunshine) und [Moonshine](https://github.com/hgaiser/moonshine), die Referenz-Hosts.
 - [ViGEmBus](https://github.com/nefarius/ViGEmBus), für den Aufbau der DualShock-4-Reports.
+- [inputtino](https://github.com/games-on-whales/inputtino), für den Aufbau der DualSense-Reports.
 - [ar1stotel](https://github.com/ar1stotel), für die Arbeit an Protokoll, Panel und Windows-Dienst.

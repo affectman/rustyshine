@@ -1,3 +1,4 @@
+use super::playstation::MISC;
 use anyhow::{Context, Result};
 use rustyshine_gamepad_wire::{
     Hat,
@@ -70,7 +71,6 @@ pub(super) fn report(state: &Gamepad) -> Input {
         state.right_stick.1,
     ]);
     report.set_triggers(state.left_trigger, state.right_trigger);
-    // Moonlight's misc button is the Share button of Series pads.
-    report.set_buttons(hat, buttons, flags & 0x20_0000 != 0);
+    report.set_buttons(hat, buttons, flags & MISC != 0);
     report
 }

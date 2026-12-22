@@ -39,8 +39,8 @@ param(
     [int]$Rounds = 50,
     # Run for this long instead of a number of rounds.
     [double]$Hours = 0,
-    # xbox and ds4: the controller scenario over a stream. desktop: a stream with no input.
-    [ValidateSet('xbox', 'ds4', 'desktop')][string]$Kind = 'xbox',
+    # xbox, ds4 and dualsense: the controller scenario over a stream. desktop: a stream with no input.
+    [ValidateSet('xbox', 'ds4', 'dualsense', 'desktop')][string]$Kind = 'xbox',
     [int]$WarmUp = 5,
     [int]$MinRounds = 10,
     [int]$MaxHandleGrowth = 300,

@@ -1,21 +1,27 @@
 //! Lab client of the Rustyshine gamepad driver. It plugs pads the way the host
 //! does and checks them the way games see them: XInput for the Xbox pad, HID
-//! reads, features and output reports for the DS4.
+//! reads, features and output reports for the PlayStation pads.
 //!
-//! pad query              driver version and free slots
-//! pad hold xbox|ds4 [s]  plug one pad for manual tests (joy.cpl, SDL, Steam)
-//! pad xbox               XInput check, rumble round trip and latency
-//! pad ds4                HID check: features, 250 Hz clock, touch, rumble, lightbar
-//! pad probe xbox|ds4     the game side of a labclient scenario streamed from another machine
+//! pad query             driver version, free slots and the pads it can plug
+//! pad hold <pad> [s]    plug one pad for manual tests (joy.cpl, SDL, Steam)
+//! pad xbox              XInput check, rumble round trip and latency
+//! pad ds4               HID check: features, 250 Hz clock, touch, rumble, lightbar
+//! pad dualsense         the same, and the trigger effects
+//! pad probe <pad>       the game side of a labclient scenario streamed from another machine
+//!
+//! <pad> is xbox, ds4 or dualsense.
 
 mod probe;
+mod sony;
 
 use rustyshine_gamepad_wire::{
     Feedback, Hat, Plug, Profile,
     client::Control,
-    ds4::{self, Contact},
+    ds4, dualsense,
+    playstation::{self, Contact, INPUT_LEN, button, special},
     xbox,
 };
+use sony::{Effects, Sony};
 use std::{
     collections::BTreeSet,
     ffi::OsString,
@@ -61,10 +67,16 @@ fn main() -> ExitCode {
             rest.first().and_then(|s| s.parse().ok()).unwrap_or(60),
         ),
         ["xbox"] => check_xbox(),
-        ["ds4"] => check_ds4(),
+        ["ds4"] => check_playstation::<ds4::Input>(),
+        ["dualsense"] => check_playstation::<dualsense::Input>(),
         ["probe", "xbox"] => probe::xbox(),
-        ["probe", "ds4"] => probe::ds4(),
-        _ => Err("usage: pad query | hold xbox|ds4 [seconds] | xbox | ds4 | probe xbox|ds4".into()),
+        ["probe", "ds4"] => probe::playstation::<ds4::Input>(),
+        ["probe", "dualsense"] => probe::playstation::<dualsense::Input>(),
+        _ => Err(
+            "usage: pad query | hold <pad> [seconds] | <pad> | probe <pad>, where <pad> is \
+             xbox, ds4 or dualsense"
+                .into(),
+        ),
     };
     match result {
         Ok(()) => {
@@ -122,6 +134,7 @@ fn hold(kind: &str, seconds: u64) -> Result<()> {
     let profile = match kind {
         "xbox" => Profile::Xbox,
         "ds4" => Profile::Ds4,
+        "dualsense" => Profile::DualSense,
         _ => return Err(format!("unknown pad {kind}")),
     };
     let control = open()?;
@@ -138,12 +151,8 @@ fn hold(kind: &str, seconds: u64) -> Result<()> {
                 report.set_sticks([x, y, 0, 0]);
                 report.0.to_vec()
             }
-            Profile::Ds4 => {
-                let mut report = ds4::Input::neutral();
-                let byte = |v: i16| ((i32::from(v) + 32768) >> 8) as u8;
-                report.set_sticks([byte(x), byte(y.saturating_neg()), 0x80, 0x80]);
-                report.0.to_vec()
-            }
+            Profile::Ds4 => circling::<ds4::Input>(x, y),
+            Profile::DualSense => circling::<dualsense::Input>(x, y),
         };
         control
             .report(pad, &report)
@@ -154,6 +163,14 @@ fn hold(kind: &str, seconds: u64) -> Result<()> {
         thread::sleep(Duration::from_millis(16));
     }
     Ok(())
+}
+
+/// A PlayStation report with the left stick at an XInput position.
+fn circling<P: Sony>(x: i16, y: i16) -> Vec<u8> {
+    let mut report = P::neutral();
+    let byte = |v: i16| ((i32::from(v) + 32768) >> 8) as u8;
+    report.set_sticks([byte(x), byte(y.saturating_neg()), 0x80, 0x80]);
+    report.bytes().to_vec()
 }
 
 fn wait_for<T>(what: &str, limit: Duration, mut probe: impl FnMut() -> Option<T>) -> Result<T> {
@@ -373,7 +390,9 @@ fn hid_paths() -> Vec<OsString> {
         .collect()
 }
 
-fn ds4_paths() -> BTreeSet<OsString> {
+/// HID devices with the vendor and product of `profile`.
+fn pad_paths(profile: Profile) -> BTreeSet<OsString> {
+    let (vendor, product, _) = profile.identity();
     hid_paths()
         .into_iter()
         .filter(|path| {
@@ -387,7 +406,7 @@ fn ds4_paths() -> BTreeSet<OsString> {
             };
             // SAFETY: an open HID handle and a sized out structure.
             let read = unsafe { HidD_GetAttributes(HANDLE(file.as_raw_handle()), &mut attributes) };
-            read && (attributes.VendorID, attributes.ProductID) == (ds4::VENDOR, ds4::PRODUCT)
+            read && (attributes.VendorID, attributes.ProductID) == (vendor, product)
         })
         .collect()
 }
@@ -406,23 +425,41 @@ fn feature(file: &File, id: u8, length: usize) -> Option<Vec<u8>> {
     .then_some(report)
 }
 
-fn check_ds4() -> Result<()> {
-    let before = ds4_paths();
-    let control = open()?;
-    let (_listener, feedback) = listen(&control)?;
-    let pad = plug(&control, Profile::Ds4, 2)?;
-    let path = wait_for("the DS4 HID device", Duration::from_secs(10), || {
-        ds4_paths().difference(&before).next().cloned()
-    })?;
-    println!("HID {}", path.to_string_lossy());
-    let file = OpenOptions::new()
+/// The pad's HID device, read and written as a game does.
+fn open_pad(path: &OsString) -> Result<File> {
+    OpenOptions::new()
         .read(true)
         .write(true)
         .share_mode(3)
-        .open(&path)
-        .map_err(|e| e.to_string())?;
+        .open(path)
+        .map_err(|e| e.to_string())
+}
+
+/// Input reports of `file` with their arrival, from a thread of their own.
+fn read_reports<P: Sony + Send + 'static>(file: &File) -> Result<mpsc::Receiver<(Instant, P)>> {
+    let mut reader = file.try_clone().map_err(|e| e.to_string())?;
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let mut packet = [0u8; INPUT_LEN];
+        while reader.read_exact(&mut packet).is_ok()
+            && tx.send((Instant::now(), P::read(packet))).is_ok()
+        {}
+    });
+    Ok(rx)
+}
+
+fn check_playstation<P: Sony + Send + 'static>() -> Result<()> {
+    let before = pad_paths(P::PROFILE);
+    let control = open()?;
+    let (_listener, feedback) = listen(&control)?;
+    let pad = plug(&control, P::PROFILE, 2)?;
+    let path = wait_for("the pad's HID device", Duration::from_secs(10), || {
+        pad_paths(P::PROFILE).difference(&before).next().cloned()
+    })?;
+    println!("HID {}", path.to_string_lossy());
+    let file = open_pad(&path)?;
     let mut failures = Vec::new();
-    for (id, length) in [(0x02, 37), (0x12, 16), (0x81, 7), (0xa3, 49)] {
+    for &(id, length) in P::FEATURES {
         match feature(&file, id, length) {
             Some(report) => println!("ok   feature {id:#04x}: {:02x?}", &report[..length.min(16)]),
             None => {
@@ -431,7 +468,8 @@ fn check_ds4() -> Result<()> {
             }
         }
     }
-    if let Some(pairing) = feature(&file, 0x12, 16) {
+    let (pairing, length) = P::FEATURES[0];
+    if let Some(pairing) = feature(&file, pairing, length) {
         // The pad sends its address least significant byte first.
         check(
             "address",
@@ -441,132 +479,36 @@ fn check_ds4() -> Result<()> {
         );
     }
 
-    let mut reader = file.try_clone().map_err(|e| e.to_string())?;
-    let (tx, rx) = mpsc::channel::<(Instant, [u8; 64])>();
-    thread::spawn(move || {
-        let mut packet = [0u8; 64];
-        while reader.read_exact(&mut packet).is_ok() && tx.send((Instant::now(), packet)).is_ok() {}
-    });
-    let window = Instant::now();
-    let mut reports = Vec::new();
-    while window.elapsed() < Duration::from_secs(2) {
-        if let Ok(item) = rx.recv_timeout(Duration::from_millis(100)) {
-            reports.push(item);
-        }
-    }
-    let rate = reports.len() as f64 / 2.0;
-    let steps: Vec<u16> = reports
-        .windows(2)
-        .map(|w| {
-            let t = |p: &[u8; 64]| u16::from_le_bytes([p[10], p[11]]);
-            t(&w[1].1).wrapping_sub(t(&w[0].1))
-        })
-        .collect();
-    let counters_ok = reports
-        .windows(2)
-        .all(|w| (w[1].1[7] >> 2) == ((w[0].1[7] >> 2) + 1) & 63);
-    let mut gaps: Vec<Duration> = reports.windows(2).map(|w| w[1].0 - w[0].0).collect();
-    gaps.sort();
-    println!(
-        "info {} reports in 2 s ({rate:.0}/s), clock steps {:?}..{:?}, gap p50 {:?} p99 {:?}",
-        reports.len(),
-        steps.iter().min(),
-        steps.iter().max(),
-        gaps.get(gaps.len() / 2),
-        gaps.get(gaps.len() * 99 / 100)
-    );
-    check(
-        "rate 240-260/s",
-        (240.0..=260.0).contains(&rate),
-        true,
-        &mut failures,
-    );
-    check("counter +1 per report", counters_ok, true, &mut failures);
+    let rx = read_reports::<P>(&file)?;
+    check_stream(&rx, &mut failures);
+    check_state(&control, pad, &rx, &file, &mut failures)?;
 
-    let mut state = ds4::Input::neutral();
-    state.set_buttons(Hat::Right, ds4::button::CROSS | ds4::button::L1);
-    state.set_special(ds4::special::PS);
-    state.set_gyro([8839, -8886, 8893]);
-    state.set_accel([7808, -8116, 7482]);
-    state.set_touch(
-        1,
-        [
-            Some(Contact {
-                tracking: 5,
-                x: 1919,
-                y: 942,
-            }),
-            None,
-        ],
-    );
-    control.report(pad, &state.0).map_err(|e| e.to_string())?;
-    let seen = wait_for("the pressed state", Duration::from_secs(2), || {
-        rx.try_recv().ok().filter(|(_, p)| p[5] & 0x20 != 0)
-    });
-    match seen {
-        Ok((_, p)) => {
-            let got = ds4::Input(p);
-            check(
-                "buttons",
-                (got.hat(), got.buttons(), got.special()),
-                (2u8, ds4::button::CROSS | ds4::button::L1, 1u8),
-                &mut failures,
-            );
-            check(
-                "motion",
-                got.motion(),
-                [8839i16, -8886, 8893, 7808, -8116, 7482],
-                &mut failures,
-            );
-            check(
-                "touch",
-                got.contact(0),
-                Some(Contact {
-                    tracking: 5,
-                    x: 1919,
-                    y: 942,
-                }),
-                &mut failures,
-            );
-        }
-        Err(error) => {
-            println!("FAIL {error}");
-            failures.push("input".into());
-        }
-    }
-    let mut input = [0u8; 64];
-    input[0] = 1;
-    // SAFETY: an open HID handle and a full-size buffer.
-    let polled =
-        unsafe { HidD_GetInputReport(HANDLE(file.as_raw_handle()), input.as_mut_ptr().cast(), 64) };
-    check(
-        "HidD_GetInputReport",
-        polled && input[5] & 0x20 != 0,
-        true,
-        &mut failures,
-    );
-
-    let mut command = [0u8; 32];
-    command[..11].copy_from_slice(&[5, 0x07, 0x04, 0, 61, 147, 10, 20, 30, 0, 0]);
     let mut writer = file.try_clone().map_err(|e| e.to_string())?;
-    writer
-        .write_all(&command)
-        .map_err(|e| format!("WriteFile: {e}"))?;
-    expect_output(
-        &feedback,
-        Some((147, 61)),
-        Some([10, 20, 30]),
-        "WriteFile",
-        &mut failures,
-    );
-    command[..11].copy_from_slice(&[5, 0x01, 0x04, 0, 0, 0, 0, 0, 0, 0, 0]);
+    let mut write = |report: &[u8]| {
+        writer
+            .write_all(report)
+            .map_err(|e| format!("WriteFile: {e}"))
+    };
+    let effects = (Some((147, 61)), Some([10, 20, 30]));
+    write(&P::command(effects))?;
+    expect_output::<P>(&feedback, effects, "WriteFile", &mut failures);
+    if P::PROFILE == Profile::DualSense {
+        // A colour right behind the effect must not take its place in the driver's queue.
+        let light = (None, Some([40, 50, 60]));
+        write(&sony::right_trigger(sony::WEAPON))?;
+        write(&P::command(light))?;
+        expect_trigger(&feedback, sony::WEAPON, &mut failures);
+        expect_output::<P>(&feedback, light, "the colour behind it", &mut failures);
+    }
+    let stop = (Some((0, 0)), None);
+    let mut command = P::command(stop);
     // VHF routes only WriteFile to the driver; a real pad also takes SET_REPORT.
     // SAFETY: an open HID handle and the report buffer.
     let sent = unsafe {
         HidD_SetOutputReport(
             HANDLE(file.as_raw_handle()),
             command.as_mut_ptr().cast(),
-            32,
+            command.len() as u32,
         )
     };
     println!(
@@ -577,52 +519,173 @@ fn check_ds4() -> Result<()> {
             "not supported by VHF"
         }
     );
-    writer
-        .write_all(&command)
-        .map_err(|e| format!("WriteFile: {e}"))?;
-    expect_output(
-        &feedback,
-        Some((0, 0)),
-        None,
-        "WriteFile stop",
-        &mut failures,
-    );
+    write(&command)?;
+    expect_output::<P>(&feedback, stop, "WriteFile stop", &mut failures);
 
     drop(file);
     control.unplug(pad).map_err(|e| format!("unplug: {e}"))?;
-    wait_for("the DS4 to leave", Duration::from_secs(5), || {
-        (!ds4_paths().contains(&path)).then_some(())
+    wait_for("the pad to leave", Duration::from_secs(5), || {
+        (!pad_paths(P::PROFILE).contains(&path)).then_some(())
     })?;
     finish(failures)
 }
 
-fn expect_output(
+/// Two seconds of an idle pad: 250 reports a second, none lost, the clock keeping time.
+fn check_stream<P: Sony>(rx: &mpsc::Receiver<(Instant, P)>, failures: &mut Vec<String>) {
+    let window = Instant::now();
+    let mut reports = Vec::new();
+    while window.elapsed() < Duration::from_secs(2) {
+        if let Ok(item) = rx.recv_timeout(Duration::from_millis(100)) {
+            reports.push(item);
+        }
+    }
+    let rate = reports.len() as f64 / 2.0;
+    let steps: Vec<u32> = reports.windows(2).map(|w| w[1].1.since(&w[0].1)).collect();
+    let counters_ok = reports
+        .windows(2)
+        .all(|w| u16::from(w[1].1.count()) == (u16::from(w[0].1.count()) + 1) % P::COUNTS);
+    let mut gaps: Vec<Duration> = reports.windows(2).map(|w| w[1].0 - w[0].0).collect();
+    gaps.sort();
+    println!(
+        "info {} reports in 2 s ({rate:.0}/s), clock steps {:?}..{:?} us, gap p50 {:?} p99 {:?}",
+        reports.len(),
+        steps.iter().min(),
+        steps.iter().max(),
+        gaps.get(gaps.len() / 2),
+        gaps.get(gaps.len() * 99 / 100)
+    );
+    check(
+        "rate 240-260/s",
+        (240.0..=260.0).contains(&rate),
+        true,
+        failures,
+    );
+    check("counter +1 per report", counters_ok, true, failures);
+    // A report read late only adds to its lag, so the least lag of each half shows whether
+    // the pad's clock runs at the PC's pace: a second apart, 10 ms are one percent.
+    let mut lag = 0.0;
+    let mut lags = vec![lag];
+    for (pair, step) in reports.windows(2).zip(&steps) {
+        lag += (pair[1].0 - pair[0].0).as_secs_f64() - f64::from(*step) / 1e6;
+        lags.push(lag);
+    }
+    let (early, late) = lags.split_at(lags.len() / 2);
+    let least = |half: &[f64]| half.iter().copied().fold(f64::INFINITY, f64::min);
+    let drift = least(late) - least(early);
+    check(
+        "the pad's clock keeps time",
+        drift.abs() < 0.01,
+        true,
+        failures,
+    );
+}
+
+/// One pressed state, as HID reads it and as `HidD_GetInputReport` does.
+fn check_state<P: Sony>(
+    control: &Control,
+    pad: u16,
+    rx: &mpsc::Receiver<(Instant, P)>,
+    file: &File,
+    failures: &mut Vec<String>,
+) -> Result<()> {
+    let [x, y] = P::LAYOUT.touch_max;
+    let corner = Contact { tracking: 5, x, y };
+    let motion = [8839, -8886, 8893, 7808, -8116, 7482];
+    let mut state = P::neutral();
+    state.set_buttons(Hat::Right, button::CROSS | button::L1);
+    state.set_special(special::PS);
+    state.set_gyro([motion[0], motion[1], motion[2]]);
+    state.set_accel([motion[3], motion[4], motion[5]]);
+    state.set_touch(1, [Some(corner), None]);
+    control
+        .report(pad, state.bytes())
+        .map_err(|e| e.to_string())?;
+    let seen = wait_for("the pressed state", Duration::from_secs(2), || {
+        rx.try_recv()
+            .ok()
+            .filter(|(_, report)| report.buttons() & button::CROSS != 0)
+    });
+    match seen {
+        Ok((_, got)) => {
+            check(
+                "buttons",
+                (got.hat(), got.buttons(), got.special()),
+                (2u8, button::CROSS | button::L1, special::PS),
+                failures,
+            );
+            check("motion", got.motion(), motion, failures);
+            check("touch", got.contact(0), Some(corner), failures);
+        }
+        Err(error) => {
+            println!("FAIL {error}");
+            failures.push("input".into());
+        }
+    }
+    let mut input = [0u8; INPUT_LEN];
+    input[0] = playstation::INPUT_ID;
+    // SAFETY: an open HID handle and a full-size buffer.
+    let polled = unsafe {
+        HidD_GetInputReport(
+            HANDLE(file.as_raw_handle()),
+            input.as_mut_ptr().cast(),
+            INPUT_LEN as u32,
+        )
+    };
+    check(
+        "HidD_GetInputReport",
+        polled && P::read(input).buttons() & button::CROSS != 0,
+        true,
+        failures,
+    );
+    Ok(())
+}
+
+fn expect_output<P: Sony>(
     feedback: &mpsc::Receiver<Feedback>,
-    rumble: Option<(u8, u8)>,
-    lightbar: Option<[u8; 3]>,
+    want: Effects,
     via: &str,
     failures: &mut Vec<String>,
 ) {
-    // GameInput writes its own reports when a DS4 arrives; wait for ours.
+    // GameInput writes its own reports when a PlayStation pad arrives; wait for ours.
     let got = wait_for(via, Duration::from_secs(2), || {
         let report = feedback.try_recv().ok()?.report;
-        let output = ds4::parse_output(&report)?;
-        let ours = (output.rumble, output.lightbar) == (rumble, lightbar);
-        if !ours {
+        let effects = P::parse(&report)?;
+        if effects != want {
             println!("info output from another writer: {report:02x?}");
         }
-        ours.then_some(output)
+        (effects == want).then_some(effects)
     });
     match got {
-        Ok(output) => check(
-            via,
-            (output.rumble, output.lightbar),
-            (rumble, lightbar),
-            failures,
-        ),
+        Ok(effects) => check(via, effects, want, failures),
         Err(error) => {
             println!("FAIL {error}");
             failures.push(via.into());
+        }
+    }
+}
+
+fn expect_trigger(
+    feedback: &mpsc::Receiver<Feedback>,
+    want: dualsense::TriggerEffect,
+    failures: &mut Vec<String>,
+) {
+    let got = wait_for("the trigger effect", Duration::from_secs(2), || {
+        let output = dualsense::parse_output(&feedback.try_recv().ok()?.report)?;
+        output.right_trigger.map(|effect| (effect, output))
+    });
+    match got {
+        Ok((effect, output)) => {
+            check("right trigger effect", effect, want, failures);
+            check(
+                "it leaves the rest alone",
+                (output.rumble, output.lightbar, output.left_trigger),
+                (None::<u8>, None::<u8>, None::<u8>),
+                failures,
+            );
+        }
+        Err(error) => {
+            println!("FAIL {error}");
+            failures.push("right trigger effect".into());
         }
     }
 }

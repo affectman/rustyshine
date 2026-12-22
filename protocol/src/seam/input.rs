@@ -46,6 +46,11 @@ pub struct PointerSample {
     pub rotation: Option<u16>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+pub enum TriggerSide {
+    Left,
+    Right,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub enum GamepadFeedback {
     Rumble {
         index: u16,
@@ -70,6 +75,63 @@ pub enum GamepadFeedback {
         green: u8,
         blue: u8,
     },
+    /// The resistance of one DualSense trigger: the effect type and its ten
+    /// parameters, as the pad itself takes them.
+    AdaptiveTrigger {
+        index: u16,
+        side: TriggerSide,
+        effect: [u8; 11],
+    },
+}
+impl GamepadFeedback {
+    /// The adaptive trigger effect that lets a trigger move freely again.
+    pub const TRIGGER_OFF: [u8; 11] = [5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+
+    /// The controller and what of it the event sets. A newer event with the same
+    /// target says everything the older one did.
+    pub fn target(self) -> (u16, u8) {
+        match self {
+            Self::Rumble { index, .. } => (index, 0),
+            Self::MotionRequest { index, sensor, .. } => (
+                index,
+                match sensor {
+                    MotionSensor::Accelerometer => 1,
+                    MotionSensor::Gyroscope => 2,
+                },
+            ),
+            Self::TriggerRumble { index, .. } => (index, 3),
+            Self::Led { index, .. } => (index, 4),
+            Self::AdaptiveTrigger { index, side, .. } => (
+                index,
+                match side {
+                    TriggerSide::Left => 5,
+                    TriggerSide::Right => 6,
+                },
+            ),
+        }
+    }
+
+    /// The event that ends this effect, for those a controller keeps up on its own.
+    pub fn stop(self) -> Option<Self> {
+        match self {
+            Self::Rumble { index, .. } => Some(Self::Rumble {
+                index,
+                low: 0,
+                high: 0,
+            }),
+            Self::TriggerRumble { index, .. } => Some(Self::TriggerRumble {
+                index,
+                left: 0,
+                right: 0,
+            }),
+            Self::AdaptiveTrigger { index, side, .. } => Some(Self::AdaptiveTrigger {
+                index,
+                side,
+                effect: Self::TRIGGER_OFF,
+            }),
+            Self::MotionRequest { .. } | Self::Led { .. } => None,
+        }
+    }
 }
 /// The client controller's battery, as Moonlight reports it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]

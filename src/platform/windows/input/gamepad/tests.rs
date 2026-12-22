@@ -10,15 +10,93 @@ use windows::Win32::UI::Input::XboxController::{
 };
 
 #[test]
-fn chooses_sensor_profile_and_preserves_xinput_override() {
-    let motion_pad = PadInfo {
-        kind: 0,
-        capabilities: GYROSCOPE | ACCELEROMETER,
+fn games_see_the_closest_pad_unless_the_owner_chose_one() {
+    let pad = |kind, capabilities, misc| PadInfo {
+        kind,
+        capabilities,
+        misc,
     };
-    assert!(motion_pad.prefers_ds4(false));
-    assert!(!motion_pad.prefers_ds4(true));
-    assert!(!PadInfo::LEGACY.prefers_ds4(false));
+    let motion = GYROSCOPE | ACCELEROMETER;
+    let dualsense = pad(PLAYSTATION, motion | TOUCHPAD, true);
+    let xbox_series = pad(1, RUMBLE | TRIGGER_RUMBLE, true);
+    for (controller, closest) in [
+        (dualsense, Profile::DualSense),
+        (pad(PLAYSTATION, motion | TOUCHPAD, false), Profile::Ds4),
+        (pad(PLAYSTATION, 0, false), Profile::Ds4),
+        (pad(0, motion, false), Profile::Ds4),
+        (pad(3, motion, true), Profile::Ds4),
+        (xbox_series, Profile::Xbox),
+        (PadInfo::LEGACY, Profile::Xbox),
+    ] {
+        assert_eq!(controller.profile(VirtualGamepad::Auto), closest);
+        for (choice, profile) in [
+            (VirtualGamepad::Xbox, Profile::Xbox),
+            (VirtualGamepad::Ds4, Profile::Ds4),
+            (VirtualGamepad::DualSense, Profile::DualSense),
+        ] {
+            assert_eq!(controller.profile(choice), profile);
+        }
+    }
     assert!(PadInfo::LEGACY.supports(RUMBLE));
+}
+
+#[test]
+fn a_game_that_repeats_itself_every_frame_reaches_the_client_once() {
+    let mut route = Route::new(2, RUMBLE, Profile::DualSense);
+    let start = Instant::now();
+    let mut news = |event, ms| route.is_news(event, start + Duration::from_millis(ms));
+    let rumble = |low| GamepadFeedback::Rumble {
+        index: 2,
+        low,
+        high: 0,
+    };
+    let trigger = |side, strength| GamepadFeedback::AdaptiveTrigger {
+        index: 2,
+        side,
+        effect: [strength; 11],
+    };
+    let (left, right) = (TriggerSide::Left, TriggerSide::Right);
+    assert!(news(rumble(500), 0));
+    assert!(news(trigger(left, 1), 0) && news(trigger(right, 1), 0));
+    for ms in [4, 8, 999] {
+        assert!(!news(rumble(500), ms));
+        assert!(!news(trigger(left, 1), ms) && !news(trigger(right, 1), ms));
+    }
+    assert!(news(rumble(500), 1000), "renewed before the motors run out");
+    assert!(!news(rumble(500), 1004));
+    assert!(!news(trigger(left, 1), 5000), "a trigger keeps its effect");
+    assert!(news(trigger(left, 2), 5004) && !news(trigger(right, 1), 5004));
+    assert!(news(rumble(0), 5008));
+    assert!(!news(rumble(0), 9000), "nothing to renew once stopped");
+    assert!(news(rumble(500), 9004));
+}
+
+#[test]
+fn a_released_pad_ends_only_what_its_game_left_running() {
+    let rumble = |low| GamepadFeedback::Rumble {
+        index: 1,
+        low,
+        high: 0,
+    };
+    let trigger = |side, effect| GamepadFeedback::AdaptiveTrigger {
+        index: 1,
+        side,
+        effect,
+    };
+    let off = GamepadFeedback::TRIGGER_OFF;
+    let mut route = Route::new(1, RUMBLE, Profile::DualSense);
+    let now = Instant::now();
+    for event in [
+        rumble(9),
+        trigger(TriggerSide::Left, [2; 11]),
+        trigger(TriggerSide::Right, [2; 11]),
+        rumble(0),
+        trigger(TriggerSide::Left, off),
+    ] {
+        assert!(route.is_news(event, now));
+    }
+    let stops: Vec<_> = route.stops().collect();
+    assert_eq!(stops, [trigger(TriggerSide::Right, off)]);
 }
 
 #[test]
@@ -26,7 +104,12 @@ fn chooses_sensor_profile_and_preserves_xinput_override() {
 fn auto_and_xbox_profiles_apply_announced_sensor_capabilities() {
     for force_xbox in [false, true] {
         let feedback = GamepadFeedbackSink::default();
-        let mut pads = Gamepads::new(feedback.clone(), force_xbox);
+        let choice = if force_xbox {
+            VirtualGamepad::Xbox
+        } else {
+            VirtualGamepad::Auto
+        };
+        let mut pads = Gamepads::new(feedback.clone(), choice);
         pads.send(InputEvent::GamepadArrival {
             index: 6,
             kind: 2,
@@ -67,7 +150,7 @@ fn xbox_gamepads_route_input_rumble_stop_and_reconnect() {
         .with_max_level(tracing::Level::DEBUG)
         .try_init();
     let feedback = GamepadFeedbackSink::default();
-    let mut pads = Gamepads::new(feedback.clone(), false);
+    let mut pads = Gamepads::new(feedback.clone(), VirtualGamepad::Auto);
     let markers = [(2, 11079, -18721), (5, -7123, 24517)];
     for &(index, lx, ry) in &markers {
         pads.send(InputEvent::GamepadUpdate(Gamepad {
@@ -204,6 +287,32 @@ fn output_reports_reach_only_what_the_client_controller_has() {
             blue: 30
         }],
         "a light bar write leaves the motors alone"
+    );
+    let mut dualsense = [0u8; 48];
+    dualsense[0] = 2;
+    dualsense[1] = 0x01 | 0x08;
+    dualsense[3..5].copy_from_slice(&[61, 147]);
+    dualsense[22..33].copy_from_slice(&[0x25, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    let left = GamepadFeedback::AdaptiveTrigger {
+        index: 3,
+        side: TriggerSide::Left,
+        effect: [0x25, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    };
+    assert_eq!(
+        feedback_events(3, all, Profile::DualSense, &dualsense),
+        [
+            GamepadFeedback::Rumble {
+                index: 3,
+                low: 147 * 257,
+                high: 61 * 257
+            },
+            left
+        ]
+    );
+    assert_eq!(
+        feedback_events(3, 0, Profile::DualSense, &dualsense),
+        [left],
+        "no capability says whether a controller has adaptive triggers"
     );
     let xbox = [3, 0x0f, 25, 50, 100, 0, 0, 0, 0];
     assert_eq!(

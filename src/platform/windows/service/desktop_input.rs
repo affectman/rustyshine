@@ -5,6 +5,7 @@ use super::{
     input::{Bounds, Input, thread_desktop_name},
     receive, send, source,
 };
+use crate::settings::VirtualGamepad;
 use anyhow::{Context, Result, bail, ensure};
 use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, TrySendError, bounded};
 use rustyshine_protocol::seam::{GamepadFeedbackSink, InputEvent, ReceivedInput};
@@ -223,7 +224,7 @@ struct CaptureContext {
     id: [u8; 16],
     bounds: Bounds,
     feedback: GamepadFeedbackSink,
-    force_xbox: bool,
+    virtual_gamepad: VirtualGamepad,
 }
 
 #[derive(Default)]
@@ -244,13 +245,13 @@ impl CaptureInputs {
         id: [u8; 16],
         bounds: Bounds,
         feedback: GamepadFeedbackSink,
-        force_xbox: bool,
+        virtual_gamepad: VirtualGamepad,
     ) -> Published<'_> {
         *self.current.lock().unwrap() = Some(Arc::new(CaptureContext {
             id,
             bounds,
             feedback,
-            force_xbox,
+            virtual_gamepad,
         }));
         Published(&self.current)
     }
@@ -308,7 +309,7 @@ impl CaptureInputs {
         let mut input = Input::new(
             context.bounds.clone(),
             context.feedback.clone(),
-            context.force_xbox,
+            context.virtual_gamepad,
             !locked,
         );
         if locked {

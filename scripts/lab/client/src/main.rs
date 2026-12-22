@@ -4,7 +4,8 @@
 //! labclient check <host>                      exit 0 when the host still knows this client
 //! labclient restart <host>                    ask the host to restart its computer, as the Rustylight button does
 //! labclient launch <host> <title>             open a catalog entry and wait for its picture
-//! labclient scenario <host> xbox|ds4|input|frame|frame-hevc|login [report] stream the desktop and play a scenario
+//! labclient scenario <host> <kind> [report]   stream the desktop and play a scenario:
+//!                                             xbox|ds4|dualsense|input|frame|frame-hevc|login
 //!
 //! A scenario is a handshake with `pad.exe probe` in the guest: the client sends a marked
 //! controller state until the game side answers with feedback that only a seen state
@@ -34,6 +35,11 @@ const RGB_LED: u16 = 0x80;
 /// Moonlight's button flags.
 const A: u32 = 0x1000;
 const LB: u32 = 0x0100;
+/// The microphone button of a DualSense. Among PlayStation pads only it has one, so the
+/// host tells it from a DualShock 4 by this flag.
+const MISC: u32 = 0x20_0000;
+/// The effect `pad.exe probe dualsense` puts on the right trigger.
+const WEAPON: [u8; 11] = [0x25, 0x84, 0, 7, 0, 0, 0, 0, 0, 0, 0];
 const STEP_LIMIT: Duration = Duration::from_secs(30);
 /// How often a waiting step repeats its state, as a client does while a stick is held.
 const RESEND: Duration = Duration::from_millis(50);
@@ -64,7 +70,7 @@ fn main() -> ExitCode {
         ["launch", host, title] => launch(host, title),
         ["scenario", host, kind, rest @ ..] => scenario(host, kind, rest.first().copied()),
         _ => Err(anyhow::anyhow!(
-            "usage: labclient pair <host> <pin> | check <host> | restart <host> | launch <host> <title> | scenario <host> xbox|ds4|input|frame|frame-hevc|login [report.json]"
+            "usage: labclient pair <host> <pin> | check <host> | restart <host> | launch <host> <title> | scenario <host> xbox|ds4|dualsense|input|frame|frame-hevc|login [report.json]"
         )),
     };
     match result {
@@ -291,6 +297,9 @@ impl Run {
                 rate_hz,
             } => json!({ "ms": at, "motion_request": [slot, sensor, rate_hz] }),
             Event::GamepadLed { slot, rgb } => json!({ "ms": at, "led": [slot, rgb] }),
+            Event::GamepadTriggerEffects { slot, left, right } => {
+                json!({ "ms": at, "trigger_effects": [slot, left, right] })
+            }
             Event::HostEnded(reason) => bail!("the host ended the stream: {reason}"),
             Event::Error(message) => bail!("transport: {message}"),
             _ => return Ok(false),
@@ -336,7 +345,8 @@ fn scenario(address: &str, kind: &str, report: Option<&str>) -> Result<()> {
         "input" => input(&mut run),
         "frame" | "frame-hevc" => frame(&mut run),
         "login" => login(&mut run),
-        "ds4" => ds4(&mut run),
+        "ds4" => playstation(&mut run, false),
+        "dualsense" => playstation(&mut run, true),
         other => Err(anyhow::anyhow!("unknown scenario {other}")),
     };
     let seconds = run.started.elapsed().as_secs_f64();
@@ -590,20 +600,23 @@ fn xbox(run: &mut Run) -> Result<()> {
     Ok(())
 }
 
-/// The probe reads the HID DS4: buttons, motion, touch and battery together, then
-/// writes a light bar colour and motors that the client must receive.
-fn ds4(run: &mut Run) -> Result<()> {
+/// The probe reads the pad in HID: buttons, motion, touch and battery together, then
+/// writes a light bar colour and motors that the client must receive. A DualSense also
+/// gets an effect on its right trigger, right before the colour.
+fn playstation(run: &mut Run, dualsense: bool) -> Result<()> {
+    let name = if dualsense { "dualsense" } else { "ds4" };
+    let own = if dualsense { MISC } else { 0 };
     run.stream.send(Input::GamepadArrival {
         slot: 0,
         kind: 2,
         capabilities: RUMBLE | TOUCHPAD | ACCELEROMETER | GYROSCOPE | BATTERY | RGB_LED,
-        supported_buttons: 0x1f_ffff,
+        supported_buttons: 0x1f_ffff | own,
     })?;
     let held = || {
         vec![
             Input::GamepadSlot {
                 slot: 0,
-                buttons: A,
+                buttons: A | own,
                 lt: 0,
                 rt: 0,
                 lx: 0,
@@ -639,16 +652,20 @@ fn ds4(run: &mut Run) -> Result<()> {
     // The motion request says the pad is attached. A finger goes down only then, as a player's
     // would: before the stream is ready the host keeps the arrival and state, not touches.
     let before_touch = || held().into_iter().take(4).collect();
-    run.step("ds4 motion requested at 250 Hz", &before_touch, &|e| {
-        matches!(
-            e,
-            Event::GamepadMotionRequest {
-                slot: 0,
-                rate_hz: 250,
-                ..
-            }
-        )
-    })?;
+    run.step(
+        &format!("{name} motion requested at 250 Hz"),
+        &before_touch,
+        &|e| {
+            matches!(
+                e,
+                Event::GamepadMotionRequest {
+                    slot: 0,
+                    rate_hz: 250,
+                    ..
+                }
+            )
+        },
+    )?;
     run.stream.send(Input::GamepadTouch {
         slot: 0,
         action: 1,
@@ -657,15 +674,35 @@ fn ds4(run: &mut Run) -> Result<()> {
         y: 0.5,
         pressure: 1.,
     })?;
-    run.step("ds4 state reaches HID, light bar comes back", &held, &|e| {
-        matches!(
-            e,
-            Event::GamepadLed {
-                slot: 0,
-                rgb: [10, 20, 30]
-            }
-        )
-    })?;
+    if dualsense {
+        run.step(
+            "dualsense state reaches HID, the trigger effect comes back",
+            &held,
+            &|e| {
+                matches!(
+                    e,
+                    Event::GamepadTriggerEffects {
+                        slot: 0,
+                        left: None,
+                        right: Some(WEAPON)
+                    }
+                )
+            },
+        )?;
+    }
+    run.step(
+        &format!("{name} state reaches HID, light bar comes back"),
+        &held,
+        &|e| {
+            matches!(
+                e,
+                Event::GamepadLed {
+                    slot: 0,
+                    rgb: [10, 20, 30]
+                }
+            )
+        },
+    )?;
     let released = || {
         vec![Input::GamepadSlot {
             slot: 0,
@@ -686,9 +723,22 @@ fn ds4(run: &mut Run) -> Result<()> {
         y: 0.5,
         pressure: 0.,
     })?;
-    run.step("ds4 release reaches HID", &released, &|e| {
+    run.step(&format!("{name} release reaches HID"), &released, &|e| {
         matches!(e, Event::GamepadRumble { slot: 0, low, high } if *low == 120 * 257 && *high == 60 * 257)
     })?;
     run.stream.send(Input::GamepadSlotDisconnect(0))?;
+    if dualsense {
+        // A controller keeps the last effect, so the host takes it off with the pad.
+        run.step("dualsense leaves its triggers free", &Vec::new, &|e| {
+            matches!(
+                e,
+                Event::GamepadTriggerEffects {
+                    slot: 0,
+                    right: Some([5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+                    ..
+                }
+            )
+        })?;
+    }
     Ok(())
 }

@@ -6,7 +6,7 @@ use rustyshine_protocol::seam::{
     AmfOptions, EncoderExperiments, InputEvent, NvencInput, NvencNv12, NvencOptions,
 };
 use rustyshine_protocol::server::StreamExperiments;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::{
     collections::BTreeMap,
     fs,
@@ -326,6 +326,33 @@ impl StreamSettings {
         }
     }
 }
+/// The gamepad games see for a device's controllers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum VirtualGamepad {
+    /// The one closest to the controller in the player's hands.
+    #[default]
+    Auto,
+    Xbox,
+    Ds4,
+    DualSense,
+}
+
+/// `force_xbox` held a boolean: always an Xbox pad, or the closest one.
+fn gamepad_or_checkbox<'de, D: Deserializer<'de>>(value: D) -> Result<VirtualGamepad, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Stored {
+        Checkbox(bool),
+        Choice(VirtualGamepad),
+    }
+    Ok(match Stored::deserialize(value)? {
+        Stored::Checkbox(false) => VirtualGamepad::Auto,
+        Stored::Checkbox(true) => VirtualGamepad::Xbox,
+        Stored::Choice(choice) => choice,
+    })
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct DeviceProfile {
@@ -337,7 +364,10 @@ pub struct DeviceProfile {
     pub virtual_monitor: bool,
     pub exclusive: bool,
     pub match_mode: bool,
-    pub force_xbox: bool,
+    /// Which gamepad games see. Profiles from before the choice hold the checkbox it
+    /// replaced.
+    #[serde(alias = "force_xbox", deserialize_with = "gamepad_or_checkbox")]
+    pub virtual_gamepad: VirtualGamepad,
     pub desktop_idle: bool,
     /// Lock the computer when this device's stream ends, as a remote desktop does: the
     /// desktop is not left open on the monitors of a room the owner is not in. The next
@@ -917,7 +947,7 @@ mod tests {
             DeviceProfile {
                 virtual_monitor: true,
                 exclusive: true,
-                force_xbox: true,
+                virtual_gamepad: VirtualGamepad::DualSense,
                 name: "MacBook".into(),
                 ..Default::default()
             },
@@ -936,8 +966,30 @@ mod tests {
         assert_eq!(Settings::load(&settings).unwrap().display, "screen A");
         assert!(!DeviceProfile::default().virtual_monitor);
         let legacy: DeviceProfile = serde_json::from_str(r#"{"name":"MacBook"}"#).unwrap();
-        assert!(!legacy.force_xbox);
+        assert_eq!(legacy.virtual_gamepad, VirtualGamepad::Auto);
         assert!(!legacy.desktop_idle);
+        // The checkbox of older hosts becomes the choice it stood for.
+        for (checkbox, choice) in [(false, VirtualGamepad::Auto), (true, VirtualGamepad::Xbox)] {
+            let former: DeviceProfile =
+                serde_json::from_str(&format!(r#"{{"force_xbox":{checkbox}}}"#)).unwrap();
+            assert_eq!(former.virtual_gamepad, choice);
+            let saved = serde_json::to_value(&former).unwrap();
+            assert_eq!(saved.get("force_xbox"), None);
+            assert_eq!(
+                serde_json::from_value::<DeviceProfile>(saved).unwrap(),
+                former
+            );
+        }
+        for (name, choice) in [
+            ("auto", VirtualGamepad::Auto),
+            ("xbox", VirtualGamepad::Xbox),
+            ("ds4", VirtualGamepad::Ds4),
+            ("dualsense", VirtualGamepad::DualSense),
+        ] {
+            let chosen: DeviceProfile =
+                serde_json::from_str(&format!(r#"{{"virtual_gamepad":"{name}"}}"#)).unwrap();
+            assert_eq!(chosen.virtual_gamepad, choice);
+        }
         // Both former drivers now mean the Rustyshine monitor; the field is not written back.
         for backend in ["sudovda", "rustyshine"] {
             let former: DeviceProfile = serde_json::from_str(&format!(

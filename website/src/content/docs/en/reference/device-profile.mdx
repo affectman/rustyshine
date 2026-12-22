@@ -58,10 +58,10 @@ On a still desktop after 250 ms, in a catalog game after 3 s, the host drops to 
 When this device's stream ends, the host puts the displays back and locks Windows, as a remote desktop does: the desktop is not left open on the monitors of a room you are not in. It locks when the device disconnects, quits the application or loses its connection. It does not lock when the stream ends because the same device comes back at once or another device takes the session over. The next connection opens on the lock screen: sign in through the stream. Only a host installed as a service offers this, because only it can stream the lock screen. The profile is read when the device leaves, so the setting can be changed while its stream runs.
 </Setting>
 
-### Always emulate Xbox for XInput games
+### Gamepad that games see
 
-<Setting id="device.force_xbox">
-Any controller of the client becomes an Xbox Wireless Controller instead of a DualShock 4. For games that understand only XInput. See [Gamepads](/en/guides/gamepads/).
+<Setting id="device.virtual_gamepad">
+Which gamepad games see behind this device's controllers. `auto` picks the closest one, `xbox`, `ds4` and `dualsense` fix it. Games that understand only XInput need `xbox`. A profile of an earlier version with `force_xbox: true` is read as `xbox`. See [Gamepads](/en/guides/gamepads/).
 </Setting>
 
 ## Device audio, input and network

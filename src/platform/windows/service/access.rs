@@ -146,7 +146,7 @@ fn input_session(file: &mut File, pending: &mut Held) -> Result<()> {
     }
     let logon = owner_logon();
     let rect = input_bounds(hello.bounds)?;
-    let mut input = Input::new(rect, Default::default(), false, false);
+    let mut input = Input::new(rect, Default::default(), Default::default(), false);
     let mut held = std::mem::take(pending);
     if hello.owner_session.is_some() && hello.orphaned.belongs_to(logon) {
         held.merge(hello.orphaned);

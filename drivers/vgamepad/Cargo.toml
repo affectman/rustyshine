@@ -1,7 +1,7 @@
 [package]
 name = "rustyshine-vgamepad"
 # The single source of the driver version: DriverVer, VERSIONINFO and QUERY.
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 publish = false
 license = "GPL-3.0-only"
