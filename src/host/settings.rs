@@ -169,6 +169,8 @@ pub struct ExtensionSettings {
     /// A paired device may restart this computer: the way back to a desktop that can
     /// no longer be reached. The sign-in screen offers the same to anyone who sees it.
     pub remote_restart: bool,
+    /// A paired device may put this computer to sleep, and wake it with Wake-on-LAN.
+    pub remote_sleep: bool,
     /// Output device that plays the client's microphone; empty disables it.
     pub microphone_output: String,
     // Only an explicit device opt-out disables the legacy file transfer offer.
@@ -184,6 +186,7 @@ impl Default for ExtensionSettings {
             session_takeover: true,
             display_select: true,
             remote_restart: true,
+            remote_sleep: true,
             microphone_output: String::new(),
             disable_binary_clipboard: false,
         }
@@ -207,6 +210,10 @@ impl ExtensionSettings {
             (self.session_takeover, SESSION_TAKEOVER),
             (self.display_select, DISPLAY_SELECT),
             (self.remote_restart && Os::REMOTE_RESTART, REMOTE_RESTART),
+            (
+                self.remote_sleep && Os::REMOTE_SLEEP && Os::can_sleep(),
+                REMOTE_SLEEP,
+            ),
             (!self.microphone_output.is_empty(), MICROPHONE),
             // A client that asks for it draws a smoother pointer than the stream can.
             (Os::CLIENT_CURSOR, CLIENT_CURSOR),

@@ -51,6 +51,12 @@ El cliente cambia la captura entre las pantallas activas del host en plena trans
 Un dispositivo emparejado reinicia el PC con un comando de Rustylight. Es la salida cuando no se llega al escritorio y RDP no conecta: los servicios de Rustyshine suelen seguir funcionando entonces. Windows cierra los programas a la fuerza y se pierden los datos sin guardar. Si Windows no se ha reiniciado en dos minutos, el servicio lo reinicia sin cerrar las sesiones. El dispositivo no recibe permisos nuevos: la pantalla de inicio de sesión ofrece un reinicio a cualquiera que la vea.
 </Setting>
 
+### Suspender el PC desde el cliente
+
+<Setting id="extensions.remote_sleep">
+Un dispositivo emparejado suspende el PC con una orden de Rustylight. Primero termina su propia transmisión y se restauran las pantallas; mientras transmite otro dispositivo, la orden se rechaza. Los programas abiertos quedan como están. Para despertar el PC desde el dispositivo, configura antes [Wake-on-LAN](/es/guides/outside-home/#wake-on-lan). Un PC con Modern Standby solo se suspende por sí mismo, así que no ofrece la orden.
+</Setting>
+
 ### Micrófono del cliente
 
 <Setting id="extensions.microphone_output">

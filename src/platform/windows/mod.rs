@@ -105,6 +105,7 @@ impl Platform for Windows {
     const GAMES: bool = true;
     const EXTENSIONS: bool = true;
     const REMOTE_RESTART: bool = true;
+    const REMOTE_SLEEP: bool = true;
     const CLIENT_CURSOR: bool = true;
     // SendInput presses a key once; the repeat of a real keyboard comes from its driver.
     const REPEATS_HELD_KEYS: bool = true;
@@ -268,6 +269,12 @@ impl Platform for Windows {
 
     fn restart_computer(device: &str) -> Result<()> {
         service::restart_computer(device)
+    }
+    fn can_sleep() -> bool {
+        service::can_sleep()
+    }
+    fn sleep_computer(device: &str) -> Result<()> {
+        service::sleep_computer(device)
     }
 
     fn check_launch(application: Option<i32>, game: Option<&crate::settings::Game>) -> Result<()> {

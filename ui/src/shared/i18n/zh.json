@@ -312,6 +312,8 @@
   "rustylight.client_switches_capture_between_hosts_active": "串流时客户端可在主机的活动显示器之间切换捕获。",
   "common.restart_pc_from_client": "从客户端重启电脑",
   "rustylight.paired_device_can_restart_this_pc": "桌面无法访问时，已配对设备可以重启此电脑。打开的程序将不保存直接关闭。",
+  "common.sleep_pc_from_client": "从客户端让电脑睡眠",
+  "rustylight.paired_device_can_put_this_pc": "已配对的设备可以让这台电脑睡眠。打开的程序保持原样。如果已设置 Wake-on-LAN，设备可以再次唤醒它。采用 Modern Standby 的电脑不提供此功能。",
   "common.client_microphone": "客户端麦克风",
   "rustylight.clients_voice_plays_on_selected_output": "客户端的语音会在所选输出设备上播放。要让程序将其识别为麦克风，请选择虚拟音频线的输入端。",
   "rustylight.for_programs_on_this_pc_such": "要让此电脑上的程序（如 Discord）把客户端的语音当作麦克风，需要虚拟音频线。Rustyshine 会从 vb-audio.com 下载并安装 VB-Audio 的驱动 VB-CABLE。VB-CABLE 是捐赠软件：如果对你有用，请在 vb-cable.com 支持作者。",

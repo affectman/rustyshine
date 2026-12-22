@@ -125,6 +125,7 @@ fn contract() -> Value {
             "remote_restart": bit(REMOTE_RESTART),
             "client_cursor": bit(CLIENT_CURSOR),
             "client_reports": bit(CLIENT_REPORTS),
+            "remote_sleep": bit(REMOTE_SLEEP),
         },
         "known_capabilities": format!("0x{KNOWN:x}"),
         "messages": {

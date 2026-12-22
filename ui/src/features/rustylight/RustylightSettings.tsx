@@ -19,7 +19,8 @@ type Flag =
   | "latency_probe"
   | "session_takeover"
   | "display_select"
-  | "remote_restart";
+  | "remote_restart"
+  | "remote_sleep";
 
 const flags: { key: Flag; label: MessageId; hint: MessageId }[] = [
   {
@@ -51,6 +52,11 @@ const flags: { key: Flag; label: MessageId; hint: MessageId }[] = [
     key: "remote_restart",
     label: "common.restart_pc_from_client",
     hint: "rustylight.paired_device_can_restart_this_pc",
+  },
+  {
+    key: "remote_sleep",
+    label: "common.sleep_pc_from_client",
+    hint: "rustylight.paired_device_can_put_this_pc",
   },
 ];
 

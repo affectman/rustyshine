@@ -51,6 +51,12 @@ import Setting from '~/components/Setting.astro';
 ペアリング済みのデバイスが Rustylight のコマンドで PC を再起動します。デスクトップにたどり着けず RDP もつながらないときの抜け道です。そういうときでも Rustyshine のサービスはたいてい動いています。Windows はプログラムを強制的に閉じるので、保存していないデータは失われます。2 分以内に Windows が再起動しなければ、サービスがセッションを終了させずに再起動します。デバイスに新しい権限は与えられません。サインイン画面は、それが見える誰にでも再起動を提供しているからです。
 </Setting>
 
+### クライアントから PC をスリープ
+
+<Setting id="extensions.remote_sleep">
+ペアリング済みのデバイスは、Rustylight のコマンドで PC をスリープさせます。先にそのデバイス自身のストリームが終わり、ディスプレイが元に戻ります。別のデバイスがストリーム中のときは、コマンドは拒否されます。開いているプログラムはそのまま残ります。デバイスから PC を起動できるように、あらかじめ [Wake-on-LAN](/ja/guides/outside-home/#wake-on-lan) を設定してください。Modern Standby の PC は自分でしかスリープしないため、このコマンドは表示されません。
+</Setting>
+
 ### クライアントのマイク
 
 <Setting id="extensions.microphone_output">

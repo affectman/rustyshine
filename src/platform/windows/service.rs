@@ -79,12 +79,20 @@ pub fn network() -> bool {
 /// Restart the computer for a paired device. The service asks the broker, which has
 /// the right to; a portable host restarts Windows with its owner's own rights.
 pub fn restart_computer(device: &str) -> Result<()> {
+    power(native::PowerAction::Restart, device)
+}
+/// Put the computer to sleep for a paired device, the same way.
+pub fn sleep_computer(device: &str) -> Result<()> {
+    power(native::PowerAction::Sleep, device)
+}
+fn power(action: native::PowerAction, device: &str) -> Result<()> {
     if network() {
-        native::request_restart(device)
+        native::request_power(action, device)
     } else {
-        native::restart_now(device)
+        native::power_now(action, device)
     }
 }
+pub(super) use native::can_sleep;
 pub fn stopping() -> bool {
     network() && native::stopping()
 }

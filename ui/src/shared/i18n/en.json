@@ -312,6 +312,8 @@
   "rustylight.client_switches_capture_between_hosts_active": "The client switches capture between the host's active monitors while streaming.",
   "common.restart_pc_from_client": "Restart the PC from the client",
   "rustylight.paired_device_can_restart_this_pc": "A paired device can restart this PC when the desktop cannot be reached. Open programs close without saving.",
+  "common.sleep_pc_from_client": "Put the PC to sleep from the client",
+  "rustylight.paired_device_can_put_this_pc": "A paired device can put this PC to sleep. Open programs stay as they are. The device can wake it again if Wake-on-LAN is set up. A PC with Modern Standby does not offer this.",
   "common.client_microphone": "Client microphone",
   "rustylight.clients_voice_plays_on_selected_output": "The client's voice plays on the selected output device. For programs to see it as a microphone, choose the input of a virtual cable.",
   "rustylight.for_programs_on_this_pc_such": "For programs on this PC, such as Discord, to hear the client's voice as a microphone, a virtual cable is needed. Rustyshine downloads VB-CABLE, a VB-Audio driver, from vb-audio.com and installs it. VB-CABLE is donationware: if you find it useful, support its author at vb-cable.com.",
