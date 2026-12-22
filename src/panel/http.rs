@@ -794,8 +794,7 @@ mod tests {
             name: "Game".into(),
             executable: exe,
             args: vec!["example".into()],
-            working_directory: None,
-            elevated: false,
+            ..Default::default()
         };
         let http = PanelHttp::for_test(dir.path(), 47990);
         let mut admin = admin::Admin::open(dir.path(), http.port, None);

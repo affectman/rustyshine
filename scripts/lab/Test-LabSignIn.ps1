@@ -47,24 +47,8 @@ $client = Join-Path $PSScriptRoot '../../target/labclient/release/labclient.exe'
 $stream = '1280x720'
 $results = [Collections.Generic.List[object]]::new()
 
-# Calls to the owner's panel run on the lab user's desktop, where its access key lives.
-function Invoke-Panel([string]$Body) {
-    Invoke-LabSession @"
-`$link = Get-Content -Raw -LiteralPath "`$env:LOCALAPPDATA\Rustyshine\service-panel-url"
-if (`$link -notmatch '^http://127\.0\.0\.1:(\d+)/#access=(\S+)') { throw 'Unexpected owner panel link' }
-`$base = "http://127.0.0.1:`$(`$Matches[1])"
-`$access = @{ 'X-Rustyshine-Access' = `$Matches[2] }
-`$state = Invoke-RestMethod -Uri "`$base/state" -Headers `$access
-`$headers = `$access + @{ 'X-Rustyshine-Token' = `$state.token }
-function Post(`$path, `$body) {
-    Invoke-RestMethod -Method Post -Uri "`$base`$path" -Headers `$headers -ContentType 'application/json' -Body (`$body | ConvertTo-Json) | Out-Null
-}
-$Body
-"@
-}
-
 function Set-Profiles([bool]$Virtual, [bool]$Dark, [bool]$LockAfter = $false) {
-    Invoke-Panel "foreach (`$device in `$state.clients) { Post '/profile' @{ fingerprint = `$device; profile = @{ virtual_monitor = `$$Virtual; exclusive = `$$Dark; lock_after_stream = `$$LockAfter } } }" | Out-Null
+    Invoke-LabPanel "foreach (`$device in `$state.clients) { Post '/profile' @{ fingerprint = `$device; profile = @{ virtual_monitor = `$$Virtual; exclusive = `$$Dark; lock_after_stream = `$$LockAfter } } }" | Out-Null
 }
 
 function Set-GuestDisplay([bool]$Enabled) {
@@ -199,7 +183,7 @@ $bytes = [byte[]]::new(20)
 $env:LABCLIENT_PASSWORD = -join ($bytes | ForEach-Object { $alphabet[$_ % $alphabet.Length] })
 try {
     Invoke-LabGuest "Set-LocalUser -Name rslab -Password (ConvertTo-SecureString '$env:LABCLIENT_PASSWORD' -AsPlainText -Force)" | Out-Null
-    Invoke-Panel "Post '/settings/experiments' @{ sign_in_monitor = `$$(-not $WithoutSignInMonitor) }" | Out-Null
+    Invoke-LabPanel "Post '/settings/experiments' @{ sign_in_monitor = `$$(-not $WithoutSignInMonitor) }" | Out-Null
     Set-Profiles $true ([bool]$Exclusive)
     if ($WithoutGuestMonitor) { Set-GuestDisplay $false }
     foreach ($round in 1..$Rounds) {
@@ -209,11 +193,10 @@ try {
     Remove-Item Env:LABCLIENT_PASSWORD, Env:LABCLIENT_WATCH_SECONDS, Env:LABCLIENT_WAIT_SECONDS -ErrorAction SilentlyContinue
     if ($WithoutGuestMonitor) { Set-GuestDisplay $true }
     # A pass that failed half way may have left the user's session off the console, or on it
-    # behind the lock screen. SYSTEM attaches a session to the console without its password:
-    # a locked one is taken off first.
-    Invoke-LabGuest "schtasks.exe /create /tn rs-console /tr 'tscon.exe 1 /dest:console' /sc once /st 00:00 /ru SYSTEM /f | Out-Null; if (Get-Process -Name LogonUI -ErrorAction SilentlyContinue) { tsdiscon.exe 1; Start-Sleep 4 }; if (-not (quser.exe 2>`$null | Select-String '\sconsole\s.*Active')) { schtasks.exe /run /tn rs-console | Out-Null; Start-Sleep 5 }; schtasks.exe /delete /tn rs-console /f | Out-Null" -PassThruExitCode | Out-Null
+    # behind the lock screen.
+    Restore-LabConsole
     try {
-        Invoke-Panel "Post '/settings/experiments' @{ sign_in_monitor = `$true }" | Out-Null
+        Invoke-LabPanel "Post '/settings/experiments' @{ sign_in_monitor = `$true }" | Out-Null
         Set-Profiles $false $false
     } catch { Write-Warning "The lab profiles were not reset: $_" }
     Invoke-LabGuest "& 'C:\lab\tools\Initialize-LabGuest.ps1'" | Out-Null

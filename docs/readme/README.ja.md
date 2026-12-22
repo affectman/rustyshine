@@ -2,7 +2,7 @@
 
 [English](../../README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md) · **日本語** · [Español](README.es.md) · [Deutsch](README.de.md)
 
-Rustyshine は、Windows、macOS、Linux のコンピューターのデスクトップ、ゲーム、システムの音を [Moonlight](https://moonlight-stream.org/) と [Rustylight](https://github.com/affectman/rustylight) にストリーミングします。アプリを動かすコンピューターにホストを、操作に使うデバイスにクライアントをインストールします。
+Rustyshine は、Windows、macOS、Linux のコンピューターのデスクトップ、ゲーム、システムの音を [Moonlight](https://moonlight-stream.org/) と [Rustylight](https://github.com/affectman/rustylight) にストリーミングします。アプリを動かすコンピューターにホストを、操作に使うデバイスにクライアントをインストールします。主な対象は Windows です。macOS と Linux のホストはプレビュー版で、H.264 でのデスクトップ、音声、キーボード、マウスに対応し、ゲームカタログ、ゲームパッド、仮想ディスプレイはありません。
 
 ![Rustyshine：テレビへのストリーミング中のパネルの Home](../images/hero.png)
 
@@ -29,7 +29,7 @@ Rustyshine は、Windows、macOS、Linux のコンピューターのデスクト
 
 ## 対応状況
 
-| | Windows 11 x64 | Apple Silicon の macOS 13+ | Ubuntu 24.04、GNOME Wayland |
+| | Windows 11 x64 | Apple Silicon の macOS 13+（プレビュー版） | Ubuntu 24.04、GNOME Wayland（プレビュー版） |
 |---|---|---|---|
 | デスクトップ、音、キーボードとマウス | はい | はい | はい |
 | エンコード | NVIDIA NVENC、AMD AMF、Intel Quick Sync | VideoToolbox | VA-API、NVENC、OpenH264 |

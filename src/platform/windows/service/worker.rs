@@ -8,6 +8,7 @@ use super::{
     tick_server::{FeedbackWake, ServeOptions, TickServer},
     video,
 };
+use crate::host::commands;
 use crate::platform::{spawn_named, windows::extensions};
 use crate::settings::DeviceProfile;
 use anyhow::{Context, Result, bail, ensure};
@@ -355,6 +356,11 @@ impl<'a> Session<'a> {
             games
                 .launch_once(setup.game_launch_id, |games| {
                     approved::launch(*app, setup.game_command.as_deref(), |game| {
+                        if game.elevated {
+                            // The broker starts it, once the first frame is there.
+                            commands::before(&game.before);
+                            return Ok(());
+                        }
                         games.launch_game(*app, Some(game))
                     })
                 })
@@ -567,8 +573,8 @@ pub fn worker(args: &[String]) -> Result<()> {
             }
         };
         deadline.arm();
-        // A lock asked for behind this session waits until its displays are back.
-        console::CAPTURING.store(true, Ordering::Release);
+        // What follows this session, commands or a lock, waits until its displays are back.
+        console::CAPTURES.fetch_add(1, Ordering::Release);
         let result = worker_session(
             &mut file,
             locked,
@@ -577,7 +583,7 @@ pub fn worker(args: &[String]) -> Result<()> {
             &mut parked_screen,
             &deadline,
         );
-        console::CAPTURING.store(false, Ordering::Release);
+        console::CAPTURES.fetch_add(1, Ordering::Release);
         if let Err(e) = result
             && !native::capture_retired()
         {

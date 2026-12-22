@@ -86,6 +86,9 @@ export type Game = {
   working_directory: string | null;
   /** Runs with the owner's administrator rights. Windows only; absent means no. */
   elevated?: boolean;
+  /** Command lines run before the game starts and after its session. Windows only; absent means none. */
+  before?: string[];
+  after?: string[];
 };
 export type Network = {
   bind: string;

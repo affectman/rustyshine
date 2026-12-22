@@ -2,7 +2,7 @@
 
 [English](../../README.md) · [Русский](README.ru.md) · **简体中文** · [日本語](README.ja.md) · [Español](README.es.md) · [Deutsch](README.de.md)
 
-Rustyshine 把 Windows、macOS 或 Linux 电脑的桌面、游戏和系统声音串流到 [Moonlight](https://moonlight-stream.org/) 和 [Rustylight](https://github.com/affectman/rustylight)。把主机装在运行应用的电脑上，把客户端装在你用来操控它们的设备上。
+Rustyshine 把 Windows、macOS 或 Linux 电脑的桌面、游戏和系统声音串流到 [Moonlight](https://moonlight-stream.org/) 和 [Rustylight](https://github.com/affectman/rustylight)。把主机装在运行应用的电脑上，把客户端装在你用来操控它们的设备上。Windows 是主要平台。macOS 和 Linux 主机是预览版：以 H.264 串流桌面、声音、键盘和鼠标，没有游戏目录、手柄和虚拟显示器。
 
 ![Rustyshine：向电视串流时的面板 Home 页面](../images/hero.png)
 
@@ -29,7 +29,7 @@ Rustyshine 把 Windows、macOS 或 Linux 电脑的桌面、游戏和系统声音
 
 ## 支持什么
 
-| | Windows 11 x64 | Apple Silicon 上的 macOS 13+ | Ubuntu 24.04，GNOME Wayland |
+| | Windows 11 x64 | Apple Silicon 上的 macOS 13+（预览版） | Ubuntu 24.04，GNOME Wayland（预览版） |
 |---|---|---|---|
 | 桌面、声音、键盘和鼠标 | 是 | 是 | 是 |
 | 编码 | NVIDIA NVENC、AMD AMF、Intel Quick Sync | VideoToolbox | VA-API、NVENC 或 OpenH264 |

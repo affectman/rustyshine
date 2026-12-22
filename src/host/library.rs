@@ -1,11 +1,12 @@
-//! Games installed on this computer, found in the libraries of Steam and the Epic Games
-//! Launcher, so that the catalog is filled with a click instead of paths typed by hand.
+//! Games installed on this computer, found in the libraries of Steam, the Epic Games
+//! Launcher and Battle.net, so that the catalog is filled with a click instead of paths
+//! typed by hand.
 //! A game of Steam starts through Steam (`steam.exe -applaunch <id>`), which keeps its
 //! updates, its overlay and its DRM; its cover comes from Steam's own cache.
 //!
 //! The apps an owner set up in Sunshine or Apollo are found the same way, from their
 //! `apps.json`, so a host that moves to Rustyshine keeps its list and its covers.
-use super::settings::Game;
+use super::{commands, settings::Game};
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -17,9 +18,19 @@ pub(crate) struct Sources {
     pub steam: Option<PathBuf>,
     /// The folder of the Epic Games Launcher's `*.item` manifests.
     pub epic: Option<PathBuf>,
+    /// What Battle.net put into Windows' list of installed programs.
+    pub battle_net: Vec<Installed>,
     /// The installation folders of Sunshine and Apollo ("sunshine", "apollo") that hold a
     /// `config/apps.json`.
     pub gamestream: Vec<(&'static str, PathBuf)>,
+}
+
+/// An entry of Windows' list of installed programs.
+#[derive(Clone, Debug)]
+pub(crate) struct Installed {
+    pub name: String,
+    pub folder: PathBuf,
+    pub executable: PathBuf,
 }
 
 /// A game found in a library, as the catalog would hold it.
@@ -27,7 +38,7 @@ pub(crate) struct Sources {
 pub(crate) struct Found {
     #[serde(flatten)]
     pub game: Game,
-    /// "steam", "epic", "sunshine" or "apollo".
+    /// "steam", "epic", "battlenet", "sunshine" or "apollo".
     pub store: &'static str,
     /// The launcher has a cover for it.
     pub cover: bool,
@@ -50,6 +61,7 @@ pub(crate) fn discover(sources: &Sources) -> Vec<Found> {
     if let Some(epic) = &sources.epic {
         found.extend(epic_games(epic));
     }
+    found.extend(battle_net_games(&sources.battle_net));
     for (store, folder) in &sources.gamestream {
         found.extend(
             gamestream_apps(store, folder, sources.steam.as_deref())
@@ -57,8 +69,8 @@ pub(crate) fn discover(sources: &Sources) -> Vec<Found> {
                 .map(|(found, _)| found),
         );
     }
-    // A stable sort: of two entries with one name, Steam's and the Epic Games Launcher's
-    // come before the same game set up by hand in Sunshine.
+    // A stable sort: of two entries with one name, a launcher's comes before the same game
+    // set up by hand in Sunshine.
     found.sort_by_key(|game| game.game.name.to_lowercase());
     found.dedup_by(|a, b| a.game.name.eq_ignore_ascii_case(&b.game.name));
     found
@@ -94,8 +106,7 @@ fn steam_games(steam: &Path) -> Vec<Found> {
                     name: app.name,
                     executable: exe.clone(),
                     args: vec!["-applaunch".into(), app.id],
-                    working_directory: None,
-                    elevated: false,
+                    ..Default::default()
                 },
                 store: "steam",
             });
@@ -183,11 +194,78 @@ fn epic_game(item: &str) -> Option<Found> {
             executable,
             args,
             working_directory: Some(location),
-            elevated: false,
+            ..Default::default()
         },
         store: "epic",
         cover: false,
     })
+}
+
+/// The games of Battle.net. An entry stays in Windows' list after its game is gone, and
+/// some versions of World of Warcraft get none, so an entry counts while its .exe exists,
+/// and the versions are read from the folder they share.
+fn battle_net_games(installed: &[Installed]) -> Vec<Found> {
+    let listed = installed
+        .iter()
+        .filter(|entry| entry.executable.is_file())
+        .map(|entry| (clean_name(&entry.name), entry.executable.clone()));
+    let versions = installed
+        .iter()
+        .flat_map(|entry| warcraft_versions(&entry.folder));
+    let mut found: Vec<Found> = Vec::new();
+    for (name, executable) in listed.chain(versions) {
+        if found.iter().any(|known| {
+            known
+                .game
+                .executable
+                .as_os_str()
+                .eq_ignore_ascii_case(&executable)
+        }) {
+            continue;
+        }
+        found.push(Found {
+            game: Game {
+                name,
+                executable,
+                ..Default::default()
+            },
+            store: "battlenet",
+            cover: false,
+        });
+    }
+    found
+}
+
+/// The versions of World of Warcraft in its folder, each in one of its own: `_retail_`,
+/// `_classic_era_`. Test realms have an .exe with another name and are left out.
+fn warcraft_versions(folder: &Path) -> Vec<(String, PathBuf)> {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let version = name.strip_prefix('_')?.strip_suffix('_')?;
+            let executable = ["Wow.exe", "WowClassic.exe"]
+                .map(|exe| entry.path().join(exe))
+                .into_iter()
+                .find(|exe| exe.is_file())?;
+            Some((warcraft_name(version), executable))
+        })
+        .collect()
+}
+
+/// "retail" is World of Warcraft itself, "classic_era" World of Warcraft Classic Era.
+fn warcraft_name(version: &str) -> String {
+    let mut name = "World of Warcraft".to_owned();
+    for word in version.split('_').filter(|word| *word != "retail") {
+        name.push(' ');
+        let mut letters = word.chars();
+        name.extend(letters.next().map(|first| first.to_ascii_uppercase()));
+        name.push_str(letters.as_str());
+    }
+    name
 }
 
 /// The apps of a Sunshine or Apollo installation, with the file of each one's cover. An app
@@ -228,10 +306,7 @@ fn gamestream_app(
             .iter()
             .find_map(|c| c.as_str().map(str::trim).filter(|c| !c.is_empty()))
     })?;
-    let steam_link = command
-        .get(..8)
-        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("steam://"));
-    let (executable, args) = if steam_link {
+    let (executable, args) = if is_steam_link(command) {
         (steam?.join("steam.exe"), vec![command.to_owned()])
     } else {
         split_command(command)?
@@ -262,7 +337,14 @@ fn gamestream_app(
             executable,
             args,
             working_directory,
-            elevated: false,
+            before: gamestream_commands(app, "do", steam),
+            // Sunshine takes back in the reverse order what the first commands did.
+            after: {
+                let mut commands = gamestream_commands(app, "undo", steam);
+                commands.reverse();
+                commands
+            },
+            ..Default::default()
         },
         store,
         cover: cover.is_some(),
@@ -270,25 +352,43 @@ fn gamestream_app(
     Some((found, cover))
 }
 
-/// A Windows command line as a program and its arguments. The program is quoted, or is the
-/// shortest start of the line that names an existing .exe, as `C:\Program Files\x.exe -a`.
+fn is_steam_link(command: &str) -> bool {
+    command
+        .get(..8)
+        .is_some_and(|scheme| scheme.eq_ignore_ascii_case("steam://"))
+}
+
+/// The commands of `prep-cmd` that this host can run: `do` before the app, `undo` after it.
+/// One that runs as administrator, reads a variable of Sunshine or Apollo or does not start
+/// with a program is left out.
+fn gamestream_commands(app: &serde_json::Value, side: &str, steam: Option<&Path>) -> Vec<String> {
+    app["prep-cmd"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|step| {
+            !(step["elevated"].as_bool() == Some(true) || step["elevated"].as_str() == Some("true"))
+        })
+        .filter_map(|step| step[side].as_str().map(str::trim))
+        .filter_map(|command| {
+            if is_steam_link(command) {
+                let steam = steam?.join("steam.exe");
+                return Some(format!("\"{}\" {command}", steam.display()));
+            }
+            Some(command.to_owned())
+        })
+        .filter(|command| {
+            let upper = command.to_ascii_uppercase();
+            !["%SUNSHINE_", "%APOLLO_"].iter().any(|v| upper.contains(v))
+                && commands::split(command).is_some()
+        })
+        .collect()
+}
+
+/// The command line of an app as its program and arguments.
 fn split_command(command: &str) -> Option<(PathBuf, Vec<String>)> {
-    let command = command.trim();
-    let (program, rest) = if let Some(quoted) = command.strip_prefix('"') {
-        let end = quoted.find('"')?;
-        (quoted[..end].to_owned(), &quoted[end + 1..])
-    } else {
-        let ends = command
-            .char_indices()
-            .filter(|(_, c)| c.is_whitespace())
-            .map(|(at, _)| at)
-            .chain([command.len()]);
-        ends.map(|end| (command[..end].to_owned(), &command[end..]))
-            .find(|(program, _)| {
-                program.to_ascii_lowercase().ends_with(".exe") && Path::new(program).is_file()
-            })?
-    };
-    Some((PathBuf::from(program), split_arguments(rest)))
+    let (program, rest) = commands::file_and_rest(command)?;
+    Some((program, split_arguments(rest)))
 }
 
 /// Arguments split at spaces outside double quotes, the quotes removed.
@@ -496,6 +596,72 @@ mod tests {
         assert!(epic_game(r#"{"DisplayName":"Engine"}"#).is_none());
     }
 
+    /// As Battle.net leaves it: entries of a game and a version that are gone, one that
+    /// spells its .exe in another case, and none for a version that is there.
+    #[test]
+    fn battle_net_games_are_those_whose_exe_exists() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let program = |path: &str| -> Result<PathBuf> {
+            let path = dir.path().join(path);
+            std::fs::create_dir_all(path.parent().unwrap())?;
+            std::fs::write(&path, b"MZ")?;
+            Ok(path)
+        };
+        let hearthstone = program(r"Hearthstone\Hearthstone.exe")?;
+        let retail = program(r"World of Warcraft\_retail_\Wow.exe")?;
+        program(r"World of Warcraft\_classic_era_\WowClassic.exe")?;
+        program(r"World of Warcraft\_ptr_\WowT.exe")?;
+        program(r"World of Warcraft\Data\Wow.exe")?;
+        let entry = |name: &str, folder: &str, executable: &str| Installed {
+            name: name.into(),
+            folder: dir.path().join(folder),
+            executable: dir.path().join(executable),
+        };
+        let sources = Sources {
+            battle_net: vec![
+                entry(
+                    "Overwatch",
+                    "Overwatch",
+                    r"Overwatch\_retail_\Overwatch.exe",
+                ),
+                entry(
+                    "Cataclysm Classic",
+                    "World of Warcraft",
+                    r"World of Warcraft\_classic_\WoWClassic.exe",
+                ),
+                entry(
+                    "WoW Classic Era®",
+                    "World of Warcraft",
+                    r"World of Warcraft\_classic_era_\WoWClassic.exe",
+                ),
+                entry("Hearthstone", "Hearthstone", r"Hearthstone\Hearthstone.exe"),
+            ],
+            ..Default::default()
+        };
+        let found = discover(&sources);
+        assert!(found.iter().all(|f| f.store == "battlenet" && !f.cover));
+        let games: Vec<_> = found
+            .iter()
+            .map(|f| (f.game.name.as_str(), f.game.executable.clone()))
+            .collect();
+        let era = dir
+            .path()
+            .join(r"World of Warcraft\_classic_era_\WoWClassic.exe");
+        assert_eq!(
+            games,
+            [
+                ("Hearthstone", hearthstone),
+                ("World of Warcraft", retail),
+                ("WoW Classic Era", era),
+            ]
+        );
+        assert_eq!(
+            warcraft_name("classic_era"),
+            "World of Warcraft Classic Era"
+        );
+        Ok(())
+    }
+
     #[test]
     fn a_command_line_is_split_into_its_program_and_arguments() -> Result<()> {
         let dir = tempfile::tempdir()?;
@@ -552,7 +718,14 @@ mod tests {
                  "prep-cmd": [{"do": "", "undo": "steam://close/bigpicture"}],
                  "auto-detach": true, "wait-all": true, "image-path": "steam.png"},
                 {"name": "Cyberpunk 2077™", "cmd": format!("\"{}\" --launcher-skip", game.display()),
-                 "working-dir": game.parent().unwrap(), "elevated": false},
+                 "working-dir": game.parent().unwrap(), "elevated": false,
+                 "prep-cmd": [
+                     {"do": "cmd /c exit 0", "undo": "cmd /c exit 2", "elevated": "false"},
+                     {"do": "cmd /c QRes.exe /x:%SUNSHINE_CLIENT_WIDTH%", "undo": ""},
+                     {"do": "QRes.exe /x:1920", "undo": "QRes.exe /x:2560"},
+                     {"do": "cmd /c exit 9", "undo": "cmd /c exit 9", "elevated": true},
+                     {"do": " cmd /c exit 1", "undo": "cmd /c exit 3"}
+                 ]},
                 {"name": "Script", "cmd": "cmd /c run.bat"},
                 {"name": "Gone", "cmd": dir.path().join("gone.exe")},
             ]
@@ -575,6 +748,18 @@ mod tests {
         assert_eq!(big_picture.game.executable, steam.join("steam.exe"));
         assert_eq!(big_picture.game.args, ["steam://open/bigpicture"]);
         assert!(big_picture.cover);
+        assert!(big_picture.game.before.is_empty());
+        assert_eq!(
+            big_picture.game.after,
+            [format!(
+                "\"{}\" steam://close/bigpicture",
+                steam.join("steam.exe").display()
+            )]
+        );
+        // `cmd` of Windows comes along; a program that is not here, a variable and a step
+        // that runs as administrator do not. What was done last is taken back first.
+        assert_eq!(cyberpunk.game.before, ["cmd /c exit 0", "cmd /c exit 1"]);
+        assert_eq!(cyberpunk.game.after, ["cmd /c exit 3", "cmd /c exit 2"]);
         assert_eq!(
             cover_for(&big_picture.game, &sources),
             Some(assets.join("steam.png"))

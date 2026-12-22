@@ -1125,9 +1125,9 @@
   "session.frame_takes_long_from_capture_to": "キャプチャからネットワークまでのフレームの所要時間が 2 フレーム分を超えています。グラフィックカードがゲームで手一杯の可能性が高いので、ゲームのフレームレートを制限してください。",
   "games.find_games_on_this_pc": "この PC のゲームを探す",
   "games.games_on_this_pc": "この PC のゲーム",
-  "games.looking_for_steam_and_epic_games": "Steam と Epic Games のゲーム、Sunshine と Apollo のアプリを探しています…",
-  "games.no_new_steam_or_epic_games": "Steam と Epic Games の新しいゲームも、Sunshine と Apollo の新しいアプリも見つかりませんでした。ゲームを手動で追加してください。",
-  "games.games_you_tick_join_catalog_steam": "チェックしたゲームがカタログに追加されます。Steam のゲームは Steam 経由で起動し、カバー画像も Steam から取得します。Sunshine と Apollo のアプリはコマンド、作業フォルダー、カバー画像をそのまま引き継ぎます。",
+  "games.looking_for_steam_and_epic_games": "Steam、Epic Games、Battle.net のゲームと、Sunshine と Apollo のアプリを探しています…",
+  "games.no_new_steam_or_epic_games": "Steam、Epic Games、Battle.net の新しいゲームも、Sunshine と Apollo の新しいアプリも見つかりませんでした。ゲームを手動で追加してください。",
+  "games.games_you_tick_join_catalog_steam": "チェックしたゲームがカタログに追加されます。Steam のゲームは Steam 経由で起動し、カバー画像も Steam から取得します。Battle.net のゲームは自身の .exe で起動し、サインインを求めることがあります。Sunshine と Apollo のアプリはコマンド、作業フォルダー、カバー画像をそのまま引き継ぎます。",
   "games.close": "閉じる",
   "session.to_first_frame": "最初のフレームまで",
   "session.s": " 秒",
@@ -1169,5 +1169,14 @@
   "device_profile.lock_windows_when_this_device_disconnects": "このデバイスが切断したら Windows をロックする",
   "device_profile.pc_shows_lock_screen_when_stream_ends": "ストリームが終わるとすぐに、接続が切れた場合も含めて、PC はロック画面を表示します。次の接続はその画面から始まるので、ストリーム経由でサインインしてください。",
   "panel.profiles.this_host_cannot_lock_computer_after_stream": "このホストはストリームの後にコンピューターをロックできません",
-  "session.client_decoder_puts_out_value_of_usual": "クライアントのデコーダーは毎秒 {usual} フレームのうち {value} フレームしか出力していません。ネットワークでのロスもクライアントでの破棄もありません。ストリームを開始し直してください。テレビではゲームモードをオンにし、モーション補間をオフにしてください。"
+  "session.client_decoder_puts_out_value_of_usual": "クライアントのデコーダーは毎秒 {usual} フレームのうち {value} フレームしか出力していません。ネットワークでのロスもクライアントでの破棄もありません。ストリームを開始し直してください。テレビではゲームモードをオンにし、モーション補間をオフにしてください。",
+  "games.commands_before_and_after": "前後に実行するコマンド",
+  "games.commands_run_in_background": "1 行に 1 つのコマンドを入力します。プログラムはフルパスで、powershell や taskkill など Windows のものは名前で指定します。コマンドはウィンドウを表示せず、ゲームを管理者として実行する場合も、コンピューターの所有者の通常の権限で動きます。",
+  "games.before_game_starts": "ゲームの起動前",
+  "games.game_waits_for_them": "順番に実行されます。ゲームは最長 5 秒間、コマンドの終了を待ちます。",
+  "games.after_stream": "ストリームの終了後",
+  "games.they_run_once_device_has_left": "セッションが終わり、ディスプレイが元に戻ると実行されます。PC がロックされている場合は、サインインするまで待ちます。",
+  "host.settings.command_does_not_start_with_program": "コマンドがこの PC のプログラムで始まっていません",
+  "host.settings.up_to_10_commands_can_run": "ゲームの前後に設定できるコマンドは、それぞれ 10 個までです",
+  "host.settings.command_is_too_long_or_has": "コマンドが長すぎるか、改行が含まれています"
 }

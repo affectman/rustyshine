@@ -43,7 +43,7 @@ The host's shared settings. Each field is described in the [settings reference](
 - `stream`, `extensions`, `experiments` and `nvenc` refuse unknown fields: a typo in a name is a load error. Missing fields take their defaults.
 - The host writes `nvenc_input` and `nvenc_nv12` only when they differ from the defaults, and in `stream`, `extensions` and `experiments` only the fields that differ. A field left at its default is absent from the file and follows the default of the next release; a section an older release wrote in full shrinks to its changes on the next save.
 - If an experiment is out of range, the host resets **all** experiments to their defaults on load and logs it, but still starts.
-- A game: `executable` is an absolute path to an existing EXE, `args` an array of strings, `working_directory` an absolute path or `null`. A game added by hand still needs [approval in the local panel](/en/panel/games/#why-approval). `elevated: true` makes the game run as administrator (Windows only); the host leaves the field out while it is `false`.
+- A game: `executable` is an absolute path to an existing EXE, `args` an array of strings, `working_directory` an absolute path or `null`. A game added by hand still needs [approval in the local panel](/en/panel/games/#why-approval). `elevated: true` makes the game run as administrator (Windows only); the host leaves the field out while it is `false`. `before` and `after` are arrays of [command lines run around the game](/en/panel/games/#commands-before-and-after-a-game) (Windows only), left out while they are empty.
 
 ## devices.json
 

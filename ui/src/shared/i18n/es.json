@@ -1125,9 +1125,9 @@
   "session.frame_takes_long_from_capture_to": "Un fotograma tarda mucho de la captura a la red: más de dos fotogramas. Lo más probable es que la tarjeta gráfica esté ocupada con el juego; limita sus fotogramas por segundo.",
   "games.find_games_on_this_pc": "Buscar juegos en este PC",
   "games.games_on_this_pc": "Juegos en este PC",
-  "games.looking_for_steam_and_epic_games": "Buscando juegos de Steam y Epic Games y aplicaciones de Sunshine y Apollo…",
-  "games.no_new_steam_or_epic_games": "No se encontraron juegos nuevos de Steam o Epic Games ni aplicaciones nuevas de Sunshine o Apollo. Añade un juego a mano.",
-  "games.games_you_tick_join_catalog_steam": "Los juegos que marques se añaden al catálogo. Los juegos de Steam se inician a través de Steam y sus portadas vienen de Steam. Las aplicaciones de Sunshine y Apollo conservan su comando, su carpeta de trabajo y su portada.",
+  "games.looking_for_steam_and_epic_games": "Buscando juegos de Steam, Epic Games y Battle.net y aplicaciones de Sunshine y Apollo…",
+  "games.no_new_steam_or_epic_games": "No se encontraron juegos nuevos de Steam, Epic Games o Battle.net ni aplicaciones nuevas de Sunshine o Apollo. Añade un juego a mano.",
+  "games.games_you_tick_join_catalog_steam": "Los juegos que marques se añaden al catálogo. Los juegos de Steam se inician a través de Steam y sus portadas vienen de Steam. Los juegos de Battle.net se inician con su propio .exe y pueden pedirte que inicies sesión. Las aplicaciones de Sunshine y Apollo conservan su comando, su carpeta de trabajo y su portada.",
   "games.close": "Cerrar",
   "session.to_first_frame": "Hasta el primer fotograma",
   "session.s": " s",
@@ -1169,5 +1169,14 @@
   "device_profile.lock_windows_when_this_device_disconnects": "Bloquear Windows cuando este dispositivo se desconecte",
   "device_profile.pc_shows_lock_screen_when_stream_ends": "El PC muestra la pantalla de bloqueo en cuanto termina la transmisión, también si se corta la conexión. La siguiente conexión se abre en esa pantalla: inicia sesión a través de la transmisión.",
   "panel.profiles.this_host_cannot_lock_computer_after_stream": "Este host no puede bloquear el equipo después de una transmisión",
-  "session.client_decoder_puts_out_value_of_usual": "El decodificador del cliente entrega {value} de los {usual} fotogramas por segundo que recibe, aunque la red no pierde ninguno y el cliente no descarta ninguno. Vuelve a iniciar la transmisión; en un televisor, activa el modo juego y desactiva el suavizado de movimiento."
+  "session.client_decoder_puts_out_value_of_usual": "El decodificador del cliente entrega {value} de los {usual} fotogramas por segundo que recibe, aunque la red no pierde ninguno y el cliente no descarta ninguno. Vuelve a iniciar la transmisión; en un televisor, activa el modo juego y desactiva el suavizado de movimiento.",
+  "games.commands_before_and_after": "Comandos antes y después",
+  "games.commands_run_in_background": "Un comando por línea: un programa con su ruta completa o uno de Windows por su nombre, como powershell o taskkill. Se ejecutan sin ventana y con los permisos normales del propietario del equipo, también si el juego se ejecuta como administrador.",
+  "games.before_game_starts": "Antes de iniciar el juego",
+  "games.game_waits_for_them": "Se ejecutan uno tras otro. El juego los espera, 5 segundos como máximo.",
+  "games.after_stream": "Después de la transmisión",
+  "games.they_run_once_device_has_left": "Se ejecutan cuando la sesión ha terminado y las pantallas vuelven a su estado. Si el PC está bloqueado, esperan a que inicies sesión.",
+  "host.settings.command_does_not_start_with_program": "El comando no empieza por un programa de este PC",
+  "host.settings.up_to_10_commands_can_run": "Se admiten hasta 10 comandos antes de un juego y hasta 10 después",
+  "host.settings.command_is_too_long_or_has": "El comando es demasiado largo o contiene un salto de línea"
 }

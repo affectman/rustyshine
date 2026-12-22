@@ -62,9 +62,9 @@ fn firewall() -> Option<Firewall> {
         .ok()
 }
 
-/// Where Steam and the Epic Games Launcher keep their libraries, and where Sunshine and
-/// Apollo keep their apps. All are read from the machine's part of the registry, from
-/// ProgramData and from Program Files, which the services can read too.
+/// Where Steam and the Epic Games Launcher keep their libraries, what Battle.net installed,
+/// and where Sunshine and Apollo keep their apps. All are read from the machine's part of
+/// the registry, from ProgramData and from Program Files, which the services can read too.
 pub(crate) fn game_sources() -> crate::host::library::Sources {
     let steam = registry_string(r"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath")
         .or_else(|| registry_string(r"SOFTWARE\Valve\Steam", "InstallPath"))
@@ -87,8 +87,67 @@ pub(crate) fn game_sources() -> crate::host::library::Sources {
     crate::host::library::Sources {
         steam,
         epic,
+        battle_net: battle_net_programs(),
         gamestream,
     }
+}
+
+/// The games of Battle.net in Windows' list of installed programs, its launcher left out.
+fn battle_net_programs() -> Vec<crate::host::library::Installed> {
+    const PROGRAMS: &str = r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
+    registry_subkeys(PROGRAMS)
+        .into_iter()
+        .filter_map(|program| {
+            let key = format!(r"{PROGRAMS}\{program}");
+            let uninstall = registry_string(&key, "UninstallString")?;
+            let game = uninstall.contains("Blizzard Uninstaller.exe")
+                && !uninstall.contains("--uid=battle.net");
+            game.then_some(())?;
+            Some(crate::host::library::Installed {
+                name: registry_string(&key, "DisplayName")?,
+                folder: registry_string(&key, "InstallLocation")?.into(),
+                executable: registry_string(&key, "DisplayIcon")?.into(),
+            })
+        })
+        .collect()
+}
+
+/// The names of the keys directly under a key of the machine's part of the registry.
+fn registry_subkeys(key: &str) -> Vec<String> {
+    use std::ptr::null_mut;
+    use windows_sys::Win32::System::Registry::{
+        HKEY, HKEY_LOCAL_MACHINE, KEY_READ, RegCloseKey, RegEnumKeyExW, RegOpenKeyExW,
+    };
+    let key: Vec<u16> = key.encode_utf16().chain([0]).collect();
+    let mut opened: HKEY = null_mut();
+    // SAFETY: the name is NUL-terminated; the handle is closed below.
+    if unsafe { RegOpenKeyExW(HKEY_LOCAL_MACHINE, key.as_ptr(), 0, KEY_READ, &mut opened) } != 0 {
+        return Vec::new();
+    }
+    let names = (0..)
+        .map_while(|index| {
+            // The name of a key has at most 255 characters.
+            let mut name = [0u16; 256];
+            let mut length = name.len() as u32;
+            // SAFETY: the buffer holds `length` characters; the rest is not asked for.
+            let rc = unsafe {
+                RegEnumKeyExW(
+                    opened,
+                    index,
+                    name.as_mut_ptr(),
+                    &mut length,
+                    null_mut(),
+                    null_mut(),
+                    null_mut(),
+                    null_mut(),
+                )
+            };
+            (rc == 0).then(|| String::from_utf16_lossy(&name[..length as usize]))
+        })
+        .collect();
+    // SAFETY: opened above, closed once.
+    unsafe { RegCloseKey(opened) };
+    names
 }
 
 fn registry_string(key: &str, value: &str) -> Option<String> {
@@ -428,6 +487,16 @@ mod tests {
             LinkKind::Vpn
         );
         assert_eq!(link_kind(6, "AmneziaWG Tunnel"), LinkKind::Vpn);
+    }
+
+    /// Run with `--nocapture` to see what "Find games on this PC" offers here.
+    #[test]
+    #[ignore = "reads the game libraries of this computer"]
+    fn games_of_this_computer() {
+        for found in crate::host::library::discover(&game_sources()) {
+            assert!(found.game.executable.is_file(), "{found:?}");
+            println!("{}: {:?}", found.store, found.game);
+        }
     }
 
     #[test]

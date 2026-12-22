@@ -30,7 +30,7 @@ Ahora el juego se puede abrir desde Moonlight. El catálogo admite hasta 100 jue
 
 ## Buscar juegos en este PC
 
-**Buscar juegos en este PC** en la pestaña **Juegos** muestra lo que está instalado y aún no está en el catálogo: juegos de Steam y de Epic Games Launcher y las aplicaciones configuradas en Sunshine o Apollo en este equipo. Las marcadas pasan al catálogo con **Añadir al catálogo**. Un juego de Steam se inicia a través de Steam y toma su portada de Steam; una aplicación de Sunshine o Apollo conserva su comando, su carpeta de trabajo y su portada. No se ofrece una aplicación sin programa que iniciar (Desktop, un comando del intérprete, un comando con variables). Cada juego se sigue aprobando en este PC, como uno añadido a mano.
+**Buscar juegos en este PC** en la pestaña **Juegos** muestra lo que está instalado y aún no está en el catálogo: juegos de Steam, de Epic Games Launcher y de Battle.net y las aplicaciones configuradas en Sunshine o Apollo en este equipo. Las marcadas pasan al catálogo con **Añadir al catálogo**. Un juego de Steam se inicia a través de Steam y toma su portada de Steam; un juego de Battle.net se inicia con su propio EXE y puede pedirte que inicies sesión o abrir antes Battle.net, y cada versión de World of Warcraft es un juego aparte; una aplicación de Sunshine o Apollo conserva su comando, su carpeta de trabajo, su portada y [los comandos de antes y después](#comandos-antes-y-después-de-un-juego), salvo los que se ejecutan como administrador o usan variables de Sunshine. No se ofrece una aplicación sin programa que iniciar (Desktop, un comando del intérprete, un comando con variables). Cada juego se sigue aprobando en este PC, como uno añadido a mano.
 
 ## Por qué hace falta aprobación
 
@@ -53,6 +53,23 @@ La aprobación se guarda en el registro del equipo, no en el perfil del propieta
 <Aside type="caution">
 Un juego con permisos de administrador puede hacer todo lo que puede un administrador. Marque solo juegos de confianza y no deje que programas comunes cambien los archivos de la carpeta de ese juego.
 </Aside>
+
+## Comandos antes y después de un juego
+
+**Comandos antes y después**, en la ficha del juego, ejecuta programas en torno a él: silenciar una mensajería, cambiar el dispositivo de sonido, cerrar un lanzador. Un comando por línea: un programa o un script (EXE, BAT, CMD) con su ruta completa, o un programa de Windows por su nombre.
+
+```text
+C:\Tools\mute.exe on
+powershell -ExecutionPolicy Bypass -File D:\Scripts\quiet.ps1
+taskkill /im Launcher.exe
+```
+
+- **Antes de iniciar el juego.** Los comandos se ejecutan uno tras otro y el juego los espera 5 segundos como máximo. Si alguno sigue en marcha, el host lo deja funcionando, omite los demás e inicia el juego. Un programa que se queda abierto se inicia así: `cmd /c start "" C:\Tools\app.exe`.
+- **Después de la transmisión.** Los comandos se ejecutan cuando la sesión ha terminado y las pantallas vuelven a su estado: el cliente la cerró o no volvió en 60 segundos tras un corte. El juego puede seguir en marcha. Si el PC está bloqueado, esperan a que inicies sesión. Si el PC se bloquea solo después de la transmisión, lo hace al terminar los comandos, 10 segundos después como máximo.
+
+Caben hasta 10 comandos en cada lado. Se ejecutan sin ventana y con los permisos normales del propietario del equipo, también si el juego se ejecuta como administrador. Al reanudar la sesión no se repiten. Un comando que falla no detiene el juego: el host anota el fallo en su registro. Si es Rustyshine quien se detiene durante la transmisión, los comandos posteriores no se ejecutan.
+
+Los comandos forman parte de la entrada que apruebas en este PC, así que al cambiarlos hace falta una nueva aprobación.
 
 ## Un corte breve de la conexión
 

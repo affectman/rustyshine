@@ -3,7 +3,9 @@
 //! labclient pair <host> <pin>                 pair and keep the identity for later runs
 //! labclient check <host>                      exit 0 when the host still knows this client
 //! labclient restart <host>                    ask the host to restart its computer, as the Rustylight button does
-//! labclient launch <host> <title>             open a catalog entry and wait for its picture
+//! labclient launch <host> <title>... [leave]  open a catalog entry, wait for its picture and quit it,
+//!                                             then the next one at once; with leave the last is not
+//!                                             quit: its connection drops and its session stays
 //! labclient scenario <host> <kind> [report]   stream the desktop and play a scenario:
 //!                                             xbox|ds4|dualsense|input|frame|frame-hevc|login
 //!
@@ -67,10 +69,11 @@ fn main() -> ExitCode {
         ["pair", host, pin] => pair(host, pin),
         ["check", host] => check(host),
         ["restart", host] => restart(host),
-        ["launch", host, title] => launch(host, title),
+        ["launch", host, titles @ .., "leave"] if !titles.is_empty() => launch(host, titles, true),
+        ["launch", host, titles @ ..] if !titles.is_empty() => launch(host, titles, false),
         ["scenario", host, kind, rest @ ..] => scenario(host, kind, rest.first().copied()),
         _ => Err(anyhow::anyhow!(
-            "usage: labclient pair <host> <pin> | check <host> | restart <host> | launch <host> <title> | scenario <host> xbox|ds4|dualsense|input|frame|frame-hevc|login [report.json]"
+            "usage: labclient pair <host> <pin> | check <host> | restart <host> | launch <host> <title>... [leave] | scenario <host> xbox|ds4|dualsense|input|frame|frame-hevc|login [report.json]"
         )),
     };
     match result {
@@ -121,15 +124,26 @@ fn restart(address: &str) -> Result<()> {
 
 /// Open a catalog entry, a game or Desktop, and wait for 30 frames of it: what a device
 /// does when its owner picks the entry. A refusal of the host, at the launch or by
-/// ending the stream, comes back as the error.
-fn launch(address: &str, title: &str) -> Result<()> {
+/// ending the stream, comes back as the error. Then the session is quit and the next entry
+/// opened at once, as when the owner picks another game. With `leave` the last session is not
+/// quit: the host keeps it for a minute, as for a device whose connection broke.
+fn launch(address: &str, titles: &[&str], leave: bool) -> Result<()> {
     let host = paired(address)?;
-    let app = host
-        .apps()?
-        .into_iter()
-        .find(|app| app.title == title)
-        .with_context(|| format!("the host lists no {title}"))?;
-    let launch = host.start(app.id, false, 1280, 720, 60)?;
+    let apps = host.apps()?;
+    for (index, title) in titles.iter().enumerate() {
+        let app = apps
+            .iter()
+            .find(|app| app.title == *title)
+            .with_context(|| format!("the host lists no {title}"))?;
+        let seconds = open(&host, app.id, !leave || index + 1 < titles.len())?;
+        println!("streamed {title}: 30 frames in {seconds:.1} s");
+    }
+    Ok(())
+}
+
+/// Stream one catalog entry until 30 frames of it have come. Returns the seconds it took.
+fn open(host: &Host, app: i32, quit: bool) -> Result<f64> {
+    let launch = host.start(app, false, 1280, 720, 60)?;
     let stream = Stream::connect_with_options(
         Config {
             url: launch.url,
@@ -156,10 +170,10 @@ fn launch(address: &str, title: &str) -> Result<()> {
     let outcome = run.wait_frames(30);
     let seconds = run.started.elapsed().as_secs_f64();
     drop(run);
-    let _ = host.cancel();
-    outcome?;
-    println!("streamed {title}: 30 frames in {seconds:.1} s");
-    Ok(())
+    if quit {
+        let _ = host.cancel();
+    }
+    outcome.map(|()| seconds)
 }
 
 fn paired(address: &str) -> Result<Host> {

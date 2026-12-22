@@ -1125,9 +1125,9 @@
   "session.frame_takes_long_from_capture_to": "Кадр долго идёт от захвата до сети: дольше двух кадров. Видеокарта, скорее всего, занята игрой — ограничьте её частоту кадров.",
   "games.find_games_on_this_pc": "Найти игры на этом ПК",
   "games.games_on_this_pc": "Игры на этом ПК",
-  "games.looking_for_steam_and_epic_games": "Ищем игры Steam и Epic Games и приложения Sunshine и Apollo…",
-  "games.no_new_steam_or_epic_games": "Новых игр Steam и Epic Games и приложений Sunshine и Apollo не найдено. Добавьте игру вручную.",
-  "games.games_you_tick_join_catalog_steam": "Отмеченные игры появятся в каталоге. Игры Steam запускаются через Steam, обложки берутся из Steam. Приложения Sunshine и Apollo переносятся со своей командой, рабочей папкой и обложкой.",
+  "games.looking_for_steam_and_epic_games": "Ищем игры Steam, Epic Games и Battle.net и приложения Sunshine и Apollo…",
+  "games.no_new_steam_or_epic_games": "Новых игр Steam, Epic Games и Battle.net и приложений Sunshine и Apollo не найдено. Добавьте игру вручную.",
+  "games.games_you_tick_join_catalog_steam": "Отмеченные игры появятся в каталоге. Игры Steam запускаются через Steam, обложки берутся из Steam. Игры Battle.net запускаются своим .exe и могут попросить войти в учётную запись. Приложения Sunshine и Apollo переносятся со своей командой, рабочей папкой и обложкой.",
   "games.close": "Закрыть",
   "session.to_first_frame": "До первого кадра",
   "session.s": " с",
@@ -1169,5 +1169,14 @@
   "device_profile.lock_windows_when_this_device_disconnects": "Блокировать Windows, когда это устройство отключается",
   "device_profile.pc_shows_lock_screen_when_stream_ends": "ПК покажет экран блокировки, как только трансляция закончится, в том числе при обрыве связи. Следующее подключение откроется на этом экране: войдите в Windows через трансляцию.",
   "panel.profiles.this_host_cannot_lock_computer_after_stream": "Этот хост не может блокировать компьютер после трансляции",
-  "session.client_decoder_puts_out_value_of_usual": "Декодер клиента выдаёт {value} из {usual} кадров в секунду, хотя сеть их не теряет и клиент их не выбрасывает. Запустите трансляцию заново; на телевизоре включите игровой режим и выключите сглаживание движения."
+  "session.client_decoder_puts_out_value_of_usual": "Декодер клиента выдаёт {value} из {usual} кадров в секунду, хотя сеть их не теряет и клиент их не выбрасывает. Запустите трансляцию заново; на телевизоре включите игровой режим и выключите сглаживание движения.",
+  "games.commands_before_and_after": "Команды до и после",
+  "games.commands_run_in_background": "Каждая команда с новой строки: программа по полному пути или программа Windows по имени, например powershell или taskkill. Команды работают без окна и с обычными правами владельца компьютера, даже если игра запускается от имени администратора.",
+  "games.before_game_starts": "До запуска игры",
+  "games.game_waits_for_them": "Выполняются по очереди. Игра ждёт их не дольше 5 секунд.",
+  "games.after_stream": "После трансляции",
+  "games.they_run_once_device_has_left": "Выполняются, когда сеанс закончен и экраны возвращены. Если ПК заблокирован, ждут вашего входа.",
+  "host.settings.command_does_not_start_with_program": "Команда не начинается с программы этого ПК",
+  "host.settings.up_to_10_commands_can_run": "До игры и после неё может быть не больше 10 команд",
+  "host.settings.command_is_too_long_or_has": "Команда слишком длинная или содержит перенос строки"
 }

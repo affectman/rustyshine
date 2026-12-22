@@ -17,7 +17,7 @@ pub(crate) struct Games {
 }
 impl Games {
     /// The catalog entry of an application. The desktop, the first application, has none.
-    pub(super) fn from_catalog(app_id: i32, settings: &Settings) -> Result<Option<&Game>> {
+    pub(crate) fn from_catalog(app_id: i32, settings: &Settings) -> Result<Option<&Game>> {
         let app = settings
             .apps()
             .iter()
@@ -26,6 +26,12 @@ impl Games {
         Ok(app.checked_sub(1).map(|i| &settings.games[i]))
     }
     pub(crate) fn launch_game(&mut self, app_id: i32, game: Option<&Game>) -> Result<()> {
+        // Before the check below: a game that still runs from the last session gets its
+        // commands again, because those after that session took back what they had done.
+        #[cfg(windows)]
+        if let Some(game) = game {
+            super::commands::before(&game.before);
+        }
         self.running
             .retain(|_, child| !matches!(child.try_wait(), Ok(Some(_))));
         if self.running.contains_key(&app_id) {
@@ -52,6 +58,14 @@ impl Games {
         }
         Ok(())
     }
+}
+
+/// Run the commands of a game whose session is over.
+pub(super) fn run_after(lines: Vec<String>) {
+    #[cfg(windows)]
+    super::commands::after(lines, || ());
+    #[cfg(not(windows))]
+    drop(lines);
 }
 
 fn launch_error(error: std::io::Error) -> anyhow::Error {

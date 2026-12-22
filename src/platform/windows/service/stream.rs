@@ -5,7 +5,11 @@ use super::{
     launch::{GameDispatch, LaunchFailed},
     native, owner_desktop, read_blob, report, send, source,
 };
-use crate::host::backend::{Launch, SessionBackend, Started};
+use crate::host::{
+    backend::{Launch, SessionBackend, Started},
+    games::Games,
+};
+use crate::panel::approved::fingerprint;
 use crate::platform::windows::{
     capture::{
         frame_pump::{FramePump, TickPorts},
@@ -110,11 +114,25 @@ struct GameRequest {
 pub(in crate::platform::windows) struct ServiceBackend {
     /// Whether a worker was already asked to launch the reservation's game.
     game: Arc<Mutex<GameDispatch>>,
+    /// That game, by its id and command digest, when it has commands to run after it.
+    after: Option<(i32, String)>,
+}
+
+impl ServiceBackend {
+    /// The session is over: have the owner's worker run the commands of its game.
+    fn finish(&mut self) {
+        if let Some((app, command)) = self.after.take()
+            && self.game.lock().unwrap().requested()
+        {
+            super::console::run_after_game(app, command);
+        }
+    }
 }
 
 impl SessionBackend for ServiceBackend {
     fn reserve(&mut self, resumed: bool) {
         if !resumed {
+            self.finish();
             self.game = Default::default();
         }
     }
@@ -128,6 +146,10 @@ impl SessionBackend for ServiceBackend {
             launch.video,
             launch.io,
         )?;
+        self.after = Games::from_catalog(launch.application_id, launch.settings)?
+            .filter(|game| !game.after.is_empty())
+            .map(|game| Ok::<_, anyhow::Error>((launch.application_id, fingerprint(game)?)))
+            .transpose()?;
         Ok(Started { stream, screen })
     }
 
@@ -146,10 +168,13 @@ impl SessionBackend for ServiceBackend {
     }
 
     fn stop(&mut self) -> Result<()> {
+        self.finish();
         Ok(())
     }
 
-    fn abandon(&mut self) {}
+    fn abandon(&mut self) {
+        self.finish();
+    }
 
     fn lock_computer(&mut self) -> Result<()> {
         super::console::lock_console()
@@ -191,7 +216,7 @@ fn start(
         game: None,
         game_command: index
             .checked_sub(1)
-            .map(|i| crate::panel::approved::fingerprint(&settings.games[i]))
+            .map(|i| fingerprint(&settings.games[i]))
             .transpose()?,
         game_launch_id: None,
         extensions: io.extensions.mask,
@@ -387,9 +412,15 @@ impl<'a> Connection<'a> {
             None
         };
         // A game that runs as administrator is not the worker's to start: the service
-        // asks the broker once the worker's first frame shows that capture runs.
-        let worker_launch =
-            launch.filter(|_| bridge.game.as_ref().is_some_and(|g| g.elevated.is_none()));
+        // asks the broker once the worker's first frame shows that capture runs. The
+        // commands before it are: they get no more rights than those of any other game.
+        let worker_launch = launch.filter(|_| {
+            bridge.game.as_ref().is_some_and(|g| {
+                g.elevated
+                    .as_ref()
+                    .is_none_or(|record| !record.before.is_empty())
+            })
+        });
         bridge.setup.game =
             worker_launch.and_then(|_| bridge.game.as_ref().map(|game| game.app.clone()));
         bridge.setup.game_launch_id = worker_launch;

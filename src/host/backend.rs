@@ -4,7 +4,7 @@
 //! backend knows *how* on this system and in this process. One is picked at startup
 //! and the loop never asks which.
 use super::{
-    games::Games,
+    games::{self, Games},
     settings::{DeviceProfile, Settings},
 };
 use crate::{
@@ -87,6 +87,8 @@ struct Held {
     profile: DeviceProfile,
     selected: String,
     game_launched: bool,
+    /// The commands to run once the session of the launched game is over.
+    after: Vec<String>,
 }
 
 impl LocalBackend {
@@ -96,6 +98,13 @@ impl LocalBackend {
             games: Games::default(),
             approvals,
         }
+    }
+
+    /// The session is over: put the displays back, then run the commands of its game.
+    fn finish(&mut self) -> Result<()> {
+        let result = self.held.release();
+        games::run_after(std::mem::take(&mut self.held).after);
+        result
     }
 }
 
@@ -149,9 +158,8 @@ impl Held {
 
 impl SessionBackend for LocalBackend {
     fn reserve(&mut self, resumed: bool) {
-        if !resumed {
-            // Dropping a screen that is still held restores its displays.
-            self.held = Held::default();
+        if !resumed && let Err(error) = self.finish() {
+            tracing::warn!("Restoring displays: {error:#}");
         }
     }
 
@@ -173,17 +181,26 @@ impl SessionBackend for LocalBackend {
         ensure!(!cancel.load(Ordering::Acquire), "Connection ended");
         let game = Games::from_catalog(application_id, settings)?;
         let (games, approvals) = (&mut self.games, &self.approvals);
-        self.held.launch_once(|| match game {
+        let mut after = None;
+        let launched = self.held.launch_once(|| match game {
             // The catalog can change after the owner approved a command: launch
             // the approved one, and only while it still matches.
             Some(game) if Os::GAMES => approved::launch(
                 approvals,
                 application_id,
                 &approved::fingerprint(game)?,
-                |approved| games.launch_game(application_id, Some(approved)),
+                |approved| {
+                    after = Some(approved.after.clone());
+                    games.launch_game(application_id, Some(approved))
+                },
             ),
             game => games.launch_game(application_id, game),
-        })?;
+        });
+        // Also for a game that did not start: the commands before it have run.
+        if let Some(after) = after {
+            self.held.after = after;
+        }
+        launched?;
         ensure!(control.activate(), "Connection ended");
         Ok(Started {
             stream,
@@ -210,13 +227,12 @@ impl SessionBackend for LocalBackend {
     }
 
     fn stop(&mut self) -> Result<()> {
-        let result = self.held.release();
-        self.held = Held::default();
-        result
+        self.finish()
     }
 
     fn abandon(&mut self) {
-        self.held = Held::default();
+        let after = std::mem::take(&mut self.held).after;
+        games::run_after(after);
     }
 }
 
@@ -248,6 +264,43 @@ mod tests {
             Ok(())
         })?;
         assert_eq!(launches, 2);
+        Ok(())
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn a_session_that_is_over_runs_the_commands_of_its_game_once() -> Result<()> {
+        use std::time::{Duration, Instant};
+        type End = fn(&mut LocalBackend) -> Result<()>;
+        let ends: [End; 3] = [
+            |backend| backend.stop(),
+            |backend| {
+                backend.abandon();
+                Ok(())
+            },
+            |backend| {
+                backend.reserve(false);
+                Ok(())
+            },
+        ];
+        let dir = tempfile::tempdir()?;
+        let file = dir.path().join("after.txt");
+        let mut backend = LocalBackend::new(PathBuf::new());
+        for end in ends {
+            backend.reserve(false);
+            backend.held.after = vec![format!("cmd /c \"echo over>>\"{}\"\"", file.display())];
+            // A client that dropped and came back did not end the session.
+            backend.interrupt()?;
+            backend.reserve(true);
+            assert_eq!(backend.held.after.len(), 1);
+            end(&mut backend)?;
+            backend.stop()?;
+            assert!(crate::host::commands::finished(
+                Instant::now() + Duration::from_secs(10)
+            ));
+            assert_eq!(std::fs::read_to_string(&file)?, "over\r\n");
+            std::fs::remove_file(&file)?;
+        }
         Ok(())
     }
 
