@@ -20,10 +20,10 @@ Ejecuta el nuevo `Rustyshine-Setup.exe` y actualizará la instalación en su sit
 - **Reversión.** Si el host no responde tras la actualización, el instalador recupera la versión anterior.
 - **Comprobante.** Cada ejecución deja un archivo `release-*.json` en `%ProgramFiles%\Rustyshine`.
 
-Solo `setup install --gui` con una confirmación de UAC reinstala la misma versión: el servicio acepta números de compilación estrictamente más nuevos.
+El servicio solo acepta números de compilación estrictamente más nuevos. Para volver a instalar la misma versión, el instalador pide permisos de administrador.
 
-<Aside type="caution" title="Si el servicio viene de una versión muy antigua">
-El intermediario del servicio de versiones anteriores a la corrección de la comprobación de la imagen de Setup no acepta por sí solo un instalador nuevo. Descarga el instalador corregido de una versión de confianza y ejecuta `.\Rustyshine-Setup.exe setup install --gui` desde la sesión del propietario, aceptando UAC. Esto sustituye al intermediario y las actualizaciones siguientes van por el camino normal.
+<Aside type="caution" title="Desde la 1.8.0 o una versión anterior">
+Las versiones desde la 1.10.0 están firmadas con una clave que el servicio conoce desde la 1.9.0, así que un servicio más antiguo rechaza ese instalador. No cambia nada; el instalador de la 1.10.0 y la 1.11.0 termina ahí con un error, y los posteriores ofrecen seguir con permisos de administrador. Ejecuta `.\Rustyshine-Setup.exe setup install --gui` desde la sesión del propietario y acepta UAC. Se conservan los emparejamientos y los ajustes, y las actualizaciones siguientes van por el camino normal.
 </Aside>
 
 ### Sin instalar

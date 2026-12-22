@@ -20,10 +20,10 @@ Starte das neue `Rustyshine-Setup.exe`, und es aktualisiert die Installation an 
 - **Zurücksetzen.** Antwortet der Host nach dem Update nicht, stellt das Installationsprogramm die vorige Version wieder her.
 - **Beleg.** Jeder Lauf hinterlässt eine Datei `release-*.json` in `%ProgramFiles%\Rustyshine`.
 
-Nur `setup install --gui` mit UAC-Bestätigung installiert dieselbe Version erneut: Der Dienst nimmt nur strikt neuere Build-Nummern an.
+Der Dienst nimmt nur strikt neuere Build-Nummern an. Um dieselbe Version erneut zu installieren, fragt das Installationsprogramm nach Administratorrechten.
 
-<Aside type="caution" title="Wenn der Dienst aus einer sehr alten Version stammt">
-Der Dienst-Broker aus Versionen vor der Korrektur der Setup-Abbildprüfung nimmt ein neues Installationsprogramm nicht von selbst an. Lade das korrigierte Installationsprogramm aus einer vertrauenswürdigen Version herunter und führe `.\Rustyshine-Setup.exe setup install --gui` in der Sitzung des Besitzers aus, mit Bestätigung der UAC. Das ersetzt den Broker, und spätere Updates laufen auf dem normalen Weg.
+<Aside type="caution" title="Von 1.8.0 oder einer älteren Version">
+Versionen ab 1.10.0 sind mit einem Schlüssel signiert, den der Dienst erst seit 1.9.0 kennt. Ein älterer Dienst lehnt ein solches Installationsprogramm daher ab. Dabei ändert sich nichts; das Installationsprogramm von 1.10.0 und 1.11.0 endet hier mit einem Fehler, spätere bieten an, mit Administratorrechten fortzufahren. Führe `.\Rustyshine-Setup.exe setup install --gui` in der Sitzung des Besitzers aus und bestätige die UAC. Kopplungen und Einstellungen bleiben erhalten, und spätere Updates laufen auf dem normalen Weg.
 </Aside>
 
 ### Ohne Installation
