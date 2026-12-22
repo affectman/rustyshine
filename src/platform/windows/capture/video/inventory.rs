@@ -183,8 +183,11 @@ pub(crate) fn monitors(diagnostics: &mut Vec<String>) -> Vec<MonitorInfo> {
             return Vec::new();
         }
     };
+    let monitors =
+        super::super::display::describe_monitors(list.iter().map(|d| d.name.clone()).collect());
     list.into_iter()
-        .map(|display| {
+        .zip(monitors)
+        .map(|(display, monitor)| {
             let (width, height, hz) =
                 super::super::display::current_mode(&display.name).unwrap_or((
                     (display.rect.right - display.rect.left) as u32,
@@ -193,11 +196,9 @@ pub(crate) fn monitors(diagnostics: &mut Vec<String>) -> Vec<MonitorInfo> {
                 ));
             let (native_width, native_height, max_hz) =
                 super::super::display::mode_summary(&display.name).unwrap_or((width, height, hz));
-            let name = super::super::display::friendly_name(&display.name)
-                .unwrap_or_else(|_| display.name.clone());
             let virtual_display = ["SudoVDA", "SudoMaker", "Rustyshine", "RSV"]
                 .iter()
-                .any(|marker| name.contains(marker));
+                .any(|marker| monitor.name.contains(marker));
             MonitorInfo {
                 // SAFETY: the adapter is a live DXGI object and the call only reads it.
                 gpu: unsafe { display.adapter.GetDesc1() }
@@ -212,8 +213,8 @@ pub(crate) fn monitors(diagnostics: &mut Vec<String>) -> Vec<MonitorInfo> {
                 max_hz: max_hz.max(hz),
                 hdr: output_hdr(&display.output).is_ok(),
                 virtual_display,
-                name,
-                id: display.name,
+                name: monitor.name,
+                id: monitor.id,
             }
         })
         .collect()

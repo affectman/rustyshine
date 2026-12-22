@@ -36,7 +36,9 @@ pub(super) fn matches_choice(adapter: &IDXGIAdapter1, kind: &str) -> bool {
 /// The display a stream captures: the chosen one, or the first on the encoder's
 /// adapter when none is chosen.
 pub fn choose_display(name: &str, kind: &str) -> Result<String> {
-    let outputs: Vec<_> = displays()?
+    let displays = displays()?;
+    let name = &output_named(&displays, name);
+    let outputs: Vec<_> = displays
         .into_iter()
         .map(|d| {
             let encodes = matches_choice(&d.adapter, kind);
@@ -50,6 +52,12 @@ pub fn choose_display(name: &str, kind: &str) -> Result<String> {
         tracing::warn!("The selected display {name} is not active; capturing {chosen}");
     }
     Ok(chosen)
+}
+
+/// The name Windows gives now to the display a setting names.
+fn output_named(displays: &[Display], saved: &str) -> String {
+    let names = displays.iter().map(|d| d.name.clone()).collect();
+    super::super::display::current_output(saved, names)
 }
 
 /// Pick among active displays, each with whether its adapter can encode. A chosen
@@ -102,6 +110,7 @@ pub fn supported_codecs(display: Option<&str>, kind: &str, experimental: bool) -
     let mut formats = match display {
         Some(name) => {
             let selected = displays().ok().and_then(|outputs| {
+                let name = output_named(&outputs, name);
                 outputs.into_iter().find(|display| {
                     (name.is_empty() || display.name == name)
                         && matches_choice(&display.adapter, kind)

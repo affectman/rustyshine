@@ -255,10 +255,51 @@ pub trait StreamScreen {
     fn restore(&mut self) -> Result<()>;
 }
 
-#[derive(Clone, Default, Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct DeviceOption {
     pub id: String,
     pub name: String,
+    /// The name Windows gives a display for now, such as `\\\\.\\DISPLAY1`. It moves to another
+    /// monitor when the layout changes. Settings of 1.11 and earlier kept it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub output: String,
+}
+
+/// The display a setting names. Windows builds the id of a monitor from its model, its
+/// connector and parts that change when the GPU driver is installed again, so a monitor of
+/// the same model on the same connector is still the chosen one.
+pub fn find_display<'a>(displays: &'a [DeviceOption], saved: &str) -> Option<&'a DeviceOption> {
+    let named = displays
+        .iter()
+        .find(|d| d.id == saved || !saved.is_empty() && d.output == saved);
+    named.or_else(|| {
+        let place = monitor_place(saved)?;
+        only(displays, |id| monitor_place(id) == Some(place))
+    })
+}
+
+/// The only active display with a monitor of the same model as the one a setting names. The
+/// monitor has probably moved to another connector, but another of its kind looks the same.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn find_same_model<'a>(displays: &'a [DeviceOption], saved: &str) -> Option<&'a DeviceOption> {
+    let (model, _) = monitor_place(saved)?;
+    only(displays, |id| {
+        monitor_place(id).is_some_and(|(other, _)| other == model)
+    })
+}
+
+fn only(displays: &[DeviceOption], fits: impl Fn(&str) -> bool) -> Option<&DeviceOption> {
+    let mut found = displays.iter().filter(|d| fits(&d.id));
+    found.next().filter(|_| found.next().is_none())
+}
+
+/// The model and the connector in a monitor's device path: `DELA0B1` and `UID4352` in
+/// `\\\\?\\DISPLAY#DELA0B1#5&1a2b3c&0&UID4352#{e6f07b5f-…}`.
+fn monitor_place(id: &str) -> Option<(&str, &str)> {
+    let mut parts = id.strip_prefix(r"\\?\DISPLAY#")?.split('#');
+    let model = parts.next()?;
+    let (_, connector) = parts.next()?.rsplit_once('&')?;
+    Some((model, connector))
 }
 
 #[derive(Clone, Default, Serialize, serde::Deserialize)]
@@ -543,5 +584,69 @@ impl StreamControl {
             },
             None => self.streaming_status.clone(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn monitor(model: &str, instance: &str, number: u8) -> DeviceOption {
+        DeviceOption {
+            id: format!(r"\\?\DISPLAY#{model}#{instance}#{{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}}"),
+            name: format!(r"{model} (\\.\DISPLAY{number})"),
+            output: format!(r"\\.\DISPLAY{number}"),
+        }
+    }
+
+    #[test]
+    fn a_chosen_monitor_is_found_after_windows_renames_it() {
+        let dell = monitor("DELA0B1", "5&1a2b3c&0&UID4352", 1);
+        let tv = monitor("TCL0A01", "5&1a2b3c&0&UID4357", 2);
+        let found = |displays: &[DeviceOption], saved: &str| {
+            find_display(displays, saved).map(|d| d.output.clone())
+        };
+        let displays = [dell.clone(), tv.clone()];
+        assert_eq!(found(&displays, &tv.id), Some(tv.output.clone()));
+        // Settings of 1.11 and earlier kept the number.
+        assert_eq!(found(&displays, &tv.output), Some(tv.output.clone()));
+        assert_eq!(found(&displays, ""), None);
+        assert_eq!(found(&displays, r"\\.\DISPLAY3"), None);
+
+        // Windows swapped the numbers: the monitor stays.
+        let swapped = [
+            DeviceOption {
+                output: r"\\.\DISPLAY1".into(),
+                ..tv.clone()
+            },
+            DeviceOption {
+                output: r"\\.\DISPLAY2".into(),
+                ..dell.clone()
+            },
+        ];
+        assert_eq!(found(&swapped, &tv.id).as_deref(), Some(r"\\.\DISPLAY1"));
+
+        // The GPU driver was installed again: the same model on the same connector.
+        let renewed = [
+            monitor("DELA0B1", "5&77fe01&1&UID4352", 1),
+            monitor("DELA0B1", "5&77fe01&1&UID4353", 2),
+        ];
+        assert_eq!(found(&renewed, &dell.id).as_deref(), Some(r"\\.\DISPLAY1"));
+        assert_eq!(found(&renewed, &tv.id), None);
+    }
+
+    #[test]
+    fn a_monitor_on_another_connector_is_known_by_its_model_only_when_it_is_the_only_one() {
+        let saved = monitor("DELA0B1", "5&1a2b3c&0&UID4352", 1).id;
+        let moved = monitor("DELA0B1", "5&1a2b3c&0&UID4360", 2);
+        let twin = monitor("DELA0B1", "5&1a2b3c&0&UID4361", 3);
+        let tv = monitor("TCL0A01", "5&1a2b3c&0&UID4357", 1);
+        let one = [tv.clone(), moved.clone()];
+        assert_eq!(find_display(&one, &saved), None);
+        assert_eq!(find_same_model(&one, &saved), Some(&moved));
+        assert_eq!(find_same_model(&[moved, twin, tv], &saved), None);
+        // A portal or a number names no model.
+        assert_eq!(find_same_model(&one, "portal"), None);
+        assert_eq!(find_same_model(&one, r"\\.\DISPLAY1"), None);
     }
 }

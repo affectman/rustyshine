@@ -415,27 +415,50 @@ pub(super) fn enable_advanced_color(target: Target) -> Result<()> {
     win_result(unsafe { DisplayConfigSetDeviceInfo(&state.header) })
         .context("Windows did not turn on HDR on the virtual monitor")
 }
-pub fn friendly_name(name: &str) -> Result<String> {
-    let target = capture_target(name)?;
-    let mut info = DISPLAYCONFIG_TARGET_DEVICE_NAME {
-        header: DISPLAYCONFIG_DEVICE_INFO_HEADER {
-            r#type: DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
-            size: size_of::<DISPLAYCONFIG_TARGET_DEVICE_NAME>() as u32,
-            adapterId: target.adapter,
-            id: target.id,
-        },
-        ..Default::default()
+/// The monitors on the active displays with these names. A display whose monitor Windows
+/// does not describe is known by its own name.
+pub fn describe_monitors(outputs: Vec<String>) -> Vec<DeviceOption> {
+    let layout = Topology::read().unwrap_or_else(|_| Topology::empty());
+    let paths = layout.arrays().map_or(&[][..], |(paths, _)| paths);
+    let monitor = |output: &str| {
+        let path = paths.iter().find(|path| {
+            name_of(path.sourceInfo.adapterId, path.sourceInfo.id).is_ok_and(|n| n == output)
+        })?;
+        target_name(path)
     };
-    win_result(unsafe { DisplayConfigGetDeviceInfo(&mut info.header) })?;
-    let chars = &info.monitorFriendlyDeviceName;
-    let label = String::from_utf16_lossy(
-        &chars[..chars.iter().position(|x| *x == 0).unwrap_or(chars.len())],
-    );
-    Ok(if label.is_empty() {
-        name.to_owned()
-    } else {
-        format!("{label} ({name})")
-    })
+    outputs
+        .into_iter()
+        .map(|output| {
+            let (id, label) = monitor(&output)
+                .map(|info| {
+                    (
+                        text(&info.monitorDevicePath),
+                        text(&info.monitorFriendlyDeviceName),
+                    )
+                })
+                .unwrap_or_default();
+            DeviceOption {
+                id: if id.is_empty() { output.clone() } else { id },
+                name: if label.is_empty() {
+                    output.clone()
+                } else {
+                    format!("{label} ({output})")
+                },
+                output,
+            }
+        })
+        .collect()
+}
+/// The name Windows gives now to the display a setting names, or the setting itself when
+/// no active display fits it.
+pub fn current_output(saved: &str, outputs: Vec<String>) -> String {
+    if saved.is_empty() {
+        return String::new();
+    }
+    let displays = describe_monitors(outputs);
+    find_display(&displays, saved)
+        .or_else(|| find_same_model(&displays, saved))
+        .map_or_else(|| saved.to_owned(), |d| d.output.clone())
 }
 pub fn capture_target(name: &str) -> Result<Target> {
     let layout = Topology::read()?;
@@ -454,24 +477,9 @@ pub(super) fn virtual_name(target: Target) -> Result<String> {
     let source = layout.find(target)?.sourceInfo;
     name_of(source.adapterId, source.id)
 }
-/// Whether an active display, such as `\\.\DISPLAY6`, shows one of Rustyshine's
-/// virtual monitors. Such a monitor lives only as long as its stream, so it is no
-/// screen to choose for the next one. An unreadable layout says no.
-pub fn rustyshine_display(name: &str) -> bool {
-    let Ok(layout) = Topology::read() else {
-        return false;
-    };
-    let Ok((paths, _)) = layout.arrays() else {
-        return false;
-    };
-    paths.iter().any(|path| {
-        name_of(path.sourceInfo.adapterId, path.sourceInfo.id).is_ok_and(|n| n == name)
-            && monitor_device_path(path).is_some_and(|device| rustyshine_monitor_path(&device))
-    })
-}
 /// Whether a monitor device path names one of Rustyshine's virtual monitors,
 /// for example `\\?\DISPLAY#RSV0002#5&1a2b3c&0&UID261#{e6f07b5f-…}`.
-pub(super) fn rustyshine_monitor_path(path: &str) -> bool {
+pub fn rustyshine_monitor_path(path: &str) -> bool {
     let path = path.to_ascii_uppercase();
     path.contains("#RSV0001#") || path.contains("#RSV0002#")
 }
@@ -485,6 +493,10 @@ pub(super) fn physical_output(path: &DISPLAYCONFIG_PATH_INFO) -> bool {
 /// The device path of the monitor on this path's output, empty when Windows sees no
 /// monitor there, and `None` when Windows does not answer.
 fn monitor_device_path(path: &DISPLAYCONFIG_PATH_INFO) -> Option<String> {
+    target_name(path).map(|info| text(&info.monitorDevicePath))
+}
+/// What Windows knows about the monitor on this path's output.
+fn target_name(path: &DISPLAYCONFIG_PATH_INFO) -> Option<DISPLAYCONFIG_TARGET_DEVICE_NAME> {
     let mut info = DISPLAYCONFIG_TARGET_DEVICE_NAME {
         header: DISPLAYCONFIG_DEVICE_INFO_HEADER {
             r#type: DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
@@ -496,10 +508,10 @@ fn monitor_device_path(path: &DISPLAYCONFIG_PATH_INFO) -> Option<String> {
     };
     // SAFETY: the header describes this structure and its size.
     win_result(unsafe { DisplayConfigGetDeviceInfo(&mut info.header) }).ok()?;
-    let chars = &info.monitorDevicePath;
-    Some(String::from_utf16_lossy(
-        &chars[..chars.iter().position(|x| *x == 0).unwrap_or(chars.len())],
-    ))
+    Some(info)
+}
+fn text(chars: &[u16]) -> String {
+    String::from_utf16_lossy(&chars[..chars.iter().position(|x| *x == 0).unwrap_or(chars.len())])
 }
 pub(super) fn direct_output(technology: DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY) -> bool {
     matches!(

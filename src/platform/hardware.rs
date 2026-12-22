@@ -100,7 +100,7 @@ pub struct NvencCodecCaps {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MonitorInfo {
-    /// The id the panel's display choices use (`\\.\DISPLAY1` on Windows).
+    /// The id the panel's display choices use, on Windows the monitor's device path.
     pub id: String,
     pub name: String,
     /// Name of the GPU that drives the monitor.

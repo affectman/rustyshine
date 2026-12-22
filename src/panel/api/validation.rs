@@ -265,6 +265,7 @@ mod tests {
         capabilities.audio_outputs.push(DeviceOption {
             id: "headphones".into(),
             name: "Headphones".into(),
+            ..Default::default()
         });
         validate_profile_capabilities(&profile, &previous, &capabilities)?;
         validate_profile_capabilities(&previous, &profile, &capabilities)?;

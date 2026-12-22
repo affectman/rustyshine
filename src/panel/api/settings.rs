@@ -5,8 +5,8 @@ use super::{
 };
 use crate::{
     host::tuning::{self, Scope, TuningFields},
-    platform::Capabilities,
-    settings::{Game, Settings},
+    platform::{Capabilities, DeviceOption, find_display},
+    settings::{Game, Profiles, Settings, save_json},
 };
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
@@ -35,6 +35,54 @@ pub(crate) enum SettingsEdit {
 const DESKTOP_ONLY: &str = "На этом хосте доступен рабочий стол";
 
 impl Panel {
+    /// Write a chosen display down by the id it has now, when the settings still know it by
+    /// an older one: the number that 1.11 and earlier kept, or the id from before the GPU
+    /// driver was installed again. A display that is off keeps the id it was chosen by.
+    pub(super) fn keep_display_ids(&self, displays: &[DeviceOption]) {
+        let renamed = |saved: &str| {
+            find_display(displays, saved)
+                .filter(|display| display.id != saved)
+                .map(|display| display.id.clone())
+        };
+        // Asked with every look at the panel: only a change waits for the files.
+        let host = renamed(&self.settings.lock().unwrap().display).is_some();
+        let devices = |profiles: &Profiles| {
+            let mut displays = profiles.devices.values().map(|p| &p.display);
+            displays.any(|display| renamed(display).is_some())
+        };
+        if !host && !devices(&self.profiles.lock().unwrap()) {
+            return;
+        }
+        let _saving = self.saving.lock().unwrap();
+        let settings = {
+            let mut settings = self.settings.lock().unwrap();
+            renamed(&settings.display).map(|id| {
+                settings.display = id;
+                settings.clone()
+            })
+        };
+        let profiles = {
+            let mut profiles = self.profiles.lock().unwrap();
+            let mut changed = false;
+            for profile in profiles.devices.values_mut() {
+                if let Some(id) = renamed(&profile.display) {
+                    profile.display = id;
+                    changed = true;
+                }
+            }
+            changed.then(|| profiles.clone())
+        };
+        // The change is in memory either way, so a file that cannot be written is told once.
+        let saved = settings
+            .map_or(Ok(()), |settings| settings.save(&self.path))
+            .and_then(|()| {
+                profiles.map_or(Ok(()), |profiles| save_json(&self.profiles_path, &profiles))
+            });
+        if let Err(e) = saved {
+            tracing::warn!("Saving the ids of the chosen displays: {e:#}");
+        }
+    }
+
     /// Change the host settings. The edit works on a copy, which is validated and
     /// saved before it replaces the current settings: a refused or unsaved change
     /// leaves no trace. Readers of the settings do not wait for the file (`saving`).
@@ -320,7 +368,7 @@ fn remove_game(next: &mut Settings, capabilities: &Capabilities, body: &Value) -
 mod tests {
     use super::super::tests::loopback_panel;
     use super::*;
-    use crate::platform::DeviceOption;
+    use crate::settings::{DeviceProfile, load_profiles};
     use serde_json::json;
 
     #[test]
@@ -368,6 +416,7 @@ mod tests {
         let option = |id: String| DeviceOption {
             name: id.clone(),
             id,
+            ..Default::default()
         };
         let capabilities = Capabilities {
             displays: (0..2).map(|i| option(format!("screen{i}"))).collect(),
@@ -400,6 +449,46 @@ mod tests {
     }
 
     #[test]
+    fn a_display_kept_by_its_number_is_written_down_by_its_monitor() -> Result<()> {
+        const DELL: &str = r"\\?\DISPLAY#DELA0B1#5&1a2b3c&0&UID4352#{e6f07b5f}";
+        let dir = tempfile::tempdir()?;
+        let panel = loopback_panel(dir.path())?;
+        let monitor = DeviceOption {
+            id: DELL.into(),
+            name: r"DELL S2721DGF (\\.\DISPLAY2)".into(),
+            output: r"\\.\DISPLAY2".into(),
+        };
+        let read = |displays: Vec<DeviceOption>| {
+            panel.api("/state", None, || Capabilities {
+                displays,
+                ..Default::default()
+            })
+        };
+        panel.settings.lock().unwrap().display = r"\\.\DISPLAY2".into();
+        for (id, display) in [("mac", r"\\.\DISPLAY2"), ("tv", "")] {
+            let profile = DeviceProfile {
+                display: display.into(),
+                ..Default::default()
+            };
+            panel.profiles.lock().unwrap().insert(id.into(), profile)?;
+        }
+
+        // The monitor is off, or nobody has signed in yet: nothing to go by.
+        read(Vec::new())?;
+        assert_eq!(panel.settings.lock().unwrap().display, r"\\.\DISPLAY2");
+        assert!(!panel.path.exists());
+
+        let state = read(vec![monitor])?;
+        assert_eq!(state["settings"]["display"], DELL);
+        assert_eq!(state["profiles"]["mac"]["display"], DELL);
+        assert_eq!(Settings::load(&panel.path)?.display, DELL);
+        let saved = load_profiles(&panel.profiles_path)?.devices;
+        assert_eq!(saved["mac"].display, DELL);
+        assert!(saved["tv"].display.is_empty());
+        Ok(())
+    }
+
+    #[test]
     fn a_refused_change_leaves_the_settings_and_the_file_alone() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let panel = loopback_panel(dir.path())?;
@@ -423,6 +512,7 @@ mod tests {
         capabilities.displays.push(DeviceOption {
             id: "screen".into(),
             name: "Screen".into(),
+            ..Default::default()
         });
         change(
             SettingsEdit::Display,

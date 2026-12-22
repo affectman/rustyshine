@@ -24,8 +24,7 @@ fn main() -> anyhow::Result<()> {
         Some("displays") => {
             Os::init()?;
             for display in platform::capabilities().displays {
-                let name = display.id;
-                println!("{name}");
+                println!("{}  {}", display.id, display.name);
             }
             Ok(())
         }

@@ -1,7 +1,10 @@
 //! Temporary Windows display changes. Persist the original CCD paths and modes before
 //! the first driver or topology mutation. All mutating hosts share one per-user journal.
 use super::capture::video;
-use crate::settings::DeviceProfile;
+use crate::{
+    platform::{DeviceOption, find_display, find_same_model},
+    settings::DeviceProfile,
+};
 use anyhow::{Context, Result, bail, ensure};
 use rustyshine_protocol::seam::VideoStreamContext;
 use serde::{Deserialize, Serialize};
