@@ -23,7 +23,7 @@ Starte das neue `Rustyshine-Setup.exe`, und es aktualisiert die Installation an 
 Der Dienst nimmt nur strikt neuere Build-Nummern an. Um dieselbe Version erneut zu installieren, fragt das Installationsprogramm nach Administratorrechten.
 
 <Aside type="caution" title="Von 1.8.0 oder einer älteren Version">
-Versionen ab 1.10.0 sind mit einem Schlüssel signiert, den der Dienst erst seit 1.9.0 kennt. Ein älterer Dienst lehnt ein solches Installationsprogramm daher ab. Dabei ändert sich nichts; das Installationsprogramm von 1.10.0 und 1.11.0 endet hier mit einem Fehler, spätere bieten an, mit Administratorrechten fortzufahren. Führe `.\Rustyshine-Setup.exe setup install --gui` in der Sitzung des Besitzers aus und bestätige die UAC. Kopplungen und Einstellungen bleiben erhalten, und spätere Updates laufen auf dem normalen Weg.
+Der Dienst von 1.8.0 und älter lehnt die Installationsprogramme von 1.10.0 und 1.11.0 ab: Sie sind mit einem Schlüssel signiert, den er nicht kennt. Installiere stattdessen 1.12.0: Es ist mit dem Schlüssel signiert, den jeder Dienst kennt. Wird eine spätere Version wieder abgelehnt, nennt ihr Fenster den Grund und bietet an, mit Administratorrechten fortzufahren. Kopplungen und Einstellungen bleiben erhalten.
 </Aside>
 
 ### Ohne Installation

@@ -9,6 +9,30 @@ tableOfContents:
 
 Los archivos de las versiones están en [GitHub Releases](https://github.com/affectman/rustyshine/releases). El cliente correspondiente es [Rustylight](https://github.com/affectman/rustylight/releases).
 
+## 1.12.0
+
+Los juegos ven un DualSense con sus gatillos adaptativos, un juego puede tener comandos antes y después, la transmisión empieza antes y una pérdida ya no cuesta un fotograma clave. El cliente correspondiente es Rustylight 1.12.0.
+
+### Nuevo
+
+- **DualSense.** El controlador de mandos conecta un DualSense, además del mando de Xbox y el DualShock 4. Los juegos muestran sus iconos, reciben el botón del micrófono y controlan los gatillos adaptativos del mando que tienes en las manos. **Auto** lo elige para un DualSense en Rustylight 1.12.0 en Windows y macOS y en Moonlight en un ordenador, que transmite los gatillos desde la versión 6.2.0. El nuevo ajuste **Mando que ven los juegos** del perfil de un dispositivo sustituye a la casilla de Xbox y conserva lo elegido en ella. La vibración que un juego envía como sonido no se transmite. Consulta [Mandos](/es/guides/gamepads/#mando-que-ven-los-juegos).
+- **Comandos antes y después de un juego.** Silenciar un programa de mensajería, cambiar el dispositivo de sonido, cerrar un lanzador: hasta diez comandos a cada lado de un juego, aprobados junto con él. Las aplicaciones encontradas en Sunshine y Apollo traen los suyos. Consulta [Juegos](/es/panel/games/#comandos-antes-y-después-de-un-juego).
+- **Los juegos de Battle.net** aparecen en la lista de **Buscar juegos en este PC**, cada versión de World of Warcraft como un juego aparte.
+
+### Cambiado
+
+- **La transmisión empieza antes.** El host ya no espera a una disposición de pantallas que está en reposo. En el laboratorio la mediana del tiempo hasta el primer fotograma bajó de 795 a 325 ms.
+- **Un monitor nuevo ya no ralentiza la transmisión.** Windows retira la captura de pantalla cuando cambia la disposición, y una transmisión podía quedarse hasta el final en el método de reserva, más lento. Ahora el host vuelve a pedir la captura rápida durante la transmisión, con el mismo codificador.
+- **Pérdidas sin fotograma clave.** Tras una pérdida que la corrección de errores no repara, el codificador de NVIDIA continúa desde un fotograma que el dispositivo aún tiene. Está activado por defecto para H.264 y HEVC si el decodificador del dispositivo lo admite, y se desactiva en **Experimentos**.
+- **La pantalla elegida** se guarda como el propio monitor y no como el número que le da Windows.
+- **Dispositivos y direcciones.** El panel llama a un dispositivo como él se llama a sí mismo y muestra la dirección de la red doméstica antes que la de una VPN.
+- **Actualizar justo después de iniciar sesión** en Windows ya no se revierte. Si el servicio instalado rechaza un instalador, su ventana dice por qué y ofrece seguir con permisos de administrador.
+- **Los hosts para macOS y Linux** se llaman versiones preliminares, que es lo que son: el escritorio con sonido, teclado y ratón en H.264.
+
+### Antes de actualizar
+
+Rustyshine 1.12.0 se instala sobre las versiones anteriores como una actualización normal y conserva los ajustes y los dispositivos emparejados. El controlador de mandos ha cambiado, así que esta versión se compiló y firmó en el ordenador del responsable del proyecto y no en GitHub Actions: no tiene atestación de compilación, y una descarga se comprueba con `SHA256SUMS`. Actualiza también Rustylight a la 1.12.0: es quien transmite los gatillos.
+
 ## 1.11.0
 
 Un dispositivo puede dejar el equipo bloqueado al irse. El cliente correspondiente sigue siendo Rustylight 1.10.0.

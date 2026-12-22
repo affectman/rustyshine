@@ -7,10 +7,10 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-このポリシーは Rustyshine とクライアントの [Rustylight](https://github.com/affectman/rustylight) に適用されます。Windows 向けのリリースは、オープンソースプロジェクト向けの SignPath Foundation のプログラムによるコード署名に移行しつつあります。
+このポリシーは Rustyshine とクライアントの [Rustylight](https://github.com/affectman/rustylight) に適用されます。Windows 向けのリリースは、オープンソースプロジェクト向けの SignPath Foundation のプログラムによるコード署名に移行する予定です。
 
 <Aside type="note" title="状況">
-SignPath Foundation への申請は進行中です。1.11.0 までのリリースには Authenticode 署名がないため、最初の起動の前に Windows SmartScreen が警告を出すことがあります。これらのリリースの現在の署名は[現在の署名](#現在の署名)にあります。
+SignPath Foundation への申請はまだ行っていません。1.12.0 までのリリースには Authenticode 署名がないため、最初の起動の前に Windows SmartScreen が警告を出すことがあります。これらのリリースの現在の署名は[現在の署名](#現在の署名)にあります。
 </Aside>
 
 ## コード署名
@@ -41,7 +41,7 @@ This program will not transfer any information to other networked systems unless
 - Rustyshine は、所有者が PIN でペアリングしたデバイスにだけ映像、音声、入力を送ります。リモートパネルは所有者がオンにしたときだけ動きます。
 - 自動ポート転送（UPnP）は既定でオフです。
 - 仮想マイクのドライバーは、所有者がパネルのボタンを押したときだけ VB-Audio からダウンロードされます。
-- どちらのプログラムもテレメトリーを送りません。それぞれ 1 日に 1 回、最新のリリースがどれかを GitHub に問い合わせます（ブラウザーがリリースページを開くときと同じ要求で、コンピューターやデバイスの情報は含みません）。新しいバージョンがあれば表示しますが、ユーザーの操作なしには何もインストールされません。この確認はオフにできます（Rustyshine は **Settings → Startup and updates**、Rustylight はその設定）。Rustylight の Discord のステータスは既定でオフで、同じデバイスの Discord アプリにだけ送られます。
+- どちらのプログラムもテレメトリーを送りません。それぞれ 1 日に 1 回、最新のリリースがどれかを GitHub に問い合わせます（ブラウザーがリリースページを開くときと同じ要求で、コンピューターやデバイスの情報は含みません）。新しいバージョンがあれば表示しますが、ユーザーの操作なしには何もインストールされません。この確認はオフにできます（Rustyshine は **Settings → Startup and updates**、Rustylight はその設定）。
 - 診断用アーカイブとセッションのレポートは、ユーザーが誰かに送るまでコンピューターに残ります。
 
 ## 現在の署名
@@ -50,4 +50,4 @@ This program will not transfer any information to other networked systems unless
 - ディスプレイとゲームパッドのドライバーは、プロジェクト自身の証明書 `CN=Rustyshine Driver Publisher` で署名されており、インストーラーがそれを Root と TrustedPublisher のストアに追加します。[セキュリティ](/ja/about/security/#更新とドライバー)をご覧ください。
 - Rustylight の Android パッケージはプロジェクトの固定の鍵で署名され、Mac アプリはアドホック署名です。
 - 各リリースには、ファイルの SHA-256 チェックサムが公開されています。
-- 1.9.0 より後のリリースは GitHub Actions でビルドされ、ビルドの証明（attestation）が付きます。これは、そのファイルがプロジェクトのリリース用ワークフローによって特定のコミットからビルドされたことを GitHub が署名した記録です。[GitHub CLI](https://cli.github.com) の `gh attestation verify Rustyshine-Setup.exe --repo affectman/rustyshine` で、ダウンロードしたファイルを確認できます。Rustylight のリポジトリは `affectman/rustylight` です。
+- 1.9.0 より後のリリースは GitHub Actions でビルドされ、ビルドの証明（attestation）が付きます。これは、そのファイルがプロジェクトのリリース用ワークフローによって特定のコミットからビルドされたことを GitHub が署名した記録です。[GitHub CLI](https://cli.github.com) の `gh attestation verify Rustyshine-Setup.exe --repo affectman/rustyshine` で、ダウンロードしたファイルを確認できます。Rustylight のリポジトリは `affectman/rustylight` です。例外は Rustyshine 1.12.0 です。ゲームパッドドライバーが変わり、ドライバーの署名はメンテナーのコンピューターでしか行わないため、このリリースもそこでビルドしました。

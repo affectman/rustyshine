@@ -3,12 +3,34 @@
 use super::*;
 
 pub(super) const REPLACE_TIMEOUT: Duration = Duration::from_secs(15);
+/// Put a written file in the place of `dest`, which a program may still hold: `release` is
+/// called before every further try, and is what may let go of it.
+fn replace(
+    mut staged: tempfile::TempPath,
+    dest: &Path,
+    timeout: Duration,
+    release: impl Fn() -> Result<()>,
+) -> Result<()> {
+    let start = Instant::now();
+    loop {
+        match staged.persist(dest) {
+            Ok(()) => return Ok(()),
+            Err(error) if start.elapsed() < timeout => {
+                staged = error.path;
+                release()?;
+                std::thread::sleep(Duration::from_millis(250));
+            }
+            Err(error) => {
+                return Err(error).with_context(|| format!("Replacing {}", dest.display()));
+            }
+        }
+    }
+}
 pub(super) fn write_files<'a>(
     layout: &Layout,
     entries: &'a [payload::Entry],
     replaced: &mut Vec<&'a payload::Entry>,
     timeout: Duration,
-    // What may let go of a file in use, called before every further try.
     release: impl Fn() -> Result<()>,
 ) -> Result<()> {
     for entry in entries {
@@ -25,21 +47,7 @@ pub(super) fn write_files<'a>(
             tempfile::NamedTempFile::new_in(dest.parent().context("Missing payload parent")?)?;
         staged.write_all(&entry.data)?;
         staged.as_file().sync_all()?;
-        let mut staged = staged.into_temp_path();
-        let start = Instant::now();
-        loop {
-            match staged.persist(&dest) {
-                Ok(()) => break,
-                Err(error) if start.elapsed() < timeout => {
-                    staged = error.path;
-                    release()?;
-                    std::thread::sleep(Duration::from_millis(250));
-                }
-                Err(error) => {
-                    return Err(error).with_context(|| format!("Replacing {}", dest.display()));
-                }
-            }
-        }
+        replace(staged.into_temp_path(), &dest, timeout, &release)?;
         // Even a subsequent checksum/read error leaves this path changed.
         replaced.push(entry);
         ensure!(
@@ -55,6 +63,8 @@ pub(super) fn restore_files(
     backup: &Path,
     entries: &[&payload::Entry],
     saved: &[String],
+    timeout: Duration,
+    release: impl Fn() -> Result<()>,
 ) -> Result<()> {
     let mut errors = Vec::new();
     for entry in entries.iter().rev() {
@@ -67,7 +77,7 @@ pub(super) fn restore_files(
                 )?;
                 std::io::copy(&mut fs::File::open(&src)?, &mut tmp)?;
                 tmp.as_file().sync_all()?;
-                tmp.persist(&dest)?;
+                replace(tmp.into_temp_path(), &dest, timeout, &release)?;
                 ensure!(
                     payload::sha256(&fs::read(&src)?) == payload::sha256(&fs::read(&dest)?),
                     "Rollback checksum mismatch"

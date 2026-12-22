@@ -7,10 +7,10 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Diese Richtlinie gilt für Rustyshine und den Client [Rustylight](https://github.com/affectman/rustylight). Ihre Windows-Versionen wechseln zur Codesignatur über das Programm der SignPath Foundation für Open-Source-Projekte.
+Diese Richtlinie gilt für Rustyshine und den Client [Rustylight](https://github.com/affectman/rustylight). Ihre Windows-Versionen sollen zur Codesignatur über das Programm der SignPath Foundation für Open-Source-Projekte wechseln.
 
 <Aside type="note" title="Stand">
-Der Antrag bei der SignPath Foundation läuft. Versionen bis einschließlich 1.11.0 haben keine Authenticode-Signatur, daher kann Windows SmartScreen vor dem ersten Start warnen. Wie diese Versionen signiert sind, steht unter [Signaturen heute](#signaturen-heute).
+Der Antrag bei der SignPath Foundation ist noch nicht gestellt. Versionen bis einschließlich 1.12.0 haben keine Authenticode-Signatur, daher kann Windows SmartScreen vor dem ersten Start warnen. Wie diese Versionen signiert sind, steht unter [Signaturen heute](#signaturen-heute).
 </Aside>
 
 ## Codesignatur
@@ -41,7 +41,7 @@ In der Praxis:
 - Rustyshine sendet Bild, Ton und Eingaben nur an Geräte, die der Besitzer mit einer PIN gekoppelt hat. Das Remote-Panel funktioniert erst, nachdem der Besitzer es eingeschaltet hat.
 - Die automatische Portweiterleitung (UPnP) ist standardmäßig aus.
 - Der Treiber für das virtuelle Mikrofon wird nur dann von VB-Audio heruntergeladen, wenn der Besitzer im Panel auf die Schaltfläche dafür klickt.
-- Keines der Programme sendet Telemetrie. Einmal am Tag fragt jedes GitHub, welche seiner Versionen die neueste ist – dieselbe Anfrage, die ein Browser für die Release-Seite stellt, ohne Angaben über Computer oder Gerät – und zeigt eine neuere Version an; installiert wird nichts ohne den Benutzer. Die Prüfung lässt sich abschalten: bei Rustyshine unter **Settings → Startup and updates**, bei Rustylight in seinen Einstellungen. Der Discord-Status von Rustylight ist standardmäßig aus und geht nur an die Discord-App auf demselben Gerät.
+- Keines der Programme sendet Telemetrie. Einmal am Tag fragt jedes GitHub, welche seiner Versionen die neueste ist – dieselbe Anfrage, die ein Browser für die Release-Seite stellt, ohne Angaben über Computer oder Gerät – und zeigt eine neuere Version an; installiert wird nichts ohne den Benutzer. Die Prüfung lässt sich abschalten: bei Rustyshine unter **Settings → Startup and updates**, bei Rustylight in seinen Einstellungen.
 - Diagnosearchive und Sitzungsberichte bleiben auf dem Computer, bis der Benutzer sie selbst jemandem schickt.
 
 ## Signaturen heute
@@ -50,4 +50,4 @@ In der Praxis:
 - Die Treiber für Monitor und Gamepads sind mit dem eigenen Zertifikat des Projekts, `CN=Rustyshine Driver Publisher`, signiert, das das Installationsprogramm in die Speicher Root und TrustedPublisher aufnimmt. Siehe [Sicherheit](/de/about/security/#updates-und-treiber).
 - Die Android-Pakete von Rustylight sind mit dem festen Schlüssel des Projekts signiert; die Mac-Apps haben eine Ad-hoc-Signatur.
 - Jede Version veröffentlicht die SHA-256-Prüfsummen ihrer Dateien.
-- Releases nach 1.9.0 werden von GitHub Actions gebaut und tragen eine Build-Attestierung: einen von GitHub signierten Nachweis, dass die Datei vom Release-Workflow des Projekts aus einem bestimmten Commit gebaut wurde. Mit der [GitHub CLI](https://cli.github.com) prüft `gh attestation verify Rustyshine-Setup.exe --repo affectman/rustyshine` eine heruntergeladene Datei; für Rustylight heißt das Repository `affectman/rustylight`.
+- Releases nach 1.9.0 werden von GitHub Actions gebaut und tragen eine Build-Attestierung: einen von GitHub signierten Nachweis, dass die Datei vom Release-Workflow des Projekts aus einem bestimmten Commit gebaut wurde. Mit der [GitHub CLI](https://cli.github.com) prüft `gh attestation verify Rustyshine-Setup.exe --repo affectman/rustyshine` eine heruntergeladene Datei; für Rustylight heißt das Repository `affectman/rustylight`. Die Ausnahme ist Rustyshine 1.12.0: Sein Gamepad-Treiber hat sich geändert, Treiber werden nur auf dem Computer des Maintainers signiert, und dort wurde die Version auch gebaut.

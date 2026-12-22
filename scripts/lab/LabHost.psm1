@@ -17,6 +17,16 @@ function ConvertTo-Base64([string]$Text) {
     [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Text))
 }
 
+# The text as gzip in Base64.
+function Compress-Text([string]$Text) {
+    $packed = [IO.MemoryStream]::new()
+    $gzip = [IO.Compression.GZipStream]::new($packed, [IO.Compression.CompressionLevel]::Optimal)
+    $bytes = [Text.Encoding]::UTF8.GetBytes($Text)
+    $gzip.Write($bytes, 0, $bytes.Length)
+    $gzip.Dispose()
+    [Convert]::ToBase64String($packed.ToArray())
+}
+
 <#
 .SYNOPSIS
 Run a PowerShell script in the guest as its SSH administrator and return its output.
@@ -83,7 +93,9 @@ function Invoke-LabSession {
         if ($Limited) { '-Limited' }
         if ($Visible) { '-Visible' }
     ) -join ' '
-    $script = "`$c = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$(ConvertTo-Base64 $Command)'))" +
+    # Compressed: the guest's cmd takes 8191 characters, and three encodings make seven of one.
+    $script = "`$m = [IO.MemoryStream]::new([Convert]::FromBase64String('$(Compress-Text $Command)'))" +
+        "; `$c = [IO.StreamReader]::new([IO.Compression.GZipStream]::new(`$m, [IO.Compression.CompressionMode]::Decompress)).ReadToEnd()" +
         "; & '$($script:Tools)\Invoke-InSession.ps1' -Command `$c -TimeoutSeconds $TimeoutSeconds $flags; exit `$LASTEXITCODE"
     Invoke-LabGuest $script -PassThruExitCode:$PassThruExitCode
 }
