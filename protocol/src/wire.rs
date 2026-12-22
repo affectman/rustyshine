@@ -265,6 +265,9 @@ impl Negotiation {
             _ => bail!("unsupported color space"),
         };
         let full_range = !hdr && csc & 1 != 0;
+        // Moonlight sends 0, no limit, only for a decoder it knows to take them, and 1
+        // for any other.
+        let many_references = number("x-nv-video[0].maxNumReferenceFrames", Some(1))? == 0;
         let extensions = number("x-rs-general.extensions", Some(0))? & crate::extensions::KNOWN;
         let video_priority = number("x-nv-vqos[0].qosTrafficType", Some(0))? != 0;
         let audio_priority = number("x-nv-aqos.qosTrafficType", Some(0))? != 0;
@@ -277,6 +280,7 @@ impl Negotiation {
                 video_format: format,
                 full_range,
                 color_space,
+                many_references,
                 ..Default::default()
             },
             mtu,
@@ -413,6 +417,24 @@ mod tests {
             "a=x-ss-video[0].chromaSamplingType:1\r\n",
         ] {
             assert!(Negotiation::parse(format!("{base}{extra}").as_bytes()).is_err());
+        }
+    }
+    #[test]
+    fn only_a_decoder_without_a_limit_gets_many_references() {
+        let base = concat!(
+            "a=x-nv-video[0].clientViewportWd:1920\r\n",
+            "a=x-nv-video[0].clientViewportHt:1080\r\n",
+            "a=x-nv-video[0].maxFPS:60\r\n",
+            "a=x-nv-video[0].packetSize:1200\r\n",
+            "a=x-ss-general.encryptionEnabled:1\r\n",
+        );
+        for (sdp, many) in [
+            ("a=x-nv-video[0].maxNumReferenceFrames:0\r\n", true),
+            ("a=x-nv-video[0].maxNumReferenceFrames:1\r\n", false),
+            ("", false),
+        ] {
+            let parsed = Negotiation::parse(format!("{base}{sdp}").as_bytes()).unwrap();
+            assert_eq!(parsed.video.many_references, many, "{sdp}");
         }
     }
     #[test]

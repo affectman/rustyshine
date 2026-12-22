@@ -13,13 +13,13 @@ Experiments are changes that already work but whose benefit is still being measu
 Each experiment can also be turned on with an environment variable, which is handier for bench runs. The variable only **turns on**: it cannot turn off something that is on by default. See [Environment variables](/en/reference/environment/).
 
 <Aside type="caution" title="If you changed experiments in an older build">
-Batched sending, the shader cursor and capture by screen composition are on by default. But if you ever changed experiments in the panel of an older build, `settings.json` already holds your choice, and they stay off. Turn them on by hand.
+Reference frame invalidation, batched sending, the shader cursor and capture by screen composition are on by default. But if you ever changed experiments in the panel of an older build, `settings.json` already holds your choice, and they stay off. Turn them on by hand.
 </Aside>
 
 ### Reference frame invalidation (RFI)
 
 <Setting id="experiments.reference_invalidation">
-After packet loss NVENC stops referencing the damaged frames instead of sending a whole keyframe (IDR). Works for H.264 and HEVC SDR if the driver supports invalidation and several reference frames. Other encoders, outdated frame ranges and driver errors still use IDR. NVENC only.
+After a loss that FEC cannot repair, NVENC goes on from a frame the device still has instead of sending a whole keyframe (IDR). Works for H.264 and HEVC if the device's decoder says it takes several reference frames and the driver supports invalidation; in every other case the host sends a keyframe. On by default. Turn it off if the picture stays damaged after losses: then the host answers each such loss with a keyframe. The line a stream starts with in the host log says `rfi=true` or `rfi=false`. NVENC only.
 </Setting>
 
 ### Video send pacing

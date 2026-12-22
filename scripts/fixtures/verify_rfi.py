@@ -13,7 +13,14 @@ import av
 import numpy as np
 
 
-def decode(codec, bitstream, units, drop_lost):
+def samples(frame, size):
+    """The picture's samples without the padding that ends each line of a plane."""
+    return np.concatenate([
+        np.frombuffer(plane, np.uint8).reshape(plane.height, plane.line_size)[:, :plane.width * size].ravel()
+        for plane in frame.planes])
+
+
+def decode(codec, bitstream, units, drop_lost, pixels):
     decoder = av.CodecContext.create(codec, "r")
     decoder.thread_count = 1
     pictures = {}
@@ -25,7 +32,9 @@ def decode(codec, bitstream, units, drop_lost):
         if len(frames) > 1 or (not frames and not drop_lost):
             raise ValueError(f"Frame {unit['index']}: decoder returned {len(frames)} pictures")
         # FFmpeg's HEVC decoder drops a picture whose reference is missing; H.264 conceals it.
-        pictures[unit["index"]] = frames[0].to_ndarray(format="yuv420p") if frames else None
+        if frames and frames[0].format.name != pixels:
+            raise ValueError(f"Frame {unit['index']}: {frames[0].format.name}, expected {pixels}")
+        pictures[unit["index"]] = samples(frames[0], 2 if pixels.endswith("10le") else 1) if frames else None
     if decoder.decode(None):
         raise ValueError("The low-delay stream held pictures back")
     return pictures
@@ -37,8 +46,9 @@ def verify(directory):
         manifest = json.loads(manifest_path.read_text())
         bitstream = manifest_path.with_suffix(".bin").read_bytes()
         codec = manifest["codec"]
-        full = decode(codec, bitstream, manifest["units"], drop_lost=False)
-        lossy = decode(codec, bitstream, manifest["units"], drop_lost=True)
+        pixels = "yuv420p10le" if manifest["ten_bits"] else "yuv420p"
+        full = decode(codec, bitstream, manifest["units"], drop_lost=False, pixels=pixels)
+        lossy = decode(codec, bitstream, manifest["units"], drop_lost=True, pixels=pixels)
         after = [i for i in lossy if i >= manifest["first_after_loss"]]
         differing = [i for i in after if lossy[i] is None or not np.array_equal(full[i], lossy[i])]
         name = manifest_path.stem
@@ -48,8 +58,8 @@ def verify(directory):
             raise ValueError(f"{name}: the control stream recovered without invalidation")
         results.append(name)
         print(f"{name}: {len(after)} frames after the loss, {len(differing)} differ")
-    if len(results) != 4:
-        raise ValueError(f"Expected four fixtures, found {results}")
+    if len(results) != 6:
+        raise ValueError(f"Expected six fixtures, found {results}")
 
 
 if __name__ == "__main__":

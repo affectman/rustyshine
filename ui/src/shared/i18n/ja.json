@@ -643,7 +643,7 @@
   "experiments.video_send_pacing": "映像送信のペーシング",
   "experiments.cursor_in_nv12_shader": "NV12 シェーダーでカーソルを描画",
   "experiments.capture_gpu_priority": "キャプチャの GPU 優先度",
-  "experiments.after_packet_loss_nvenc_stops_referencing": "パケットロスの後、キーフレーム全体を送る代わりに、NVENC は損傷したフレームを参照しなくなります。Wi‑Fi でのカクつきが減ります。",
+  "experiments.after_packet_loss_nvenc_goes_on": "パケットロスの後、デバイスのデコーダーが対応していれば、NVENC はキーフレーム全体を送る代わりに、デバイスがまだ持っているフレームから続けます。ロスの後に映像が乱れたままになる場合はオフにしてください。",
   "experiments.frames_packets_leave_over_fraction_of": "フレームのパケットを一度にまとめて送らず、1 ミリ秒未満に分散して送り、送信バッファーも大きくします。Wi‑Fi でのロスが減る場合があります。",
   "experiments.cursor_is_drawn_in_same_pass": "カーソルを NV12 変換と同じパスで描き、フレームの別コピーを作りません。NV12 の準備がシェーダーのときに有効です。",
   "experiments.raises_capture_and_encoding_in_gpu": "ゲームが GPU をフルに使っているとき、GPU スケジューラーでキャプチャとエンコードの優先度を上げます。",

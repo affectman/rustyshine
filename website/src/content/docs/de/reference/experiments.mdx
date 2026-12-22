@@ -13,13 +13,13 @@ Experimente sind Änderungen, die schon funktionieren, deren Nutzen aber noch ge
 Jedes Experiment lässt sich auch per Umgebungsvariable einschalten, was für Messläufe praktischer ist. Die Variable schaltet nur **ein**: Sie kann nichts abschalten, was standardmäßig an ist. Siehe [Umgebungsvariablen](/de/reference/environment/).
 
 <Aside type="caution" title="Wenn du Experimente in einem älteren Build geändert hast">
-Gebündeltes Senden, der Cursor im Shader und die Aufnahme bei der Bildschirmkomposition sind standardmäßig an. Hast du aber je Experimente im Panel eines älteren Builds geändert, steht deine Wahl schon in `settings.json`, und sie bleiben aus. Schalte sie von Hand ein.
+Das Ungültigmachen von Referenzbildern, gebündeltes Senden, der Cursor im Shader und die Aufnahme bei der Bildschirmkomposition sind standardmäßig an. Hast du aber je Experimente im Panel eines älteren Builds geändert, steht deine Wahl schon in `settings.json`, und sie bleiben aus. Schalte sie von Hand ein.
 </Aside>
 
 ### Ungültigmachen von Referenzbildern (RFI)
 
 <Setting id="experiments.reference_invalidation">
-Nach Paketverlust hört NVENC auf, die beschädigten Bilder zu referenzieren, statt ein ganzes Keyframe (IDR) zu senden. Funktioniert für H.264 und HEVC SDR, wenn der Treiber das Ungültigmachen und mehrere Referenzbilder unterstützt. Andere Encoder, veraltete Bildbereiche und Treiberfehler nutzen weiterhin IDR. Nur NVENC.
+Nach einem Verlust, den FEC nicht beheben kann, macht NVENC mit einem Bild weiter, das das Gerät noch hat, statt ein ganzes Keyframe (IDR) zu senden. Funktioniert für H.264 und HEVC, wenn der Decoder des Geräts meldet, dass er mehrere Referenzbilder annimmt, und der Treiber das Ungültigmachen unterstützt; in allen anderen Fällen sendet der Host ein Keyframe. Standardmäßig an. Schalte es aus, wenn das Bild nach Verlusten beschädigt bleibt: Dann beantwortet der Host jeden solchen Verlust mit einem Keyframe. Die Zeile, mit der ein Stream im Log des Hosts beginnt, zeigt `rfi=true` oder `rfi=false`. Nur NVENC.
 </Setting>
 
 ### Gleichmäßiges Senden des Videos

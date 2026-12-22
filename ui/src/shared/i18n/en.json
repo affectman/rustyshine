@@ -643,7 +643,7 @@
   "experiments.video_send_pacing": "Video send pacing",
   "experiments.cursor_in_nv12_shader": "Cursor in the NV12 shader",
   "experiments.capture_gpu_priority": "Capture GPU priority",
-  "experiments.after_packet_loss_nvenc_stops_referencing": "After packet loss NVENC stops referencing the damaged frames instead of sending a whole keyframe. Fewer hitches on Wi‑Fi.",
+  "experiments.after_packet_loss_nvenc_goes_on": "After packet loss NVENC goes on from a frame the device still has instead of sending a whole keyframe, if the device's decoder supports it. Turn it off if the picture stays damaged after losses.",
   "experiments.frames_packets_leave_over_fraction_of": "A frame's packets leave over a fraction of a millisecond instead of in one burst, with a larger send buffer. May reduce loss on Wi‑Fi.",
   "experiments.cursor_is_drawn_in_same_pass": "The cursor is drawn in the same pass as the NV12 conversion, without a separate frame copy. Applies when NV12 preparation is the shader.",
   "experiments.raises_capture_and_encoding_in_gpu": "Raises capture and encoding in the GPU scheduler when a game keeps the GPU fully busy.",

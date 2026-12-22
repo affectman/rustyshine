@@ -14,6 +14,22 @@ const FRAMES: usize = 90;
 /// Frames the client never receives.
 const LOST: std::ops::RangeInclusive<usize> = 40..=42;
 
+/// The picture as a desktop in HDR gives it: linear scRGB in half floats, up to 400 nits.
+fn hdr(pixels: &[u32]) -> Vec<u16> {
+    let half = |code: u32| {
+        let bits = ((code & 255) as f32 / 51.0).to_bits();
+        if bits == 0 {
+            0
+        } else {
+            (((bits >> 23) - 112) << 10 | (bits >> 13) & 0x3ff) as u16
+        }
+    };
+    pixels
+        .iter()
+        .flat_map(|&p| [half(p >> 16), half(p >> 8), half(p), 0x3c00])
+        .collect()
+}
+
 fn picture(index: usize) -> Vec<u32> {
     (0..W * H)
         .map(|i| {
@@ -48,6 +64,7 @@ struct Manifest {
     codec: &'static str,
     width: u32,
     height: u32,
+    ten_bits: bool,
     invalidated: bool,
     first_after_loss: usize,
     units: Vec<Unit>,
@@ -56,17 +73,18 @@ struct Manifest {
 fn encode(dev: &ID3D11Device, format: VideoFormat, invalidate: bool, dir: &Path) -> Result<()> {
     // SAFETY: the device is alive; the immediate context is reference counted.
     let ctx = unsafe { dev.GetImmediateContext()? };
-    let input = texture(dev, W, H)?;
-    let mut stream = VideoStreamContext {
+    let ten_bits = format == VideoFormat::HevcMain10;
+    let (input, _) = open::create_frame_texture(dev, W, H, ten_bits)?;
+    let stream = VideoStreamContext {
         width: W,
         height: H,
         fps: 60,
         bitrate: 8_000_000,
         video_format: format,
-        color_space: Rec709,
+        color_space: if ten_bits { Rec2020 } else { Rec709 },
+        many_references: true,
         ..Default::default()
     };
-    stream.experiments.reference_invalidation = true;
     let mut encoder = StreamEncoder::open(dev, W, H, &stream, &options(), false)?;
     ensure!(
         matches!(encoder, StreamEncoder::Sync(_)),
@@ -87,8 +105,14 @@ fn encode(dev: &ID3D11Device, format: VideoFormat, invalidate: bool, dir: &Path)
             );
         }
         let pixels = picture(index);
-        // SAFETY: The source holds a complete BGRA image with the given row stride.
-        unsafe { ctx.UpdateSubresource(&input, 0, None, pixels.as_ptr().cast(), W * 4, 0) };
+        let deep = ten_bits.then(|| hdr(&pixels));
+        let (data, stride) = match &deep {
+            Some(deep) => (deep.as_ptr().cast(), W * 8),
+            None => (pixels.as_ptr().cast(), W * 4),
+        };
+        // SAFETY: The source holds a complete image in the texture's format with the given
+        // row stride.
+        unsafe { ctx.UpdateSubresource(&input, 0, None, data, stride, 0) };
         let mut frame = test_frame();
         sync.encode(&input, true, index == 0, &mut frame, None)?;
         ensure!(!frame.data.is_empty(), "Empty frame {index}");
@@ -119,7 +143,8 @@ fn encode(dev: &ID3D11Device, format: VideoFormat, invalidate: bool, dir: &Path)
         "hevc"
     };
     let name = format!(
-        "rfi-{codec}-{}",
+        "rfi-{codec}{}-{}",
+        if ten_bits { "-main10" } else { "" },
         if invalidate { "invalidated" } else { "control" }
     );
     fs::write(dir.join(format!("{name}.bin")), &bitstream)?;
@@ -129,6 +154,7 @@ fn encode(dev: &ID3D11Device, format: VideoFormat, invalidate: bool, dir: &Path)
             codec,
             width: W,
             height: H,
+            ten_bits,
             invalidated: invalidate,
             first_after_loss: LOST.end() + 1,
             units,
@@ -145,7 +171,11 @@ fn nvenc_reference_invalidation_recovers_without_lost_frames() -> Result<()> {
     );
     fs::create_dir_all(&dir)?;
     let dev = device(&nvidia()?)?;
-    for format in [VideoFormat::H264, VideoFormat::Hevc] {
+    for format in [
+        VideoFormat::H264,
+        VideoFormat::Hevc,
+        VideoFormat::HevcMain10,
+    ] {
         for invalidate in [true, false] {
             encode(&dev, format, invalidate, &dir)?;
         }

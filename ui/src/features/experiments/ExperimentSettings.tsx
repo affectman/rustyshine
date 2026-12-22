@@ -31,7 +31,7 @@ const flags: { key: Flag; label: MessageId; hint: MessageId; nvenc: boolean }[] 
   {
     key: "reference_invalidation",
     label: "experiments.reference_frame_invalidation_rfi",
-    hint: "experiments.after_packet_loss_nvenc_stops_referencing",
+    hint: "experiments.after_packet_loss_nvenc_goes_on",
     nvenc: true,
   },
   {

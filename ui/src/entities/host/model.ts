@@ -124,7 +124,7 @@ export type Experiments = {
 };
 // Matches ExperimentSettings::default in src/host/settings.rs.
 export const defaultExperiments: Experiments = {
-  reference_invalidation: false,
+  reference_invalidation: true,
   video_pacing: false,
   fused_cursor: true,
   gpu_priority: null,

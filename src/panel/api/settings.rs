@@ -338,20 +338,22 @@ mod tests {
         // Pacing belongs to the protocol and works with any encoder.
         change(json!({"video_pacing": true}), &none)?;
         // The NVENC experiments need NVENC, and the priority stays in range.
-        assert!(change(json!({"reference_invalidation": true}), &none).is_err());
+        assert!(change(json!({"reference_invalidation": false}), &none).is_err());
+        assert!(change(json!({"gpu_priority": 7}), &none).is_err());
         assert!(change(json!({"gpu_priority": 8}), &nvenc).is_err());
         assert!(change(json!({"unknown": true}), &nvenc).is_err());
         change(
-            json!({"reference_invalidation": true, "gpu_priority": 7}),
+            json!({"reference_invalidation": false, "gpu_priority": 7}),
             &nvenc,
         )?;
         let saved = Settings::load(&panel.path)?.experiments;
-        assert!(saved.video_pacing && saved.reference_invalidation);
+        assert!(!saved.stream().reference_invalidation);
         assert_eq!(saved.gpu_priority, Some(7));
-        assert!(saved.encoder().reference_invalidation && saved.stream().video_pacing);
+        assert_eq!(saved.encoder().gpu_priority, Some(7));
+        assert!(saved.video_pacing && saved.stream().video_pacing);
         // Defaults stay out of the file, so older hosts can read it.
         change(
-            json!({"video_pacing": false, "reference_invalidation": false, "gpu_priority": null}),
+            json!({"video_pacing": false, "reference_invalidation": true, "gpu_priority": null}),
             &nvenc,
         )?;
         let file: Value = serde_json::from_slice(&std::fs::read(&panel.path)?)?;

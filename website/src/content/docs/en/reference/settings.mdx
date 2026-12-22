@@ -160,6 +160,8 @@ The video bitrate ceiling. 0 means no ceiling: the bitrate Moonlight requested i
 
 <Setting id="stream.fec_percent">
 How many extra error-correction packets to add to the video. They help recover lost packets without resending, but take bandwidth. 20 % suits a wired network; for Wi‑Fi, about 40 %.
+
+When FEC cannot repair a frame, NVIDIA's encoder goes on from a frame the device still has instead of sending a whole keyframe, so a loss does not turn into a long hitch. For H.264 and HEVC this happens by itself if the device's decoder supports it. Otherwise, and with other encoders, the host sends a keyframe.
 </Setting>
 
 ## Rustylight features

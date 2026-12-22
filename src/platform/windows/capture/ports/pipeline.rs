@@ -114,6 +114,9 @@ impl Encoder {
     pub(in crate::platform::windows) fn set_bitrate(&mut self, kbps: u32) -> Result<bool> {
         self.backend.set_bitrate(kbps)
     }
+    pub(in crate::platform::windows) fn keeps_references(&self) -> bool {
+        self.backend.keeps_references()
+    }
     pub(in crate::platform::windows) fn invalidate_references(
         &mut self,
         first: ReferenceStamp,

@@ -160,6 +160,8 @@ El techo de la tasa de bits de vídeo. 0 significa sin techo: se usa la tasa de 
 
 <Setting id="stream.fec_percent">
 Cuántos paquetes extra de corrección de errores añadir al vídeo. Ayudan a recuperar paquetes perdidos sin reenviarlos, pero ocupan ancho de banda. Un 20 % va bien para una red por cable; para Wi‑Fi, alrededor del 40 %.
+
+Cuando FEC no basta para reparar un fotograma, el codificador de NVIDIA sigue a partir de un fotograma que el dispositivo aún conserva en lugar de enviar un fotograma clave completo, así que una pérdida no se convierte en un tirón largo. Con H.264 y HEVC ocurre por sí solo si el decodificador del dispositivo lo admite. En los demás casos, y con otros codificadores, el host envía un fotograma clave.
 </Setting>
 
 ## Funciones de Rustylight

@@ -13,13 +13,13 @@ Los experimentos son cambios que ya funcionan pero cuyo beneficio aún se está 
 Cada experimento también se puede activar con una variable de entorno, lo que resulta más práctico en las pruebas de banco. La variable solo **activa**: no puede desactivar algo que está activado por defecto. Consulta [Variables de entorno](/es/reference/environment/).
 
 <Aside type="caution" title="Si cambiaste experimentos en una compilación antigua">
-El envío por lotes, el cursor en el sombreador y la captura al componer la pantalla están activados por defecto. Pero si alguna vez cambiaste experimentos en el panel de una compilación antigua, `settings.json` ya guarda tu elección y siguen desactivados. Actívalos a mano.
+La invalidación de fotogramas de referencia, el envío por lotes, el cursor en el sombreador y la captura al componer la pantalla están activados por defecto. Pero si alguna vez cambiaste experimentos en el panel de una compilación antigua, `settings.json` ya guarda tu elección y siguen desactivados. Actívalos a mano.
 </Aside>
 
 ### Invalidación de fotogramas de referencia (RFI)
 
 <Setting id="experiments.reference_invalidation">
-Tras una pérdida de paquetes, NVENC deja de referenciar los fotogramas dañados en lugar de enviar un fotograma clave completo (IDR). Funciona con H.264 y HEVC SDR si el controlador admite la invalidación y varios fotogramas de referencia. Los demás codificadores, los rangos de fotogramas obsoletos y los errores del controlador siguen usando IDR. Solo NVENC.
+Tras una pérdida que FEC no puede reparar, NVENC continúa a partir de un fotograma que el dispositivo aún tiene, en lugar de enviar un fotograma clave completo (IDR). Funciona con H.264 y HEVC si el decodificador del dispositivo indica que acepta varios fotogramas de referencia y el controlador admite la invalidación; en todos los demás casos, el host envía un fotograma clave. Activada por defecto. Desactívala si la imagen sigue dañada tras las pérdidas: entonces el host responde a cada una de esas pérdidas con un fotograma clave. La línea con la que empieza la transmisión en el registro del host muestra `rfi=true` o `rfi=false`. Solo NVENC.
 </Setting>
 
 ### Ritmo de envío del vídeo

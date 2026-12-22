@@ -1,11 +1,3 @@
-use std::sync::OnceLock;
-
-/// Enable the Windows NVENC experiment for a host process.
-pub fn reference_frames_enabled() -> bool {
-    static ENABLED: OnceLock<bool> = OnceLock::new();
-    *ENABLED.get_or_init(|| std::env::var("RUSTYSHINE_NVENC_RFI").as_deref() == Ok("1"))
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub struct ReferenceStamp {
     pub encoder: u128,

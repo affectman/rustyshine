@@ -22,11 +22,7 @@ impl State {
     fn experiments(&self) -> StreamExperiments {
         let chosen = *self.experiments.read().unwrap();
         StreamExperiments {
-            #[cfg(all(windows, feature = "nvenc-rfi"))]
-            reference_invalidation: chosen.reference_invalidation
-                || crate::reference_frames::reference_frames_enabled(),
-            #[cfg(not(all(windows, feature = "nvenc-rfi")))]
-            reference_invalidation: false,
+            reference_invalidation: chosen.reference_invalidation,
             video_pacing: chosen.video_pacing || media::video_pacing_from_environment(),
             realtime_threads: chosen.realtime_threads,
             segmented_send: chosen.segmented_send || media::segmented_send_from_environment(),
@@ -173,6 +169,8 @@ impl State {
             s.audio.max,
             s.audio.canonical,
         );
+        // The codec and the encoder are not known yet. An encoder that cannot do it answers
+        // the same request of the client with a keyframe.
         #[cfg(all(windows, feature = "nvenc-rfi"))]
         let description = if self.experiments().reference_invalidation {
             description + "a=x-nv-video[0].refPicInvalidation:1\r\n"
@@ -226,7 +224,7 @@ impl State {
         // A client announces its stream once per reservation. A second ANNOUNCE could
         // otherwise rewrite the agreed codec or turn encryption off before PLAY.
         ensure!(s.negotiated.is_none(), "stream already announced");
-        let params = Negotiation::parse(&req.body)?;
+        let mut params = Negotiation::parse(&req.body)?;
         ensure!(
             s.hdr
                 .is_none_or(|hdr| hdr == (params.video.video_format == VideoFormat::HevcMain10)),
@@ -250,6 +248,8 @@ impl State {
             !self.direct || (params.video_encrypted && params.audio_encrypted),
             "Direct streams require encrypted audio and video"
         );
+        // A client may ask for it without an offer.
+        params.video.many_references &= self.experiments().reference_invalidation;
         s.negotiated = Some(params);
         Ok((String::new(), String::new()))
     }
@@ -358,7 +358,7 @@ fn media_options(
         extensions,
         moved: s.moved.clone(),
         #[cfg(all(windows, feature = "nvenc-rfi"))]
-        reference_invalidation: experiments.reference_invalidation,
+        reference_invalidation: n.video.many_references,
         video_pacing: experiments.video_pacing,
         realtime_threads: experiments.realtime_threads,
         segmented_send: experiments.segmented_send,

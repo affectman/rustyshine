@@ -183,9 +183,9 @@ export const settings = [
 	// ---------- settings.json: experiments ----------
 	{
 		id: 'experiments.reference_invalidation', struct: 'ExperimentSettings', field: 'reference_invalidation',
-		file: 'settings.json', path: 'experiments.reference_invalidation', default: 'false', values: 'true | false',
+		file: 'settings.json', path: 'experiments.reference_invalidation', default: 'true', values: 'true | false',
 		os: windows, mode: 'manual', applies: 'next-connection', section: 'common.experiments',
-		label: 'experiments.reference_frame_invalidation_rfi', env: 'RUSTYSHINE_NVENC_RFI', code: 'src/host/settings.rs',
+		label: 'experiments.reference_frame_invalidation_rfi', code: 'src/host/settings.rs',
 	},
 	{
 		id: 'experiments.video_pacing', struct: 'ExperimentSettings', field: 'video_pacing', file: 'settings.json',

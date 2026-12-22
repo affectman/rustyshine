@@ -25,8 +25,8 @@ struct Config {
     passes: PassMode,
     aq: Option<bool>,
     vbv: u32,
-    /// Keep the references a client's loss report may invalidate (see `EncoderExperiments`).
-    reference_invalidation: bool,
+    /// Keep the references a client's loss report may invalidate.
+    many_references: bool,
     /// Draw the cursor inside the NV12 shader pass.
     fused_cursor: bool,
     /// What the owner chose for AMD's encoder. The fields above it that name NVENC
@@ -83,7 +83,7 @@ impl Config {
             passes: o.passes,
             aq: o.spatial_aq,
             vbv: o.vbv_increase,
-            reference_invalidation: s.experiments.reference_invalidation,
+            many_references: s.many_references,
             fused_cursor: s.experiments.fused_cursor,
             amf: s.amf,
         })

@@ -60,12 +60,13 @@ pub fn onboarding_default(settings_existed: bool, paired: bool, profiles: bool) 
 /// which the network service and the console worker did not share; the settings reach
 /// both. The variables still turn them on for lab runs.
 ///
-/// Segmented send, the fused cursor, capture on composition and the monitor on the
-/// sign-in screen are on unless switched off (see `Default`).
+/// Reference invalidation, segmented send, the fused cursor, capture on composition and
+/// the monitor on the sign-in screen are on unless switched off (see `Default`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ExperimentSettings {
-    /// NVENC reference frame invalidation instead of an IDR after a loss report.
+    /// After a loss NVENC goes on from a frame the client still has, if the client's
+    /// decoder takes part, instead of sending a keyframe.
     pub reference_invalidation: bool,
     /// Spread each video frame's datagrams over a short window.
     pub video_pacing: bool,
@@ -93,6 +94,9 @@ pub struct ExperimentSettings {
     pub sign_in_monitor: bool,
 }
 impl Default for ExperimentSettings {
+    /// - `reference_invalidation`: every frame after a loss decodes to the same picture as
+    ///   without it (H.264 and HEVC, 2026-12-22), and a burst of losses costs no keyframes.
+    ///   The switch is for a decoder that says it takes part and then does not cope.
     /// - `segmented_send`: a frame's datagrams leave in a few writes (USO on Windows,
     ///   GSO on Linux), half the send time per frame; a system that refuses falls back
     ///   to one datagram per write.
@@ -106,7 +110,7 @@ impl Default for ExperimentSettings {
     ///   stream's monitor already there the owner's desktop opens on it at once.
     fn default() -> Self {
         Self {
-            reference_invalidation: false,
+            reference_invalidation: true,
             video_pacing: false,
             fused_cursor: true,
             gpu_priority: None,
@@ -133,7 +137,6 @@ impl ExperimentSettings {
     /// What the console worker's encoder needs.
     pub fn encoder(&self) -> EncoderExperiments {
         EncoderExperiments {
-            reference_invalidation: self.reference_invalidation,
             fused_cursor: self.fused_cursor,
             gpu_priority: self.gpu_priority,
             realtime_threads: self.realtime_threads,
@@ -787,7 +790,7 @@ mod tests {
             display: "screen A".into(),
             ..Settings::default()
         };
-        settings.experiments.reference_invalidation = true;
+        settings.experiments.realtime_threads = true;
         settings.stream.fec_percent = 35;
         settings.stream.nvenc.preset = Some(5);
         settings.save(&path)?;
@@ -795,7 +798,7 @@ mod tests {
         let saved: serde_json::Value = serde_json::from_slice(&fs::read(&path)?)?;
         assert_eq!(
             saved["experiments"],
-            serde_json::json!({"reference_invalidation": true})
+            serde_json::json!({"realtime_threads": true})
         );
         assert_eq!(
             saved["stream"],

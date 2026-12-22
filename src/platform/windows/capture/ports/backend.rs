@@ -50,6 +50,10 @@ impl Drop for Library {
 }
 
 pub(super) trait Backend {
+    /// Whether the encoder keeps several references, so that lost ones can be left out.
+    fn keeps_references(&self) -> bool {
+        false
+    }
     fn invalidate_references(&mut self, _: ReferenceStamp) -> Result<bool> {
         Ok(false)
     }
@@ -124,7 +128,7 @@ pub(super) fn mask(kind: EncoderKind, dev: &ID3D11Device) -> Result<i32> {
         passes: PassMode::Auto,
         aq: None,
         vbv: 0,
-        reference_invalidation: false,
+        many_references: false,
         fused_cursor: false,
         amf: AmfOptions::default(),
     };

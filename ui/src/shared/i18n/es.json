@@ -643,7 +643,7 @@
   "experiments.video_send_pacing": "Ritmo de envío de vídeo",
   "experiments.cursor_in_nv12_shader": "Cursor en el shader NV12",
   "experiments.capture_gpu_priority": "Prioridad de GPU de la captura",
-  "experiments.after_packet_loss_nvenc_stops_referencing": "Tras una pérdida de paquetes, NVENC deja de referenciar los fotogramas dañados en lugar de enviar un fotograma clave completo. Menos tirones en Wi‑Fi.",
+  "experiments.after_packet_loss_nvenc_goes_on": "Tras una pérdida de paquetes, NVENC continúa a partir de un fotograma que el dispositivo aún tiene en lugar de enviar un fotograma clave completo, si el decodificador del dispositivo lo admite. Desactívalo si la imagen sigue dañada después de las pérdidas.",
   "experiments.frames_packets_leave_over_fraction_of": "Los paquetes de un fotograma salen en una fracción de milisegundo en lugar de en una ráfaga, con un búfer de envío mayor. Puede reducir las pérdidas en Wi‑Fi.",
   "experiments.cursor_is_drawn_in_same_pass": "El cursor se dibuja en la misma pasada que la conversión a NV12, sin una copia aparte del fotograma. Se aplica cuando la preparación NV12 es el shader.",
   "experiments.raises_capture_and_encoding_in_gpu": "Sube la captura y la codificación en el planificador de la GPU cuando un juego la ocupa por completo.",
