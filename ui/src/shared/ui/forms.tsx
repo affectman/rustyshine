@@ -38,6 +38,11 @@ export function Check({
     </label>
   );
 }
+/** A choice that is not there now, as its id tells it: the model of a monitor that is off,
+ * `\\\\?\\DISPLAY#DELA0B1#5&1a2b3c&0&UID4352#{…}` reads "DELA0B1". */
+function savedName(id: string) {
+  return /^\\\\\?\\DISPLAY#([^#]+)#/.exec(id)?.[1] ?? id;
+}
 export function Options({
   items,
   selected,
@@ -57,7 +62,7 @@ export function Options({
       ))}
       {selected && !items.some((d) => d.id === selected) && (
         <option value={selected}>
-          {selected} · {tr("common.unavailable")}
+          {savedName(selected)} · {tr("common.unavailable")}
         </option>
       )}
     </>

@@ -108,6 +108,7 @@ impl pads::Vhf for Arc<Vhf> {
         let tag = match pad.profile {
             Profile::Xbox => "Xbox",
             Profile::Ds4 => "DS4",
+            Profile::DualSense => "DualSense",
         };
         let address: String = pad.address.iter().map(|b| format!("{b:02X}")).collect();
         let mut identity = Identity {
@@ -126,7 +127,7 @@ impl pads::Vhf for Arc<Vhf> {
         container.data4[2..].copy_from_slice(&pad.address);
         let descriptor = pad.profile.descriptor();
         let (vendor, product, version) = pad.profile.identity();
-        let features = pad.profile == Profile::Ds4;
+        let features = pad.profile != Profile::Xbox;
         let mut config = VhfConfig {
             size: size_of::<VhfConfig>() as u32,
             client_context: context.cast_mut(),
@@ -303,11 +304,11 @@ impl Driver {
         let stop = Arc::new(AtomicBool::new(false));
         let (pads, done) = (self.pads.clone(), stop.clone());
         let worker = thread::Builder::new()
-            .name("ds4-clock".into())
+            .name("pad-clock".into())
             .spawn(move || tick(&pads, &done));
         match worker {
             Ok(worker) => *ticker = Some((stop, worker)),
-            Err(error) => trace(&format!("DS4 clock: {error}"), true),
+            Err(error) => trace(&format!("Pad clock: {error}"), true),
         }
     }
 
@@ -319,8 +320,8 @@ impl Driver {
     }
 }
 
-/// Wake when the next DS4 report is due; every 50 ms while none is plugged,
-/// so a new DS4 starts its stream promptly.
+/// Wake when the next PlayStation report is due; every 50 ms while none is
+/// plugged, so a new pad starts its stream promptly.
 fn tick(pads: &Pads, stop: &AtomicBool) {
     // SAFETY: plain kernel object calls; the handle is closed below.
     let timer = unsafe {
@@ -332,7 +333,7 @@ fn tick(pads: &Pads, stop: &AtomicBool) {
         )
     };
     let Ok(timer) = timer else {
-        trace("DS4 clock: no high-resolution timer", true);
+        trace("Pad clock: no high-resolution timer", true);
         return;
     };
     let mut wait = Duration::from_millis(500);

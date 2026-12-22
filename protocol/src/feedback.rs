@@ -1,4 +1,4 @@
-use crate::seam::{GamepadFeedback, MotionSensor};
+use crate::seam::GamepadFeedback;
 use std::{
     collections::VecDeque,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket},
@@ -79,23 +79,8 @@ impl GamepadFeedbackSink {
         self.queue.lock().unwrap().is_empty()
     }
 
-    fn key(event: &GamepadFeedback) -> (u16, u8) {
-        match *event {
-            GamepadFeedback::Rumble { index, .. } => (index, 0),
-            GamepadFeedback::MotionRequest { index, sensor, .. } => (
-                index,
-                match sensor {
-                    MotionSensor::Accelerometer => 1,
-                    MotionSensor::Gyroscope => 2,
-                },
-            ),
-            GamepadFeedback::TriggerRumble { index, .. } => (index, 3),
-            GamepadFeedback::Led { index, .. } => (index, 4),
-        }
-    }
-
     pub fn send(&self, event: GamepadFeedback) {
-        let target = Self::key(&event);
+        let target = event.target();
         if target.0 >= 16 {
             return;
         }
@@ -104,7 +89,7 @@ impl GamepadFeedbackSink {
             if let Some((position, _)) = queue
                 .iter()
                 .enumerate()
-                .filter(|(_, e)| Self::key(e) == target)
+                .filter(|(_, e)| e.target() == target)
                 .nth(7)
             {
                 queue.remove(position);
@@ -119,10 +104,7 @@ impl GamepadFeedbackSink {
     }
 
     pub fn clear(&self, index: u16) {
-        self.queue
-            .lock()
-            .unwrap()
-            .retain(|e| Self::key(e).0 != index);
+        self.queue.lock().unwrap().retain(|e| e.target().0 != index);
     }
 }
 

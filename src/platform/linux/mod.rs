@@ -216,6 +216,7 @@ fn read_capabilities() -> Capabilities {
             vec![DeviceOption {
                 id: "portal".into(),
                 name: "Выбрать монитор в GNOME".into(),
+                ..DeviceOption::default()
             }]
         } else {
             Vec::new()
@@ -226,6 +227,7 @@ fn read_capabilities() -> Capabilities {
             .map(|d| DeviceOption {
                 id: d.id.clone(),
                 name: d.name.clone(),
+                ..DeviceOption::default()
             })
             .collect(),
         default_audio: found.default.clone(),

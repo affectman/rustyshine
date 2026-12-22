@@ -12,7 +12,7 @@ Rustyshine streams the desktop, games and system sound of a Windows, macOS or Li
 
 - **Connects after Remote Desktop and at the sign-in screen.** The Windows service shows the sign-in screen and brings the desktop back to the console after RDP, a common reason Moonlight cannot connect.
 - **A virtual display in the client's mode,** such as 3024 × 1964 at 120 Hz for a MacBook. The display layout comes back after the stream.
-- **Its own gamepad driver.** Xbox Series and DualShock 4 with rumble, motion, touchpad and light bar, without ViGEmBus.
+- **Its own gamepad driver.** Xbox Series, DualShock 4 and DualSense with rumble, motion, touchpad, light bar and adaptive triggers, without ViGEmBus.
 - **Ready on the first try.** Setup adds the firewall rule, and the panel's **Home** shows what still stands in the way of a connection.
 - **Says why a stream stuttered:** lost packets, latency that jumps, an encoder that falls behind or the client's decoder, and what to try.
 - **A client of the same family.** [Rustylight](https://github.com/affectman/rustylight) for Windows, macOS, Android, Android TV and LG TVs adds a shared clipboard, file transfer and moving a session to another device.
@@ -75,4 +75,5 @@ Rustyshine is an independent project. It is not affiliated with or endorsed by N
 - [Moonlight](https://moonlight-stream.org/), whose clients and protocol code made a compatible host possible.
 - [Sunshine](https://github.com/LizardByte/Sunshine) and [Moonshine](https://github.com/hgaiser/moonshine), the reference hosts.
 - [ViGEmBus](https://github.com/nefarius/ViGEmBus), for the DualShock 4 report layout.
+- [inputtino](https://github.com/games-on-whales/inputtino), for the DualSense report layout.
 - [ar1stotel](https://github.com/ar1stotel), for work on the protocol, the panel and the Windows service.

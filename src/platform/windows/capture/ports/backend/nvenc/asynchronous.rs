@@ -560,6 +560,10 @@ impl AsyncEncoder {
         Ok(())
     }
 
+    pub(crate) fn keeps_references(&self) -> bool {
+        self.session.keeps_references()
+    }
+
     pub(crate) fn invalidate_references(
         &mut self,
         first: ReferenceStamp,

@@ -196,28 +196,85 @@ impl Capture {
         &mut self,
         mut stages: Option<&mut FrameStages>,
     ) -> Result<Option<CaptureSample>> {
+        loop {
+            match self.read_source(stages.as_deref_mut()) {
+                Err(error) if access_lost(&error) => {
+                    if let Err(reason) = self.go_on_without_dxgi() {
+                        tracing::debug!("GDI cannot stand in for DXGI: {reason:#}");
+                        return Err(error);
+                    }
+                }
+                result => return result,
+            }
+        }
+    }
+    /// Windows takes the duplication away soon after a start, and after a new monitor
+    /// appears it can do so for seconds. The encoder goes on: GDI shows the desktop until
+    /// DXGI has a frame again. Fails where the capture has to be opened anew.
+    fn go_on_without_dxgi(&mut self) -> Result<()> {
+        ensure!(self.hdr.is_none(), "GDI has no HDR10");
+        let FrameSource::Duplication {
+            dxgi,
+            startup_surface,
+            retry,
+            ..
+        } = &mut self.source
+        else {
+            bail!("The capture does not use DXGI");
+        };
+        *dxgi = None;
+        *retry = Some(DuplicationRetry::after(*retry, Instant::now()));
+        if startup_surface.is_none() {
+            if let CaptureTarget::Monitor { name, .. } = &self.target {
+                ensure!(bounds(name)? == self.rect, "The display changed its mode");
+            }
+            self.use_gdi_until_present()?;
+        }
+        Ok(())
+    }
+    fn read_source(
+        &mut self,
+        mut stages: Option<&mut FrameStages>,
+    ) -> Result<Option<CaptureSample>> {
         let wait = self.frame_wait.take();
         let surface = match &mut self.source {
             FrameSource::Duplication {
+                output,
                 dxgi,
                 startup_surface,
+                retry,
             } => {
-                if let Some(frame) = Self::acquire(
-                    dxgi.as_ref()
-                        .context("Desktop duplication needs to be reopened")?,
-                    self.initialized,
-                    startup_surface.is_some(),
-                    wait,
-                    &self.context,
-                    &self.texture,
-                    &mut self.encoder,
-                    &mut self.cursor,
-                    &mut self.comparison,
-                    stages.as_deref_mut(),
-                )? {
-                    *startup_surface = None;
-                    self.encoder.paint_pointer(!self.cursor.client_draws);
-                    return Ok(Some(frame));
+                if dxgi.is_none() && retry.is_some_and(|retry| Instant::now() >= retry.at) {
+                    // SAFETY: the output and the device of this context are live; the
+                    // duplication returned is owned. The lost one is already released.
+                    *dxgi = Some(
+                        unsafe { output.DuplicateOutput(&self.context.GetDevice()?) }
+                            .context("DXGI Desktop Duplication")?,
+                    );
+                }
+                ensure!(
+                    dxgi.is_some() || retry.is_some(),
+                    "Desktop duplication needs to be reopened"
+                );
+                if let Some(duplication) = dxgi {
+                    let acquired = Self::acquire(
+                        duplication,
+                        self.initialized,
+                        startup_surface.is_some(),
+                        wait,
+                        &self.context,
+                        &self.texture,
+                        &mut self.encoder,
+                        &mut self.cursor,
+                        &mut self.comparison,
+                        stages.as_deref_mut(),
+                    )?;
+                    if let Some(frame) = acquired {
+                        *startup_surface = None;
+                        *retry = None;
+                        self.encoder.paint_pointer(!self.cursor.client_draws);
+                        return Ok(Some(frame));
+                    }
                 }
                 let Some(surface) = startup_surface else {
                     return Ok(None);
@@ -418,6 +475,42 @@ impl Capture {
     }
 }
 
+/// When a duplication that Windows took away is asked for again: at once, as a single loss is
+/// usual, and often while a new monitor may still be settling. Later only now and then: some
+/// computers never give it back, and each request disturbs how Windows shows a game.
+#[derive(Clone, Copy)]
+pub(super) struct DuplicationRetry {
+    lost_at: Instant,
+    at: Instant,
+}
+
+impl DuplicationRetry {
+    const SETTLING: Duration = Duration::from_secs(10);
+    const OFTEN: Duration = Duration::from_millis(200);
+    const RARELY: Duration = Duration::from_secs(2);
+
+    fn after(previous: Option<Self>, now: Instant) -> Self {
+        let Some(Self { lost_at, .. }) = previous else {
+            return Self {
+                lost_at: now,
+                at: now,
+            };
+        };
+        let settling = now.duration_since(lost_at) < Self::SETTLING;
+        Self {
+            lost_at,
+            at: now + if settling { Self::OFTEN } else { Self::RARELY },
+        }
+    }
+}
+
+/// Windows took the desktop duplication away: a mode change, another desktop, a new monitor.
+pub(in crate::platform::windows) fn access_lost(error: &anyhow::Error) -> bool {
+    error
+        .downcast_ref::<windows::core::Error>()
+        .is_some_and(|error| error.code() == DXGI_ERROR_ACCESS_LOST)
+}
+
 /// How long a Desktop Duplication read waits for an update. The first read waits for the
 /// desktop; later ones only look, unless the tick asked to wait for the update (encode on
 /// arrival). The sign-in screen that GDI shows until DXGI has a frame never waits.
@@ -436,6 +529,35 @@ fn acquire_timeout_ms(initialized: bool, using_gdi: bool, wait: Option<Duration>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_lost_duplication_leaves_the_desktop_to_gdi() {
+        let failed = |code: windows::core::HRESULT| {
+            Err::<(), _>(windows::core::Error::from_hresult(code))
+                .context("DXGI AcquireNextFrame")
+                .unwrap_err()
+        };
+        assert!(access_lost(&failed(DXGI_ERROR_ACCESS_LOST)));
+        assert!(!access_lost(&failed(DXGI_ERROR_DEVICE_REMOVED)));
+        assert!(!access_lost(&anyhow::anyhow!("Desktop capture produced")));
+    }
+
+    #[test]
+    fn a_lost_duplication_is_asked_for_at_once_then_often_then_rarely() {
+        let lost_at = Instant::now();
+        let mut retry = DuplicationRetry::after(None, lost_at);
+        assert_eq!(retry.at, lost_at);
+        for (seconds, wait) in [
+            (0, DuplicationRetry::OFTEN),
+            (9, DuplicationRetry::OFTEN),
+            (10, DuplicationRetry::RARELY),
+            (3600, DuplicationRetry::RARELY),
+        ] {
+            let now = lost_at + Duration::from_secs(seconds);
+            retry = DuplicationRetry::after(Some(retry), now);
+            assert_eq!(retry.at, now + wait, "{seconds} s after the loss");
+        }
+    }
 
     #[test]
     fn only_a_tick_that_waits_for_the_update_blocks_on_it() {

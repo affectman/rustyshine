@@ -412,7 +412,7 @@ fn play_with_negotiated_extensions(
         .parse()
         .unwrap();
     assert_ne!(data, 0);
-    let sdp = "a=x-nv-video[0].clientViewportWd:1280\r\na=x-nv-video[0].clientViewportHt:720\r\na=x-nv-video[0].maxFPS:60\r\na=x-nv-video[0].packetSize:1200\r\na=x-ss-general.encryptionEnabled:1\r\n";
+    let sdp = "a=x-nv-video[0].clientViewportWd:1280\r\na=x-nv-video[0].clientViewportHt:720\r\na=x-nv-video[0].maxFPS:60\r\na=x-nv-video[0].packetSize:1200\r\na=x-ss-general.encryptionEnabled:1\r\na=x-nv-video[0].maxNumReferenceFrames:0\r\n";
     let sdp = format!(
         "{sdp}a=x-nv-audio.surround.numChannels:{}\r\na=x-nv-audio.surround.channelMask:{}\r\na=x-rs-general.extensions:{extensions}\r\n",
         layout.channels(),
@@ -1258,7 +1258,7 @@ fn owner_cancel_releases_media_before_free_status_and_next_launch() {
 
 #[cfg(all(windows, feature = "nvenc-rfi"))]
 #[test]
-fn host_setting_offers_reference_invalidation_from_the_next_describe() {
+fn reference_invalidation_is_offered_unless_the_owner_turned_it_off() {
     let dir = tempfile::tempdir().unwrap();
     let app = ApplicationConfig {
         title: "Desktop".into(),
@@ -1270,21 +1270,25 @@ fn host_setting_offers_reference_invalidation_from_the_next_describe() {
         "/launch?appid={}&rikey=11111111111111111111111111111111&rikeyid=1",
         app.id()
     );
-    assert!(get(&host, &launch, Some(&client)).contains("<gamesession>1"));
     let peer = Ipv4Addr::LOCALHOST.into();
-    let offered = |host: &ProtocolServer| {
-        command(host, peer, "DESCRIBE", "/", None, "").contains("refPicInvalidation:1")
-    };
-    // The lab variable may be set for the whole test process; only compare when it is not.
-    if !crate::reference_frames::reference_frames_enabled() {
-        assert!(!offered(&host));
+    for on in [true, false] {
+        host.set_stream_experiments(StreamExperiments {
+            reference_invalidation: on,
+            ..Default::default()
+        });
+        assert!(get(&host, &launch, Some(&client)).contains("<gamesession>1"));
+        // Every client is offered it, and answers in ANNOUNCE whether its decoder can take
+        // part. This one always says that it can.
+        let offer = command(&host, peer, "DESCRIBE", "/", None, "");
+        assert_eq!(offer.contains("refPicInvalidation:1"), on);
+        let _streams = play(&host, peer);
+        let session = host.state.session.lock().unwrap();
+        let negotiated = session
+            .as_ref()
+            .and_then(|s| s.negotiated.as_ref())
+            .unwrap();
+        assert_eq!(negotiated.video.many_references, on);
+        drop(session);
+        assert!(get(&host, "/cancel", Some(&client)).contains("<cancel>1</cancel>"));
     }
-    host.set_stream_experiments(StreamExperiments {
-        reference_invalidation: true,
-        video_pacing: false,
-        realtime_threads: false,
-        segmented_send: false,
-        traffic_priority: false,
-    });
-    assert!(offered(&host));
 }

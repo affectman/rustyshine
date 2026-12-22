@@ -127,8 +127,6 @@ impl AmfOptions {
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct EncoderExperiments {
-    /// Answer a client's loss report by invalidating NVENC references instead of an IDR.
-    pub reference_invalidation: bool,
     /// Draw the cursor inside the NV12 shader pass instead of a separate copy.
     pub fused_cursor: bool,
     /// Relative GPU scheduling priority of the stream's Direct3D device, −7…7.
@@ -162,6 +160,10 @@ pub struct VideoStreamContext {
     pub video_format: VideoFormat,
     pub full_range: bool,
     pub color_space: ColorSpace,
+    /// The client's decoder takes as many reference frames as the codec allows. After a
+    /// loss the encoder can then go on from a frame the client still has, without an IDR.
+    #[serde(default)]
+    pub many_references: bool,
     #[serde(default)]
     pub nvenc: NvencOptions,
     #[serde(default, skip_serializing_if = "NvencInput::is_default")]

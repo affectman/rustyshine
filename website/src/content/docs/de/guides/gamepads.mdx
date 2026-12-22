@@ -1,6 +1,6 @@
 ---
 title: Gamepads
-description: Xbox Series und DualShock 4 auf einem Windows-Host über einen eigenen Rustyshine-Treiber — Vibration, Bewegungssensoren, Touchpad und Lichtleiste.
+description: Xbox Series, DualShock 4 und DualSense auf einem Windows-Host über einen eigenen Rustyshine-Treiber — Vibration, Bewegungssensoren, Touchpad, Lichtleiste und adaptive Trigger.
 sidebar:
   order: 4
 ---
@@ -19,10 +19,13 @@ Schließe einen Controller an das Gerät mit Moonlight oder Rustylight an und st
 
 | Controller am Client | Wie Windows ihn sieht | Was funktioniert |
 |---|---|---|
-| PlayStation oder jeder Controller mit Bewegungssensoren oder Touchpad | Kabelgebundener **DualShock 4** | Tasten und Sticks, Neigung, Berührungen des Touchpads, der Akkustand des Clients, Vibration; die Farbe der Lichtleiste geht an den Controller des Clients zurück |
+| DualSense in Rustylight unter Windows und macOS oder in Moonlight auf einem Computer | Kabelgebundener **DualSense** | Alles vom DualShock 4, die Mikrofontaste und adaptive Trigger: Der Controller des Clients bekommt den Widerstand, den das Spiel einstellt |
+| Anderer PlayStation-Controller oder jeder Controller mit Bewegungssensoren oder Touchpad | Kabelgebundener **DualShock 4** | Tasten und Sticks, Neigung, Berührungen des Touchpads, der Akkustand des Clients, Vibration; die Farbe der Lichtleiste geht an den Controller des Clients zurück |
 | Alles andere | **Xbox Wireless Controller** (Xbox Series) | XInput, Windows.Gaming.Input, GameInput und DirectInput; Vibration der Griffe und, wo der Client es unterstützt, der Trigger |
 
-Das Xbox-Pad bedient der in Windows eingebaute Treiber `xinputhid`, deshalb sieht das Spiel es über jede Spiele-API. Der DualShock 4 läuft wie ein echter mit 250 Hz, und Steam, SDL und Spiele mit DS4-Unterstützung verstehen ihn.
+Das Xbox-Pad bedient der in Windows eingebaute Treiber `xinputhid`, deshalb sieht das Spiel es über jede Spiele-API. Die PlayStation-Pads laufen wie echte mit 250 Hz, und Steam, SDL und Spiele, die sie unterstützen, verstehen sie.
+
+Adaptive Trigger brauchen einen DualSense am Client und ein Spiel, das ihn am Kabel unterstützt. Moonlight für Computer gibt sie ab Version 6.2.0 weiter. Rustylight auf Android und LG-Fernsehern unterscheidet einen DualSense noch nicht von anderen PlayStation-Controllern, dort sehen Spiele einen DualShock 4.
 
 Die Spielernummer vergibt Windows. Derselbe Controller des Clients bekommt im System denselben Namen, sodass Steam und Spiele seine Einstellungen zwischen Sitzungen behalten. Bis zu 16 Gamepads gleichzeitig.
 
@@ -34,15 +37,16 @@ Die Spielernummer vergibt Windows. Derselbe Controller des Clients bekommt im Sy
 Erlaubt die Gamepads gekoppelter Geräte. Schalte es ab, wenn das Gamepad eines Clients den Host nicht steuern soll. Der Schalter erscheint nur, wenn der Gamepad-Treiber installiert ist. Ein Geräteprofil kann ihn für ein einzelnes Gerät abweichend setzen.
 </Setting>
 
-### Für XInput-Spiele immer Xbox emulieren
+### Gamepad, das Spiele sehen
 
-<Setting id="device.force_xbox">
-Manche Spiele verstehen nur XInput und sehen keinen DualShock 4. Schalte das für sie im Geräteprofil ein und verbinde dich neu: Jeder Controller dieses Clients wird zu einem Xbox-Pad.
+<Setting id="device.virtual_gamepad">
+**Auto** wählt das Gamepad, das dem Controller des Geräts am nächsten kommt, wie in der Tabelle oben. Braucht ein Spiel ein anderes, wähle es im Geräteprofil und verbinde dich neu: **Xbox Series** für Spiele, die nur XInput verstehen, **DualShock 4** für Spiele, die den DualSense nicht kennen oder mit ihm nicht vibrieren.
 </Setting>
 
 ## Unterschiede zu echten Controllern
 
-- Die aktuellen Profile haben keine adaptiven Trigger des DualSense.
+- Ein echter DualSense am Kabel ist auch eine Soundkarte, und seine feinste Vibration ist Ton. Der virtuelle hat keine Soundkarte: Gewöhnliche Vibration und adaptive Trigger funktionieren, ein Spiel, das nur über Ton vibriert, bleibt still. Wähle dafür DualShock 4 oder Xbox.
+- Die Spielerleuchten und die Mikrofonleuchte des DualSense werden nicht an den Controller des Clients weitergegeben.
 - `XInputGetBatteryInformation` antwortet für das Xbox-Pad „kein Akku“: Der Bluetooth-Deskriptor des Xbox Series hat keinen Akku-Report.
 - Erscheint ein DS4, stoppt der Windows-Dienst GameInput selbst die Motoren und schaltet die Lichtleiste aus. Bei einem echten Controller passiert dasselbe.
 - Anti-Cheat-Systeme auf Kernel-Ebene sehen virtuelle Geräte, wie sie ViGEmBus sahen.

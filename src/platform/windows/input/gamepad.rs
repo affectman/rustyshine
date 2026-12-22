@@ -1,19 +1,22 @@
 //! Virtual gamepads on the Rustyshine gamepad driver (`drivers/vgamepad`).
 //! One control handle serves every pad of a session; closing it unplugs them.
 
-mod ds4;
+mod playstation;
 #[cfg(test)]
 mod tests;
 mod xbox;
 
+use crate::settings::VirtualGamepad;
 use anyhow::{Context, Result};
-use ds4::Ds4;
+use playstation::{MISC, PlayStation, Wired};
 use rustyshine_gamepad_wire::{
     Feedback, Plug, Profile,
     client::{Control, Listener},
-    ds4 as ds4_wire, xbox as xbox_wire,
+    ds4, dualsense, xbox as xbox_wire,
 };
-use rustyshine_protocol::seam::{GamepadFeedback, GamepadFeedbackSink, InputEvent, MotionSensor};
+use rustyshine_protocol::seam::{
+    GamepadFeedback, GamepadFeedbackSink, InputEvent, MotionSensor, TriggerSide,
+};
 use std::{
     collections::{BTreeMap, HashMap},
     sync::{Arc, Mutex},
@@ -32,11 +35,19 @@ const RGB_LED: u16 = 0x80;
 const FEEDBACK: u16 = RUMBLE | TRIGGER_RUMBLE | RGB_LED;
 // The pad reports at 250 Hz; a client may send motion up to that rate.
 const MOTION_RATE_HZ: u16 = 250;
+/// Moonlight's controller type of every PlayStation pad (LI_CTYPE_PS).
+const PLAYSTATION: u8 = 2;
+/// A game that holds a rumble writes it every frame. The client hears of it this
+/// often, before a controller lets its motors run out.
+const RUMBLE_RENEWAL: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct PadInfo {
     kind: u8,
     capabilities: u16,
+    /// The controller has the button Moonlight calls misc. Of the PlayStation pads
+    /// only the DualSense does, on its microphone.
+    misc: bool,
 }
 
 impl PadInfo {
@@ -44,11 +55,25 @@ impl PadInfo {
     const LEGACY: Self = Self {
         kind: 0,
         capabilities: RUMBLE,
+        misc: false,
     };
 
-    fn prefers_ds4(self, force_xbox: bool) -> bool {
-        !force_xbox
-            && (self.kind == 2 || self.capabilities & (TOUCHPAD | ACCELEROMETER | GYROSCOPE) != 0)
+    /// The pad games should see for this controller.
+    fn profile(self, choice: VirtualGamepad) -> Profile {
+        match choice {
+            VirtualGamepad::Xbox => Profile::Xbox,
+            VirtualGamepad::Ds4 => Profile::Ds4,
+            VirtualGamepad::DualSense => Profile::DualSense,
+            VirtualGamepad::Auto => {
+                let sensors = self.supports(TOUCHPAD | ACCELEROMETER | GYROSCOPE);
+                match self.kind {
+                    PLAYSTATION if self.misc => Profile::DualSense,
+                    PLAYSTATION => Profile::Ds4,
+                    _ if sensors => Profile::Ds4,
+                    _ => Profile::Xbox,
+                }
+            }
+        }
     }
 
     fn supports(self, capability: u16) -> bool {
@@ -73,11 +98,52 @@ impl PadInfo {
 
 /// Where a pad's output reports go: the client's controller, what it can
 /// show, and the profile that decodes them.
-#[derive(Clone, Copy)]
 struct Route {
     index: u16,
     capabilities: u16,
     profile: Profile,
+    /// The last event of each target and when it left for the client.
+    sent: Vec<(GamepadFeedback, Instant)>,
+}
+
+impl Route {
+    fn new(index: u16, capabilities: u16, profile: Profile) -> Self {
+        Self {
+            index,
+            capabilities,
+            profile,
+            sent: Vec::new(),
+        }
+    }
+
+    /// Whether the client has to hear of `event`. Games write the state of the whole
+    /// pad every frame, mostly the same one.
+    fn is_news(&mut self, event: GamepadFeedback, now: Instant) -> bool {
+        let last = self
+            .sent
+            .iter_mut()
+            .find(|(last, _)| last.target() == event.target());
+        let Some((last, at)) = last else {
+            self.sent.push((event, now));
+            return true;
+        };
+        let runs_out = matches!(
+            event,
+            GamepadFeedback::Rumble { .. } | GamepadFeedback::TriggerRumble { .. }
+        ) && event.stop() != Some(event);
+        if *last == event && !(runs_out && now.duration_since(*at) >= RUMBLE_RENEWAL) {
+            return false;
+        }
+        (*last, *at) = (event, now);
+        true
+    }
+
+    /// What ends the effects the game left running on the client's controller.
+    fn stops(self) -> impl Iterator<Item = GamepadFeedback> {
+        self.sent
+            .into_iter()
+            .filter_map(|(effect, _)| effect.stop().filter(|stop| *stop != effect))
+    }
 }
 
 /// Pads whose motors the client can drive, by driver pad ID.
@@ -86,6 +152,8 @@ type Routes = Arc<Mutex<HashMap<u16, Route>>>;
 /// The control handle and the thread that reads what games write back.
 struct Driver {
     control: Arc<Control>,
+    /// `Profile::bit` of every pad it can plug.
+    profiles: u8,
     _listener: Listener,
 }
 
@@ -94,20 +162,20 @@ pub(in crate::platform::windows) struct Gamepads {
     driver: Option<Driver>,
     routes: Routes,
     feedback: GamepadFeedbackSink,
-    force_xbox: bool,
+    choice: VirtualGamepad,
 }
 
 impl Gamepads {
     pub(in crate::platform::windows) fn new(
         feedback: GamepadFeedbackSink,
-        force_xbox: bool,
+        choice: VirtualGamepad,
     ) -> Self {
         Self {
             slots: BTreeMap::new(),
             driver: None,
             routes: Routes::default(),
             feedback,
-            force_xbox,
+            choice,
         }
     }
 
@@ -131,9 +199,16 @@ impl Gamepads {
                 true
             }
             GamepadArrival {
-                kind, capabilities, ..
+                kind,
+                capabilities,
+                supported_buttons,
+                ..
             } => {
-                let info = PadInfo { kind, capabilities };
+                let info = PadInfo {
+                    kind,
+                    capabilities,
+                    misc: supported_buttons & MISC != 0,
+                };
                 if self.slots.get(&index).is_some_and(|slot| slot.info != info) {
                     self.disconnect(index);
                 }
@@ -147,7 +222,7 @@ impl Gamepads {
                 };
                 let result = match &mut slot.target {
                     Some(Device::Xbox(target)) => target.update(&state),
-                    Some(Device::Ds4(target)) => target.update(&state),
+                    Some(Device::PlayStation(target)) => target.update(&state),
                     None => return false,
                 };
                 slot.check_update(index, &self.routes, &self.feedback, result)
@@ -159,7 +234,7 @@ impl Gamepads {
                 };
                 if let Some(slot) = self.slots.get_mut(&index)
                     && slot.info.supports(capability)
-                    && let Some(Device::Ds4(target)) = &mut slot.target
+                    && let Some(Device::PlayStation(target)) = &mut slot.target
                 {
                     let result = target.motion(sensor, axes);
                     return slot.check_update(index, &self.routes, &self.feedback, result);
@@ -168,7 +243,7 @@ impl Gamepads {
             }
             GamepadBattery { state, percent, .. } => {
                 if let Some(slot) = self.slots.get_mut(&index)
-                    && let Some(Device::Ds4(target)) = &mut slot.target
+                    && let Some(Device::PlayStation(target)) = &mut slot.target
                 {
                     let result = target.battery(state, percent);
                     return slot.check_update(index, &self.routes, &self.feedback, result);
@@ -184,7 +259,7 @@ impl Gamepads {
             } => {
                 if let Some(slot) = self.slots.get_mut(&index)
                     && slot.info.supports(TOUCHPAD)
-                    && let Some(Device::Ds4(target)) = &mut slot.target
+                    && let Some(Device::PlayStation(target)) = &mut slot.target
                 {
                     let result = target.touch(action, pointer, x, y);
                     return slot.check_update(index, &self.routes, &self.feedback, result);
@@ -195,20 +270,23 @@ impl Gamepads {
         }
     }
 
-    /// Open the driver and start reading output reports, once per session.
-    fn driver(&mut self) -> Result<Arc<Control>> {
+    /// Open the driver and start reading output reports, once per session. Returns the
+    /// control handle and the pads the driver can plug.
+    fn driver(&mut self) -> Result<(Arc<Control>, u8)> {
         if let Some(driver) = &self.driver {
-            return Ok(driver.control.clone());
+            return Ok((driver.control.clone(), driver.profiles));
         }
         let control =
             Arc::new(Control::open()?.context("The Rustyshine gamepad driver is not installed")?);
+        let profiles = control.query()?.profiles;
         let (routes, sink) = (self.routes.clone(), self.feedback.clone());
         let listener = control.listen(move |output| deliver(&routes, &sink, &output))?;
         self.driver = Some(Driver {
             control: control.clone(),
+            profiles,
             _listener: listener,
         });
-        Ok(control)
+        Ok((control, profiles))
     }
 
     fn ensure_device(&mut self, index: u16, info: PadInfo) {
@@ -220,18 +298,33 @@ impl Gamepads {
         }
         // A retry keeps what the client announced, whichever event triggers it.
         let info = self.slots.get(&index).map_or(info, |slot| slot.info);
-        let ds4 = info.prefers_ds4(self.force_xbox);
-        let attach = self.driver().and_then(|control| {
-            let profile = if ds4 { Profile::Ds4 } else { Profile::Xbox };
+        let wanted = info.profile(self.choice);
+        let attach = self.driver().and_then(|(control, profiles)| {
+            let profile = if profiles & wanted.bit() != 0 {
+                wanted
+            } else {
+                tracing::warn!(
+                    index,
+                    "The installed gamepad driver has no {}; games see a DualShock 4",
+                    name(wanted)
+                );
+                Profile::Ds4
+            };
             let pad = control.plug(Plug {
                 profile,
                 client_index: index as u8,
                 address: address(profile, index),
             })?;
-            Ok(match profile {
-                Profile::Ds4 => Device::Ds4(Ds4::new(control, pad)?),
+            let device = match profile {
                 Profile::Xbox => Device::Xbox(Xbox::new(control, pad)),
-            })
+                Profile::Ds4 => {
+                    Device::PlayStation(Box::new(Wired::<ds4::Input>::new(control, pad)?))
+                }
+                Profile::DualSense => {
+                    Device::PlayStation(Box::new(Wired::<dualsense::Input>::new(control, pad)?))
+                }
+            };
+            Ok((profile, device))
         });
         let slot = self.slots.entry(index).or_insert(Slot {
             info,
@@ -239,21 +332,15 @@ impl Gamepads {
             retry_at: None,
         });
         match attach {
-            Ok(target) => {
-                tracing::info!(
-                    index,
-                    profile = if ds4 { "DualShock 4" } else { "Xbox Series" },
-                    "Virtual gamepad attached"
-                );
-                if info.supports(FEEDBACK) {
-                    let route = Route {
-                        index,
-                        capabilities: info.capabilities,
-                        profile: if ds4 { Profile::Ds4 } else { Profile::Xbox },
-                    };
+            Ok((profile, target)) => {
+                tracing::info!(index, profile = name(profile), "Virtual gamepad attached");
+                // Moonlight has no capability for adaptive triggers: every client of a
+                // DualSense gets the effects, and one that cannot play them drops them.
+                if info.supports(FEEDBACK) || profile == Profile::DualSense {
+                    let route = Route::new(index, info.capabilities, profile);
                     lock(&self.routes).insert(target.pad(), route);
                 }
-                if ds4 {
+                if matches!(target, Device::PlayStation(_)) {
                     info.request_motion(&self.feedback, index, MOTION_RATE_HZ);
                 }
                 slot.target = Some(target);
@@ -290,6 +377,14 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+fn name(profile: Profile) -> &'static str {
+    match profile {
+        Profile::Xbox => "Xbox Series",
+        Profile::Ds4 => "DualShock 4",
+        Profile::DualSense => "DualSense",
+    }
+}
+
 /// The pad's Bluetooth-style address: the same for a profile and controller
 /// number every session, so games and Steam keep their per-pad settings.
 fn address(profile: Profile, index: u16) -> [u8; 6] {
@@ -299,17 +394,21 @@ fn address(profile: Profile, index: u16) -> [u8; 6] {
 /// Hand a game's output report to the client's controller.
 fn deliver(routes: &Routes, sink: &GamepadFeedbackSink, output: &Feedback) {
     // Holding the routes keeps a release from slipping between lookup and send.
-    let routes = lock(routes);
-    let Some(&Route {
-        index,
-        capabilities,
-        profile,
-    }) = routes.get(&output.pad)
-    else {
+    let mut routes = lock(routes);
+    let Some(route) = routes.get_mut(&output.pad) else {
         return;
     };
-    for event in feedback_events(index, capabilities, profile, &output.report) {
-        sink.send(event);
+    let now = Instant::now();
+    let events = feedback_events(
+        route.index,
+        route.capabilities,
+        route.profile,
+        &output.report,
+    );
+    for event in events {
+        if route.is_news(event, now) {
+            sink.send(event);
+        }
     }
 }
 
@@ -322,26 +421,46 @@ fn feedback_events(
 ) -> Vec<GamepadFeedback> {
     let can = |capability| capabilities & capability != 0;
     let mut events = Vec::new();
-    match profile {
-        Profile::Ds4 => {
-            let Some(output) = ds4_wire::parse_output(report) else {
-                return events;
-            };
-            // An LED-only write leaves the motors as they are.
-            if let Some((heavy, light)) = output.rumble.filter(|_| can(RUMBLE)) {
-                events.push(GamepadFeedback::Rumble {
-                    index,
-                    low: u16::from(heavy) * 257,
-                    high: u16::from(light) * 257,
-                });
-            }
-            if let Some([red, green, blue]) = output.lightbar.filter(|_| can(RGB_LED)) {
-                events.push(GamepadFeedback::Led {
+    // What a PlayStation report leaves out stays as it is: a colour alone does not
+    // stop the motors.
+    let playstation = |rumble: Option<(u8, u8)>, lightbar: Option<[u8; 3]>| {
+        let rumble = rumble
+            .filter(|_| can(RUMBLE))
+            .map(|(heavy, light)| GamepadFeedback::Rumble {
+                index,
+                low: u16::from(heavy) * 257,
+                high: u16::from(light) * 257,
+            });
+        let light =
+            lightbar
+                .filter(|_| can(RGB_LED))
+                .map(|[red, green, blue]| GamepadFeedback::Led {
                     index,
                     red,
                     green,
                     blue,
                 });
+        rumble.into_iter().chain(light)
+    };
+    match profile {
+        Profile::Ds4 => {
+            if let Some(output) = ds4::parse_output(report) {
+                events.extend(playstation(output.rumble, output.lightbar));
+            }
+        }
+        Profile::DualSense => {
+            if let Some(output) = dualsense::parse_output(report) {
+                events.extend(playstation(output.rumble, output.lightbar));
+                for (side, effect) in [
+                    (TriggerSide::Left, output.left_trigger),
+                    (TriggerSide::Right, output.right_trigger),
+                ] {
+                    events.extend(effect.map(|effect| GamepadFeedback::AdaptiveTrigger {
+                        index,
+                        side,
+                        effect,
+                    }));
+                }
             }
         }
         Profile::Xbox => {
@@ -394,26 +513,15 @@ impl Slot {
         let Some(target) = self.target.take() else {
             return;
         };
-        let ds4 = matches!(target, Device::Ds4(_));
+        let sensors = matches!(target, Device::PlayStation(_));
         // No report of the old occupant reaches the client after its final stop.
-        lock(routes).remove(&target.pad());
+        let route = lock(routes).remove(&target.pad());
         drop(target);
         feedback.clear(index);
-        if self.info.supports(RUMBLE) {
-            feedback.send(GamepadFeedback::Rumble {
-                index,
-                low: 0,
-                high: 0,
-            });
+        for stop in route.into_iter().flat_map(Route::stops) {
+            feedback.send(stop);
         }
-        if !ds4 && self.info.supports(TRIGGER_RUMBLE) {
-            feedback.send(GamepadFeedback::TriggerRumble {
-                index,
-                left: 0,
-                right: 0,
-            });
-        }
-        if ds4 {
+        if sensors {
             self.info.request_motion(feedback, index, 0);
         }
     }
@@ -421,14 +529,14 @@ impl Slot {
 
 enum Device {
     Xbox(Xbox),
-    Ds4(Ds4),
+    PlayStation(Box<dyn PlayStation>),
 }
 
 impl Device {
     fn pad(&self) -> u16 {
         match self {
             Self::Xbox(pad) => pad.id(),
-            Self::Ds4(pad) => pad.id(),
+            Self::PlayStation(pad) => pad.id(),
         }
     }
 }

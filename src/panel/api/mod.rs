@@ -117,7 +117,11 @@ impl Panel {
         let Some(body) = body else {
             return match route {
                 Some(Route::Hardware) => Ok(self.hardware()),
-                Some(Route::State) => Ok(self.state(capabilities())),
+                Some(Route::State) => {
+                    let capabilities = capabilities();
+                    self.keep_display_ids(&capabilities.displays);
+                    Ok(self.state(capabilities))
+                }
                 Some(Route::Notices) => Ok(self.notices()),
                 Some(Route::Timeline) => Ok(self.timeline()),
                 Some(Route::FoundGames) => Ok(self.found_games()),

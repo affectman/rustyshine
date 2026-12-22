@@ -219,7 +219,7 @@ function Connect({
 }: PageProps & { hardware: Hardware | null; finish: () => void }) {
   const [paired] = useState(() => new Set(state.clients));
   const added = state.clients.filter((c) => !paired.has(c));
-  const address = shortAddress(moonlightAddresses(state)[0], state.network.active.base);
+  const address = shortAddress(moonlightAddresses(state, hardware)[0], state.network.active.base);
   if (state.pending)
     return (
       <Pairing key={state.pending} id={state.pending} label={state.pending_label ?? state.pending} post={post} />

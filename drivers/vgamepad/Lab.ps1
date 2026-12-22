@@ -110,8 +110,9 @@ switch ($Action) {
         foreach ($cycle in 1..2) {
             try {
                 Add-Hub
-                Invoke-Checked (Join-Path $PSScriptRoot 'pad.exe') @('xbox')
-                Invoke-Checked (Join-Path $PSScriptRoot 'pad.exe') @('ds4')
+                foreach ($pad in 'xbox', 'ds4', 'dualsense') {
+                    Invoke-Checked (Join-Path $PSScriptRoot 'pad.exe') @($pad)
+                }
                 if (Get-Pads) { throw 'A pad outlived its control handle.' }
             } finally {
                 Remove-Hub

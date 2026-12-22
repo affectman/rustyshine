@@ -636,7 +636,7 @@ pub(super) fn fresh(
     };
     let (_portable_lock, snapshot) = portable_snapshot(initiator, retirement.as_ref())?;
     log("Copying files");
-    write_files(layout, entries, &mut Vec::new(), REPLACE_TIMEOUT)?;
+    write_files(layout, entries, &mut Vec::new(), REPLACE_TIMEOUT, || Ok(()))?;
     let exe = layout.exe();
     let network_command = format!(
         "\"{}\" --network-service{} --data-dir \"{}\"",

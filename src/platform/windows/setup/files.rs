@@ -8,6 +8,8 @@ pub(super) fn write_files<'a>(
     entries: &'a [payload::Entry],
     replaced: &mut Vec<&'a payload::Entry>,
     timeout: Duration,
+    // What may let go of a file in use, called before every further try.
+    release: impl Fn() -> Result<()>,
 ) -> Result<()> {
     for entry in entries {
         let dest = layout.install.join(&entry.path);
@@ -30,6 +32,7 @@ pub(super) fn write_files<'a>(
                 Ok(()) => break,
                 Err(error) if start.elapsed() < timeout => {
                     staged = error.path;
+                    release()?;
                     std::thread::sleep(Duration::from_millis(250));
                 }
                 Err(error) => {

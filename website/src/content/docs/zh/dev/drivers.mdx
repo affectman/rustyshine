@@ -30,7 +30,7 @@ Rustyshine 有两个自己的 Windows 11 x64 驱动。两者的逻辑都用 Rust
 
 ## 虚拟手柄
 
-`drivers/vgamepad` 是一个基于 Windows 内置 Virtual HID Framework（VHF）的 UMDF 驱动。两种手柄的控制协议和 HID 报告位于共用的 crate `drivers/gamepad-wire` 中，主机也使用它。
+`drivers/vgamepad` 是一个基于 Windows 内置 Virtual HID Framework（VHF）的 UMDF 驱动。控制协议和所有手柄的 HID 报告位于共用的 crate `drivers/gamepad-wire` 中，主机也使用它。
 
 **为什么用用户模式。** 在 Secure Boot 下，内核驱动只有带 Microsoft 签名才能加载。所以该驱动运行在用户模式下，而 `vhf.sys`、`hidclass` 和 `xinputhid` 都是 Windows 自己的驱动。用这种方式做不出真正的 Xbox 360 手柄：它由基于 USB 的 `xusb22.sys` 提供支持，而 VHF 只能创建 HID 设备。
 
@@ -38,16 +38,17 @@ Rustyshine 有两个自己的 Windows 11 x64 驱动。两者的逻辑都用 Rust
 
 - **Xbox**：一个蓝牙 Xbox Wireless Controller HID 设备（045E:0B13），带真实手柄的描述符。由内置的 `xinputhid.sys` 接管。在最初的 1.5 秒内，驱动每 10 毫秒重复一次状态，这样 `xinputhid` 就不会错过连接瞬间被按住的按键。
 - **DS4**：一个有线 DualShock 4（054C:05C4）：467 字节的描述符、对全部 43 个特性报告的回答、用自己的时钟每 4 毫秒重复一次状态。
+- **DualSense**：一个有线 DualSense（054C:0CE6）：273 字节的描述符，校准、地址和固件报告，用自己的时钟每 4 毫秒重复一次状态。游戏的扳机效果通过输出报告 0x02 返回。
 
 **控制协议。** 接口 `{1d5d2e82-e546-47b6-aec9-45f94d135c9d}`。手柄属于打开该接口的句柄：关闭句柄或进程崩溃都会移除它们。
 
 | 命令 | 代码 | 作用 |
 |---|---|---|
 | QUERY | `0x22e440` | 版本、槽位、配置 |
-| PLUG | `0x22e444` | 用一个手柄地址插入 Xbox 或 DS4 手柄 |
+| PLUG | `0x22e444` | 用一个手柄地址插入 Xbox、DS4 或 DualSense 手柄 |
 | UNPLUG | `0x22e448` | 拔出 |
 | REPORT | `0x22e44c` | 一个输入报告 |
-| FEEDBACK | `0x22e450` | 等待游戏的输出报告：振动、颜色 |
+| FEEDBACK | `0x22e450` | 等待游戏的输出报告：振动、颜色、扳机效果 |
 
 手柄地址决定它在系统中的名称，因此游戏和 Steam 能在会话之间记住它的设置。报告队列按顺序保留按键的状态变化，最多容纳 256 个报告。
 
@@ -66,7 +67,7 @@ cargo clippy --locked --features driver --all-targets -- -D warnings
 
 ## 实验室签名
 
-在虚拟机上测试时，软件包会用一个临时的自签名证书签名，并导入到客户机的 **Root** 和 **TrustedPublisher** 存储中。然后 `Lab.ps1` 安装设备并运行检查：显示器用 `Lab.ps1 Smoke`，手柄用 `pad.exe xbox` 和 `pad.exe ds4`。分步说明见 `drivers/vdisplay/README.md` 和 `drivers/vgamepad/README.md`。
+在虚拟机上测试时，软件包会用一个临时的自签名证书签名，并导入到客户机的 **Root** 和 **TrustedPublisher** 存储中。然后 `Lab.ps1` 安装设备并运行检查：显示器用 `Lab.ps1 Smoke`，手柄用 `pad.exe xbox`、`pad.exe ds4` 和 `pad.exe dualsense`。分步说明见 `drivers/vdisplay/README.md` 和 `drivers/vgamepad/README.md`。
 
 <Aside type="note" title="诊断">
 两个驱动都会把 WDF、IddCx 和 VHF 的状态、所选的配置以及错误原因写到各自的 ETW 提供程序中。没有按帧或按报告的事件。

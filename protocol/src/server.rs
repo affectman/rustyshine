@@ -174,9 +174,11 @@ struct State {
 }
 /// Stream features still being measured, set from the host settings. Each one also
 /// turns on through its environment variable, which lab tools keep using.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StreamExperiments {
-    /// Offer reference frame invalidation in DESCRIBE and keep the frame history it needs.
+    /// Offer reference frame invalidation: after a loss the encoder goes on from a frame
+    /// the client still has. On from the start, so it has no variable; without it a
+    /// keyframe answers every loss.
     pub reference_invalidation: bool,
     /// Spread each video frame's datagrams over a short window and enlarge the send buffer.
     pub video_pacing: bool,
@@ -186,6 +188,17 @@ pub struct StreamExperiments {
     pub segmented_send: bool,
     /// Mark the video and audio datagrams with a priority class for a client that asks.
     pub traffic_priority: bool,
+}
+impl Default for StreamExperiments {
+    fn default() -> Self {
+        Self {
+            reference_invalidation: true,
+            video_pacing: false,
+            realtime_threads: false,
+            segmented_send: false,
+            traffic_priority: false,
+        }
+    }
 }
 pub struct ProtocolServer {
     state: Arc<State>,
@@ -431,6 +444,10 @@ impl ProtocolServer {
     }
     pub fn clients(&self) -> Vec<String> {
         self.state.identity.clients()
+    }
+    /// The names paired devices gave themselves, by fingerprint.
+    pub fn client_names(&self) -> std::collections::BTreeMap<String, String> {
+        self.state.identity.client_names()
     }
     pub fn host_id(&self) -> String {
         self.state.identity.uuid()

@@ -125,12 +125,27 @@ struct ControlState {
     /// Moonlight can send both an arrival and the initial held state before capture opens.
     arrivals: BTreeMap<u16, EarlyGamepad>,
     active_pads: u16,
-    rumbling: u16,
+    effects: RunningEffects,
     queued_hdr: Option<HdrMetadata>,
     pointer_refresh: PointerRefresh,
     key_repeat: KeyRepeat,
     /// The input consumer did not take an event. Losing a key-up leaves a held key.
     input_stalled: bool,
+}
+
+/// The effects the client's controllers keep up on their own, each as the event that
+/// ends it.
+#[derive(Default)]
+struct RunningEffects(Vec<GamepadFeedback>);
+
+impl RunningEffects {
+    fn sent(&mut self, effect: GamepadFeedback) {
+        let Some(stop) = effect.stop() else { return };
+        self.0.retain(|other| *other != stop);
+        if effect != stop {
+            self.0.push(stop);
+        }
+    }
 }
 
 impl<'a> ControlLoop<'a> {
@@ -149,7 +164,7 @@ impl<'a> ControlLoop<'a> {
                 outgoing: ExtensionQueue::default(),
                 arrivals: BTreeMap::new(),
                 active_pads: 0,
-                rumbling: 0,
+                effects: RunningEffects::default(),
                 queued_hdr: None,
                 pointer_refresh: PointerRefresh::default(),
                 key_repeat: KeyRepeat::default(),
@@ -310,8 +325,8 @@ impl<'a> ControlLoop<'a> {
         next()
     }
 
-    /// Tell a client that is still there that the stream is over: stop its rumble,
-    /// say when another device took the session, and terminate.
+    /// Tell a client that is still there that the stream is over: stop what its
+    /// controllers still do, say when another device took the session, and terminate.
     fn finish(self) -> Result<()> {
         let Self {
             socket,
@@ -326,14 +341,8 @@ impl<'a> ControlLoop<'a> {
             && wires.gate.authenticated.load(Ordering::Acquire)
             && let Some((remote, mut peer)) = connection
         {
-            for index in 0..16 {
-                if state.rumbling & (1 << index) != 0 {
-                    peer.queue(&decoder.feedback(GamepadFeedback::Rumble {
-                        index,
-                        low: 0,
-                        high: 0,
-                    })?);
-                }
+            for stop in state.effects.0 {
+                peer.queue(&decoder.feedback(stop)?);
             }
             if wires.options.moved.load(Ordering::Acquire)
                 && wires.options.extensions & ext::SESSION_TAKEOVER != 0
@@ -387,14 +396,7 @@ impl ControlState {
         }
         while peer.can_send() {
             let Some(effect) = feedback.pop() else { break };
-            if let GamepadFeedback::Rumble { index, low, high } = effect {
-                let pad = 1u16 << index;
-                if low == 0 && high == 0 {
-                    self.rumbling &= !pad;
-                } else {
-                    self.rumbling |= pad;
-                }
-            }
+            self.effects.sent(effect);
             peer.queue(&self.decoder.feedback(effect)?);
         }
         if options.extensions != 0 {
@@ -816,6 +818,7 @@ fn flush_arrivals(
 #[cfg(test)]
 mod queue_tests {
     use super::*;
+    use crate::seam::TriggerSide;
 
     #[test]
     fn a_connected_gamepad_does_not_keep_the_loop_awake_when_feedback_wakes_it() {
@@ -1099,6 +1102,40 @@ mod queue_tests {
             rx.try_recv().unwrap(),
             EncoderControl::Bitrate { kbps: 12_000 }
         );
+    }
+
+    #[test]
+    fn a_stream_ends_what_the_controllers_still_do_and_nothing_else() {
+        let rumble = |index, low| GamepadFeedback::Rumble {
+            index,
+            low,
+            high: 0,
+        };
+        let trigger = |side, effect| GamepadFeedback::AdaptiveTrigger {
+            index: 1,
+            side,
+            effect,
+        };
+        let off = GamepadFeedback::TRIGGER_OFF;
+        let mut effects = RunningEffects::default();
+        for effect in [
+            rumble(0, 700),
+            rumble(1, 5),
+            trigger(TriggerSide::Left, [0x21; 11]),
+            trigger(TriggerSide::Right, [0x26; 11]),
+            GamepadFeedback::Led {
+                index: 1,
+                red: 1,
+                green: 2,
+                blue: 3,
+            },
+            rumble(0, 900),
+            trigger(TriggerSide::Left, off),
+            rumble(1, 0),
+        ] {
+            effects.sent(effect);
+        }
+        assert_eq!(effects.0, [trigger(TriggerSide::Right, off), rumble(0, 0)]);
     }
 
     #[test]

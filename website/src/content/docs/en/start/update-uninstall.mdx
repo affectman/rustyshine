@@ -20,10 +20,10 @@ Run the new `Rustyshine-Setup.exe` and it updates the install in place.
 - **Rollback.** If the host does not respond after the update, the installer brings back the previous version.
 - **Receipt.** Every run leaves a `release-*.json` file in `%ProgramFiles%\Rustyshine`.
 
-Only `setup install --gui` with a UAC confirmation reinstalls the same version: the service accepts strictly newer build numbers.
+The service accepts only strictly newer build numbers. To install the same version again, Setup asks for administrator rights.
 
-<Aside type="caution" title="If the service came from a very old release">
-The service broker from releases before the Setup image check was fixed will not accept a new installer by itself. Download the fixed installer from a trusted release and run `.\Rustyshine-Setup.exe setup install --gui` from the owner's session, approving UAC. This replaces the broker, and later updates go the normal way.
+<Aside type="caution" title="From 1.8.0 or an older release">
+Releases since 1.10.0 are signed with a key that the service learned in 1.9.0, so an older service refuses such an installer. Nothing is changed, and Setup of 1.10.0 and 1.11.0 ends there with an error; later ones offer to go on with administrator rights. Run `.\Rustyshine-Setup.exe setup install --gui` from the owner's session and approve UAC. Pairings and settings stay, and later updates go the normal way.
 </Aside>
 
 ### Without installing

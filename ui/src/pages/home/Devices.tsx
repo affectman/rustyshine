@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { Hardware } from "../../entities/host/hardware";
 import type { HostState, PageProps, Profile } from "../../entities/host/model";
 import { deviceName } from "../../entities/host/network";
 import { presetCaption, presetMark, type PresetId } from "../../entities/host/tuning";
@@ -40,7 +41,12 @@ export function screenMode(profile: Partial<Profile> | undefined) {
   return profile?.match_mode ? "common.physical_display_in_moonlight_mode" : "common.physical_display";
 }
 
-export function Devices({ state, post, mode }: PageProps & { mode: Mode }) {
+export function Devices({
+  state,
+  post,
+  mode,
+  hardware,
+}: PageProps & { mode: Mode; hardware: Hardware | null }) {
   const [open, setOpen] = useState<string | null>(null);
   const [guide, setGuide] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -140,7 +146,7 @@ export function Devices({ state, post, mode }: PageProps & { mode: Mode }) {
           </>
         )}
       </Sheet>
-      <ConnectGuide state={state} open={guide} onClose={() => setGuide(false)} />
+      <ConnectGuide state={state} hardware={hardware} open={guide} onClose={() => setGuide(false)} />
       <Sheet open={saved} onClose={() => setSaved(false)} title={tr("home.saved_profiles")}>
         <p className="sheet-text">
           {tr("home.these_devices_are_no_longer_paired")}

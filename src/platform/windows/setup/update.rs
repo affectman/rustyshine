@@ -376,7 +376,9 @@ pub(super) fn request(install: &Path, log: &mut impl FnMut(&str)) -> Result<Valu
         if handle == INVALID_HANDLE_VALUE {
             let code = GetLastError();
             if code == ERROR_FILE_NOT_FOUND {
-                bail!(NoBroker);
+                bail!(Refused(
+                    "The installed Rustyshine does not accept updates without UAC".into()
+                ));
             }
             bail!("Update pipe: code {code}");
         }
@@ -405,7 +407,7 @@ pub(super) fn request(install: &Path, log: &mut impl FnMut(&str)) -> Result<Valu
     file.read_exact(&mut body)?;
     let reply: Value = serde_json::from_slice(&body)?;
     if let Some(error) = reply["error"].as_str() {
-        bail!("{error}");
+        bail!(Refused(error.to_owned()));
     }
     let name = reply["receipt"]
         .as_str()
@@ -433,15 +435,17 @@ pub(super) fn request(install: &Path, log: &mut impl FnMut(&str)) -> Result<Valu
     }
 }
 
-/// The installed broker predates updates without UAC.
+/// The installed host did not take the package, and nothing has changed. A host older than
+/// the key of this release says so, as 1.8 does; one that predates updates without UAC does
+/// not listen at all. An administrator can still install the package over it.
 #[derive(Debug)]
-pub(super) struct NoBroker;
-impl std::fmt::Display for NoBroker {
+pub(super) struct Refused(pub(super) String);
+impl std::fmt::Display for Refused {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("The installed Rustyshine does not accept updates without UAC")
+        f.write_str(&self.0)
     }
 }
-impl std::error::Error for NoBroker {}
+impl std::error::Error for Refused {}
 
 fn dpapi(data: &[u8], protect: bool) -> Result<Vec<u8>> {
     unsafe {

@@ -4,60 +4,71 @@ use anyhow::{Context, Result};
 use rustyshine_gamepad_wire::{
     Hat,
     client::Control,
-    ds4::{Contact, Input, TOUCH_MAX_X, TOUCH_MAX_Y, button, special},
+    playstation::{Contact, InputReport, button, special},
 };
 use rustyshine_protocol::seam::{BatteryState, Gamepad, MotionSensor, TouchAction};
 use std::sync::Arc;
 
-/// A wired DualShock 4. The driver keeps every transition in order and
-/// repeats the state every 4 ms with the pad's clock, so a report goes out
-/// whenever anything changes and nothing else is needed here.
-pub(super) struct Ds4 {
-    control: Arc<Control>,
-    pad: u16,
-    state: ReportState,
+/// What a DualShock 4 and a DualSense take from the client beyond an Xbox pad.
+pub(super) trait PlayStation: Send {
+    fn id(&self) -> u16;
+    fn update(&mut self, gamepad: &Gamepad) -> Result<()>;
+    fn motion(&mut self, sensor: MotionSensor, axes: [f32; 3]) -> Result<()>;
+    fn touch(&mut self, action: TouchAction, pointer: u32, x: f32, y: f32) -> Result<()>;
+    /// The client controller's battery, so games show its charge.
+    fn battery(&mut self, state: BatteryState, percent: Option<u8>) -> Result<()>;
 }
 
-impl Ds4 {
+/// A wired pad with the input report `R`. The driver keeps every transition in
+/// order and repeats the state every 4 ms with the pad's clock, so a report goes
+/// out whenever anything changes and nothing else is needed here.
+pub(super) struct Wired<R: InputReport> {
+    control: Arc<Control>,
+    pad: u16,
+    state: ReportState<R>,
+}
+
+impl<R: InputReport> Wired<R> {
     pub(super) fn new(control: Arc<Control>, pad: u16) -> Result<Self> {
-        let ds4 = Self {
+        let wired = Self {
             control,
             pad,
             state: ReportState::new(),
         };
-        ds4.submit()?;
-        Ok(ds4)
+        wired.submit()?;
+        Ok(wired)
     }
 
-    pub(super) fn id(&self) -> u16 {
+    fn submit(&self) -> Result<()> {
+        self.control
+            .report(self.pad, self.state.report.bytes())
+            .context("PlayStation pad report")
+    }
+}
+
+impl<R: InputReport + Send> PlayStation for Wired<R> {
+    fn id(&self) -> u16 {
         self.pad
     }
 
-    pub(super) fn update(&mut self, gamepad: &Gamepad) -> Result<()> {
+    fn update(&mut self, gamepad: &Gamepad) -> Result<()> {
         self.state.buttons(gamepad);
         self.submit()
     }
 
-    pub(super) fn motion(&mut self, sensor: MotionSensor, axes: [f32; 3]) -> Result<()> {
+    fn motion(&mut self, sensor: MotionSensor, axes: [f32; 3]) -> Result<()> {
         self.state.motion(sensor, axes);
         self.submit()
     }
 
-    pub(super) fn touch(
-        &mut self,
-        action: TouchAction,
-        pointer: u32,
-        x: f32,
-        y: f32,
-    ) -> Result<()> {
+    fn touch(&mut self, action: TouchAction, pointer: u32, x: f32, y: f32) -> Result<()> {
         if self.state.touch(action, pointer, x, y) {
             self.submit()?;
         }
         Ok(())
     }
 
-    /// The client controller's battery, so games show its charge.
-    pub(super) fn battery(&mut self, state: BatteryState, percent: Option<u8>) -> Result<()> {
+    fn battery(&mut self, state: BatteryState, percent: Option<u8>) -> Result<()> {
         let power = match state {
             BatteryState::Unknown | BatteryState::NotPresent => None,
             BatteryState::Full => Some((100, true)),
@@ -69,22 +80,16 @@ impl Ds4 {
         self.state.report.set_battery(power);
         self.submit()
     }
-
-    fn submit(&self) -> Result<()> {
-        self.control
-            .report(self.pad, &self.state.report.0)
-            .context("DS4 report")
-    }
 }
 
-impl Drop for Ds4 {
+impl<R: InputReport> Drop for Wired<R> {
     fn drop(&mut self) {
         let _ = self.control.unplug(self.pad);
     }
 }
 
-struct ReportState {
-    report: Input,
+struct ReportState<R> {
+    report: R,
     /// Client pointer and pad contact of each finger.
     contacts: [Option<(u32, Contact)>; 2],
     next_tracking: u8,
@@ -93,11 +98,14 @@ struct ReportState {
 }
 
 const GRAVITY: f32 = 9.80665;
+/// Moonlight's flag for the button only this kind of pad has: the microphone
+/// button of a DualSense, Share on an Xbox Series pad.
+pub(super) const MISC: u32 = 0x20_0000;
 
-impl ReportState {
+impl<R: InputReport> ReportState<R> {
     fn new() -> Self {
         let mut state = Self {
-            report: Input::neutral(),
+            report: R::neutral(),
             contacts: [None; 2],
             next_tracking: 0,
             packet: 0,
@@ -146,6 +154,10 @@ impl ReportState {
         if flags & 0x10_0000 != 0 {
             extra |= special::TOUCHPAD;
         }
+        // The report of a DualShock 4 leaves this one out.
+        if flags & MISC != 0 {
+            extra |= special::MUTE;
+        }
         self.report.set_special(extra);
         self.report
             .set_triggers(gamepad.left_trigger, gamepad.right_trigger);
@@ -158,25 +170,19 @@ impl ReportState {
         ]);
     }
 
-    fn motion(&mut self, sensor: MotionSensor, [x, y, z]: [f32; 3]) {
-        // Invert the factory calibration the driver reports in feature 0x02.
-        // The accel endpoints are raw readings at ±1g, the gyro pair spans 1080 deg/s.
-        let accel = |value: f32, zero: f32, counts_per_g: f32| {
-            (zero + value * (counts_per_g / GRAVITY)).round() as i16
+    fn motion(&mut self, sensor: MotionSensor, axes: [f32; 3]) {
+        // The raw values from which the calibration the pad reports gives `axes` back.
+        let raw = |scale: [(f32, f32); 3], unit: f32| {
+            std::array::from_fn(|i| {
+                let (rest, per_unit) = scale[i];
+                (rest + axes[i] * (per_unit / unit)).round() as i16
+            })
         };
-        let gyro =
-            |value: f32, zero: f32, span: f32| (zero + value * (span / 1080.)).round() as i16;
         match sensor {
-            MotionSensor::Accelerometer => self.report.set_accel([
-                accel(x, -297., 8104.5),
-                accel(y, -42., 8074.),
-                accel(z, -512., 7994.),
-            ]),
-            MotionSensor::Gyroscope => self.report.set_gyro([
-                gyro(x, 1., 17676.),
-                gyro(y, 0., 17771.),
-                gyro(z, 0., 17786.),
-            ]),
+            MotionSensor::Accelerometer => {
+                self.report.set_accel(raw(R::LAYOUT.accel, GRAVITY));
+            }
+            MotionSensor::Gyroscope => self.report.set_gyro(raw(R::LAYOUT.gyro, 1.)),
         }
     }
 
@@ -209,10 +215,12 @@ impl ReportState {
                         tracking
                     }
                 };
+                let [max_x, max_y] = R::LAYOUT.touch_max;
+                let place = |at: f32, max: u16| (at.clamp(0., 1.) * f32::from(max)).round() as u16;
                 let contact = Contact {
                     tracking,
-                    x: (x.clamp(0., 1.) * f32::from(TOUCH_MAX_X)).round() as u16,
-                    y: (y.clamp(0., 1.) * f32::from(TOUCH_MAX_Y)).round() as u16,
+                    x: place(x, max_x),
+                    y: place(y, max_y),
                 };
                 self.contacts[slot] = Some((pointer, contact));
             }

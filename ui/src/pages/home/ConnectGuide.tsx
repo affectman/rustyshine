@@ -1,3 +1,4 @@
+import type { Hardware } from "../../entities/host/hardware";
 import type { HostState } from "../../entities/host/model";
 import { moonlightAddresses, shortAddress } from "../../entities/host/network";
 import { tr } from "../../shared/i18n";
@@ -6,15 +7,17 @@ import { Sheet } from "../../shared/ui/Sheet";
 /** Where the owner adds this host in each client, said in place. */
 export function ConnectGuide({
   state,
+  hardware,
   open,
   onClose,
 }: {
   state: HostState;
+  hardware: Hardware | null;
   open: boolean;
   onClose: () => void;
 }) {
   const base = state.network.active.base;
-  const address = shortAddress(moonlightAddresses(state)[0], base);
+  const address = shortAddress(moonlightAddresses(state, hardware)[0], base);
   return (
     <Sheet open={open} onClose={onClose} title={tr("home.connect_device")} wide>
       <p className="sheet-text">

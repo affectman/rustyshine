@@ -149,6 +149,17 @@ class DeviceProfileTests(unittest.IsolatedAsyncioTestCase):
                 self.assertNotIn("virtual_monitor_backend", posts[-1]["profile"])
                 self.assertTrue(posts[-1]["profile"]["exclusive"])
 
+                # Games see the gamepad closest to the device's own until the owner picks another.
+                gamepad = mac.get_by_role("combobox", name="Геймпад, который видят игры")
+                self.assertEqual(posts[-1]["profile"]["virtual_gamepad"], "auto")
+                await gamepad.select_option(label="DualSense")
+                async with page.expect_response("**/profile"):
+                    await save.click()
+                self.assertEqual(posts[-1]["profile"]["virtual_gamepad"], "dualsense")
+                await page.reload()
+                await open_mac()
+                await expect(gamepad).to_have_value("dualsense")
+
                 # Only a host that streams the lock screen offers to lock Windows behind a device.
                 lock = mac.get_by_role("checkbox", name="Блокировать Windows, когда это устройство отключается")
                 await expect(lock).to_have_count(0)

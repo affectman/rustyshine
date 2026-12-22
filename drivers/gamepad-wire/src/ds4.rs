@@ -7,7 +7,9 @@
 //! Software Solutions e.U., under the BSD 3-Clause License. Its full text is in
 //! docs/THIRD-PARTY.md in the repository.
 
-use crate::Hat;
+use crate::playstation::{self, INPUT_LEN, InputReport, Layout, reversed};
+
+pub use crate::playstation::{Contact, button, special};
 
 pub const VENDOR: u16 = 0x054c;
 pub const PRODUCT: u16 = 0x05c4;
@@ -18,66 +20,41 @@ pub const VERSION: u16 = 0x0100;
 /// pad's does; some software finds the pad by that text.
 pub const HARDWARE_IDS: [&str; 2] = [r"HID\VID_054C&PID_05C4", r"HID\VID_054C&PID_05C4&REV_0100"];
 
-pub const INPUT_ID: u8 = 0x01;
-pub const INPUT_LEN: usize = 64;
 pub const OUTPUT_ID: u8 = 0x05;
 pub const OUTPUT_LEN: usize = 32;
 
-/// Touchpad coordinates run from 0 to these values inclusive.
-pub const TOUCH_MAX_X: u16 = 1919;
-pub const TOUCH_MAX_Y: u16 = 942;
-
-/// The real pad sends an input report every 4 ms over USB.
-pub const REPORT_INTERVAL_US: u64 = 4000;
-
-/// Button bits over input bytes 5 and 6. The low nibble of byte 5 is the hat.
-pub mod button {
-    pub const SQUARE: u16 = 1 << 4;
-    pub const CROSS: u16 = 1 << 5;
-    pub const CIRCLE: u16 = 1 << 6;
-    pub const TRIANGLE: u16 = 1 << 7;
-    pub const L1: u16 = 1 << 8;
-    pub const R1: u16 = 1 << 9;
-    pub const L2: u16 = 1 << 10;
-    pub const R2: u16 = 1 << 11;
-    pub const SHARE: u16 = 1 << 12;
-    pub const OPTIONS: u16 = 1 << 13;
-    pub const L3: u16 = 1 << 14;
-    pub const R3: u16 = 1 << 15;
-}
-
-/// Bits of input byte 7 below the 6-bit report counter.
-pub mod special {
-    pub const PS: u8 = 1 << 0;
-    pub const TOUCHPAD: u8 = 1 << 1;
-}
-
-/// Input report offsets, counted with the report ID at 0.
+/// Input report offsets that only this pad has.
 mod at {
-    pub const STICKS: usize = 1;
-    pub const BUTTONS: usize = 5;
-    pub const SPECIAL: usize = 7;
-    pub const TRIGGERS: usize = 8;
+    /// The report counter shares its byte with PS and the touchpad click.
+    pub const COUNTER: usize = 7;
     pub const TIMESTAMP: usize = 10;
     pub const BATTERY: usize = 12;
-    pub const GYRO: usize = 13;
-    pub const ACCEL: usize = 19;
     pub const POWER: usize = 30;
     pub const TOUCH_PACKETS: usize = 33;
-    pub const TOUCH: usize = 34;
 }
+
+pub(crate) const LAYOUT: Layout = Layout {
+    buttons: 5,
+    special: at::COUNTER,
+    special_bits: special::PS | special::TOUCHPAD,
+    triggers: 8,
+    motion: 13,
+    touch_packet: 34,
+    touch: 35,
+    touch_max: [1919, 942],
+    // The accelerometer endpoints of `CALIBRATION` are raw readings at ±1 g, the
+    // gyroscope pairs span 1080 deg/s.
+    gyro: [
+        (1., 17676. / 1080.),
+        (0., 17771. / 1080.),
+        (0., 17786. / 1080.),
+    ],
+    accel: [(-297., 8104.5), (-42., 8074.), (-512., 7994.)],
+};
 
 /// A complete input report 0x01.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Input(pub [u8; INPUT_LEN]);
-
-/// One touchpad contact: the 7-bit tracking number and its position.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Contact {
-    pub tracking: u8,
-    pub x: u16,
-    pub y: u16,
-}
 
 impl Default for Input {
     fn default() -> Self {
@@ -85,76 +62,30 @@ impl Default for Input {
     }
 }
 
-impl Input {
-    /// Centred sticks, nothing pressed, both fingers up, wired and full.
-    pub fn neutral() -> Self {
+impl InputReport for Input {
+    const LAYOUT: Layout = LAYOUT;
+
+    fn neutral() -> Self {
         let mut report = Self([0; INPUT_LEN]);
-        report.0[0] = INPUT_ID;
+        report.0[0] = playstation::INPUT_ID;
+        report.0[at::TOUCH_PACKETS] = 1;
         report.set_sticks([0x80; 4]);
-        report.set_buttons(Hat::Neutral, 0);
+        report.set_buttons(crate::Hat::Neutral, 0);
         report.set_battery(None);
         report.set_touch(0, [None, None]);
         report
     }
 
-    /// Left X, left Y, right X, right Y; 0 is left or up, 0x80 is centred.
-    pub fn set_sticks(&mut self, sticks: [u8; 4]) {
-        self.0[at::STICKS..at::STICKS + 4].copy_from_slice(&sticks);
+    fn bytes(&self) -> &[u8; INPUT_LEN] {
+        &self.0
     }
 
-    pub fn set_buttons(&mut self, hat: Hat, buttons: u16) {
-        let value = (buttons & 0xfff0) | u16::from(hat.ds4());
-        self.0[at::BUTTONS..at::BUTTONS + 2].copy_from_slice(&value.to_le_bytes());
+    fn bytes_mut(&mut self) -> &mut [u8; INPUT_LEN] {
+        &mut self.0
     }
 
-    pub fn buttons(&self) -> u16 {
-        u16::from_le_bytes([self.0[at::BUTTONS], self.0[at::BUTTONS + 1]]) & 0xfff0
-    }
-
-    pub fn hat(&self) -> u8 {
-        self.0[at::BUTTONS] & 0x0f
-    }
-
-    /// `special::PS` and `special::TOUCHPAD`; the report counter is kept.
-    pub fn set_special(&mut self, bits: u8) {
-        self.0[at::SPECIAL] = (self.0[at::SPECIAL] & !3) | (bits & 3);
-    }
-
-    pub fn special(&self) -> u8 {
-        self.0[at::SPECIAL] & 3
-    }
-
-    pub fn set_triggers(&mut self, left: u8, right: u8) {
-        self.0[at::TRIGGERS] = left;
-        self.0[at::TRIGGERS + 1] = right;
-    }
-
-    pub fn set_gyro(&mut self, axes: [i16; 3]) {
-        self.set_axes(at::GYRO, axes);
-    }
-
-    pub fn set_accel(&mut self, axes: [i16; 3]) {
-        self.set_axes(at::ACCEL, axes);
-    }
-
-    fn set_axes(&mut self, offset: usize, axes: [i16; 3]) {
-        for (i, value) in axes.into_iter().enumerate() {
-            let at = offset + 2 * i;
-            self.0[at..at + 2].copy_from_slice(&value.to_le_bytes());
-        }
-    }
-
-    /// Gyroscope then accelerometer, raw.
-    pub fn motion(&self) -> [i16; 6] {
-        std::array::from_fn(|i| {
-            let at = at::GYRO + 2 * i;
-            i16::from_le_bytes([self.0[at], self.0[at + 1]])
-        })
-    }
-
-    /// `None` is a wired, full pad. `Some((percent, cable))` reports the
-    /// client's battery: the pad counts in tenths, 11 meaning charged on its cable.
-    pub fn set_battery(&mut self, battery: Option<(u8, bool)>) {
+    /// The pad counts in tenths, 11 meaning charged on its cable.
+    fn set_battery(&mut self, battery: Option<(u8, bool)>) {
         let (level, cable) = match battery {
             None | Some((100.., true)) => (11, true),
             Some((percent, cable)) => (percent.min(100) / 10, cable),
@@ -162,63 +93,22 @@ impl Input {
         self.0[at::BATTERY] = 0xff;
         self.0[at::POWER] = level | if cable { 0x10 } else { 0 };
     }
+}
 
-    /// One touch packet with up to two contacts. `packet` counts touch changes.
-    pub fn set_touch(&mut self, packet: u8, contacts: [Option<Contact>; 2]) {
-        self.0[at::TOUCH_PACKETS] = 1;
-        self.0[at::TOUCH] = packet;
-        for (i, contact) in contacts.into_iter().enumerate() {
-            let at = at::TOUCH + 1 + 4 * i;
-            match contact {
-                Some(Contact { tracking, x, y }) => {
-                    let (x, y) = (x.min(TOUCH_MAX_X), y.min(TOUCH_MAX_Y));
-                    self.0[at] = tracking & 0x7f;
-                    self.0[at + 1] = x as u8;
-                    self.0[at + 2] = ((x >> 8) as u8 & 0x0f) | ((y as u8 & 0x0f) << 4);
-                    self.0[at + 3] = (y >> 4) as u8;
-                }
-                // A lifted finger keeps its last number and position, as on the pad.
-                None => self.0[at] |= 0x80,
-            }
-        }
-    }
-
-    pub fn contact(&self, finger: usize) -> Option<Contact> {
-        let at = at::TOUCH + 1 + 4 * finger;
-        let b = &self.0[at..at + 4];
-        (b[0] & 0x80 == 0).then(|| Contact {
-            tracking: b[0],
-            x: u16::from(b[1]) | u16::from(b[2] & 0x0f) << 8,
-            y: u16::from(b[2] >> 4) | u16::from(b[3]) << 4,
-        })
-    }
-
-    /// The pad's own clock and counter, written as the report leaves for Windows.
-    pub fn stamp(&mut self, counter: u8, timestamp: u16) {
-        self.0[at::SPECIAL] = (self.0[at::SPECIAL] & 3) | (counter << 2);
-        self.0[at::TIMESTAMP..at::TIMESTAMP + 2].copy_from_slice(&timestamp.to_le_bytes());
-    }
-
+impl Input {
     pub fn timestamp(&self) -> u16 {
         u16::from_le_bytes([self.0[at::TIMESTAMP], self.0[at::TIMESTAMP + 1]])
     }
 
     pub fn counter(&self) -> u8 {
-        self.0[at::SPECIAL] >> 2
+        self.0[at::COUNTER] >> 2
     }
 }
 
-/// Everything a reader must not miss: buttons, hat, PS, touchpad click and
-/// whether each finger is down. Reports equal here differ only in analog values.
-pub fn edges(report: &[u8]) -> [u8; 5] {
-    let byte = |at: usize| report.get(at).copied().unwrap_or(0);
-    [
-        byte(at::BUTTONS),
-        byte(at::BUTTONS + 1),
-        byte(at::SPECIAL) & 3,
-        byte(at::TOUCH + 1) & 0x80,
-        byte(at::TOUCH + 5) & 0x80,
-    ]
+/// The pad's own clock and 6-bit counter, written as the report leaves for Windows.
+pub fn stamp(report: &mut [u8], counter: u8, timestamp: u16) {
+    report[at::COUNTER] = (report[at::COUNTER] & 3) | (counter << 2);
+    report[at::TIMESTAMP..at::TIMESTAMP + 2].copy_from_slice(&timestamp.to_le_bytes());
 }
 
 /// Ticks of the 16-bit report clock, about 5.33 microseconds each.
@@ -320,11 +210,6 @@ pub fn feature(id: u8, address: [u8; 6]) -> Option<Vec<u8>> {
     let &(_, length) = FEATURES.iter().find(|(feature, _)| *feature == id)?;
     let mut report = vec![0; length];
     report[0] = id;
-    let reversed = |bytes: [u8; 6]| {
-        let mut bytes = bytes;
-        bytes.reverse();
-        bytes
-    };
     match id {
         0x02 => report.copy_from_slice(&CALIBRATION),
         0xa3 => report.copy_from_slice(&FIRMWARE),

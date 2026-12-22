@@ -331,7 +331,7 @@ impl SessionController {
             linux_encoder: cfg.stream.linux_encoder.clone(),
             audio_metrics: pipes.audio_metrics.clone(),
             feedback: pipes.feedback,
-            force_xbox: profile.force_xbox,
+            virtual_gamepad: profile.virtual_gamepad,
             video: pipes.video,
             audio: pipes.audio,
             recovery: pipes.recovery,

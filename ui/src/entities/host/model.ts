@@ -52,6 +52,8 @@ export type Stream = InputPolicy & {
   windows_encoder: string;
   nvenc: NvencOptions;
 };
+/** Which gamepad games see: the one closest to the device's controller, or a fixed one. */
+export type VirtualGamepad = "auto" | "xbox" | "ds4" | "dualsense";
 export type Profile = {
   name: string;
   display: string;
@@ -59,7 +61,7 @@ export type Profile = {
   virtual_monitor: boolean;
   exclusive: boolean;
   match_mode: boolean;
-  force_xbox: boolean;
+  virtual_gamepad: VirtualGamepad;
   desktop_idle: boolean;
   /** Lock the computer when this device's stream ends. An older host does not send it. */
   lock_after_stream?: boolean;
@@ -124,7 +126,7 @@ export type Experiments = {
 };
 // Matches ExperimentSettings::default in src/host/settings.rs.
 export const defaultExperiments: Experiments = {
-  reference_invalidation: false,
+  reference_invalidation: true,
   video_pacing: false,
   fused_cursor: true,
   gpu_priority: null,
@@ -174,6 +176,8 @@ export type HostState = {
   host_status?: HostStatus;
   screen: string;
   clients: string[];
+  /** What paired devices call themselves; absent from hosts before 1.12. */
+  client_names?: Record<string, string>;
   profiles: Record<string, Profile>;
   profile_errors?: Record<string, string>;
   token: string;

@@ -276,7 +276,7 @@ leaves labclient's JSON report in -Report.
 function Invoke-LabScenario {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][ValidateSet('xbox', 'ds4')][string]$Kind,
+        [Parameter(Mandatory)][ValidateSet('xbox', 'ds4', 'dualsense')][string]$Kind,
         [string]$Report = (Join-Path ([IO.Path]::GetTempPath()) "labclient-$Kind.json")
     )
     Copy-ToLabGuest -Path $script:Pad -Destination $script:Tools

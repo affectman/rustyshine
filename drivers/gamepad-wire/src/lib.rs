@@ -1,16 +1,20 @@
 //! The control protocol of the Rustyshine gamepad driver and the HID reports
-//! of its two pads. The host builds input reports and reads output reports;
+//! of its pads. The host builds input reports and reads output reports;
 //! the driver checks them and hands them to Windows. See
 //! `drivers/vgamepad/README.md`.
 
 #[cfg(all(windows, feature = "client"))]
 pub mod client;
 pub mod ds4;
+pub mod dualsense;
 pub mod hid;
+pub mod playstation;
 pub mod xbox;
 
 #[cfg(test)]
 mod tests;
+
+use playstation::{InputReport, Layout};
 
 /// Bumped on any incompatible change to the messages below.
 pub const PROTOCOL: u16 = 1;
@@ -35,7 +39,7 @@ pub const FEEDBACK: u32 = control(0x914);
 
 /// Pads alive at once on one machine. XInput itself serves four.
 pub const MAX_PADS: usize = 16;
-/// The longest input or output report either profile has.
+/// The longest input or output report any profile has.
 pub const MAX_REPORT: usize = 64;
 
 pub const QUERY_LEN: usize = 4;
@@ -52,28 +56,43 @@ pub const FEEDBACK_LEN: usize = 4 + MAX_REPORT;
 pub enum Profile {
     Xbox = 1,
     Ds4 = 2,
+    DualSense = 3,
 }
 
 impl Profile {
+    const ALL: [Self; 3] = [Self::Xbox, Self::Ds4, Self::DualSense];
+
     pub fn from_u8(value: u8) -> Option<Self> {
-        match value {
-            1 => Some(Self::Xbox),
-            2 => Some(Self::Ds4),
-            _ => None,
+        Self::ALL
+            .into_iter()
+            .find(|&profile| profile as u8 == value)
+    }
+
+    /// The profile's bit in `Capabilities::profiles`.
+    pub fn bit(self) -> u8 {
+        1 << self as u8
+    }
+
+    /// Where a PlayStation pad's input report keeps its controls.
+    fn layout(self) -> Option<&'static Layout> {
+        match self {
+            Self::Xbox => None,
+            Self::Ds4 => Some(&ds4::LAYOUT),
+            Self::DualSense => Some(&dualsense::LAYOUT),
         }
     }
 
     pub fn input_len(self) -> usize {
         match self {
             Self::Xbox => xbox::INPUT_LEN,
-            Self::Ds4 => ds4::INPUT_LEN,
+            Self::Ds4 | Self::DualSense => playstation::INPUT_LEN,
         }
     }
 
     pub fn input_id(self) -> u8 {
         match self {
             Self::Xbox => xbox::INPUT_ID,
-            Self::Ds4 => ds4::INPUT_ID,
+            Self::Ds4 | Self::DualSense => playstation::INPUT_ID,
         }
     }
 
@@ -81,6 +100,7 @@ impl Profile {
         match self {
             Self::Xbox => &xbox::DESCRIPTOR,
             Self::Ds4 => &ds4::DESCRIPTOR,
+            Self::DualSense => &dualsense::DESCRIPTOR,
         }
     }
 
@@ -89,6 +109,7 @@ impl Profile {
         match self {
             Self::Xbox => (xbox::VENDOR, xbox::PRODUCT, xbox::VERSION),
             Self::Ds4 => (ds4::VENDOR, ds4::PRODUCT, ds4::VERSION),
+            Self::DualSense => (dualsense::VENDOR, dualsense::PRODUCT, dualsense::VERSION),
         }
     }
 
@@ -97,6 +118,7 @@ impl Profile {
         match self {
             Self::Xbox => &xbox::HARDWARE_IDS,
             Self::Ds4 => &ds4::HARDWARE_IDS,
+            Self::DualSense => &dualsense::HARDWARE_IDS,
         }
     }
 
@@ -105,18 +127,55 @@ impl Profile {
         match self {
             Self::Xbox => xbox::Input::neutral().0.to_vec(),
             Self::Ds4 => ds4::Input::neutral().0.to_vec(),
+            Self::DualSense => dualsense::Input::neutral().0.to_vec(),
         }
     }
 
     /// The bytes a reader must see change one by one. Reports equal here
     /// differ only in analog values, and a backlog may merge them.
     pub fn edges(self, report: &[u8]) -> [u8; 5] {
-        match self {
-            Self::Xbox => {
+        match self.layout() {
+            Some(layout) => playstation::edges(layout, report),
+            None => {
                 let [a, b, c, d] = xbox::edges(report);
                 [a, b, c, d, 0]
             }
-            Self::Ds4 => ds4::edges(report),
+        }
+    }
+
+    /// Put the pad's own clock and report counter on an input report. The Xbox
+    /// pad has neither.
+    pub fn stamp(self, report: &mut [u8], count: u32, elapsed_us: u64) {
+        match self {
+            Self::Xbox => {}
+            Self::Ds4 => ds4::stamp(report, count as u8 & 0x3f, ds4::ticks(elapsed_us)),
+            Self::DualSense => dualsense::stamp(report, count, elapsed_us),
+        }
+    }
+
+    /// The feature report `id` of a pad with this Bluetooth address, or `None`
+    /// when the profile has none.
+    pub fn feature(self, id: u8, address: [u8; 6]) -> Option<Vec<u8>> {
+        match self {
+            Self::Xbox => None,
+            Self::Ds4 => ds4::feature(id, address),
+            Self::DualSense => dualsense::feature(id, address),
+        }
+    }
+
+    /// The report ID and the flags that say what an output report sets. Of two
+    /// reports with the same parts the newer one tells everything; reports with
+    /// different parts have to reach the host both, or a light bar colour would
+    /// cost the trigger effect written a moment before it.
+    pub fn output_parts(self, report: &[u8]) -> [u8; 4] {
+        let byte = |at: usize| report.get(at).copied().unwrap_or(0);
+        match self {
+            Self::Xbox => [byte(0), 0, 0, 0],
+            Self::Ds4 => [byte(0), byte(1), 0, 0],
+            Self::DualSense => {
+                let [first, second, third] = dualsense::output::FLAGS.map(byte);
+                [byte(0), first, second, third]
+            }
         }
     }
 }
@@ -202,17 +261,23 @@ pub struct Capabilities {
     pub protocol: u16,
     pub max_pads: u8,
     pub free: u8,
+    /// `Profile::bit` of every pad the driver can plug.
+    pub profiles: u8,
     pub driver: [u16; 4],
 }
 
 impl Capabilities {
+    /// The pads this version of the driver knows.
+    pub fn all_profiles() -> u8 {
+        Profile::ALL.into_iter().fold(0, |all, one| all | one.bit())
+    }
+
     pub fn encode(&self) -> [u8; CAPABILITIES_LEN] {
         let mut bytes = [0; CAPABILITIES_LEN];
         bytes[..2].copy_from_slice(&self.protocol.to_le_bytes());
         bytes[4] = self.max_pads;
         bytes[5] = self.free;
-        // Bit per profile number: Xbox and DS4.
-        bytes[6] = 1 << Profile::Xbox as u8 | 1 << Profile::Ds4 as u8;
+        bytes[6] = self.profiles;
         for (i, part) in self.driver.iter().enumerate() {
             bytes[8 + 2 * i..10 + 2 * i].copy_from_slice(&part.to_le_bytes());
         }
@@ -224,6 +289,7 @@ impl Capabilities {
             protocol: u16_at(bytes, 0),
             max_pads: bytes[4],
             free: bytes[5],
+            profiles: bytes[6],
             driver: std::array::from_fn(|i| u16_at(bytes, 8 + 2 * i)),
         })
     }

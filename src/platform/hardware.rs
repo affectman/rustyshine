@@ -100,7 +100,7 @@ pub struct NvencCodecCaps {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct MonitorInfo {
-    /// The id the panel's display choices use (`\\.\DISPLAY1` on Windows).
+    /// The id the panel's display choices use, on Windows the monitor's device path.
     pub id: String,
     pub name: String,
     /// Name of the GPU that drives the monitor.
@@ -570,7 +570,7 @@ mod tests {
     #[test]
     fn bind_address_or_default_route_marks_the_moonlight_link() {
         let mut list = vec![
-            adapter("lan", "192.168.1.120", true),
+            adapter("lan", "192.168.0.20", true),
             adapter("vpn", "10.8.0.2", false),
         ];
         mark_bind(&mut list, "10.8.0.2".parse().unwrap());
@@ -610,7 +610,7 @@ mod tests {
         let report = HardwareReport {
             gpus: vec![GpuInfo::default(); 4],
             displays: vec![MonitorInfo::default(); 8],
-            network: vec![adapter("lan", "192.168.1.120", true); 16],
+            network: vec![adapter("lan", "192.168.0.20", true); 16],
             ..Default::default()
         };
         assert!(serde_json::to_vec(&report).unwrap().len() < 64 * 1024);

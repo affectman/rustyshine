@@ -166,6 +166,13 @@ impl StreamEncoder {
         }
     }
 
+    pub(super) fn keeps_references(&self) -> bool {
+        match self {
+            Self::Sync(encoder) => encoder.keeps_references(),
+            Self::Async(encoder) => encoder.keeps_references(),
+        }
+    }
+
     pub(super) fn set_hdr_metadata(&mut self, metadata: HdrMetadata) {
         match self {
             Self::Sync(encoder) => encoder.set_hdr_metadata(metadata),
@@ -195,6 +202,11 @@ impl StreamEncoder {
 }
 
 impl Capture {
+    /// Whether lost frames can be left out of the references instead of a new keyframe.
+    pub fn keeps_references(&self) -> bool {
+        self.encoder.keeps_references()
+    }
+
     pub fn invalidate_references(&mut self, first: ReferenceStamp) -> bool {
         let result = match &mut self.encoder {
             StreamEncoder::Sync(encoder) => encoder.invalidate_references(first),

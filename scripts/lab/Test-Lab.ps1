@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
 Run the Rustyshine lab: install a build in the lab guest if asked, check the gamepad driver
-on the lab user's desktop and play the end-to-end scenarios over a real stream: both
+on the lab user's desktop and play the end-to-end scenarios over a real stream: all three
 controllers, keyboard, mouse and Unicode text into a window on the desktop, and the picture:
 a known pattern decoded from the stream and the time from a key press to the frame showing it.
 Then the same keyboard, mouse and picture through the real Rustylight player: its keyboard map,
@@ -115,7 +115,7 @@ if ($receipt.firewall -in 'added', 'kept') {
 # Copied once: the guest may still hold pad.exe from the previous check a moment after it ends,
 # and a second copy over it then fails.
 Copy-ToLabGuest -Path (Join-Path $PSScriptRoot '../../target/vgamepad/release/pad.exe') -Destination 'C:\lab\tools'
-foreach ($check in 'xbox', 'ds4') {
+foreach ($check in 'xbox', 'ds4', 'dualsense') {
     Invoke-Step "driver check $check on the desktop" {
         $run = Invoke-LabSession "& 'C:\lab\tools\pad.exe' $check" -TimeoutSeconds 180 -PassThruExitCode
         if ($run.ExitCode -ne 0) { throw ($run.Output -join "`n") }
@@ -130,7 +130,7 @@ Invoke-Step 'labclient paired' {
     if ($known) { 'the host knows the saved identity' } else { Register-LabClient }
 }
 
-foreach ($kind in 'xbox', 'ds4') {
+foreach ($kind in 'xbox', 'ds4', 'dualsense') {
     Invoke-Step "end-to-end $kind over the stream" {
         $report = Join-Path $out "scenario-$kind.json"
         $run = Invoke-LabScenario -Kind $kind -Report $report

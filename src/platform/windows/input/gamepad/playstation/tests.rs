@@ -3,10 +3,12 @@
     reason = "written before SAFETY comments were required"
 )]
 use super::*;
-use crate::platform::windows::input::gamepad::{
-    ACCELEROMETER, GYROSCOPE, Gamepads, RUMBLE, TOUCHPAD,
+use crate::{
+    platform::windows::input::gamepad::{ACCELEROMETER, GYROSCOPE, Gamepads, RUMBLE, TOUCHPAD},
+    settings::VirtualGamepad,
 };
 use anyhow::ensure;
+use rustyshine_gamepad_wire::{ds4, dualsense};
 use rustyshine_protocol::seam::{GamepadFeedback, GamepadFeedbackSink, InputEvent};
 use std::{
     collections::BTreeSet,
@@ -22,7 +24,7 @@ use windows::{
 
 #[test]
 fn contacts_survive_slot_churn_and_cancel() {
-    let mut state = ReportState::new();
+    let mut state = ReportState::<ds4::Input>::new();
     assert!(state.touch(TouchAction::Down, 489, 0., 0.));
     assert!(state.touch(TouchAction::Down, 910, 1., 1.));
     let id = state.report.contact(1).unwrap().tracking;
@@ -39,7 +41,7 @@ fn contacts_survive_slot_churn_and_cancel() {
 
 #[test]
 fn a_new_finger_gets_a_new_tracking_number() {
-    let mut state = ReportState::new();
+    let mut state = ReportState::<ds4::Input>::new();
     state.touch(TouchAction::Down, 1, 0.1, 0.1);
     let first = state.report.contact(0).unwrap().tracking;
     let packet = state.report.0[34];
@@ -54,12 +56,12 @@ fn a_new_finger_gets_a_new_tracking_number() {
 
 #[test]
 fn axes_and_buttons_preserve_motion_and_contact() {
-    let mut state = ReportState::new();
+    let mut state = ReportState::<ds4::Input>::new();
     state.touch(TouchAction::Down, 42, 0.5, 1.);
     state.motion(MotionSensor::Gyroscope, [540., -540., f32::MAX]);
     state.buttons(&Gamepad {
         index: 0,
-        button_flags: 0x100000 | 0x1000 | 0x0200 | 0x0400 | 0x9,
+        button_flags: MISC | 0x100000 | 0x1000 | 0x0200 | 0x0400 | 0x9,
         left_trigger: 125,
         right_trigger: 0,
         left_stick: (i16::MIN, i16::MIN),
@@ -74,13 +76,41 @@ fn axes_and_buttons_preserve_motion_and_contact() {
     assert!(report.contact(0).is_some());
 }
 
+#[test]
+fn a_dualsense_takes_the_same_events_in_its_own_units() {
+    let mut state = ReportState::<dualsense::Input>::new();
+    assert_eq!(
+        state.report.motion(),
+        [0, 0, 0, 0, 8192, 0],
+        "level and still"
+    );
+    state.touch(TouchAction::Down, 42, 0.5, 1.);
+    state.motion(MotionSensor::Gyroscope, [540., -540., f32::MAX]);
+    state.motion(MotionSensor::Accelerometer, [GRAVITY, 0., -GRAVITY]);
+    state.buttons(&Gamepad {
+        index: 0,
+        button_flags: MISC | 0x8000,
+        left_trigger: 0,
+        right_trigger: 200,
+        left_stick: (0, 0),
+        right_stick: (0, 0),
+    });
+    let report = state.report;
+    assert_eq!(report.motion(), [8847, -8847, i16::MAX, 8192, 0, -8192]);
+    let contact = report.contact(0).unwrap();
+    assert_eq!((contact.x, contact.y), (960, 1079));
+    assert_eq!(report.buttons(), button::TRIANGLE | button::R2);
+    assert_eq!(report.special(), special::MUTE);
+    assert_eq!(report.0[5..7], [0, 200]);
+}
+
 // Read and write through HIDClass like a game. Only open the new device created by this test.
 #[test]
 #[ignore = "requires the Rustyshine gamepad driver"]
 fn virtual_ds4_reports_motion_touch_and_receives_game_rumble() -> Result<()> {
     let before = ds4_paths()?;
     let feedback = GamepadFeedbackSink::default();
-    let mut pads = Gamepads::new(feedback.clone(), false);
+    let mut pads = Gamepads::new(feedback.clone(), VirtualGamepad::Auto);
     ensure!(pads.send(InputEvent::GamepadArrival {
         index: 3,
         kind: 2,
@@ -106,10 +136,10 @@ fn virtual_ds4_reports_motion_touch_and_receives_game_rumble() -> Result<()> {
         let mut packet = [0; 64];
         while input.read_exact(&mut packet).is_ok() && tx.send(packet).is_ok() {}
     });
-    let sample = |predicate: &dyn Fn(&Input) -> bool| -> Result<Input> {
+    let sample = |predicate: &dyn Fn(&ds4::Input) -> bool| -> Result<ds4::Input> {
         let deadline = Instant::now() + Duration::from_secs(3);
         loop {
-            let report = Input(rx.recv_deadline(deadline)?);
+            let report = ds4::Input(rx.recv_deadline(deadline)?);
             if report.0[0] == 1 && predicate(&report) {
                 return Ok(report);
             }

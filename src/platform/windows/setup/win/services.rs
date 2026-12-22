@@ -424,25 +424,25 @@ pub(in crate::platform::windows::setup) fn stop_service(
     let Some(s) = open(name)? else {
         return Ok(());
     };
-    match state(&s)?.0 {
-        SERVICE_STOPPED => return Ok(()),
-        SERVICE_STOP_PENDING => {}
-        _ => {
-            let mut status = SERVICE_STATUS::default();
-            if unsafe { ControlService(s.0, SERVICE_CONTROL_STOP, &mut status) } == 0 {
-                let error = last_error(&format!("Stopping service {name}"));
-                if !matches!(state(&s)?.0, SERVICE_STOP_PENDING | SERVICE_STOPPED) {
-                    return Err(error);
+    let start = Instant::now();
+    loop {
+        match state(&s)?.0 {
+            SERVICE_STOPPED => return Ok(()),
+            SERVICE_START_PENDING | SERVICE_STOP_PENDING => {}
+            // Running, or running again: the request is repeated for as long as it takes.
+            _ => {
+                let mut status = SERVICE_STATUS::default();
+                if unsafe { ControlService(s.0, SERVICE_CONTROL_STOP, &mut status) } == 0 {
+                    let error = last_error(&format!("Stopping service {name}"));
+                    if !matches!(state(&s)?.0, SERVICE_STOP_PENDING | SERVICE_STOPPED) {
+                        return Err(error);
+                    }
                 }
             }
         }
-    }
-    let start = Instant::now();
-    while state(&s)?.0 != SERVICE_STOPPED {
         ensure!(start.elapsed() < timeout, "Service {name} did not stop");
         std::thread::sleep(Duration::from_millis(200));
     }
-    Ok(())
 }
 pub(in crate::platform::windows::setup) fn start_service(
     name: &str,

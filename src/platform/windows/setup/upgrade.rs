@@ -2,11 +2,30 @@
 //! the services, and roll everything back if the new host does not answer.
 use super::*;
 
+/// Stop both services, and once more what was started again meanwhile: the startup entry
+/// starts them at sign-in, which may be in the middle of an update.
 pub(super) fn stop_services() -> Result<()> {
-    for name in [NETWORK, CONSOLE] {
-        win::stop_service(name, Duration::from_secs(25))?;
+    const TIMEOUT: Duration = Duration::from_secs(25);
+    let start = Instant::now();
+    loop {
+        let stopped = [NETWORK, CONSOLE]
+            .into_iter()
+            .try_for_each(|name| win::stop_service(name, TIMEOUT))
+            .and_then(|()| {
+                for name in [NETWORK, CONSOLE] {
+                    let state = win::service_state(name)?.map(|(state, _)| state);
+                    ensure!(
+                        state.is_none_or(|state| state == win::SERVICE_STOPPED),
+                        "Service {name} was started again"
+                    );
+                }
+                Ok(())
+            });
+        match stopped {
+            Err(_) if start.elapsed() < TIMEOUT => std::thread::sleep(Duration::from_millis(200)),
+            stopped => return stopped,
+        }
     }
-    Ok(())
 }
 pub(super) fn start_services() -> Result<()> {
     for name in [CONSOLE, NETWORK] {
@@ -163,7 +182,7 @@ pub(super) fn update_in_place(
             let (_, replaced) =
                 restart_state.insert((profile::RestartState::read(&layout.store)?, Vec::new()));
             log("Replacing files");
-            write_files(layout, entries, replaced, REPLACE_TIMEOUT)?;
+            write_files(layout, entries, replaced, REPLACE_TIMEOUT, stop_services)?;
             configure(layout, owner)?;
             log("Starting services");
             start_services()?;

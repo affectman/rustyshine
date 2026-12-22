@@ -1,7 +1,7 @@
 use crate::bytes::{be_i16, be_u32, le_u16, le_u32};
 use crate::seam::{
     BatteryState, Gamepad, GamepadFeedback, HdrMetadata, InputEvent, MotionSensor, PointerAction,
-    PointerSample, TouchAction,
+    PointerSample, TouchAction, TriggerSide,
 };
 use aws_lc_rs::aead::{AES_128_GCM, Aad, LessSafeKey, Nonce, UnboundKey};
 use std::io;
@@ -205,7 +205,7 @@ fn pointer_sample(p: &[u8], axes: usize, area: usize, rotation: usize) -> Option
 /// The control message kind and plaintext for a controller feedback, as
 /// Sunshine sends them: little-endian controller number first.
 fn feedback_payload(feedback: GamepadFeedback) -> (u16, Vec<u8>) {
-    let mut data = Vec::with_capacity(10);
+    let mut data = Vec::with_capacity(25);
     let kind = match feedback {
         GamepadFeedback::Rumble { index, low, high } => {
             // Reserved prefix used by GameStream before the two motor amplitudes.
@@ -240,6 +240,24 @@ fn feedback_payload(feedback: GamepadFeedback) -> (u16, Vec<u8>) {
             data.extend(index.to_le_bytes());
             data.extend([red, green, blue]);
             0x5502
+        }
+        GamepadFeedback::AdaptiveTrigger {
+            index,
+            side,
+            effect: [kind, parameters @ ..],
+        } => {
+            // The message has room for both triggers; the flags say which half counts.
+            let none = [0; 10];
+            let (flags, kinds, left, right) = match side {
+                TriggerSide::Left => (0x08, [kind, 0], parameters, none),
+                TriggerSide::Right => (0x04, [0, kind], none, parameters),
+            };
+            data.extend(index.to_le_bytes());
+            data.push(flags);
+            data.extend(kinds);
+            data.extend(left);
+            data.extend(right);
+            0x5503
         }
     };
     (kind, data)
@@ -656,6 +674,24 @@ mod tests {
             }),
             (0x5502, vec![1, 0, 10, 20, 30])
         );
+    }
+    #[test]
+    fn an_adaptive_trigger_travels_in_sunshines_message_with_the_other_side_unset() {
+        let effect = [0x26, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+        let message = |side| {
+            feedback_payload(GamepadFeedback::AdaptiveTrigger {
+                index: 3,
+                side,
+                effect,
+            })
+        };
+        let (kind, left) = message(TriggerSide::Left);
+        assert_eq!((kind, left.len()), (0x5503, 25));
+        assert_eq!(left[..5], [3, 0, 0x08, 0x26, 0]);
+        assert_eq!((&left[5..15], &left[15..]), (&effect[1..], &[0; 10][..]));
+        let (_, right) = message(TriggerSide::Right);
+        assert_eq!(right[..5], [3, 0, 0x04, 0, 0x26]);
+        assert_eq!((&right[5..15], &right[15..]), (&[0; 10][..], &effect[1..]));
     }
     #[test]
     fn decodes_gamepad_capabilities_motion_touch_and_extended_buttons() {

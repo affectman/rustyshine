@@ -12,7 +12,7 @@ Rustyshine 把 Windows、macOS 或 Linux 电脑的桌面、游戏和系统声音
 
 - **远程桌面之后、登录界面上也能连接。** Windows 服务会显示登录界面，并在 RDP 之后把桌面送回控制台——这是 Moonlight 无法连接的常见原因。
 - **按客户端模式创建的虚拟显示器，** 例如 MacBook 的 3024 × 1964、120 Hz。串流结束后显示器布局会恢复。
-- **自有手柄驱动。** 支持 Xbox Series 和 DualShock 4，带振动、体感、触摸板和灯条，无需 ViGEmBus。
+- **自有手柄驱动。** 支持 Xbox Series、DualShock 4 和 DualSense，带振动、体感、触摸板、灯条和自适应扳机，无需 ViGEmBus。
 - **第一次就能连上。** Setup 会添加防火墙规则，面板的 **主页** 会显示还有什么妨碍连接。
 - **说明串流为何卡顿：** 丢包、延迟突增、编码器跟不上或客户端解码器，并给出可以尝试的办法。
 - **同一家族的客户端。** 适用于 Windows、macOS、Android、Android TV 和 LG 电视的 [Rustylight](https://github.com/affectman/rustylight) 增加了共享剪贴板、文件传输和把会话转移到另一台设备。
@@ -77,4 +77,5 @@ Rustyshine 是一个独立项目，与 NVIDIA、Moonlight 项目和 Sunshine 项
 - [Moonlight](https://moonlight-stream.org/)：它的客户端和协议代码让兼容的主机成为可能。
 - [Sunshine](https://github.com/LizardByte/Sunshine) 和 [Moonshine](https://github.com/hgaiser/moonshine)：参考主机实现。
 - [ViGEmBus](https://github.com/nefarius/ViGEmBus)：DualShock 4 报告的布局。
+- [inputtino](https://github.com/games-on-whales/inputtino)：DualSense 报告的布局。
 - [ar1stotel](https://github.com/ar1stotel)：在协议、面板和 Windows 服务方面的工作。

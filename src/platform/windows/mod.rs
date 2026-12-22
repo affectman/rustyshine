@@ -482,21 +482,25 @@ fn check_game(game: &crate::settings::Game) -> Result<()> {
 }
 fn read_capabilities() -> Capabilities {
     let mut caps = hardware_capabilities();
-    if !display::local_console() {
+    let local = display::local_console();
+    if !local {
         caps.diagnostics.push("Windows работает в удалённом сеансе. Вернитесь к локальной консоли для захвата физического экрана.".into());
     }
     match video::names() {
         Ok(names) => {
             // A Rustyshine monitor goes with its stream: chosen as the screen, it
             // would leave every later stream without one.
-            caps.displays = names
+            caps.displays = display::describe_monitors(names)
                 .into_iter()
-                .filter(|id| !display::rustyshine_display(id))
-                .map(|id| DeviceOption {
-                    name: display::friendly_name(&id).unwrap_or_else(|_| id.clone()),
-                    id,
-                })
-                .collect()
+                .filter(|d| !display::rustyshine_monitor_path(&d.id))
+                .collect();
+            if !local {
+                // A remote session numbers monitors of its own from one: a number in the
+                // settings means a monitor of this computer, not one of those.
+                for display in &mut caps.displays {
+                    display.output.clear();
+                }
+            }
         }
         Err(e) => caps
             .diagnostics

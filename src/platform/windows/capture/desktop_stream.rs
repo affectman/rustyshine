@@ -129,7 +129,7 @@ impl StreamScreen for Screen {
         let bounds = input::Bounds::new(format.bounds()).with_frame(video.width, video.height);
         let to_client = io.extensions.to_client.clone();
         publish_format(format, &io.control, &bounds, &to_client);
-        let input = input::Input::new_console(bounds.clone(), io.feedback, io.force_xbox);
+        let input = input::Input::new_console(bounds.clone(), io.feedback, io.virtual_gamepad);
         let stop = Arc::new(AtomicBool::new(false));
         let video_stop = stop.clone();
         let control = io.control.clone();

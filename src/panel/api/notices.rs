@@ -7,7 +7,8 @@ use serde_json::{Value, json};
 impl Panel {
     pub(super) fn notices(&self) -> Value {
         let session = self.session.lock().unwrap();
-        let device = device_label(&self.profiles.lock().unwrap(), &session.client);
+        let named = self.engine.client_names().remove(&session.client);
+        let device = device_label(&self.profiles.lock().unwrap(), &session.client, named);
         json!({
             "session": {
                 "active": session.active,
@@ -19,14 +20,17 @@ impl Panel {
     }
 }
 
-/// The name the owner gave the device, or the start of its certificate fingerprint.
-fn device_label(profiles: &Profiles, fingerprint: &str) -> String {
+/// The name the owner gave the device, the one it gave itself (`named`), or the start of its
+/// certificate fingerprint.
+fn device_label(profiles: &Profiles, fingerprint: &str, named: Option<String>) -> String {
     profiles
         .devices
         .get(fingerprint)
         .map(|profile| profile.name.trim())
         .filter(|name| !name.is_empty())
-        .map_or_else(|| fingerprint.chars().take(8).collect(), ToOwned::to_owned)
+        .map(ToOwned::to_owned)
+        .or(named)
+        .unwrap_or_else(|| fingerprint.chars().take(8).collect())
 }
 
 #[cfg(test)]

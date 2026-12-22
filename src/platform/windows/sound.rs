@@ -56,6 +56,7 @@ pub fn outputs() -> Result<(Vec<super::DeviceOption>, String)> {
         outputs.push(super::DeviceOption {
             id: device.get_id()?,
             name: device.get_friendlyname()?,
+            ..Default::default()
         });
     }
     let default = devices

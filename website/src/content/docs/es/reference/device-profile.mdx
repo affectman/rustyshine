@@ -58,10 +58,10 @@ Con el escritorio quieto tras 250 ms, y en un juego del catálogo tras 3 s, el h
 Cuando termina la transmisión de este dispositivo, el host restaura las pantallas y bloquea Windows, como hace un escritorio remoto: el escritorio no queda abierto en los monitores de una habitación en la que no estás. Se bloquea cuando el dispositivo se desconecta, cierra la aplicación o pierde la conexión. No se bloquea cuando la transmisión termina porque el mismo dispositivo vuelve enseguida o porque otro dispositivo toma la sesión. La siguiente conexión se abre en la pantalla de bloqueo: inicia sesión a través de la transmisión. Solo lo ofrece un host instalado como servicio, porque solo él puede transmitir la pantalla de bloqueo. El perfil se lee cuando el dispositivo se va, así que el ajuste se puede cambiar mientras dura su transmisión.
 </Setting>
 
-### Emular siempre Xbox para los juegos XInput
+### Mando que ven los juegos
 
-<Setting id="device.force_xbox">
-Cualquier mando del cliente se convierte en un Xbox Wireless Controller en lugar de un DualShock 4. Para juegos que solo entienden XInput. Consulta [Mandos](/es/guides/gamepads/).
+<Setting id="device.virtual_gamepad">
+Qué mando ven los juegos detrás de los mandos de este dispositivo. `auto` elige el más parecido; `xbox`, `ds4` y `dualsense` lo fijan. Los juegos que solo entienden XInput necesitan `xbox`. Un perfil de una versión anterior con `force_xbox: true` se lee como `xbox`. Consulta [Mandos](/es/guides/gamepads/).
 </Setting>
 
 ## Audio, entrada y red del dispositivo

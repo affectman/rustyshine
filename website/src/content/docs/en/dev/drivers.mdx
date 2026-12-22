@@ -30,7 +30,7 @@ A lease expires after 10 seconds without renewal, and closing the handle cancels
 
 ## Virtual gamepads
 
-`drivers/vgamepad` is a UMDF driver on top of Windows' built-in Virtual HID Framework (VHF). The control protocol and the HID reports of both gamepads live in the shared crate `drivers/gamepad-wire`, which the host uses too.
+`drivers/vgamepad` is a UMDF driver on top of Windows' built-in Virtual HID Framework (VHF). The control protocol and the HID reports of all the gamepads live in the shared crate `drivers/gamepad-wire`, which the host uses too.
 
 **Why user mode.** Under Secure Boot a kernel driver loads only with a Microsoft signature. So the driver runs in user mode, and `vhf.sys`, `hidclass` and `xinputhid` are Windows' own drivers. A real Xbox 360 pad cannot be made this way: `xusb22.sys` serves it on top of USB, and VHF creates only HID devices.
 
@@ -38,16 +38,17 @@ A lease expires after 10 seconds without renewal, and closing the handle cancels
 
 - **Xbox**: a Bluetooth Xbox Wireless Controller HID device (045E:0B13) with a real controller's descriptor. The built-in `xinputhid.sys` picks it up. For the first 1.5 s the driver repeats the state every 10 ms so that `xinputhid` does not miss a button held at the moment of connection.
 - **DS4**: a wired DualShock 4 (054C:05C4): a 467-byte descriptor, answers to all 43 feature reports, the state repeated every 4 ms with its own clock.
+- **DualSense**: a wired DualSense (054C:0CE6): a 273-byte descriptor, its calibration, address and firmware reports, the state repeated every 4 ms with its own clock. The game's trigger effects come back in output report 0x02.
 
 **Control protocol.** The interface `{1d5d2e82-e546-47b6-aec9-45f94d135c9d}`. Gamepads belong to the handle that opened the interface: closing the handle or the process crashing removes them.
 
 | Command | Code | What it does |
 |---|---|---|
 | QUERY | `0x22e440` | Version, slots, profiles |
-| PLUG | `0x22e444` | Plug in an Xbox or DS4 pad with a pad address |
+| PLUG | `0x22e444` | Plug in an Xbox, DS4 or DualSense pad with a pad address |
 | UNPLUG | `0x22e448` | Unplug |
 | REPORT | `0x22e44c` | An input report |
-| FEEDBACK | `0x22e450` | Wait for the game's output report: rumble, colour |
+| FEEDBACK | `0x22e450` | Wait for the game's output report: rumble, colour, trigger effects |
 
 The pad address sets its name in the system, so games and Steam remember its settings between sessions. The report queue keeps button transitions in order and holds at most 256 reports.
 
@@ -66,7 +67,7 @@ cargo clippy --locked --features driver --all-targets -- -D warnings
 
 ## Lab signing
 
-For testing on a virtual machine the package is signed with a temporary self-signed certificate, imported into the guest's **Root** and **TrustedPublisher** stores. Then `Lab.ps1` installs the device and runs the checks: `Lab.ps1 Smoke` for the display, `pad.exe xbox` and `pad.exe ds4` for the gamepads. Step by step in `drivers/vdisplay/README.md` and `drivers/vgamepad/README.md`.
+For testing on a virtual machine the package is signed with a temporary self-signed certificate, imported into the guest's **Root** and **TrustedPublisher** stores. Then `Lab.ps1` installs the device and runs the checks: `Lab.ps1 Smoke` for the display, `pad.exe xbox`, `pad.exe ds4` and `pad.exe dualsense` for the gamepads. Step by step in `drivers/vdisplay/README.md` and `drivers/vgamepad/README.md`.
 
 <Aside type="note" title="Diagnostics">
 Both drivers write WDF, IddCx and VHF statuses, the chosen profiles and error causes to their own ETW providers. There are no per-frame or per-report events.

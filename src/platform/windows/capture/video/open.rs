@@ -257,6 +257,17 @@ impl Capture {
     }
 }
 
+impl FrameSource {
+    fn duplication(output: &IDXGIOutput1, dxgi: IDXGIOutputDuplication) -> Self {
+        Self::Duplication {
+            output: output.clone(),
+            dxgi: Some(dxgi),
+            startup_surface: None,
+            retry: None,
+        }
+    }
+}
+
 /// A device on the display's adapter, for the capture and for the encoder.
 fn create_device(
     adapter: &IDXGIAdapter1,
@@ -285,7 +296,7 @@ fn create_device(
 }
 
 /// The texture a desktop frame is copied into: FP16 for HDR10, BGRA otherwise.
-fn create_frame_texture(
+pub(super) fn create_frame_texture(
     device: &ID3D11Device,
     width: u32,
     height: u32,
@@ -369,10 +380,7 @@ fn open_hdr_source(
     match duplication {
         Ok(dxgi) => {
             tracing::info!(?metadata, "Opened DXGI HDR10 desktop capture");
-            Ok(FrameSource::Duplication {
-                dxgi: Some(dxgi),
-                startup_surface: None,
-            })
+            Ok(FrameSource::duplication(output, dxgi))
         }
         Err(error)
             if error.code() == DXGI_ERROR_UNSUPPORTED
@@ -404,10 +412,7 @@ fn open_sdr_source(
 ) -> Result<FrameSource> {
     // SAFETY: the output and device are live; the duplication returned is owned.
     match unsafe { output.DuplicateOutput(device) } {
-        Ok(dxgi) => Ok(FrameSource::Duplication {
-            dxgi: Some(dxgi),
-            startup_surface: None,
-        }),
+        Ok(dxgi) => Ok(FrameSource::duplication(output, dxgi)),
         Err(error)
             if matches!(
                 error.code(),

@@ -243,7 +243,7 @@ pub fn worker() -> Result<()> {
         }
     };
     tracing::info!(backend=capture.backend.name(), adapter_luid=%capture.adapter_id(), source=capture.source_name(),
-        input=capture.nvenc_input_name(), "Portable video capture opened");
+        input=capture.nvenc_input_name(), rfi=capture.keeps_references(), "Portable video capture opened");
     service::send(
         &mut output,
         &Ok::<_, String>(Format::read(&capture, &setup)),

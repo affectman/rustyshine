@@ -28,7 +28,7 @@ Each setting has a card:
 ### Physical display
 
 <Setting id="display">
-The screen that devices without their own choice see. An empty value means the primary display. The `rustyshine displays` command prints the display ids. On Linux the screen is chosen in the GNOME dialog with **Choose display in GNOME**, and the file records `portal`. A Rustyshine virtual monitor cannot be chosen: it exists only while a stream runs. If the chosen screen is gone, for example the monitor is off, a Windows host captures the primary screen and writes a warning to the log.
+The screen that devices without their own choice see. An empty value means the primary display. The `rustyshine displays` command prints the display ids. On Linux the screen is chosen in the GNOME dialog with **Choose display in GNOME**, and the file records `portal`. A Rustyshine virtual monitor cannot be chosen: it exists only while a stream runs. The choice is kept by the monitor itself, so it stays after Windows numbers the displays anew or the GPU driver is updated. If the chosen screen is gone, for example the monitor is off, a Windows host captures the primary screen and writes a warning to the log.
 </Setting>
 
 ### Audio source
@@ -160,6 +160,8 @@ The video bitrate ceiling. 0 means no ceiling: the bitrate Moonlight requested i
 
 <Setting id="stream.fec_percent">
 How many extra error-correction packets to add to the video. They help recover lost packets without resending, but take bandwidth. 20 % suits a wired network; for Wi‑Fi, about 40 %.
+
+When FEC cannot repair a frame, NVIDIA's encoder goes on from a frame the device still has instead of sending a whole keyframe, so a loss does not turn into a long hitch. For H.264 and HEVC this happens by itself if the device's decoder supports it. Otherwise, and with other encoders, the host sends a keyframe.
 </Setting>
 
 ## Rustylight features

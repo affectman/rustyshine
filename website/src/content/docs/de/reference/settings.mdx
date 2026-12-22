@@ -28,7 +28,7 @@ Jede Einstellung hat eine Karte:
 ### Physischer Monitor
 
 <Setting id="display">
-Der Bildschirm, den Geräte ohne eigene Wahl sehen. Ein leerer Wert bedeutet den Hauptmonitor. Der Befehl `rustyshine displays` gibt die Kennungen der Monitore aus. Unter Linux wird der Bildschirm im GNOME-Dialog mit **Choose display in GNOME** gewählt, und die Datei hält `portal` fest. Ein virtueller Rustyshine-Monitor lässt sich nicht wählen: Er besteht nur während einer Übertragung. Fehlt der gewählte Bildschirm, etwa weil der Monitor aus ist, nimmt ein Windows-Host den Hauptbildschirm auf und schreibt eine Warnung ins Protokoll.
+Der Bildschirm, den Geräte ohne eigene Wahl sehen. Ein leerer Wert bedeutet den Hauptmonitor. Der Befehl `rustyshine displays` gibt die Kennungen der Monitore aus. Unter Linux wird der Bildschirm im GNOME-Dialog mit **Choose display in GNOME** gewählt, und die Datei hält `portal` fest. Ein virtueller Rustyshine-Monitor lässt sich nicht wählen: Er besteht nur während einer Übertragung. Die Wahl hängt am Monitor selbst und bleibt daher bestehen, wenn Windows die Bildschirme neu nummeriert oder der Grafiktreiber aktualisiert wird. Fehlt der gewählte Bildschirm, etwa weil der Monitor aus ist, nimmt ein Windows-Host den Hauptbildschirm auf und schreibt eine Warnung ins Protokoll.
 </Setting>
 
 ### Audioquelle
@@ -160,6 +160,8 @@ Die Obergrenze der Video-Bitrate. 0 bedeutet keine Obergrenze: Es gilt die Bitra
 
 <Setting id="stream.fec_percent">
 Wie viele zusätzliche Fehlerkorrekturpakete das Video bekommt. Sie helfen, verlorene Pakete ohne erneutes Senden wiederherzustellen, kosten aber Bandbreite. 20 % passen für ein Kabelnetz; für WLAN etwa 40 %.
+
+Wenn FEC ein Bild nicht retten kann, macht der NVIDIA-Encoder mit einem Bild weiter, das auf dem Gerät noch vorhanden ist, statt ein ganzes Keyframe zu senden. So wird aus einem Verlust kein langer Ruckler. Bei H.264 und HEVC geschieht das von selbst, wenn der Decoder des Geräts es beherrscht. Sonst und bei anderen Encodern sendet der Host ein Keyframe.
 </Setting>
 
 ## Funktionen von Rustylight

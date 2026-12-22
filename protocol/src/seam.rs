@@ -11,7 +11,7 @@ pub use crate::extensions::{
 pub use crate::feedback::GamepadFeedbackSink;
 pub use crate::input::ReceivedInput;
 #[cfg(all(windows, feature = "nvenc-rfi"))]
-pub use crate::reference_frames::{ReferenceFrame, ReferenceStamp, reference_frames_enabled};
+pub use crate::reference_frames::{ReferenceFrame, ReferenceStamp};
 #[cfg(windows)]
 pub use crate::windows_trace::{
     DesktopUpdateTrace, FrameClock, InputTrace, VideoQueueTrace, VideoStageTrace,

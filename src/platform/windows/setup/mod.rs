@@ -150,14 +150,21 @@ fn update_through_broker(layout: &Layout, installed: &str) -> Result<()> {
                 .and_then(|receipt| receipt_outcome(layout, &receipt));
             let page = match &result {
                 Ok(outcome) => outcome_page(title(), outcome, true),
-                Err(error) if error.is::<update::NoBroker>() => ui::Page::new(
+                Err(error) if error.is::<update::Refused>() => ui::Page::new(
                     title(),
                     ui::pick("Нужны права администратора", "Administrator rights needed"),
                 )
                 .content(say!(
-                    "{error}.\n\nОбновите Rustyshine с правами администратора. Это нужно один раз.",
-                    "{error}.\n\nUpdate Rustyshine with administrator rights. This is needed \
-                     only once."
+                    "Rustyshine {installed} не принял обновление сам. Версии до 1.9.0 ещё не \
+                     знают ключа, которым подписаны новые выпуски.\n\n\
+                     Нажмите «Обновить», чтобы установить его с правами администратора. \
+                     Сопряжения и настройки сохранятся.\n\n\
+                     Причина отказа: {error}.",
+                    "Rustyshine {installed} did not take the update by itself. Versions before \
+                     1.9.0 do not know the key that newer releases are signed with.\n\n\
+                     Press Update to install it with administrator rights. Pairings and \
+                     settings stay.\n\n\
+                     Reason for the refusal: {error}."
                 ))
                 .button(ui::ACCEPT, update_button())
                 .button(ui::CANCEL, ui::cancel()),
@@ -171,7 +178,7 @@ fn update_through_broker(layout: &Layout, installed: &str) -> Result<()> {
         },
     );
     match result {
-        Err(error) if error.is::<update::NoBroker>() => {
+        Err(error) if error.is::<update::Refused>() => {
             if answer.button == ui::ACCEPT {
                 elevate_then("setup install --gui", true)
             } else {
@@ -642,7 +649,7 @@ mod tests {
                     ensure!(!before_writes, "Second service stop failed");
                     let (_, replaced) =
                         saved.insert((profile::RestartState::read(&layout.store)?, Vec::new()));
-                    write_files(&layout, &entries, replaced, Duration::ZERO)?;
+                    write_files(&layout, &entries, replaced, Duration::ZERO, || Ok(()))?;
                     fs::write(layout.store.join("trust.toml"), b"changed")?;
                     bail!("Final SCM verification failed")
                 },
@@ -684,12 +691,14 @@ mod tests {
             fs::write(layout.install.join(&entry.path), b"old")?;
             fs::write(backup.join(&entry.path), b"old")?;
         }
-        let _locked = fs::OpenOptions::new()
+        let locked = fs::OpenOptions::new()
             .read(true)
             .share_mode(FILE_SHARE_READ)
             .open(layout.install.join("locked.txt"))?;
+        let locked = std::cell::Cell::new(Some(locked));
         let mut replaced = Vec::new();
-        assert!(write_files(&layout, &entries, &mut replaced, Duration::ZERO).is_err());
+        let keep = || Ok(());
+        assert!(write_files(&layout, &entries, &mut replaced, Duration::ZERO, keep).is_err());
         assert_eq!(replaced.len(), 1);
         assert_eq!(fs::read(layout.exe())?, b"new");
         restore_files(
@@ -700,6 +709,14 @@ mod tests {
         )?;
         assert_eq!(fs::read(layout.exe())?, b"old");
         assert_eq!(fs::read(layout.install.join("locked.txt"))?, b"old");
+
+        // A program that starts in the middle of an update is stopped, and the file replaced.
+        let release = || {
+            locked.take();
+            Ok(())
+        };
+        write_files(&layout, &entries, &mut Vec::new(), REPLACE_TIMEOUT, release)?;
+        assert_eq!(fs::read(layout.install.join("locked.txt"))?, b"new");
         Ok(())
     }
 

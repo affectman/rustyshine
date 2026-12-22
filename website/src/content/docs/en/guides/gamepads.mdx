@@ -1,6 +1,6 @@
 ---
 title: Gamepads
-description: Xbox Series and DualShock 4 on a Windows host through Rustyshine's own driver — rumble, motion, touchpad and light bar.
+description: Xbox Series, DualShock 4 and DualSense on a Windows host through Rustyshine's own driver — rumble, motion, touchpad, light bar and adaptive triggers.
 sidebar:
   order: 4
 ---
@@ -19,10 +19,13 @@ Connect a controller to the device running Moonlight or Rustylight and start a s
 
 | Controller at the client | How Windows sees it | What works |
 |---|---|---|
-| PlayStation, or any controller with motion sensors or a touchpad | Wired **DualShock 4** | Buttons and sticks, tilt, touchpad touches, the client's battery level, rumble; the light bar colour goes back to the client's controller |
+| DualSense in Rustylight on Windows and macOS or in Moonlight on a computer | Wired **DualSense** | Everything of a DualShock 4, the microphone button and adaptive triggers: the client's controller gets the resistance the game sets |
+| Another PlayStation controller, or any controller with motion sensors or a touchpad | Wired **DualShock 4** | Buttons and sticks, tilt, touchpad touches, the client's battery level, rumble; the light bar colour goes back to the client's controller |
 | Everything else | **Xbox Wireless Controller** (Xbox Series) | XInput, Windows.Gaming.Input, GameInput and DirectInput; rumble of the grips and, where the client supports it, of the triggers |
 
-The Xbox pad is served by Windows' built-in `xinputhid` driver, so the game sees it through every gaming API. The DualShock 4 runs at 250 Hz like a real one, and Steam, SDL and games with DS4 support understand it.
+The Xbox pad is served by Windows' built-in `xinputhid` driver, so the game sees it through every gaming API. The PlayStation pads run at 250 Hz like real ones, and Steam, SDL and games with support for them understand them.
+
+Adaptive triggers need a DualSense at the client and a game that supports it over a cable. Moonlight for computers passes them on from version 6.2.0. Rustylight on Android and LG TVs does not tell a DualSense from other PlayStation controllers yet, so games see a DualShock 4 there.
 
 Windows assigns the player number. The same client controller gets the same name in the system, so Steam and games remember its settings between sessions. Up to 16 gamepads at once.
 
@@ -34,15 +37,16 @@ Windows assigns the player number. The same client controller gets the same name
 Allows paired devices' gamepads. Turn it off if a client's gamepad should not control the host. The switch shows only when the gamepad driver is installed. A device profile can override it for one device.
 </Setting>
 
-### Always emulate Xbox for XInput games
+### Gamepad that games see
 
-<Setting id="device.force_xbox">
-Some games understand only XInput and do not see a DualShock 4. For them, turn this on in the device profile and reconnect: any controller of that client becomes an Xbox pad.
+<Setting id="device.virtual_gamepad">
+**Auto** picks the gamepad closest to the device's own controller, as in the table above. When a game needs another one, choose it in the device profile and reconnect: **Xbox Series** for games that understand only XInput, **DualShock 4** for games that do not know the DualSense or do not vibrate with it.
 </Setting>
 
 ## Differences from real controllers
 
-- The current profiles have no DualSense adaptive triggers.
+- A real DualSense on a cable is also a sound card, and its finest vibration is sound. The virtual one has no sound card: ordinary vibration and adaptive triggers work, but a game that vibrates only through sound stays still. Choose DualShock 4 or Xbox for it.
+- The player lights and the microphone light of the DualSense are not passed on to the client's controller.
 - `XInputGetBatteryInformation` answers "no battery" for the Xbox pad: the Bluetooth Xbox Series descriptor has no battery report.
 - When a DS4 appears, the Windows GameInput service itself stops the motors and turns the light bar off. The same happens with a real controller.
 - Kernel-level anti-cheats see virtual devices, as they saw ViGEmBus.

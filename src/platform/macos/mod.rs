@@ -172,6 +172,7 @@ fn read_capabilities() -> Capabilities {
         .map(|d| DeviceOption {
             id: d.id,
             name: d.name,
+            ..DeviceOption::default()
         })
         .collect();
     static H264: std::sync::Mutex<Option<(Instant, bool)>> = std::sync::Mutex::new(None);

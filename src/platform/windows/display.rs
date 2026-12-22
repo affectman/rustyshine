@@ -1,7 +1,10 @@
 //! Temporary Windows display changes. Persist the original CCD paths and modes before
 //! the first driver or topology mutation. All mutating hosts share one per-user journal.
 use super::capture::video;
-use crate::settings::DeviceProfile;
+use crate::{
+    platform::{DeviceOption, find_display, find_same_model},
+    settings::DeviceProfile,
+};
 use anyhow::{Context, Result, bail, ensure};
 use rustyshine_protocol::seam::VideoStreamContext;
 use serde::{Deserialize, Serialize};
@@ -10,7 +13,9 @@ use std::{
     io::Write,
     mem::size_of,
     path::{Path, PathBuf},
-    slice, thread,
+    slice,
+    sync::{Mutex, PoisonError},
+    thread,
     time::{Duration, Instant},
 };
 use windows::{
@@ -47,6 +52,21 @@ pub use topology::*;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_layout_is_at_rest_since_it_was_first_seen() -> Result<()> {
+        let earlier = Instant::now()
+            .checked_sub(Duration::from_secs(5))
+            .context("The PC has just started")?;
+        let mut other = Topology::empty();
+        other.path_count = 1;
+        let seen = Some((Topology::empty(), earlier));
+        assert_eq!(unchanged(seen.clone(), Topology::empty()).1, earlier);
+        let (now, since) = unchanged(seen, other.clone());
+        assert!(now == other && since > earlier, "a change starts the wait");
+        assert!(unchanged(None, other).1 > earlier);
+        Ok(())
+    }
 
     #[test]
     fn idle_recovery_only_skips_an_existing_lock_holder() -> Result<()> {

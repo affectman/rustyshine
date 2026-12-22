@@ -7,6 +7,7 @@ mod gamepad;
 pub(super) mod pointer;
 
 use super::{check_session, placement::Placement};
+use crate::settings::VirtualGamepad;
 use gamepad::Gamepads;
 use pointer::PointerInput;
 use rustyshine_protocol::seam::{GamepadFeedbackSink, InputEvent, PointerSample, ReceivedInput};
@@ -168,13 +169,13 @@ impl Input {
     pub fn new(
         rect: impl Into<Bounds>,
         feedback: GamepadFeedbackSink,
-        force_xbox: bool,
+        virtual_gamepad: VirtualGamepad,
         owner_desktop: bool,
     ) -> Self {
         Self {
             keys: Default::default(),
             buttons: Default::default(),
-            gamepads: Gamepads::new(feedback, force_xbox),
+            gamepads: Gamepads::new(feedback, virtual_gamepad),
             pointers: PointerInput::default(),
             rect: rect.into(),
             owner_desktop,
@@ -189,9 +190,9 @@ impl Input {
     pub(super) fn new_console(
         rect: impl Into<Bounds>,
         feedback: GamepadFeedbackSink,
-        force_xbox: bool,
+        virtual_gamepad: VirtualGamepad,
     ) -> Self {
-        let mut input = Self::new(rect, feedback, force_xbox, true);
+        let mut input = Self::new(rect, feedback, virtual_gamepad, true);
         input.console = true;
         let (keys, buttons) = CONSOLE_RELEASES.take();
         input.release_orphaned(keys, buttons);

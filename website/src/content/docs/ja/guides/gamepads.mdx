@@ -1,6 +1,6 @@
 ---
 title: ゲームパッド
-description: Rustyshine 独自のドライバーによる Windows ホストでの Xbox Series と DualShock 4 — 振動、モーション、タッチパッド、ライトバー。
+description: Rustyshine 独自のドライバーによる Windows ホストでの Xbox Series、DualShock 4、DualSense — 振動、モーション、タッチパッド、ライトバー、アダプティブトリガー。
 sidebar:
   order: 4
 ---
@@ -19,10 +19,13 @@ Moonlight か Rustylight を動かしているデバイスにコントローラ�
 
 | クライアントのコントローラー | Windows からの見え方 | 使えるもの |
 |---|---|---|
-| PlayStation、またはモーションセンサーかタッチパッドのあるコントローラー | 有線の **DualShock 4** | ボタンとスティック、傾き、タッチパッドへのタッチ、クライアントのバッテリー残量、振動。ライトバーの色はクライアントのコントローラーに返ります |
+| Windows と macOS の Rustylight、またはコンピューター版 Moonlight の DualSense | 有線の **DualSense** | DualShock 4 のすべてに加えて、マイクボタンとアダプティブトリガー。ゲームが設定した抵抗がクライアントのコントローラーに伝わります |
+| そのほかの PlayStation コントローラー、またはモーションセンサーかタッチパッドのあるコントローラー | 有線の **DualShock 4** | ボタンとスティック、傾き、タッチパッドへのタッチ、クライアントのバッテリー残量、振動。ライトバーの色はクライアントのコントローラーに返ります |
 | それ以外 | **Xbox Wireless Controller**（Xbox Series） | XInput、Windows.Gaming.Input、GameInput、DirectInput。グリップの振動と、クライアントが対応していればトリガーの振動 |
 
-Xbox パッドは Windows 内蔵の `xinputhid` ドライバーが扱うので、ゲームはどのゲーム API からでも認識できます。DualShock 4 は本物と同じく 250 Hz で動き、Steam、SDL、DS4 対応のゲームが理解できます。
+Xbox パッドは Windows 内蔵の `xinputhid` ドライバーが扱うので、ゲームはどのゲーム API からでも認識できます。PlayStation のパッドは本物と同じく 250 Hz で動き、Steam、SDL、対応するゲームが理解できます。
+
+アダプティブトリガーには、クライアント側の DualSense と、有線の DualSense に対応したゲームが必要です。コンピューター版 Moonlight はバージョン 6.2.0 から伝えます。Android と LG テレビの Rustylight はまだ DualSense をほかの PlayStation コントローラーと区別しないため、そこではゲームから DualShock 4 が見えます。
 
 プレイヤー番号は Windows が割り当てます。クライアントの同じコントローラーはシステム上で同じ名前になるので、Steam やゲームはセッションをまたいで設定を覚えます。同時に 16 台までです。
 
@@ -34,15 +37,16 @@ Xbox パッドは Windows 内蔵の `xinputhid` ドライバーが扱うので�
 ペアリング済みデバイスのゲームパッドを許可します。クライアントのゲームパッドでホストを操作させたくなければオフにします。このスイッチはゲームパッドのドライバーがインストールされているときだけ表示されます。デバイスプロファイルで 1 台ごとに上書きできます。
 </Setting>
 
-### XInput ゲームでは常に Xbox をエミュレートする
+### ゲームに見せるゲームパッド
 
-<Setting id="device.force_xbox">
-XInput しか理解せず、DualShock 4 を認識しないゲームがあります。そういうゲームでは、デバイスプロファイルでこれをオンにして接続し直してください。そのクライアントのどのコントローラーも Xbox パッドになります。
+<Setting id="device.virtual_gamepad">
+**自動**は、上の表のとおり、デバイスのコントローラーに最も近いゲームパッドを選びます。別のものが必要なゲームでは、デバイスプロファイルで選んで接続し直してください。XInput しか理解しないゲームには **Xbox Series**、DualSense を知らないゲームや DualSense では振動しないゲームには **DualShock 4** です。
 </Setting>
 
 ## 本物のコントローラーとの違い
 
-- 現在のプロファイルには DualSense のアダプティブトリガーはありません。
+- 本物の DualSense は有線ではサウンドカードでもあり、最も繊細な振動は音で伝わります。仮想の DualSense にはサウンドカードがありません。ふつうの振動とアダプティブトリガーは使えますが、音だけで振動させるゲームでは振動しません。その場合は DualShock 4 か Xbox を選んでください。
+- DualSense のプレイヤーランプとマイクのランプは、クライアントのコントローラーには伝わりません。
 - Xbox パッドでは `XInputGetBatteryInformation` が「バッテリーなし」と答えます。Bluetooth 版 Xbox Series のディスクリプターにはバッテリーのレポートがないためです。
 - DS4 が現れると、Windows の GameInput サービス自体がモーターを止め、ライトバーを消します。本物のコントローラーでも同じことが起きます。
 - カーネルレベルのアンチチートは仮想デバイスを認識します。ViGEmBus のときと同じです。

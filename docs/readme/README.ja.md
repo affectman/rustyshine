@@ -12,7 +12,7 @@ Rustyshine は、Windows、macOS、Linux のコンピューターのデスクト
 
 - **リモート デスクトップの後やサインイン画面でも接続できます。** Windows サービスがサインイン画面を表示し、RDP の後にデスクトップをコンソールへ戻します。RDP は Moonlight が接続できないよくある原因です。
 - **クライアントのモードに合わせた仮想ディスプレイ。** たとえば MacBook なら 3024 × 1964、120 Hz。ストリームが終わると画面の配置は元に戻ります。
-- **独自のゲームパッド ドライバー。** Xbox Series と DualShock 4 に対応し、振動、モーション センサー、タッチパッド、ライトバーが使えます。ViGEmBus は不要です。
+- **独自のゲームパッド ドライバー。** Xbox Series、DualShock 4、DualSense に対応し、振動、モーション センサー、タッチパッド、ライトバー、アダプティブ トリガーが使えます。ViGEmBus は不要です。
 - **最初からつながります。** Setup がファイアウォールの規則を追加し、パネルの **ホーム** が接続を妨げているものを表示します。
 - **ストリームがカクついた理由を示します。** パケット損失、遅延の急増、追いつかないエンコーダー、クライアントのデコーダーなどと、試すべきことを表示します。
 - **同じファミリーのクライアント。** Windows、macOS、Android、Android TV、LG テレビ向けの [Rustylight](https://github.com/affectman/rustylight) で、クリップボードの共有、ファイル転送、別のデバイスへのセッションの引き継ぎが使えます。
@@ -77,4 +77,5 @@ Rustyshine は独立したプロジェクトです。NVIDIA、Moonlight プロ�
 - [Moonlight](https://moonlight-stream.org/)：そのクライアントとプロトコルのコードのおかげで、互換性のあるホストを作ることができました。
 - [Sunshine](https://github.com/LizardByte/Sunshine) と [Moonshine](https://github.com/hgaiser/moonshine)：参照となるホスト。
 - [ViGEmBus](https://github.com/nefarius/ViGEmBus)：DualShock 4 のレポートの配置。
+- [inputtino](https://github.com/games-on-whales/inputtino)：DualSense のレポートの配置。
 - [ar1stotel](https://github.com/ar1stotel)：プロトコル、パネル、Windows サービスへの貢献。

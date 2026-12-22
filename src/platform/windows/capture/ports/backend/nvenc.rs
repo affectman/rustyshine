@@ -2,7 +2,7 @@ use super::{Backend, Config, Library, NvencPreset};
 use crate::platform::windows::capture::video::stages::{FrameStages, Stage};
 use anyhow::{Context, Result, ensure};
 use rustyshine_protocol::seam::{
-    ColorSpace, PassMode, ReferenceFrame, ReferenceStamp, VideoFormat, reference_frames_enabled,
+    ColorSpace, PassMode, ReferenceFrame, ReferenceStamp, VideoFormat,
 };
 use std::{
     ffi::c_void,
@@ -291,8 +291,7 @@ impl Nvenc {
             dev,
             c,
             asynchronous,
-            (c.reference_invalidation || reference_frames_enabled())
-                && !INVALID_REFERENCE_TIMESTAMPS.load(Ordering::Relaxed),
+            c.many_references && !INVALID_REFERENCE_TIMESTAMPS.load(Ordering::Relaxed),
         )
     }
 
@@ -313,7 +312,10 @@ impl Nvenc {
             VideoFormat::Av1 => NV_ENC_CODEC_AV1_GUID,
         });
         let rfi = allow_rfi
-            && matches!(c.format, VideoFormat::H264 | VideoFormat::Hevc)
+            && matches!(
+                c.format,
+                VideoFormat::H264 | VideoFormat::Hevc | VideoFormat::HevcMain10
+            )
             && s.api.nvEncInvalidateRefFrames.is_some()
             && [
                 NV_ENC_CAPS_SUPPORT_REF_PIC_INVALIDATION,
@@ -425,6 +427,10 @@ impl Nvenc {
         let mut supported = 0;
         nv!(self, nvEncGetEncodeCaps, codec, &mut caps, &mut supported)?;
         Ok(supported)
+    }
+
+    fn keeps_references(&self) -> bool {
+        self.references.is_some()
     }
 
     fn invalidation_end(&self, first: ReferenceStamp) -> Option<u64> {
@@ -757,6 +763,9 @@ impl Nvenc {
 }
 
 impl Backend for Nvenc {
+    fn keeps_references(&self) -> bool {
+        Nvenc::keeps_references(self)
+    }
     fn invalidate_references(&mut self, first: ReferenceStamp) -> Result<bool> {
         Nvenc::invalidate_references(self, first)
     }

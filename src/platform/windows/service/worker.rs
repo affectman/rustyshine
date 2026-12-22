@@ -104,6 +104,7 @@ fn recover_displays(deadline: &WorkDeadline) {
         // The log keeps every change of the console's displays: the stream's monitor
         // coming and going, and whether a display is left after it.
         if display::local_console() {
+            display::watch_layout();
             let now = display::describe_displays();
             if now != displays {
                 tracing::info!("Console displays: {now}");
@@ -326,7 +327,7 @@ impl<'a> Session<'a> {
         report(
             tracing::Level::INFO,
             &format!(
-                "Console capture opened: {label}, {}, {}, adapter LUID {}, async={}, input={}, nvenc_preset={:?}, nvenc_nv12={:?}, extensions={}, color={:?}, full_range={}",
+                "Console capture opened: {label}, {}, {}, adapter LUID {}, async={}, input={}, nvenc_preset={:?}, nvenc_nv12={:?}, extensions={}, color={:?}, full_range={}, rfi={}",
                 capture.source_name(),
                 capture.backend,
                 capture.adapter_id(),
@@ -338,7 +339,8 @@ impl<'a> Session<'a> {
                 capture.nvenc_nv12_path(),
                 setup.extensions,
                 setup.video.color_space,
-                setup.video.full_range
+                setup.video.full_range,
+                capture.keeps_references()
             ),
         );
         let input_bounds =
@@ -347,7 +349,7 @@ impl<'a> Session<'a> {
             setup.desktop_id,
             input_bounds.clone(),
             feedback.sink(),
-            setup.profile.force_xbox,
+            setup.profile.virtual_gamepad,
         );
         if let Some((_owner, app)) = &setup.game {
             games

@@ -52,7 +52,7 @@ export function Home({
       ) : (
         <ReadyScene state={state} post={post} hardware={hardware} />
       )}
-      <Devices state={state} post={post} mode={mode} />
+      <Devices state={state} post={post} mode={mode} hardware={hardware} />
       {mode === "manual" && s.application && <Session state={state} />}
     </>
   );
@@ -60,7 +60,7 @@ export function Home({
 
 function ReadyScene({ state, post, hardware }: PageProps & { hardware: Hardware | null }) {
   const [guide, setGuide] = useState(false);
-  const addresses = moonlightAddresses(state);
+  const addresses = moonlightAddresses(state, hardware);
   const base = state.network.active.base;
   // Bound to loopback, the host is unreachable from any device: say so instead
   // of presenting 127.0.0.1 as the address to type.
@@ -193,7 +193,7 @@ function ReadyScene({ state, post, hardware }: PageProps & { hardware: Hardware 
           </span>
         </span>
       </div>
-      <ConnectGuide state={state} open={guide} onClose={() => setGuide(false)} />
+      <ConnectGuide state={state} hardware={hardware} open={guide} onClose={() => setGuide(false)} />
     </section>
   );
 }

@@ -49,7 +49,7 @@ Moving from Sunshine or Apollo takes a few clicks, the session summary names two
 
 ### Before you update
 
-Rustyshine 1.10.0 installs over 1.9.0 as a normal update and keeps the settings and paired devices. It is the first release built and signed in GitHub Actions: an installed 1.9.0 already trusts that key and updates without asking for administrator rights, and an older version asks once. Update Rustylight to 1.10.0 as well: on Android it asks for the right to install only when there is an update, and its session report names the decoder.
+Rustyshine 1.10.0 installs over 1.9.0 as a normal update and keeps the settings and paired devices. It is the first release built and signed in GitHub Actions: an installed 1.9.0 already trusts that key and updates without asking for administrator rights. The service of 1.8.0 and older does not know the key and refuses the installer, which ends with an error and changes nothing: run `.\Rustyshine-Setup.exe setup install --gui` in PowerShell and approve the administrator prompt. Settings and paired devices stay. Update Rustylight to 1.10.0 as well: on Android it asks for the right to install only when there is an update, and its session report names the decoder.
 
 ## 1.9.0
 
