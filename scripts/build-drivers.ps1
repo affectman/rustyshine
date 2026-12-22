@@ -11,7 +11,8 @@ and an RFC 3161 timestamp, and leaves the four files Setup needs per driver in
 target/vdisplay/package and target/vgamepad/package, which package.ps1 reads.
 
 -Only builds one of them. A driver that did not change keeps the signed package of the
-last release, byte for byte: Windows then has nothing to install again.
+last release, byte for byte: Windows then has nothing to install again. Copy it from
+Rustyshine/drivers/<name> in the release's zip to target/<name>/package.
 
 -Lab signs with a throwaway two-day certificate instead, for a test machine that
 trusts it by hand. Such a package must never be released.
