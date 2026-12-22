@@ -62,8 +62,8 @@ fn firewall() -> Option<Firewall> {
         .ok()
 }
 
-/// Where Steam and the Epic Games Launcher keep their libraries, what Battle.net installed,
-/// and where Sunshine and Apollo keep their apps. All are read from the machine's part of
+/// Where Steam and the Epic Games Launcher keep their libraries, what Battle.net, GOG
+/// and Ubisoft Connect installed, and where Sunshine and Apollo keep their apps. All are read from the machine's part of
 /// the registry, from ProgramData and from Program Files, which the services can read too.
 pub(crate) fn game_sources() -> crate::host::library::Sources {
     let steam = registry_string(r"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath")
@@ -88,6 +88,8 @@ pub(crate) fn game_sources() -> crate::host::library::Sources {
         steam,
         epic,
         battle_net: battle_net_programs(),
+        gog: gog_programs(),
+        ubisoft: ubisoft_programs(),
         gamestream,
     }
 }
@@ -110,6 +112,38 @@ fn battle_net_programs() -> Vec<crate::host::library::Installed> {
             })
         })
         .collect()
+}
+
+/// The games GOG lists: the number of each and its folder.
+fn gog_programs() -> Vec<(String, std::path::PathBuf)> {
+    const GAMES: &str = r"SOFTWARE\WOW6432Node\GOG.com\Games";
+    registry_subkeys(GAMES)
+        .into_iter()
+        .filter_map(|id| {
+            let folder = registry_string(&format!(r"{GAMES}\{id}"), "path")?;
+            Some((id, folder.into()))
+        })
+        .collect()
+}
+
+/// Ubisoft Connect and the games it lists. Their folders are written with forward slashes.
+fn ubisoft_programs() -> Option<crate::host::library::Ubisoft> {
+    const LAUNCHER: &str = r"SOFTWARE\WOW6432Node\Ubisoft\Launcher";
+    let folder = std::path::PathBuf::from(registry_string(LAUNCHER, "InstallDir")?);
+    // Earlier versions have only upc.exe.
+    let executable = ["UbisoftConnect.exe", "upc.exe"]
+        .map(|name| folder.join(name))
+        .into_iter()
+        .find(|path| path.is_file())?;
+    let installs = format!(r"{LAUNCHER}\Installs");
+    let games = registry_subkeys(&installs)
+        .into_iter()
+        .filter_map(|id| {
+            let folder = registry_string(&format!(r"{installs}\{id}"), "InstallDir")?;
+            Some((id, folder.replace('/', r"\").into()))
+        })
+        .collect();
+    Some(crate::host::library::Ubisoft { executable, games })
 }
 
 /// The names of the keys directly under a key of the machine's part of the registry.

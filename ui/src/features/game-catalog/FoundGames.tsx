@@ -4,15 +4,17 @@ import { accessHeaders } from "../../entities/host/useHost";
 import { tr } from "../../shared/i18n";
 import { Sheet } from "../../shared/ui/Sheet";
 
-/** A game Steam, the Epic Games Launcher or Battle.net installed, or an app set up in Sunshine
-    or Apollo.
+/** A game Steam, the Epic Games Launcher, Battle.net, GOG or Ubisoft Connect installed, or an
+    app set up in Sunshine or Apollo.
     Mirrors `Found` in src/host/library.rs. */
-type Found = Game & { store: "steam" | "epic" | "battlenet" | "sunshine" | "apollo"; cover: boolean };
+type Found = Game & { store: "steam" | "epic" | "battlenet" | "gog" | "ubisoft" | "sunshine" | "apollo"; cover: boolean };
 
 const STORES: Record<Found["store"], string> = {
   steam: "Steam",
   epic: "Epic Games",
   battlenet: "Battle.net",
+  gog: "GOG",
+  ubisoft: "Ubisoft Connect",
   sunshine: "Sunshine",
   apollo: "Apollo",
 };

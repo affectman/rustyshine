@@ -1,6 +1,6 @@
 //! Games installed on this computer, found in the libraries of Steam, the Epic Games
-//! Launcher and Battle.net, so that the catalog is filled with a click instead of paths
-//! typed by hand.
+//! Launcher, Battle.net, GOG and Ubisoft Connect, so that the catalog is filled with a
+//! click instead of paths typed by hand.
 //! A game of Steam starts through Steam (`steam.exe -applaunch <id>`), which keeps its
 //! updates, its overlay and its DRM; its cover comes from Steam's own cache.
 //!
@@ -9,7 +9,7 @@
 use super::{commands, settings::Game};
 use anyhow::{Context, Result, ensure};
 use serde::Serialize;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 /// Where the launchers keep what they installed. Each is None when not installed.
 #[derive(Clone, Debug, Default)]
@@ -20,9 +20,20 @@ pub(crate) struct Sources {
     pub epic: Option<PathBuf>,
     /// What Battle.net put into Windows' list of installed programs.
     pub battle_net: Vec<Installed>,
+    /// The games of GOG, installed by GOG Galaxy or by an installer of its own: the number
+    /// GOG gives a game and its folder.
+    pub gog: Vec<(String, PathBuf)>,
+    pub ubisoft: Option<Ubisoft>,
     /// The installation folders of Sunshine and Apollo ("sunshine", "apollo") that hold a
     /// `config/apps.json`.
     pub gamestream: Vec<(&'static str, PathBuf)>,
+}
+
+/// Ubisoft Connect: its program and what it installed, the number and the folder of each.
+#[derive(Clone, Debug)]
+pub(crate) struct Ubisoft {
+    pub executable: PathBuf,
+    pub games: Vec<(String, PathBuf)>,
 }
 
 /// An entry of Windows' list of installed programs.
@@ -38,7 +49,7 @@ pub(crate) struct Installed {
 pub(crate) struct Found {
     #[serde(flatten)]
     pub game: Game,
-    /// "steam", "epic", "battlenet", "sunshine" or "apollo".
+    /// "steam", "epic", "battlenet", "gog", "ubisoft", "sunshine" or "apollo".
     pub store: &'static str,
     /// The launcher has a cover for it.
     pub cover: bool,
@@ -62,6 +73,13 @@ pub(crate) fn discover(sources: &Sources) -> Vec<Found> {
         found.extend(epic_games(epic));
     }
     found.extend(battle_net_games(&sources.battle_net));
+    found.extend(
+        sources
+            .gog
+            .iter()
+            .filter_map(|(id, folder)| gog_game(id, folder)),
+    );
+    found.extend(sources.ubisoft.iter().flat_map(ubisoft_games));
     for (store, folder) in &sources.gamestream {
         found.extend(
             gamestream_apps(store, folder, sources.steam.as_deref())
@@ -266,6 +284,74 @@ fn warcraft_name(version: &str) -> String {
         name.push_str(letters.as_str());
     }
     name
+}
+
+/// A game of GOG, from the `goggame-<id>.info` its installer leaves in the folder: the
+/// program GOG Galaxy's Play button starts. The game needs no launcher. An addition to a
+/// game has a file of its own that names nothing to start.
+fn gog_game(id: &str, folder: &Path) -> Option<Found> {
+    let info = std::fs::read_to_string(folder.join(format!("goggame-{id}.info"))).ok()?;
+    let info: serde_json::Value = serde_json::from_str(info.trim_start_matches('\u{feff}')).ok()?;
+    let play = info["playTasks"]
+        .as_array()?
+        .iter()
+        .find(|task| task["isPrimary"].as_bool() == Some(true))?;
+    let text = |key: &str| play[key].as_str().map(str::trim).filter(|v| !v.is_empty());
+    // A path of the file stays inside the game's folder.
+    let inside = |path: &str| {
+        path.split(['\\', '/'])
+            .filter(|part| !part.is_empty() && *part != ".")
+            .try_fold(folder.to_owned(), |inside, part| {
+                let mut parts = Path::new(part).components();
+                matches!(
+                    (parts.next(), parts.next()),
+                    (Some(Component::Normal(_)), None)
+                )
+                .then(|| inside.join(part))
+            })
+    };
+    let executable = inside(text("path")?)?;
+    let is_exe = executable
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("exe"));
+    if play["type"] != "FileTask" || !is_exe || !executable.is_file() {
+        return None;
+    }
+    Some(Found {
+        game: Game {
+            name: clean_name(info["name"].as_str()?),
+            args: text("arguments").map(split_arguments).unwrap_or_default(),
+            working_directory: text("workingDir")
+                .and_then(inside)
+                .filter(|dir| dir.is_dir()),
+            executable,
+            ..Default::default()
+        },
+        store: "gog",
+        cover: false,
+    })
+}
+
+/// The games of Ubisoft Connect. It names none of them outside its own cache, so a game has
+/// the name of its folder; it starts through Ubisoft Connect, which signs the player in.
+fn ubisoft_games(ubisoft: &Ubisoft) -> Vec<Found> {
+    ubisoft
+        .games
+        .iter()
+        .filter(|(id, folder)| id.bytes().all(|b| b.is_ascii_digit()) && folder.is_dir())
+        .filter_map(|(id, folder)| {
+            Some(Found {
+                game: Game {
+                    name: clean_name(folder.file_name()?.to_str()?),
+                    executable: ubisoft.executable.clone(),
+                    args: vec![format!("uplay://launch/{id}/0")],
+                    ..Default::default()
+                },
+                store: "ubisoft",
+                cover: false,
+            })
+        })
+        .collect()
 }
 
 /// The apps of a Sunshine or Apollo installation, with the file of each one's cover. An app
@@ -659,6 +745,101 @@ mod tests {
             warcraft_name("classic_era"),
             "World of Warcraft Classic Era"
         );
+        Ok(())
+    }
+
+    /// The files as GOG's installers write them: a game with a task of its own for the
+    /// settings, one that starts in a folder below with arguments, and an addition.
+    #[test]
+    fn gog_games_start_the_program_of_their_primary_task() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let game =
+            |folder: &str, id: &str, info: &str, program: &str| -> Result<(String, PathBuf)> {
+                let folder = dir.path().join(folder);
+                let program = folder.join(program);
+                std::fs::create_dir_all(program.parent().unwrap())?;
+                std::fs::write(&program, b"MZ")?;
+                std::fs::write(folder.join(format!("goggame-{id}.info")), info)?;
+                Ok((id.to_owned(), folder))
+            };
+        let plain = game(
+            "The Suffering",
+            "1578481504",
+            r#"{"gameId": "1578481504", "rootGameId": "1578481504", "version": 1,
+                "name": "The Suffering: Ties That Bind", "playTasks": [
+                {"category": "launcher", "name": "Settings", "path": "Launcher.exe", "type": "FileTask"},
+                {"category": "game", "isPrimary": true, "name": "The Suffering: Ties That Bind",
+                 "path": "sufferingTTB.exe", "type": "FileTask"},
+                {"category": "document", "link": "http://www.gog.com/support", "type": "URLTask"}]}"#,
+            "sufferingTTB.exe",
+        )?;
+        let deep = game(
+            "Deep",
+            "1207658924",
+            "\u{feff}{\"name\": \"Deep™\", \"playTasks\": [{\"isPrimary\": true, \"type\": \"FileTask\", \
+             \"path\": \"bin\\\\x64\\\\deep.exe\", \"workingDir\": \"bin\\\\x64\", \
+             \"arguments\": \"-config \\\"my file.ini\\\" -skip\"}]}",
+            "bin/x64/deep.exe",
+        )?;
+        let addition = game(
+            "Deep",
+            "1207658925",
+            r#"{"name": "Deep: More", "rootGameId": "1207658924", "playTasks": []}"#,
+            "unins000.exe",
+        )?;
+        let outside = game(
+            "Outside",
+            "3",
+            r#"{"name": "Outside", "playTasks": [{"isPrimary": true, "type": "FileTask", "path": "..\\Deep\\unins000.exe"}]}"#,
+            "game.exe",
+        )?;
+        let gone = ("4".to_owned(), dir.path().join("Gone"));
+        let deep_folder = deep.1.join("bin").join("x64");
+        let suffering = plain.1.join("sufferingTTB.exe");
+        let sources = Sources {
+            gog: vec![plain, deep, addition, outside, gone],
+            ..Default::default()
+        };
+        let found = discover(&sources);
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(found.iter().all(|f| f.store == "gog" && !f.cover));
+        assert_eq!(found[0].game.name, "Deep");
+        assert_eq!(found[0].game.executable, deep_folder.join("deep.exe"));
+        // Paths are equal whatever their slashes; the panel shows this one as it is.
+        let shown = found[0].game.executable.display().to_string();
+        assert_eq!(shown, deep_folder.join("deep.exe").display().to_string());
+        assert_eq!(found[0].game.args, ["-config", "my file.ini", "-skip"]);
+        assert_eq!(found[0].game.working_directory, Some(deep_folder));
+        assert_eq!(found[1].game.name, "The Suffering: Ties That Bind");
+        assert_eq!(found[1].game.executable, suffering);
+        assert_eq!(found[1].game.working_directory, None);
+        Ok(())
+    }
+
+    #[test]
+    fn ubisoft_games_start_through_ubisoft_connect() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let valhalla = dir.path().join("Assassin's Creed Valhalla");
+        std::fs::create_dir_all(&valhalla)?;
+        let executable = dir.path().join("UbisoftConnect.exe");
+        let sources = Sources {
+            ubisoft: Some(Ubisoft {
+                executable: executable.clone(),
+                games: vec![
+                    ("13504".into(), valhalla.clone()),
+                    // Removed by hand, and a key that is no game.
+                    ("635".into(), dir.path().join("Gone")),
+                    ("0 --other".into(), valhalla),
+                ],
+            }),
+            ..Default::default()
+        };
+        let found = discover(&sources);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].store, "ubisoft");
+        assert_eq!(found[0].game.name, "Assassin's Creed Valhalla");
+        assert_eq!(found[0].game.executable, executable);
+        assert_eq!(found[0].game.args, ["uplay://launch/13504/0"]);
         Ok(())
     }
 
